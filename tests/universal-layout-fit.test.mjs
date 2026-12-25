@@ -82,3 +82,42 @@ test('Universal Fluid Fit-Every-Screen Quiz & Answer System covers all devices (
   assert.ok(lessonSrc.includes('quiz-fit-backdrop') && lessonSrc.includes('quiz-fit-modal-frame') && lessonSrc.includes('data-lesson-modal-card="true"'));
   assert.ok(hskSrc.includes('data-hsk-question-card="true"') && hskSrc.includes('uni-ornate-frame'));
 });
+
+test('Divided Multi-Device Split-Zone Dialogue Workspace fits Mobile Portrait/Landscape, Tablet, Laptop & Desktop', () => {
+  const uniCss = fs.readFileSync(path.resolve('client/src/styles/universalBorderSystem.css'), 'utf8');
+  const studioSrc = fs.readFileSync(path.resolve('client/src/components/DailyScenariosStudioPage.jsx'), 'utf8');
+  const liveSrc = fs.readFileSync(path.resolve('client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+  const widgetSrc = fs.readFileSync(path.resolve('client/src/components/GlobalAiCopilotWidget.jsx'), 'utf8');
+
+  for (const token of [
+    '.dialogue-fit-shell',
+    '.dialogue-fit-grid',
+    '.dialogue-fit-main',
+    '.dialogue-fit-sidepane',
+    '.dialogue-fit-viewport',
+    '.dialogue-scene-compact',
+    'minmax(0, 7fr) minmax(0, 5fr)',
+    'max-height: 780px',
+    'orientation: landscape'
+  ]) {
+    assert.ok(uniCss.includes(token), `universalBorderSystem.css missing divided dialogue layout token: ${token}`);
+  }
+
+  assert.ok(
+    studioSrc.includes('data-dialogue-split-layout="true"') &&
+      studioSrc.includes('data-scenario-zone="conversation"') &&
+      studioSrc.includes('data-scenario-zone="interaction"') &&
+      studioSrc.includes('dialogue-fit-grid') &&
+      studioSrc.includes('dialogue-fit-viewport') &&
+      studioSrc.includes('dialogue-fit-sidepane')
+  );
+  assert.ok(
+    liveSrc.includes('data-dialogue-split-layout="true"') &&
+      liveSrc.includes('data-live-zone="conversation"') &&
+      liveSrc.includes('data-live-zone="interaction"') &&
+      liveSrc.includes('dialogue-fit-grid') &&
+      liveSrc.includes('dialogue-fit-viewport') &&
+      liveSrc.includes('dialogue-fit-sidepane')
+  );
+  assert.ok(widgetSrc.includes('IMMERSIVE_QUIET_TABS') && widgetSrc.includes("'daily_scenarios'"));
+});

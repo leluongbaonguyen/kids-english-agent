@@ -92,9 +92,18 @@ export default function GlobalAiCopilotWidget({
         );
       }
 
+      const IMMERSIVE_QUIET_TABS = new Set([
+        'daily_scenarios',
+        'video_composer',
+        'super_arena',
+        'hsk_exam',
+        'chinese_writing',
+        'co_study'
+      ]);
       if (
         allowNudgePopup &&
         !isOpen &&
+        !IMMERSIVE_QUIET_TABS.has(activeTab) &&
         prefs.proactiveBubble &&
         !res.suppressedByQuiet &&
         !document.hidden &&

@@ -470,9 +470,13 @@ export default function LiveTopicDialoguePanel({
       : { cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200', text: handsFreeAuto ? '🤖 Sẵn sàng • Bấm Nói ngay để mở Mic rảnh tay' : '💬 Sẵn sàng đối thoại' };
 
   return (
-    <div data-live-topic-dialogue="true" className="w-full max-w-5xl mx-auto space-y-3 animate-fadeIn">
+    <div
+      data-live-topic-dialogue="true"
+      data-dialogue-split-layout="true"
+      className="dialogue-fit-shell space-y-2.5 animate-fadeIn"
+    >
       {/* 1. COMPACT TOP CONTROL BAR */}
-      <div className="rounded-2xl border border-cyan-400/35 bg-[#101631]/95 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+      <div className="rounded-2xl border border-cyan-400/35 bg-[#101631]/95 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xl">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {onBack && (
             <button
@@ -583,129 +587,129 @@ export default function LiveTopicDialoguePanel({
         </div>
       </div>
 
-      {/* 2. AUTHENTIC COUNTERPART PERSONA & REAL-LIFE MISSION HEADER */}
-      <div className="rounded-3xl border-2 border-emerald-400/45 bg-[#0a0f24] overflow-hidden shadow-2xl">
-        <div className="relative px-4 py-3.5 border-b border-white/10">
-          {activeThemeObj?.coverImage && (
-            <div className="absolute inset-0">
-              <img
-                src={activeThemeObj.coverImage}
-                alt={activeThemeObj.nameVi}
-                className="w-full h-full object-cover opacity-35"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#090f24] via-[#0a122a]/85 to-[#090f24]/90" />
-            </div>
-          )}
-
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 flex items-center justify-center text-2xl shadow-lg shrink-0 ring-2 ring-emerald-200">
-                <span>{profile?.avatar || activeThemeObj?.icon || '🤖'}</span>
-                <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 ring-2 ring-slate-950 animate-pulse" />
+      {/* CLEARLY DIVIDED 2-ZONE SPLIT WORKSPACE (KHU 1: HỘI THOẠI | KHU 2: NÓI, GÕ & GỢI Ý) */}
+      <div className="dialogue-fit-grid">
+        {/* ══════════ KHU 1 (LEFT): ĐỐI THOẠI TRỰC TIẾP VỚI MÁY & THANH TRƯỢT ══════════ */}
+        <section
+          data-live-zone="conversation"
+          className="dialogue-fit-main rounded-3xl border-2 border-emerald-400/45 bg-[#0a0f24] overflow-hidden shadow-2xl flex flex-col"
+        >
+          <div className="dialogue-scene-compact relative px-3.5 py-2.5 border-b border-white/10">
+            {activeThemeObj?.coverImage && (
+              <div className="absolute inset-0">
+                <img
+                  src={activeThemeObj.coverImage}
+                  alt={activeThemeObj.nameVi}
+                  className="w-full h-full object-cover opacity-30"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#090f24] via-[#0a122a]/85 to-[#090f24]/92" />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-black text-white">
-                    {profile?.personaName || 'Bạn Đối Thoại AI'}
-                  </h2>
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-[10.5px] font-black">
-                    {profile?.personaRole || 'Người bản xứ'}
-                  </span>
-                  <span className="text-[11px] text-slate-300 truncate">
-                    📍 {profile?.venueVi || activeThemeObj?.nameVi}
-                  </span>
-                </div>
-                <div className="text-xs text-cyan-200 font-semibold mt-0.5 line-clamp-1">
-                  🎯 {profile?.missionTitleVi || 'Trò chuyện tự nhiên đời thường bằng tiếng Trung'}
-                </div>
-              </div>
-            </div>
+            )}
 
-            {/* Live Autopilot Status Pill */}
-            <div className={`px-3 py-1.5 rounded-full border text-[11px] font-black inline-flex items-center gap-1.5 shrink-0 ${phaseBadge.cls}`}>
-              <span>{phaseBadge.text}</span>
-            </div>
-          </div>
-
-          {/* 4 Even Real-Life Mission Progress Steps */}
-          {missions.length > 0 && (
-            <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-3">
-              {missions.slice(0, 4).map((mLabel, mIdx) => {
-                const done = mIdx < missionDone;
-                return (
-                  <div
-                    key={mIdx}
-                    className={`px-2.5 py-1.5 rounded-xl border text-[10.5px] font-bold flex items-center gap-1.5 ${
-                      done
-                        ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-100'
-                        : 'bg-slate-950/75 border-white/10 text-slate-400'
-                    }`}
-                  >
-                    <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${done ? 'text-emerald-300' : 'text-slate-600'}`} />
-                    <span className="line-clamp-1">{mLabel}</span>
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 flex items-center justify-center text-xl shadow shrink-0 ring-2 ring-emerald-200">
+                  <span>{profile?.avatar || activeThemeObj?.icon || '🤖'}</span>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-slate-950 animate-pulse" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[9.5px] font-black">
+                      KHU 1 • ĐỐI THOẠI
+                    </span>
+                    <h2 className="text-sm sm:text-base font-black text-white truncate">
+                      {profile?.personaName || 'Bạn Đối Thoại AI'}
+                    </h2>
+                    <span className="text-[10.5px] text-cyan-200 font-bold truncate hidden sm:inline">
+                      ({profile?.personaRole || 'Người bản xứ'})
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="text-[11px] text-slate-300 truncate">
+                    📍 {profile?.venueVi || activeThemeObj?.nameVi}
+                  </div>
+                </div>
+              </div>
+
+              <div className={`px-2.5 py-1 rounded-full border text-[10.5px] font-black inline-flex items-center gap-1 shrink-0 ${phaseBadge.cls}`}>
+                <span className="truncate max-w-[220px]">{phaseBadge.text}</span>
+              </div>
             </div>
-          )}
-        </div>
 
-        {/* 2.5. INTERACTIVE UP/DOWN SCROLLBAR SLIDER RAIL */}
-        <div
-          data-dialogue-vertical-slider="true"
-          className="px-3.5 py-2 border-b border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2.5 text-[11px]"
-        >
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => scrollChatByDelta(-180)}
-              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
-              title="Cuộn lên xem lại đoạn trước"
-            >
-              <ArrowUp className="w-3.5 h-3.5" />
-              <span>Lên</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollChatByDelta(180)}
-              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
-              title="Cuộn xuống tin mới nhất"
-            >
-              <ArrowDown className="w-3.5 h-3.5" />
-              <span>Xuống</span>
-            </button>
+            {missions.length > 0 && (
+              <div className="relative z-10 grid grid-cols-2 gap-1 mt-2">
+                {missions.slice(0, 4).map((mLabel, mIdx) => {
+                  const done = mIdx < missionDone;
+                  return (
+                    <div
+                      key={mIdx}
+                      className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 ${
+                        done
+                          ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-100'
+                          : 'bg-slate-950/75 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <CheckCircle2 className={`w-3 h-3 shrink-0 ${done ? 'text-emerald-300' : 'text-slate-600'}`} />
+                      <span className="truncate">{mLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-md">
-            <span className="text-[10px] font-bold text-slate-400 hidden sm:inline shrink-0">Thanh trượt:</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={chatScrollPct}
-              onChange={(e) => scrollChatToPct(Number(e.target.value))}
-              aria-label="Thanh trượt lên xuống khung đối thoại với máy"
-              className="dialogue-scroll-slider flex-1 w-full"
-            />
-            <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
-              {chatScrollPct}%
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => scrollChatToPct(100)}
-            className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black cursor-pointer shrink-0 transition"
+
+          {/* Interactive Up/Down Scrollbar Slider Rail */}
+          <div
+            data-dialogue-vertical-slider="true"
+            className="px-3 py-1.5 border-b border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2 text-[11px]"
           >
-            ↓ Mới nhất
-          </button>
-        </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => scrollChatByDelta(-180)}
+                className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-0.5 cursor-pointer transition"
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Lên</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollChatByDelta(180)}
+                className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-0.5 cursor-pointer transition"
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Xuống</span>
+              </button>
+            </div>
+            <div className="flex items-center gap-2 flex-1 min-w-[90px]">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={chatScrollPct}
+                onChange={(e) => scrollChatToPct(Number(e.target.value))}
+                aria-label="Thanh trượt lên xuống khung đối thoại với máy"
+                className="dialogue-scroll-slider flex-1 w-full"
+              />
+              <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
+                {chatScrollPct}%
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => scrollChatToPct(100)}
+              className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10px] font-black cursor-pointer shrink-0 transition"
+            >
+              ↓ Mới nhất
+            </button>
+          </div>
 
-        {/* 3. CONTINUOUS REAL-LIFE CONVERSATION FEED */}
-        <div
-          ref={chatViewportRef}
-          onScroll={syncChatScrollMetrics}
-          data-live-dialogue-messages="true"
-          className="p-3.5 sm:p-4 space-y-3 max-h-[38vh] min-h-[210px] overflow-y-auto dialogue-vertical-scrollbar bg-gradient-to-b from-[#0a0f24] to-[#0d132c]"
-        >
+          {/* Scrollable Live Conversation Feed */}
+          <div
+            ref={chatViewportRef}
+            onScroll={syncChatScrollMetrics}
+            data-live-dialogue-messages="true"
+            className="dialogue-fit-viewport p-3.5 space-y-3 dialogue-vertical-scrollbar bg-gradient-to-b from-[#0a0f24] to-[#0d132c]"
+          >
           {messages.map((msg) => {
             if (msg.role === 'assistant') {
               return (
@@ -914,84 +918,65 @@ export default function LiveTopicDialoguePanel({
 
           <div ref={scrollEndRef} />
         </div>
+        </section>
 
-        {/* 4. 1-TAP NATURAL CONTEXTUAL SUGGESTION CHIPS + HANDS-FREE VOICE / TEXT COMPOSER */}
-        <div className="p-3.5 sm:p-4 border-t border-white/10 bg-[#0d132b] space-y-3">
-          {isNaturalEnd ? (
-            <div className="rounded-2xl border border-emerald-400/50 bg-emerald-950/45 p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-sm font-black text-emerald-200">
-                  🏆 Tuyệt vời! Cuộc đối thoại đời thực đã khép lại trọn vẹn (+10 ⭐)!
-                </div>
-                <div className="text-xs text-slate-300">
-                  Bạn có thể tiếp tục nói chuyện thêm hoặc chuyển ngay sang chủ đề thực tế kế tiếp chỉ với 1 chạm!
-                </div>
+        {/* ══════════ KHU 2 (RIGHT): NÓI TRỰC TIẾP, GÕ & 3 GỢI Ý 1 CHẠM ══════════ */}
+        <aside
+          data-live-zone="interaction"
+          className="dialogue-fit-sidepane rounded-3xl border border-cyan-400/35 bg-[#101631]/95 p-3 sm:p-3.5 shadow-2xl space-y-3 dialogue-vertical-scrollbar"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 text-[10.5px] font-black">
+              KHU 2 • NÓI &amp; PHẢN HỒI
+            </span>
+            <span className="text-[10.5px] font-bold text-slate-400">
+              {missionDone}/4 mục tiêu
+            </span>
+          </div>
+
+          {isNaturalEnd && (
+            <div className="rounded-2xl border border-emerald-400/50 bg-emerald-950/45 p-3 space-y-2">
+              <div className="text-xs sm:text-sm font-black text-emerald-200">
+                🏆 Hoàn thành cuộc đối thoại đời thực (+10 ⭐)!
               </div>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => startNewTopicSession(activeThemeId)}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-xs font-black text-white cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-xs font-black text-white cursor-pointer"
                 >
-                  🔄 Luyện lại chủ đề này
+                  🔄 Luyện lại
                 </button>
                 <button
                   type="button"
                   onClick={handleNextTheme}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shadow-lg"
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shadow"
                 >
-                  Chủ đề tiếp theo →
+                  Chủ đề tiếp →
                 </button>
-              </div>
-            </div>
-          ) : null}
-
-          {/* 3 Ultra-Natural 1-Tap Reply Chips (Zero Typing Needed!) */}
-          {quickReplies.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[10.5px] font-black text-slate-400">
-                <span>⚡ 1 chạm đáp lại tự nhiên (hoặc tự nói vào Micro / gõ tiếng Trung hoặc Việt bên dưới):</span>
-                <span className="hidden sm:inline text-cyan-300">Tự đọc &amp; tự gửi ngay</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                {quickReplies.slice(0, 3).map((qr, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={isSending}
-                    data-live-quick-reply="true"
-                    onClick={() => submitUserMessage(qr.zh, { speakUserFirst: true })}
-                    className="rounded-2xl border border-white/15 bg-[#121938] hover:border-cyan-400 hover:bg-[#16224a] p-2.5 text-left space-y-1 transition cursor-pointer disabled:opacity-50 flex flex-col justify-between"
-                  >
-                    <div className="space-y-0.5">
-                      {showPinyin && qr.pinyin && (
-                        <div className="text-[10px] font-mono-code font-bold text-rose-300 line-clamp-1">{qr.pinyin}</div>
-                      )}
-                      <div className="text-xs sm:text-[13px] font-black text-white leading-snug">{qr.zh}</div>
-                    </div>
-                    {showTranslation && (
-                      <div className="text-[11px] text-slate-300 leading-snug pt-1 border-t border-white/5">{qr.vi}</div>
-                    )}
-                  </button>
-                ))}
               </div>
             </div>
           )}
 
-          {/* Hands-Free Voice Mic + Language Switch + Instant Text Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitUserMessage(inputText, { speakUserFirst: false });
-            }}
-            className="flex flex-wrap sm:flex-nowrap items-center gap-2"
-          >
+          {/* SUB-ZONE A: VOICE MIC + LANGUAGE SWITCH + TEXT COMPOSER */}
+          <div className="rounded-2xl border border-rose-400/35 bg-slate-950/75 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-rose-200">🎙️ Nói trực tiếp hoặc gõ</span>
+              <button
+                type="button"
+                onClick={() => setSpeechLang((l) => (l === 'zh-CN' ? 'vi-VN' : 'zh-CN'))}
+                className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-300/40 text-[10.5px] font-black text-amber-200 cursor-pointer shrink-0"
+              >
+                {SPEECH_LANG_OPTIONS.find((x) => x.id === speechLang)?.short}
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={startVoiceListening}
               disabled={isSending || livePhase === 'scoring'}
               data-live-mic-btn="true"
-              className={`px-3.5 py-2.5 rounded-2xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition shadow-lg ${
+              className={`w-full px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-lg ${
                 isListening
                   ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
                   : livePhase === 'scoring'
@@ -1001,52 +986,75 @@ export default function LiveTopicDialoguePanel({
               title="Bấm nói chuyện trực tiếp với máy (Cloudflare Whisper AI + tự gửi khi ngừng nói)"
             >
               {livePhase === 'scoring' ? <Loader2 className="w-4 h-4 animate-spin" /> : isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              <span>{livePhase === 'scoring' ? 'Đang chấm…' : isListening ? '⏹️ Dừng & Gửi' : '🎙️ Nói ngay'}</span>
+              <span>{livePhase === 'scoring' ? 'AI Whisper đang chấm…' : isListening ? '⏹️ Dừng & Gửi ngay' : '🎙️ Bấm Nói Ngay Với Máy'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setSpeechLang((l) => (l === 'zh-CN' ? 'vi-VN' : 'zh-CN'))}
-              className="px-2.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-[11px] font-black text-amber-200 cursor-pointer shrink-0 whitespace-nowrap"
-              title="Chuyển ngôn ngữ Micro (Nói tiếng Trung trực tiếp hoặc nói tiếng Việt để máy dạy câu tiếng Trung tương ứng)"
-            >
-              {SPEECH_LANG_OPTIONS.find((x) => x.id === speechLang)?.short}
-            </button>
-
-            <input
-              type="text"
-              data-live-dialogue-input="true"
-              value={inputText}
-              onFocus={() => {
-                // Respect user typing: pause auto-mic cleanly so mic never interrupts typing!
-                if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitUserMessage(inputText, { speakUserFirst: false });
               }}
-              onChange={(e) => setInputText(e.target.value)}
-              placeholder="Gõ tiếng Trung, Pinyin hoặc tiếng Việt tự do (Enter để gửi ngay)..."
-              className="flex-1 min-w-[180px] rounded-2xl bg-slate-950 border border-white/15 focus:border-cyan-400 px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none"
-            />
-
-            <button
-              type="submit"
-              disabled={isSending || !inputText.trim()}
-              data-live-dialogue-send="true"
-              className="px-4 py-2.5 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-40 transition shadow"
+              className="flex items-center gap-1.5"
             >
-              {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>Gửi</span>
-            </button>
-          </form>
+              <input
+                type="text"
+                data-live-dialogue-input="true"
+                value={inputText}
+                onFocus={() => {
+                  if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
+                }}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder="Hoặc gõ tiếng Trung / Việt..."
+                className="flex-1 min-w-0 rounded-xl bg-slate-900 border border-white/15 focus:border-cyan-400 px-3 py-2 text-xs text-white focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={isSending || !inputText.trim()}
+                data-live-dialogue-send="true"
+                className="px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-40 transition"
+              >
+                {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                <span>Gửi</span>
+              </button>
+            </form>
+          </div>
 
-          {autopilotCfg.masterEnabled && (
-            <div className="flex items-center justify-between text-[10.5px] text-slate-400 px-1">
-              <span className="inline-flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5 text-emerald-300" />
-                <span>Hệ thống Automatic đang bật: Tự phát âm • Tự bật Mic sau khi máy nói • Tự lưu sao &amp; sửa câu bản xứ</span>
-              </span>
-              <span className="hidden md:inline font-mono-code text-cyan-300">20 Chủ Đề Đời Thực</span>
+          {/* SUB-ZONE B: 3 ULTRA-NATURAL 1-TAP REPLY CHIPS */}
+          {quickReplies.length > 0 && (
+            <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3 space-y-2">
+              <div className="flex items-center justify-between text-[10.5px] font-black">
+                <span className="text-amber-200">⚡ 3 Gợi ý đáp lại (1 chạm gửi ngay)</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {quickReplies.slice(0, 3).map((qr, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={isSending}
+                    data-live-quick-reply="true"
+                    onClick={() => submitUserMessage(qr.zh, { speakUserFirst: true })}
+                    className="rounded-xl border border-white/15 bg-[#121938] hover:border-cyan-400 hover:bg-[#16224a] p-2.5 text-left space-y-0.5 transition cursor-pointer disabled:opacity-50"
+                  >
+                    {showPinyin && qr.pinyin && (
+                      <div className="text-[10px] font-mono-code font-bold text-rose-300 truncate">{qr.pinyin}</div>
+                    )}
+                    <div className="text-xs sm:text-[13px] font-black text-white leading-snug">{qr.zh}</div>
+                    {showTranslation && (
+                      <div className="text-[11px] text-slate-300 leading-snug">{qr.vi}</div>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-        </div>
+
+          {autopilotCfg.masterEnabled && (
+            <div className="text-[10px] text-slate-400 flex items-center gap-1.5 px-1">
+              <Bot className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>Tự động phát âm • Chấm điểm AI Whisper • Nhấn chữ Hán bất kỳ bên trái để tra từ</span>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

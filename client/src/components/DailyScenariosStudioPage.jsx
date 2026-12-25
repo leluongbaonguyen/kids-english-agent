@@ -480,6 +480,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showPinyin, setShowPinyin] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
   const [showDictDrawer, setShowDictDrawer] = useState(false);
+  const [rightZoneTab, setRightZoneTab] = useState('reply'); // 'reply' | 'example' | 'grammar' | 'dict'
   const [showPageDrawer, setShowPageDrawer] = useState(false);
   const [showFullHistory, setShowFullHistory] = useState(false);
   const [isChangingReply, setIsChangingReply] = useState(false);
@@ -679,6 +680,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       setStepIdx(startPage);
       setSelectedChoices({});
       setFocusedSpeaker(null);
+      setRightZoneTab('reply');
       setShowPageDrawer(false);
       setShowFullHistory(false);
       setIsChangingReply(false);
@@ -788,6 +790,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setDictSearchResult(null);
     setIsChangingReply(false);
     setAutoAdvancePaused(false);
+    setRightZoneTab((cur) => (cur === 'dict' ? 'reply' : cur));
     const nextTokens = activeScenario.turns[bounded]?.tokens || [];
     setSelectedToken(pickBestDefaultToken(nextTokens));
     if (autopilotCfg.masterEnabled && autopilotCfg.autoSmartResume) {
@@ -1213,535 +1216,417 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       <div
         data-daily-scenarios-player="true"
         data-scenario-live-dialogue="true"
-        className={`w-full mx-auto space-y-3 animate-fadeIn ${showDictDrawer ? '' : 'max-w-5xl'}`}
+        data-dialogue-split-layout="true"
+        className="dialogue-fit-shell space-y-2.5 animate-fadeIn"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* MAIN CONVERSATION COLUMN — EXPANDS FULL WIDTH WHEN DICTIONARY IS HIDDEN */}
-          <div className={`${showDictDrawer ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-3`}>
-            {/* 1. CLEAN SINGLE-ROW MINIMAL TOP BAR (ONLY ESSENTIAL CONTROLS!) */}
-            <div className="rounded-2xl border border-white/15 bg-[#101631]/95 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopThreadPlayback();
-                    setViewMode('list');
-                    scrollToTop(true);
-                  }}
-                  className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 hover:text-white cursor-pointer shrink-0 transition"
-                  title="Quay lại danh sách bài tình huống"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-sm sm:text-base font-black text-white truncate">
-                      {activeScenario.titleZh}
-                    </h1>
-                    <span className="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-black shrink-0">
-                      HSK {activeScenario.hskLevel}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">{activeScenario.titleVi}</div>
-                </div>
-              </div>
-
-              {/* Clean Compact Control Cluster */}
-              <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  data-player-switch-live-ai="true"
-                  onClick={() => handleOpenLiveDialogue(activeScenario.themeId, 'player')}
-                  className="px-2.5 h-8 rounded-xl border border-emerald-300/65 bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:brightness-110 text-emerald-100 text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1 shadow"
-                  title="Chuyển sang đối thoại trực tiếp tự do với máy theo đúng chủ đề này (Rảnh tay)"
-                >
-                  <Mic className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>Nói với Máy</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPageDrawer((v) => !v)}
-                  className={`px-2.5 h-8 rounded-xl border text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1 ${
-                    showPageDrawer
-                      ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
-                      : 'bg-slate-900 text-amber-200 border-amber-300/35 hover:border-amber-300'
-                  }`}
-                  title="Mở/ẩn mục lục 20 trang & 4 Hồi"
-                >
-                  <span>📑</span>
-                  <span className="font-mono-code">{stepIdx + 1}/{totalSteps}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPinyin((v) => !v)}
-                  className={`w-8 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
-                    showPinyin
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-slate-900 text-slate-400 border-white/15'
-                  }`}
-                  title="Bật/tắt Pinyin"
-                >
-                  拼
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowTranslation((v) => !v)}
-                  className={`w-8 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
-                    showTranslation
-                      ? 'bg-emerald-400 text-slate-950 border-emerald-300'
-                      : 'bg-slate-900 text-slate-400 border-white/15'
-                  }`}
-                  title="Bật/tắt dịch tiếng Việt & Anh"
-                >
-                  译
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowGrammarBox((v) => !v)}
-                  className={`px-2.5 h-8 rounded-xl border text-[11px] font-black cursor-pointer transition ${
-                    showGrammarBox
-                      ? 'bg-indigo-500 text-white border-indigo-300'
-                      : 'bg-slate-900 text-slate-300 border-white/15 hover:text-white'
-                  }`}
-                  title="Bật/ẩn phân tích Ngữ pháp & Văn hóa"
-                >
-                  📐
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowVisualExample((v) => !v)}
-                  className={`px-2.5 h-8 rounded-xl border text-[11px] font-black cursor-pointer transition ${
-                    showVisualExample
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-                      : 'bg-slate-900 text-slate-300 border-white/15 hover:text-white'
-                  }`}
-                  title="Bật/ẩn Hình ảnh Ví dụ minh họa"
-                >
-                  🖼️
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowDictDrawer((v) => !v)}
-                  className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition ${
-                    showDictDrawer
-                      ? 'bg-cyan-400 text-slate-950 border-cyan-300'
-                      : 'bg-slate-900 text-slate-300 border-white/15 hover:text-white'
-                  }`}
-                  title="Mở/ẩn Từ điển & Nét viết (hoặc bấm trực tiếp vào bất kỳ chữ Hán nào)"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAutoAudio((v) => !v)}
-                  className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition ${
-                    autoAudio
-                      ? 'bg-pink-400 text-slate-950 border-pink-300'
-                      : 'bg-slate-900 text-slate-400 border-white/15 hover:text-white'
-                  }`}
-                  title="Tự động đọc khi sang lượt mới"
-                >
-                  {autoAudio ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            {/* 2. SLEEK COLLAPSIBLE 20-PAGE DRAWER (HIDDEN BY DEFAULT FOR ZERO CLUTTER — 1 THIN PROGRESS BAR WHEN COLLAPSED!) */}
-            <div data-scenario-20page-nav="true" className="space-y-2">
-              {!showPageDrawer ? (
-                <div className="flex items-center gap-2.5 px-1">
-                  <div className="flex-1 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${activeChar.theme.bar}`}
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPageDrawer(true)}
-                    className="text-[10.5px] font-black text-slate-400 hover:text-amber-200 cursor-pointer shrink-0 transition"
-                  >
-                    Hồi {currentAct}/4 • Trang {stepIdx + 1}/{totalSteps} ▾
-                  </button>
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-white/12 bg-[#111630]/95 p-3 space-y-2.5 shadow-xl animate-fadeIn">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-black text-amber-200">
-                      📑 Mục lục 4 Hồi × 20 trang (màu gạch đáy = nhân vật đang nói)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowPageDrawer(false)}
-                      className="text-[10.5px] font-black text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      Thu gọn ▴
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {ACT_TABS.map((a) => {
-                      const isActActive = currentAct === a.act;
-                      return (
-                        <button
-                          key={a.act}
-                          type="button"
-                          onClick={() => goToPage(a.startIdx)}
-                          className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition cursor-pointer flex items-center justify-between gap-1 ${
-                            isActActive
-                              ? 'bg-gradient-to-r from-amber-400/25 to-pink-500/25 border-amber-300/60 text-amber-200'
-                              : 'bg-slate-950/80 border-white/10 text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <span className="truncate">{a.label}</span>
-                          <span className="font-mono-code text-[10px] opacity-80 shrink-0">{a.range}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="grid grid-cols-10 sm:grid-cols-[repeat(20,minmax(0,1fr))] gap-1">
-                    {activeScenario.turns.map((pg, idx) => {
-                      const isCur = idx === stepIdx;
-                      const picked = selectedChoices[idx];
-                      const hit = picked ? pg.choices?.find((c) => c.key === picked) : null;
-                      const isDoneBest = Boolean(hit?.isBest);
-                      const pgChar = castByName[pg.speaker] || activeChar;
-                      const isFocusedCharPage = Boolean(focusedSpeaker && pg.speaker === focusedSpeaker);
-                      const isDimmedByFocus = Boolean(focusedSpeaker && pg.speaker !== focusedSpeaker);
-                      return (
-                        <button
-                          key={pg.step || idx}
-                          type="button"
-                          onClick={() => goToPage(idx)}
-                          className={`relative h-8 pb-1 rounded-lg text-[10.5px] font-black font-mono-code border transition cursor-pointer flex items-center justify-center overflow-hidden ${
-                            isCur
-                              ? `${pgChar.theme.nameBadge} shadow scale-105 ring-2 ring-white/80`
-                              : isFocusedCharPage
-                              ? `${pgChar.theme.pageHighlight} shadow-md`
-                              : isDoneBest
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                              : picked
-                              ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
-                              : 'bg-slate-950/85 border-white/10 text-slate-300 hover:border-amber-300/50 hover:text-white'
-                          } ${isDimmedByFocus && !isCur ? 'opacity-35 hover:opacity-80' : ''}`}
-                          title={`Trang ${idx + 1} • ${pg.speaker} (${pg.speakerRole || pgChar.theme.slotLabel}): ${pg.sceneTitle || ''}`}
-                        >
-                          <span>{idx + 1}</span>
-                          <span
-                            className={`absolute inset-x-1 bottom-0.5 h-1 rounded-full ${pgChar.theme.bar} ${
-                              isCur ? 'opacity-95' : 'opacity-80'
-                            }`}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* EXPANDABLE SUPER-DETAILED CHARACTER INSPECTOR (ONLY OPENS WHEN USER TAPS A CHARACTER AVATAR/BORDER) */}
-            {inspectedChar && (
-              <div
-                data-scenario-character-detail="true"
-                className={`rounded-2xl p-3.5 shadow-2xl space-y-3 animate-fadeIn ${inspectedChar.theme.detailBox}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center text-2xl ${inspectedChar.theme.avatarRing}`}
-                    >
-                      {inspectedChar.emoji}
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${inspectedChar.theme.nameBadge}`}
-                        >
-                          {inspectedChar.theme.slotLabel} • {inspectedChar.theme.colorNameVi}
-                        </span>
-                        <h3 className="text-base font-black text-white">{inspectedChar.name}</h3>
-                        <button
-                          type="button"
-                          onClick={() => speakZh(inspectedChar.name)}
-                          className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                          title={`Nghe tên nhân vật ${inspectedChar.name}`}
-                        >
-                          <Volume2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className={`text-xs font-bold ${inspectedChar.theme.textAccent}`}>
-                        Vai trò: {inspectedChar.allRolesText} • {inspectedChar.theme.positionLabel}
-                      </div>
-                      <div className="text-[11px] text-slate-300">
-                        💬 Phong cách: <strong className="text-white">{inspectedChar.styleNote}</strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {(() => {
-                      const nextForChar =
-                        inspectedChar.pageIndices.find((i) => i > stepIdx) ??
-                        inspectedChar.pageIndices[0];
-                      return typeof nextForChar === 'number' ? (
-                        <button
-                          type="button"
-                          onClick={() => goToPage(nextForChar)}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer shadow transition hover:brightness-110 ${inspectedChar.theme.nameBadge}`}
-                        >
-                          ⏭️ Tới lượt Trang {nextForChar + 1}
-                        </button>
-                      ) : null;
-                    })()}
-                    <button
-                      type="button"
-                      onClick={() => setFocusedSpeaker(null)}
-                      className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-white cursor-pointer"
-                      aria-label="Đóng hồ sơ nhân vật"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {inspectedChar.pageIndices.map((pgIdx) => (
-                    <button
-                      key={pgIdx}
-                      type="button"
-                      onClick={() => goToPage(pgIdx)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono-code border cursor-pointer transition ${
-                        pgIdx === stepIdx
-                          ? `${inspectedChar.theme.nameBadge} shadow`
-                          : `${inspectedChar.theme.rolePill} hover:brightness-125`
-                      }`}
-                    >
-                      Trang {pgIdx + 1}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {inspectedChar.sampleTurns.slice(0, 4).map((st) => (
-                    <div
-                      key={st.step}
-                      className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 flex items-start justify-between gap-2"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => goToPage(st.idx)}
-                        className="text-left min-w-0 flex-1 space-y-0.5 cursor-pointer group"
-                      >
-                        <div className="text-[10px] font-black text-slate-400 group-hover:text-white">
-                          Trang {st.step} • {st.sceneTitle}
-                        </div>
-                        <div className="text-xs font-black text-white line-clamp-1">{st.zh}</div>
-                        <div className="text-[11px] text-slate-300 line-clamp-1">{st.vi}</div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => speakZh(st.zh)}
-                        className={`p-1.5 rounded-lg border shrink-0 cursor-pointer ${inspectedChar.theme.rolePill}`}
-                        title="Nghe câu thoại này"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 3. ULTRA-REALISTIC LIVE CONVERSATION STAGE (AMBIENT SCENE + CONTINUOUS HUMAN THREAD) */}
-            <div
-              data-scenario-conversation-thread="true"
-              className={`rounded-3xl bg-[#0a0f24] overflow-hidden transition-all duration-300 ${activeChar.theme.stageBorder}`}
+        {/* 1. COMPACT FULL-WIDTH TOP HEADER & PROGRESS STRIP (CLEAN 2-ROW ON MOBILE, 1-ROW ON TABLET/DESKTOP) */}
+        <div className="rounded-2xl border border-white/15 bg-[#101631]/95 px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-lg">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => {
+                stopThreadPlayback();
+                stopSpeechSession();
+                setViewMode('list');
+                scrollToTop(true);
+              }}
+              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 hover:text-white cursor-pointer shrink-0 transition"
+              title="Quay lại danh sách bài tình huống"
             >
-              {/* Sleek Ambient Scene Banner with Compact Cast Avatars (ZERO Clutter!) */}
-              <div className="relative h-[122px] sm:h-[138px] flex flex-col justify-between">
-                <div className="absolute inset-0">
-                  {!imgBroken && activeSceneImg ? (
-                    <img
-                      src={activeSceneImg}
-                      alt={activeScenario.titleVi}
-                      onError={() => setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))}
-                      className="w-full h-full object-cover opacity-70"
-                    />
-                  ) : (
-                    <FallbackSceneBackdrop themeId={activeScenario.themeId} titleZh={activeScenario.titleZh} />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a0f24] via-[#0a0f24]/50 to-[#090d1f]/65" />
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm sm:text-base font-black text-white truncate">
+                  {activeScenario.titleZh}
+                </h1>
+                <span className="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[10px] font-black shrink-0">
+                  HSK {activeScenario.hskLevel}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">{activeScenario.titleVi}</div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 flex-wrap">
+            <button
+              type="button"
+              data-player-switch-live-ai="true"
+              onClick={() => handleOpenLiveDialogue(activeScenario.themeId, 'player')}
+              className="px-2.5 h-8 rounded-xl border border-emerald-300/65 bg-gradient-to-r from-emerald-500/25 to-cyan-500/25 hover:brightness-110 text-emerald-100 text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1 shadow"
+              title="Chuyển sang đối thoại trực tiếp tự do với máy theo đúng chủ đề này"
+            >
+              <Mic className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Nói với Máy</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPageDrawer((v) => !v)}
+              className={`px-2.5 h-8 rounded-xl border text-[11px] font-black cursor-pointer transition inline-flex items-center gap-1 ${
+                showPageDrawer
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow'
+                  : 'bg-slate-900 text-amber-200 border-amber-300/35 hover:border-amber-300'
+              }`}
+              title="Mở/ẩn mục lục 20 trang & 4 Hồi"
+            >
+              <span>📑</span>
+              <span className="font-mono-code">{stepIdx + 1}/{totalSteps}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPinyin((v) => !v)}
+              className={`w-8 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
+                showPinyin
+                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                  : 'bg-slate-900 text-slate-400 border-white/15'
+              }`}
+              title="Bật/tắt Pinyin"
+            >
+              拼
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTranslation((v) => !v)}
+              className={`w-8 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${
+                showTranslation
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                  : 'bg-slate-900 text-slate-400 border-white/15'
+              }`}
+              title="Bật/tắt dịch tiếng Việt & Anh"
+            >
+              译
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoAudio((v) => !v)}
+              className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition ${
+                autoAudio
+                  ? 'bg-pink-400 text-slate-950 border-pink-300'
+                  : 'bg-slate-900 text-slate-400 border-white/15 hover:text-white'
+              }`}
+              title="Tự động đọc khi sang lượt mới"
+            >
+              {autoAudio ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* 2. SLEEK COLLAPSIBLE 20-PAGE DRAWER */}
+        <div data-scenario-20page-nav="true" className="space-y-2">
+          {!showPageDrawer ? (
+            <div className="flex items-center gap-2.5 px-1">
+              <div className="flex-1 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${activeChar.theme.bar}`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPageDrawer(true)}
+                className="text-[10.5px] font-black text-slate-400 hover:text-amber-200 cursor-pointer shrink-0 transition"
+              >
+                Hồi {currentAct}/4 • Trang {stepIdx + 1}/{totalSteps} ▾
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-white/12 bg-[#111630]/95 p-3 space-y-2.5 shadow-xl animate-fadeIn">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-black text-amber-200">
+                  📑 Mục lục 4 Hồi × 20 trang (màu gạch đáy = nhân vật đang nói)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowPageDrawer(false)}
+                  className="text-[10.5px] font-black text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Thu gọn ▴
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {ACT_TABS.map((a) => {
+                  const isActActive = currentAct === a.act;
+                  return (
+                    <button
+                      key={a.act}
+                      type="button"
+                      onClick={() => goToPage(a.startIdx)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black transition cursor-pointer flex items-center justify-between gap-1 ${
+                        isActActive
+                          ? 'bg-gradient-to-r from-amber-400/25 to-pink-500/25 border-amber-300/60 text-amber-200'
+                          : 'bg-slate-950/80 border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="truncate">{a.label}</span>
+                      <span className="font-mono-code text-[10px] opacity-80 shrink-0">{a.range}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-10 sm:grid-cols-[repeat(20,minmax(0,1fr))] gap-1">
+                {activeScenario.turns.map((pg, idx) => {
+                  const isCur = idx === stepIdx;
+                  const picked = selectedChoices[idx];
+                  const hit = picked ? pg.choices?.find((c) => c.key === picked) : null;
+                  const isDoneBest = Boolean(hit?.isBest);
+                  const pgChar = castByName[pg.speaker] || activeChar;
+                  const isFocusedCharPage = Boolean(focusedSpeaker && pg.speaker === focusedSpeaker);
+                  const isDimmedByFocus = Boolean(focusedSpeaker && pg.speaker !== focusedSpeaker);
+                  return (
+                    <button
+                      key={pg.step || idx}
+                      type="button"
+                      onClick={() => goToPage(idx)}
+                      className={`relative h-8 pb-1 rounded-lg text-[10.5px] font-black font-mono-code border transition cursor-pointer flex items-center justify-center overflow-hidden ${
+                        isCur
+                          ? `${pgChar.theme.nameBadge} shadow scale-105 ring-2 ring-white/80`
+                          : isFocusedCharPage
+                          ? `${pgChar.theme.pageHighlight} shadow-md`
+                          : isDoneBest
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                          : picked
+                          ? 'bg-cyan-500/20 border-cyan-400/45 text-cyan-200'
+                          : 'bg-slate-950/85 border-white/10 text-slate-300 hover:border-amber-300/50 hover:text-white'
+                      } ${isDimmedByFocus && !isCur ? 'opacity-35 hover:opacity-80' : ''}`}
+                      title={`Trang ${idx + 1} • ${pg.speaker} (${pg.speakerRole || pgChar.theme.slotLabel}): ${pg.sceneTitle || ''}`}
+                    >
+                      <span>{idx + 1}</span>
+                      <span
+                        className={`absolute inset-x-1 bottom-0.5 h-1 rounded-full ${pgChar.theme.bar} ${
+                          isCur ? 'opacity-95' : 'opacity-80'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* EXPANDABLE CHARACTER INSPECTOR (ONLY OPENS WHEN USER TAPS A CHARACTER AVATAR) */}
+        {inspectedChar && (
+          <div
+            data-scenario-character-detail="true"
+            className={`rounded-2xl p-3 shadow-2xl space-y-2.5 animate-fadeIn ${inspectedChar.theme.detailBox}`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-xl ${inspectedChar.theme.avatarRing}`}>
+                  {inspectedChar.emoji}
                 </div>
-
-                {/* Top Ambient Row: Live Status + Scene Time (Left) | Quick Audio Sequence & Flip (Right) */}
-                <div className="relative z-10 px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/85 border border-white/15 text-[11px] font-bold text-slate-100 shadow">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                    <span className="font-mono-code text-cyan-200 font-black">{activeTimestamp}</span>
-                    {currentTurn.sceneMood && (
-                      <>
-                        <span className="text-slate-500">·</span>
-                        <span className="text-slate-200 truncate">{currentTurn.sceneMood}</span>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${inspectedChar.theme.nameBadge}`}>
+                      {inspectedChar.theme.slotLabel} • {inspectedChar.theme.colorNameVi}
+                    </span>
+                    <h3 className="text-sm sm:text-base font-black text-white">{inspectedChar.name}</h3>
                     <button
                       type="button"
-                      onClick={() => handlePlayConversationThread(threadAudioLines)}
-                      className={`px-2.5 py-1 rounded-full border text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shadow transition ${
-                        isPlayingThread
-                          ? 'bg-rose-500 border-rose-300 text-white animate-pulse'
-                          : 'bg-slate-950/85 hover:bg-cyan-400 hover:text-slate-950 border-cyan-400/45 text-cyan-200'
-                      }`}
-                      title="Nghe nối tiếp toàn bộ đoạn hội thoại đang hiển thị như ngoài đời thật"
+                      onClick={() => speakZh(inspectedChar.name)}
+                      className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                      title={`Nghe tên nhân vật ${inspectedChar.name}`}
                     >
                       <Volume2 className="w-3.5 h-3.5" />
-                      <span>{isPlayingThread ? 'Dừng phát' : 'Nghe cả đoạn'}</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={stepIdx === 0}
-                      onClick={() => goToPage(stepIdx - 1)}
-                      className="w-7 h-7 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-30 transition"
-                      aria-label="Trang trước"
-                      title="Lượt trước (Phím ←)"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={stepIdx >= totalSteps - 1}
-                      onClick={() => goToPage(stepIdx + 1)}
-                      className="w-7 h-7 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-30 transition"
-                      aria-label="Trang tiếp theo"
-                      title="Lượt tiếp theo (Phím →)"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                  </div>
+                  <div className={`text-xs font-bold ${inspectedChar.theme.textAccent}`}>
+                    Vai trò: {inspectedChar.allRolesText} • {inspectedChar.styleNote}
                   </div>
                 </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFocusedSpeaker(null)}
+                className="p-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-white cursor-pointer"
+                aria-label="Đóng hồ sơ nhân vật"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {inspectedChar.pageIndices.map((pgIdx) => (
+                <button
+                  key={pgIdx}
+                  type="button"
+                  onClick={() => goToPage(pgIdx)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black font-mono-code border cursor-pointer transition ${
+                    pgIdx === stepIdx ? `${inspectedChar.theme.nameBadge} shadow` : `${inspectedChar.theme.rolePill} hover:brightness-125`
+                  }`}
+                >
+                  Trang {pgIdx + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-                {/* Bottom Ambient Row: Scene Title (Left) | Compact Interactive Cast Avatars (Right) */}
-                <div className="relative z-10 px-4 pb-3 flex flex-wrap items-end justify-between gap-2.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-amber-300/90">
-                      📍 Bối cảnh hiện tại • Lượt {stepIdx + 1}/{totalSteps}
-                    </div>
-                    <div className="text-xs sm:text-sm font-black text-white truncate drop-shadow">
-                      {currentTurn.sceneTitle || activeScenario.settingVi}
-                    </div>
-                  </div>
+        {/* =========================================================================
+            CLEARLY DIVIDED 2-ZONE RESPONSIVE SPLIT WORKSPACE
+            - Desktop / Laptop / Landscape: Left = KHU 1 (Hội Thoại & Thanh Trượt) | Right = KHU 2 (Trả Lời, Mic & Học Sâu)
+            - Mobile Portrait / Tablet: Clean Stacked Zones with Zero Clipping!
+           ========================================================================= */}
+        <div className="dialogue-fit-grid">
+          {/* ══════════ KHU 1 (LEFT): HỘI THOẠI TRỰC TIẾP & THANH TRƯỢT LÊN XUỐNG ══════════ */}
+          <section
+            data-scenario-zone="conversation"
+            data-scenario-conversation-thread="true"
+            className={`dialogue-fit-main rounded-3xl bg-[#0a0f24] overflow-hidden flex flex-col transition-all duration-300 ${activeChar.theme.stageBorder}`}
+          >
+            {/* Compact Scene Strip (Fits cleanly on laptops & phones!) */}
+            <div className="dialogue-scene-compact relative px-3.5 py-2.5 flex flex-col justify-between gap-2">
+              <div className="absolute inset-0">
+                {!imgBroken && activeSceneImg ? (
+                  <img
+                    src={activeSceneImg}
+                    alt={activeScenario.titleVi}
+                    onError={() => setBrokenImages((prev) => ({ ...prev, [imgKey]: true }))}
+                    className="w-full h-full object-cover opacity-55"
+                  />
+                ) : (
+                  <FallbackSceneBackdrop themeId={activeScenario.themeId} titleZh={activeScenario.titleZh} />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0a0f24]/95 via-[#0a0f24]/75 to-[#090d1f]/90" />
+              </div>
 
-                  {/* Compact Clickable Cast Avatar Pills (ZERO vertical bloat!) */}
-                  {castRoster.length > 0 && (
-                    <div
-                      data-scenario-character-cast="true"
-                      className="flex items-center gap-1.5 flex-wrap shrink-0"
-                    >
-                      {castRoster.map((c) => {
-                        const isSpeakingNow = c.name === activeChar.name;
-                        const isFocused = focusedSpeaker === c.name;
-                        return (
-                          <button
-                            key={c.name}
-                            type="button"
-                            onClick={() => handleToggleCharacterFocus(c.name)}
-                            className={`pl-1 pr-2.5 py-1 rounded-full transition cursor-pointer flex items-center gap-1.5 ${
-                              isSpeakingNow || isFocused
-                                ? c.theme.castCardActive
-                                : 'border-2 border-white/20 bg-slate-950/80 hover:border-white/50'
-                            }`}
-                            title={`Nhấn xem hồ sơ chi tiết ${c.name} (${c.role}) • ${c.pageIndices.length}/20 lượt`}
-                          >
-                            <span
-                              className={`relative w-6 h-6 rounded-full flex items-center justify-center text-xs ${c.theme.avatarRing}`}
-                            >
-                              {c.emoji}
-                              {isSpeakingNow && (
-                                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-white ring-1 ring-slate-950 animate-pulse" />
-                              )}
-                            </span>
-                            <span className="text-[11px] font-black text-white">{c.name}</span>
-                            <span className={`text-[9.5px] font-bold hidden sm:inline ${c.theme.textAccent}`}>
-                              {c.role}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-emerald-400/35 text-[10.5px] font-black text-emerald-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span>KHU 1 • HỘI THOẠI</span>
+                  <span className="text-slate-500">·</span>
+                  <span className="font-mono-code text-cyan-200">{activeTimestamp}</span>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayConversationThread(threadAudioLines)}
+                    className={`px-2.5 py-1 rounded-full border text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shadow transition ${
+                      isPlayingThread
+                        ? 'bg-rose-500 border-rose-300 text-white animate-pulse'
+                        : 'bg-slate-950/85 hover:bg-cyan-400 hover:text-slate-950 border-cyan-400/45 text-cyan-200'
+                    }`}
+                  >
+                    <Volume2 className="w-3 h-3" />
+                    <span>{isPlayingThread ? 'Dừng' : 'Nghe đoạn'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={stepIdx === 0}
+                    onClick={() => goToPage(stepIdx - 1)}
+                    className="w-7 h-7 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-30 transition"
+                    aria-label="Trang trước"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={stepIdx >= totalSteps - 1}
+                    onClick={() => goToPage(stepIdx + 1)}
+                    className="w-7 h-7 rounded-full bg-slate-950/85 hover:bg-amber-400 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer disabled:opacity-30 transition"
+                    aria-label="Trang tiếp theo"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {/* INTERACTIVE UP/DOWN SCROLLBAR & SLIDER RAIL (SO HISTORY NEVER PUSHES LIVE TURN OFF-SCREEN!) */}
-              <div
-                data-dialogue-vertical-slider="true"
-                className="px-3.5 py-2 border-t border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2.5 text-[11px]"
-              >
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    data-scroll-up-btn="true"
-                    onClick={() => scrollThreadByDelta(-220)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
-                    title="Cuộn lên xem các lượt hội thoại trước"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                    <span>Lên</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-scroll-down-btn="true"
-                    onClick={() => scrollThreadByDelta(220)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-1 cursor-pointer transition"
-                    title="Cuộn xuống câu thoại mới nhất"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                    <span>Xuống</span>
-                  </button>
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs sm:text-[13px] font-black text-white truncate flex-1 min-w-0">
+                  📍 {currentTurn.sceneTitle || activeScenario.settingVi}
                 </div>
+                {castRoster.length > 0 && (
+                  <div data-scenario-character-cast="true" className="flex items-center gap-1 flex-wrap shrink-0">
+                    {castRoster.map((c) => {
+                      const isSpeakingNow = c.name === activeChar.name;
+                      const isFocused = focusedSpeaker === c.name;
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          onClick={() => handleToggleCharacterFocus(c.name)}
+                          className={`pl-1 pr-2 py-0.5 rounded-full transition cursor-pointer flex items-center gap-1 ${
+                            isSpeakingNow || isFocused
+                              ? c.theme.castCardActive
+                              : 'border border-white/20 bg-slate-950/80 hover:border-white/50'
+                          }`}
+                          title={`Xem hồ sơ ${c.name} (${c.role})`}
+                        >
+                          <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] ${c.theme.avatarRing}`}>
+                            {c.emoji}
+                          </span>
+                          <span className="text-[10.5px] font-black text-white">{c.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
 
-                <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-md">
-                  <span className="text-[10px] font-bold text-slate-400 hidden sm:inline shrink-0">Thanh trượt hội thoại:</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={threadScrollPct}
-                    onChange={(e) => scrollThreadToPct(Number(e.target.value))}
-                    aria-label="Thanh trượt lên xuống khung hội thoại"
-                    className="dialogue-scroll-slider flex-1 w-full"
-                  />
-                  <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
-                    {threadScrollPct}%
-                  </span>
-                </div>
-
+            {/* Interactive Up/Down Scroll Slider Rail */}
+            <div
+              data-dialogue-vertical-slider="true"
+              className="px-3 py-1.5 border-t border-white/10 bg-[#0d142e]/95 flex items-center justify-between gap-2 text-[11px]"
+            >
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => scrollThreadToPct(100)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black cursor-pointer shrink-0 transition"
-                  title="Nhảy ngay xuống lượt đối thoại hiện tại"
+                  data-scroll-up-btn="true"
+                  onClick={() => scrollThreadByDelta(-200)}
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/35 text-cyan-200 font-black inline-flex items-center gap-0.5 cursor-pointer transition"
+                  title="Cuộn lên"
                 >
-                  ↓ Lượt hiện tại
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Lên</span>
+                </button>
+                <button
+                  type="button"
+                  data-scroll-down-btn="true"
+                  onClick={() => scrollThreadByDelta(200)}
+                  className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/35 text-emerald-200 font-black inline-flex items-center gap-0.5 cursor-pointer transition"
+                  title="Cuộn xuống"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Xuống</span>
                 </button>
               </div>
 
-              {/* CONTINUOUS REALISTIC CONVERSATION STREAM (SCROLLABLE VIEWPORT + DOCKED REPLY COMPOSER) */}
-              {(() => {
-                const isActiveRightSide = activeChar.slotIndex % 2 === 1;
-                return (
-                  <div className="border-t border-white/10 bg-gradient-to-b from-[#0a0f24] to-[#0c1229]">
-                    {/* SCROLLABLE CONVERSATION HISTORY + ACTIVE SPEAKER + YOUR REPLY */}
-                    <div
-                      ref={threadScrollRef}
-                      onScroll={syncThreadScrollMetrics}
-                      data-scenario-scroll-viewport="true"
-                      className="p-4 sm:p-5 space-y-4 max-h-[44vh] sm:max-h-[48vh] min-h-[240px] overflow-y-auto dialogue-vertical-scrollbar"
-                    >
+              <div className="flex items-center gap-2 flex-1 min-w-[90px]">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={threadScrollPct}
+                  onChange={(e) => scrollThreadToPct(Number(e.target.value))}
+                  aria-label="Thanh trượt lên xuống khung hội thoại"
+                  className="dialogue-scroll-slider flex-1 w-full"
+                />
+                <span className="font-mono-code text-[10px] font-black text-cyan-200 w-8 text-right shrink-0">
+                  {threadScrollPct}%
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => scrollThreadToPct(100)}
+                className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/40 text-emerald-200 text-[10px] font-black cursor-pointer shrink-0 transition"
+              >
+                ↓ Hiện tại
+              </button>
+            </div>
+
+            {/* Scrollable Conversation Feed */}
+            {(() => {
+              const isActiveRightSide = activeChar.slotIndex % 2 === 1;
+              return (
+                <div
+                  ref={threadScrollRef}
+                  onScroll={syncThreadScrollMetrics}
+                  data-scenario-scroll-viewport="true"
+                  className="dialogue-fit-viewport p-3.5 sm:p-4 space-y-3.5 border-t border-white/10 bg-gradient-to-b from-[#0a0f24] to-[#0c1229] dialogue-vertical-scrollbar"
+                >
                     {/* A. PREVIOUS REAL EXCHANGES IN THE SAME CONVERSATION (FULL HUMAN CHAT CONTINUITY!) */}
                     <div data-scenario-story-bridge="true" className="space-y-3">
                       {hiddenHistoryCount > 0 && (
@@ -2016,6 +1901,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                                   setDictSearchResult(null);
                                   setSelectedToken(tk);
                                   setShowDictDrawer(true);
+                                  setRightZoneTab('dict');
                                   speakZh(tk.zh);
                                 }}
                                 className={`group flex flex-col items-center px-1.5 py-1 rounded-xl border transition cursor-pointer ${
@@ -2198,110 +2084,326 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       </div>
                     )}
                     <div ref={threadBottomRef} />
-                    </div>
+                </div>
+              );
+            })()}
+          </section>
 
-                    {/* D. AUTO-COLLAPSING 3-OPTION HUMAN REPLY COMPOSER (ALWAYS VISIBLE BELOW SCROLL VIEWPORT!) */}
-                    {(!pickedChoice || isChangingReply) && (
-                      <div className="p-4 sm:p-4.5 border-t border-white/10 bg-[#0d132b] space-y-2.5 animate-fadeIn">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2.5 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-100">
-                              💬 Đến lượt bạn mở lời
-                            </span>
-                            <span className="text-slate-300 font-bold inline-flex items-center gap-1.5">
-                              <span>đáp lại</span>
-                              <span className={`w-2 h-2 rounded-full ${activeChar.theme.dot}`} />
-                              <strong className={activeChar.theme.textAccent}>{currentTurn.speaker}</strong>
-                            </span>
-                          </div>
-                          <span className="text-[10.5px] font-bold text-slate-400">
-                            Chọn câu nói tự nhiên nhất như ngoài đời thật
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch">
-                          {(currentTurn.choices || []).map((ch) => {
-                            const isPicked = pickedKey === ch.key;
-                            let cardCls =
-                              'bg-[#121938] border-2 border-white/15 hover:border-cyan-300/75 hover:bg-[#162047]';
-                            if (isPicked) {
-                              cardCls = ch.isBest
-                                ? 'bg-emerald-950/80 border-2 border-emerald-400 shadow-[0_0_20px_-4px_rgba(16,185,129,0.55)]'
-                                : ch.isAcceptable
-                                ? 'bg-amber-950/70 border-2 border-amber-400 shadow-[0_0_20px_-4px_rgba(251,191,36,0.5)]'
-                                : 'bg-rose-950/75 border-2 border-rose-400 shadow-[0_0_20px_-4px_rgba(244,63,94,0.5)]';
-                            }
-                            return (
-                              <div
-                                key={ch.key}
-                                onClick={() => handlePickChoice(ch)}
-                                role="button"
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    handlePickChoice(ch);
-                                  }
-                                }}
-                                className={`h-full rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 transition cursor-pointer ${cardCls}`}
-                              >
-                                <div className="space-y-1.5">
-                                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
-                                    <span
-                                      className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center border ${
-                                        isPicked && ch.isBest
-                                          ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                                          : isPicked
-                                          ? 'bg-amber-400 text-slate-950 border-amber-200'
-                                          : 'bg-slate-950 text-amber-300 border-amber-300/45'
-                                      }`}
-                                    >
-                                      {ch.key}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        speakZh(ch.zh);
-                                      }}
-                                      className="p-1.5 rounded-lg bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer transition"
-                                      title="Nghe thử câu này"
-                                    >
-                                      <Volume2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                  {showPinyin && (
-                                    <div className="text-[11px] font-mono-code font-bold text-rose-300 leading-snug">
-                                      {ch.pinyin}
-                                    </div>
-                                  )}
-                                  <div className="text-sm sm:text-[15px] font-black text-white leading-snug">
-                                    {ch.zh}
-                                  </div>
-                                </div>
-                                {showTranslation && (
-                                  <div className="pt-2 border-t border-white/10 text-xs text-slate-300 leading-relaxed">
-                                    {ch.vi}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+          {/* ══════════ KHU 2 (RIGHT): PHẢN HỒI, CHẤM ĐIỂM MIC & 4 TAB HỌC SÂU RÕ RÀNG ══════════ */}
+          <aside
+            data-scenario-zone="interaction"
+            className="dialogue-fit-sidepane rounded-3xl border border-cyan-400/35 bg-[#101631]/95 p-3 sm:p-3.5 shadow-2xl space-y-3 dialogue-vertical-scrollbar"
+          >
+            {/* Clear Section Badge + 4 EVEN Segmented Zone Tabs */}
+            <div className="space-y-2 pb-2.5 border-b border-white/10">
+              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 font-black">
+                  KHU 2 • TƯƠNG TÁC &amp; HỌC SÂU
+                </span>
+                <span className="text-slate-400 font-bold">
+                  {completedPagesCount}/{totalSteps} lượt xong
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { id: 'reply', label: 'Trả lời', icon: '💬' },
+                  { id: 'example', label: 'Ví dụ', icon: '🖼️' },
+                  { id: 'grammar', label: 'Ngữ pháp', icon: '📐' },
+                  { id: 'dict', label: 'Từ điển', icon: '📖' }
+                ].map((tb) => {
+                  const active = rightZoneTab === tb.id;
+                  return (
+                    <button
+                      key={tb.id}
+                      type="button"
+                      data-scenario-zone-tab={tb.id}
+                      onClick={() => {
+                        setRightZoneTab(tb.id);
+                        if (tb.id === 'dict') setShowDictDrawer(true);
+                      }}
+                      className={`px-1.5 py-2 rounded-xl border text-[10.5px] font-black transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                        active
+                          ? 'bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200 shadow'
+                          : 'bg-slate-950/85 border-white/10 text-slate-300 hover:border-cyan-400/45 hover:text-white'
+                      }`}
+                    >
+                      <span className="shrink-0">{tb.icon}</span>
+                      <span>{tb.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* 4. EVENLY ALIGNED RICH VISUAL EXAMPLE CARD (CRISP PHOTO + BILINGUAL EXAMPLE + TTS) */}
-            {showVisualExample && currentTurn.visualExample && (
+            {/* TAB 1: REPLY CHOICES + WHISPER MIC PRONUNCIATION SCORER */}
+            {rightZoneTab === 'reply' && (
+              <div className="space-y-3 animate-fadeIn">
+                {/* Sub-zone 2A: Reply Choices */}
+                <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+                    <span className="text-cyan-200">
+                      {pickedChoice && !isChangingReply
+                        ? '✅ Bạn đã chọn câu đáp (có thể đổi lại)'
+                        : `💬 Chọn câu đáp lại ${currentTurn.speaker}`}
+                    </span>
+                    {pickedChoice && (
+                      <button
+                        type="button"
+                        onClick={() => setIsChangingReply((v) => !v)}
+                        className="px-2 py-0.5 rounded-lg bg-slate-900 border border-white/15 text-[10px] text-amber-200 cursor-pointer"
+                      >
+                        {isChangingReply ? 'Ẩn bớt' : '🔄 Đổi đáp án'}
+                      </button>
+                    )}
+                  </div>
+
+                  {(!pickedChoice || isChangingReply) ? (
+                    <div className="dialogue-choices-grid">
+                      {(currentTurn.choices || []).map((ch) => {
+                        const isPicked = pickedKey === ch.key;
+                        let cardCls =
+                          'bg-[#121938] border border-white/15 hover:border-cyan-300/80 hover:bg-[#162047]';
+                        if (isPicked) {
+                          cardCls = ch.isBest
+                            ? 'bg-emerald-950/80 border-2 border-emerald-400'
+                            : ch.isAcceptable
+                            ? 'bg-amber-950/70 border-2 border-amber-400'
+                            : 'bg-rose-950/75 border-2 border-rose-400';
+                        }
+                        return (
+                          <div
+                            key={ch.key}
+                            onClick={() => handlePickChoice(ch)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handlePickChoice(ch);
+                              }
+                            }}
+                            className={`rounded-xl p-2.5 space-y-1 transition cursor-pointer ${cardCls}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`w-5 h-5 rounded-md text-[11px] font-black flex items-center justify-center shrink-0 border ${
+                                    isPicked && ch.isBest
+                                      ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                                      : 'bg-slate-950 text-amber-300 border-amber-300/45'
+                                  }`}
+                                >
+                                  {ch.key}
+                                </span>
+                                {showPinyin && (
+                                  <span className="text-[10.5px] font-mono-code font-bold text-rose-300 truncate">
+                                    {ch.pinyin}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakZh(ch.zh);
+                                }}
+                                className="p-1 rounded-lg bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0"
+                                title="Nghe thử câu này"
+                              >
+                                <Volume2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <div className="text-xs sm:text-[13.5px] font-black text-white leading-snug">
+                              {ch.zh}
+                            </div>
+                            {showTranslation && (
+                              <div className="text-[11px] text-slate-300 leading-snug">{ch.vi}</div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span className="text-xs font-bold text-emerald-200 flex-1 min-w-0">
+                        {pickedChoice.feedback}
+                      </span>
+                      {stepIdx < totalSteps - 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => goToPage(stepIdx + 1)}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black cursor-pointer shadow shrink-0"
+                        >
+                          Sang Trang {stepIdx + 2}/{totalSteps} →
+                        </button>
+                      ) : activeScenario.nextId ? (
+                        <button
+                          type="button"
+                          onClick={() => openScenario(activeScenario.nextId)}
+                          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shadow shrink-0"
+                        >
+                          Bài tiếp theo →
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sub-zone 2B: Universal Whisper AI Pronunciation Scorer */}
+                <div
+                  data-speech-score-card="true"
+                  className="rounded-2xl border border-rose-400/35 bg-slate-950/70 p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-rose-200">
+                      🎙️ Nói Luyện Phát Âm (AI Whisper chấm điểm)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => speakZh(pickedChoice?.zh || currentTurn.zh)}
+                      className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>Nghe mẫu</span>
+                    </button>
+                  </div>
+
+                  <div className="text-xs font-bold text-amber-200/95 bg-slate-900/90 rounded-xl px-2.5 py-1.5 border border-white/10 line-clamp-2">
+                    {pickedChoice?.zh || currentTurn.zh}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-scenario-mic-btn="true"
+                    disabled={isScoringSpeech}
+                    onClick={handleVoiceShadowing}
+                    className={`w-full px-4 py-2.5 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-lg ${
+                      isRecording
+                        ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
+                        : isScoringSpeech
+                        ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
+                        : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
+                    }`}
+                  >
+                    {isScoringSpeech ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isRecording ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                    <span>
+                      {isScoringSpeech
+                        ? 'AI đang chấm điểm phát âm…'
+                        : isRecording
+                        ? '⏹️ Dừng & Chấm điểm ngay'
+                        : '🎙️ Nói để máy chấm điểm'}
+                    </span>
+                  </button>
+
+                  {isRecording && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/60 border border-rose-400/45 text-xs">
+                      <div className="flex items-end gap-0.5 h-4 shrink-0">
+                        {[0.35, 0.65, 1, 0.85, 0.55, 0.9, 0.45].map((mul, bIdx) => (
+                          <span
+                            key={bIdx}
+                            className="w-1 rounded-full bg-gradient-to-t from-rose-400 to-amber-300 transition-all duration-75"
+                            style={{ height: `${Math.max(22, Math.min(100, Math.round(micLevel * mul)))}%` }}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-black text-rose-100 truncate">
+                        {micInterim ? `"${micInterim}"` : 'Đang nghe bạn đọc… (ngừng nói 1.5s tự chấm)'}
+                      </span>
+                    </div>
+                  )}
+
+                  {micErrorMsg && (
+                    <div className="rounded-xl bg-amber-950/60 border border-amber-400/50 px-2.5 py-1.5 text-[11px] text-amber-100 flex items-center justify-between gap-2">
+                      <span>⚠️ {micErrorMsg}</span>
+                      <button
+                        type="button"
+                        onClick={() => setMicErrorMsg('')}
+                        className="p-0.5 text-amber-200 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {spokenResult && (
+                    <div className="rounded-xl bg-slate-900/95 border border-emerald-400/40 p-2.5 space-y-1.5 animate-fadeIn">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
+                            spokenResult.score >= 85
+                              ? 'bg-emerald-400 text-slate-950'
+                              : spokenResult.score >= 60
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          Hạng {spokenResult.grade || 'A'} • {spokenResult.score}/100 điểm
+                        </span>
+                        <span className="text-[11px] font-black text-emerald-200">{spokenResult.praiseVi}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-300">
+                        🎙️ Máy nghe bạn đọc: <strong className="text-white">&ldquo;{spokenResult.transcript}&rdquo;</strong>
+                      </div>
+                      {Array.isArray(spokenResult.charBreakdown) && spokenResult.charBreakdown.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {spokenResult.charBreakdown.map((item, cIdx) => (
+                            <span
+                              key={`${item.char}_${cIdx}`}
+                              className={`px-1.5 py-0.5 rounded-md text-xs font-black border ${
+                                item.status === 'match'
+                                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                  : item.status === 'close'
+                                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                                  : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                              }`}
+                            >
+                              {item.char}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {spokenResult.tipVi && (
+                        <div className="text-[10.5px] text-cyan-200/95">💡 {spokenResult.tipVi}</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Prev / Next Scenario Navigation */}
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={!activeScenario.prevId}
+                    onClick={() => activeScenario.prevId && openScenario(activeScenario.prevId)}
+                    className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-35"
+                  >
+                    ← Bài trước
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeScenario.nextId}
+                    onClick={() => activeScenario.nextId && openScenario(activeScenario.nextId)}
+                    className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer disabled:opacity-35"
+                  >
+                    Bài sau →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: ILLUSTRATED VISUAL EXAMPLE */}
+            {rightZoneTab === 'example' && currentTurn.visualExample && (
               <div
                 data-scenario-visual-example="true"
-                className="rounded-2xl border border-emerald-400/30 bg-gradient-to-r from-[#0e1b33] via-[#10203a] to-[#131a3a] p-3.5 shadow-xl grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-center"
+                className="rounded-2xl border border-emerald-400/35 bg-gradient-to-b from-[#0e1b33] to-[#131a3a] p-3 space-y-2.5 animate-fadeIn"
               >
-                <div className="sm:col-span-4 relative aspect-[16/10] rounded-xl overflow-hidden border border-white/15 bg-slate-950 shrink-0 shadow-md">
+                <div className="relative aspect-[16/9] rounded-xl overflow-hidden border border-white/15 bg-slate-950">
                   {!exImgBroken && currentTurn.visualExample.imageUrl ? (
                     <img
                       src={currentTurn.visualExample.imageUrl}
@@ -2313,408 +2415,137 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-indigo-900 via-cyan-900 to-emerald-900 flex flex-col items-center justify-center p-2 text-center">
                       <span className="text-3xl">{currentTurn.visualExample.icon || '🌟'}</span>
-                      <span className="text-[10px] font-black text-emerald-200 mt-1 line-clamp-2">
+                      <span className="text-[11px] font-black text-emerald-200 mt-1">
                         {currentTurn.visualExample.captionVi}
                       </span>
                     </div>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent px-2.5 py-1.5 flex items-center gap-1.5">
-                    <span className="text-base leading-none">{currentTurn.visualExample.icon || '🖼️'}</span>
-                    <span className="text-[10px] font-black text-amber-200 truncate">
-                      {currentTurn.visualExample.usageTag || `Hồi ${currentAct} • Ví dụ thực tế`}
-                    </span>
-                  </div>
                 </div>
-
-                <div className="sm:col-span-8 space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span>Ví dụ minh họa thực tế • {currentTurn.visualExample.captionVi}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakZh(currentTurn.visualExample.zh)}
-                      className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/45 text-emerald-200 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
-                      title="Nghe phát âm câu ví dụ minh họa"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>Nghe ví dụ</span>
-                    </button>
-                  </div>
-
-                  {showPinyin && currentTurn.visualExample.pinyin && (
-                    <div className="text-[11px] font-mono-code font-bold text-rose-300 leading-snug">
-                      {currentTurn.visualExample.pinyin}
-                    </div>
-                  )}
-                  <div className="text-sm sm:text-base font-black text-white leading-snug">
-                    {currentTurn.visualExample.zh}
-                  </div>
-                  {showTranslation && currentTurn.visualExample.vi && (
-                    <div className="text-xs text-emerald-100/90 leading-relaxed">
-                      💡 {currentTurn.visualExample.vi}
-                    </div>
-                  )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
+                    {currentTurn.visualExample.icon || '🖼️'} {currentTurn.visualExample.captionVi}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => speakZh(currentTurn.visualExample.zh)}
+                    className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/45 text-emerald-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>Nghe ví dụ</span>
+                  </button>
                 </div>
+                {showPinyin && currentTurn.visualExample.pinyin && (
+                  <div className="text-[11px] font-mono-code font-bold text-rose-300">{currentTurn.visualExample.pinyin}</div>
+                )}
+                <div className="text-base font-black text-white leading-snug">{currentTurn.visualExample.zh}</div>
+                {showTranslation && currentTurn.visualExample.vi && (
+                  <div className="text-xs text-emerald-100/90 leading-relaxed">💡 {currentTurn.visualExample.vi}</div>
+                )}
               </div>
             )}
 
-            {/* 5. OPTIONAL DEEP-STUDY GRAMMAR & CULTURE PANEL (HIDDEN BY DEFAULT — TOGGLE VIA 📐) */}
-            {showGrammarBox && (currentTurn.grammarPoint || currentTurn.cultureTip) && (
+            {/* TAB 3: GRAMMAR & CULTURAL ETIQUETTE */}
+            {rightZoneTab === 'grammar' && (
               <div
                 data-scenario-grammar-box="true"
-                className="rounded-2xl border border-indigo-400/35 bg-gradient-to-r from-[#141a3c] via-[#17163b] to-[#121e38] p-4 grid grid-cols-1 md:grid-cols-2 gap-4 shadow-lg animate-fadeIn"
+                className="rounded-2xl border border-indigo-400/35 bg-gradient-to-b from-[#141a3c] to-[#121e38] p-3.5 space-y-3 animate-fadeIn"
               >
                 {currentTurn.grammarPoint && (
                   <div className="space-y-1.5">
                     <div className="text-[10.5px] font-black uppercase tracking-wider text-amber-300">
                       📐 Cấu trúc ngữ pháp Trang {stepIdx + 1}/{totalSteps}
                     </div>
-                    <div className="text-xs sm:text-sm font-black text-white">
-                      {currentTurn.grammarPoint.pattern}
-                    </div>
-                    <div className="text-xs font-bold text-cyan-200">
-                      → {currentTurn.grammarPoint.meaningVi}
-                    </div>
-                    <div className="text-[11.5px] text-slate-300 leading-relaxed">
-                      {currentTurn.grammarPoint.explanation}
-                    </div>
+                    <div className="text-sm font-black text-white">{currentTurn.grammarPoint.pattern}</div>
+                    <div className="text-xs font-bold text-cyan-200">→ {currentTurn.grammarPoint.meaningVi}</div>
+                    <div className="text-xs text-slate-300 leading-relaxed">{currentTurn.grammarPoint.explanation}</div>
                   </div>
                 )}
                 {currentTurn.cultureTip && (
-                  <div className="space-y-1.5 md:border-l md:border-white/10 md:pl-4">
+                  <div className="space-y-1.5 pt-2.5 border-t border-white/10">
                     <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
                       🌏 Ngữ nghĩa thực tế &amp; Văn hóa ứng xử
                     </div>
-                    <div className="text-xs text-slate-200 leading-relaxed">
-                      {currentTurn.cultureTip}
-                    </div>
-                    <div className="text-[10.5px] text-slate-400 pt-1">
-                      Tiến độ bài này: <strong className="text-amber-200">{completedPagesCount}/{totalSteps} lượt</strong> đã tương tác
-                    </div>
+                    <div className="text-xs text-slate-200 leading-relaxed">{currentTurn.cultureTip}</div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* 6. UNIVERSAL WHISPER AI PRONUNCIATION SCORER & FOOTER BAR */}
-            <div
-              data-speech-score-card="true"
-              className="rounded-2xl border border-rose-400/30 bg-[#101631]/95 px-3.5 py-3 space-y-2.5 shadow-lg"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+            {/* TAB 4: INTERACTIVE DICTIONARY & MINI STROKE ORDER */}
+            {rightZoneTab === 'dict' && (
+              <div data-scenario-dictionary-drawer="true" className="space-y-3 animate-fadeIn">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={dictSearchInput}
+                    onChange={(e) => setDictSearchInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleQuickDictSearch();
+                    }}
+                    placeholder="Tra nhanh: 你好, 骂, 保安..."
+                    className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
                   <button
                     type="button"
-                    data-scenario-mic-btn="true"
-                    disabled={isScoringSpeech}
-                    onClick={handleVoiceShadowing}
-                    className={`px-4 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition shadow-lg shrink-0 ${
-                      isRecording
-                        ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
-                        : isScoringSpeech
-                        ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
-                        : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
-                    }`}
+                    onClick={handleQuickDictSearch}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
                   >
-                    {isScoringSpeech ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : isRecording ? (
-                      <MicOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Mic className="w-3.5 h-3.5" />
-                    )}
-                    <span>
-                      {isScoringSpeech
-                        ? 'AI đang chấm điểm phát âm…'
-                        : isRecording
-                        ? '⏹️ Dừng & Chấm điểm ngay'
-                        : '🎙️ Nói để máy chấm điểm'}
-                    </span>
-                  </button>
-
-                  {/* Live Animated Microphone Volume Bars while speaking */}
-                  {isRecording && (
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/60 border border-rose-400/45 text-xs">
-                      <div className="flex items-end gap-0.5 h-4">
-                        {[0.35, 0.65, 1, 0.85, 0.55, 0.9, 0.45].map((mul, bIdx) => (
-                          <span
-                            key={bIdx}
-                            className="w-1 rounded-full bg-gradient-to-t from-rose-400 to-amber-300 transition-all duration-75"
-                            style={{ height: `${Math.max(22, Math.min(100, Math.round(micLevel * mul)))}%` }}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-[11px] font-black text-rose-100 truncate max-w-[240px]">
-                        {micInterim ? `"${micInterim}"` : 'Đang nghe bạn đọc… (ngừng nói 1.5s tự chấm)'}
-                      </span>
-                    </div>
-                  )}
-
-                  {!isRecording && !isScoringSpeech && !spokenResult && !micErrorMsg && (
-                    <span className="text-[11px] text-slate-300 truncate">
-                      Đọc câu: <strong className="text-amber-200">{pickedChoice?.zh || currentTurn.zh}</strong>
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 text-xs shrink-0">
-                  {activeScenario.prevId && (
-                    <button
-                      type="button"
-                      onClick={() => openScenario(activeScenario.prevId)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
-                    >
-                      ← Bài trước
-                    </button>
-                  )}
-                  {activeScenario.nextId && (
-                    <button
-                      type="button"
-                      onClick={() => openScenario(activeScenario.nextId)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-bold cursor-pointer"
-                    >
-                      Bài sau →
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Explicit Actionable Mic Error Banner (Never Silent!) */}
-              {micErrorMsg && (
-                <div className="rounded-xl bg-amber-950/60 border border-amber-400/50 px-3 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
-                  <span>⚠️ {micErrorMsg}</span>
-                  <button
-                    type="button"
-                    onClick={() => setMicErrorMsg('')}
-                    className="p-1 rounded-lg hover:bg-white/10 text-amber-200 cursor-pointer shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
+                    Tra
                   </button>
                 </div>
-              )}
 
-              {/* Rich Per-Character Pronunciation Score Breakdown Card */}
-              {spokenResult && (
-                <div className="rounded-xl bg-slate-950/85 border border-emerald-400/40 p-3 space-y-2 animate-fadeIn">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
-                          spokenResult.score >= 85
-                            ? 'bg-emerald-400 text-slate-950'
-                            : spokenResult.score >= 60
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-rose-500 text-white'
-                        }`}
-                      >
-                        Hạng {spokenResult.grade || 'A'} • {spokenResult.score}/100 điểm
-                      </span>
-                      <span className="text-xs font-black text-emerald-200">{spokenResult.praiseVi}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakZh(spokenResult.expected || currentTurn.zh)}
-                      className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Volume2 className="w-3 h-3" />
-                      <span>Nghe mẫu chuẩn</span>
-                    </button>
-                  </div>
-
-                  <div className="text-xs text-slate-300">
-                    🎙️ Máy nghe bạn đọc: <strong className="text-white">&ldquo;{spokenResult.transcript}&rdquo;</strong>
-                  </div>
-
-                  {Array.isArray(spokenResult.charBreakdown) && spokenResult.charBreakdown.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {spokenResult.charBreakdown.map((item, cIdx) => (
-                        <span
-                          key={`${item.char}_${cIdx}`}
-                          className={`px-1.5 py-0.5 rounded-md text-sm font-black border ${
-                            item.status === 'match'
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                              : item.status === 'close'
-                              ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                              : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                          }`}
-                          title={
-                            item.status === 'match'
-                              ? 'Phát âm chính xác'
-                              : item.status === 'close'
-                              ? 'Gần đúng — chú ý thanh điệu'
-                              : 'Chưa nghe rõ chữ này'
-                          }
-                        >
-                          {item.char}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {spokenResult.tipVi && (
-                    <div className="text-[11px] text-cyan-200/95">💡 {spokenResult.tipVi}</div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* RIGHT DRAWER: INTERACTIVE DICTIONARY & STROKE ORDER */}
-          {showDictDrawer && (
-            <aside
-              data-scenario-dictionary-drawer="true"
-              className="lg:col-span-4 rounded-3xl border border-amber-300/35 bg-[#121836]/95 p-4 shadow-2xl space-y-3.5"
-            >
-              <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-                <div className="flex items-center gap-2 text-sm font-black text-amber-200">
-                  <BookOpen className="w-4 h-4 text-cyan-300" />
-                  <span>Từ điển &amp; Nét viết</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowDictDrawer(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
-                  aria-label="Đóng bảng từ điển"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={dictSearchInput}
-                  onChange={(e) => setDictSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleQuickDictSearch();
-                  }}
-                  placeholder="Tra nhanh: 你好, 骂, 保安..."
-                  className="flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleQuickDictSearch}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer"
-                >
-                  Tra
-                </button>
-              </div>
-
-              {activeDictEntry ? (
-                <div className="space-y-3">
-                  <div className="space-y-2">
+                {activeDictEntry ? (
+                  <div className="space-y-2.5">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-2">
                         <span className="text-3xl font-black text-white">{activeDictEntry.zh}</span>
-                        {activeDictEntry.traditional && activeDictEntry.traditional !== activeDictEntry.zh && (
-                          <span className="text-lg font-bold text-slate-400">{activeDictEntry.traditional}</span>
-                        )}
+                        <span className="text-sm font-mono-code font-black text-rose-300">
+                          {activeDictEntry.pinyin || '—'}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSaveWord(activeDictEntry)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
-                          savedWordsMap[activeDictEntry.zh]
-                            ? 'bg-emerald-500 text-slate-950'
-                            : 'bg-rose-500 hover:bg-rose-400 text-white'
-                        }`}
-                      >
-                        <Heart className="w-3.5 h-3.5 fill-current" />
-                        <span>{savedWordsMap[activeDictEntry.zh] ? 'Đã lưu' : 'Lưu từ'}</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-mono-code font-black text-rose-300">
-                        {activeDictEntry.pinyin || '—'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => speakZh(activeDictEntry.zh)}
-                        className="p-1.5 rounded-lg bg-rose-500/20 text-rose-200 hover:bg-rose-500 hover:text-white cursor-pointer"
-                        title="Nghe phát âm từ này"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 text-[10.5px] font-black">
-                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/45 text-amber-200">
-                        [HSK {activeDictEntry.hsk || 3}]
-                      </span>
-                      {activeDictEntry.pos && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">
-                          {activeDictEntry.pos}
-                        </span>
-                      )}
-                      {activeDictEntry.hanViet && (
-                        <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200">
-                          Hán-Việt: {activeDictEntry.hanViet}
-                        </span>
-                      )}
-                      {activeDictEntry.freqRank > 0 && (
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-800 border border-white/15 text-slate-300 font-mono-code">
-                          #{activeDictEntry.freqRank.toLocaleString('vi-VN')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
-
-                  <div className="space-y-1">
-                    {(activeDictEntry.defs && activeDictEntry.defs.length > 0
-                      ? activeDictEntry.defs
-                      : [activeDictEntry.vi || 'Từ giao tiếp trong tình huống']
-                    ).map((def, i) => (
-                      <div key={i} className="text-xs text-slate-100 leading-relaxed flex gap-2">
-                        <span className="text-amber-300 font-black">{i + 1}.</span>
-                        <span>{def}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="rounded-2xl border border-amber-400/30 bg-amber-950/25 p-3 space-y-1">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                      VÍ DỤ TRONG BÀI (TRANG {stepIdx + 1})
-                    </div>
-                    <div className="text-xs sm:text-sm font-black text-white leading-snug">
-                      {currentTurn.zh}
-                    </div>
-                    <div className="text-[11px] text-emerald-200">{currentTurn.vi}</div>
-                  </div>
-
-                  {activeDictEntry.extraExample && (
-                    <div className="rounded-2xl border border-cyan-400/30 bg-cyan-950/25 p-3 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
-                          VÍ DỤ MỞ RỘNG
-                        </span>
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => speakZh(activeDictEntry.extraExample.zh)}
-                          className="p-1 rounded-lg bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500 hover:text-slate-950 cursor-pointer"
+                          onClick={() => speakZh(activeDictEntry.zh)}
+                          className="p-1.5 rounded-lg bg-rose-500/20 text-rose-200 hover:bg-rose-500 hover:text-white cursor-pointer"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSaveWord(activeDictEntry)}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-black flex items-center gap-1 cursor-pointer ${
+                            savedWordsMap[activeDictEntry.zh] ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          <Heart className="w-3.5 h-3.5 fill-current" />
+                          <span>{savedWordsMap[activeDictEntry.zh] ? 'Đã lưu' : 'Lưu'}</span>
+                        </button>
                       </div>
-                      <div className="text-xs font-black text-white">{activeDictEntry.extraExample.zh}</div>
-                      <div className="text-[10.5px] font-mono-code text-rose-300">
-                        {activeDictEntry.extraExample.py || activeDictEntry.extraExample.pinyin}
-                      </div>
-                      <div className="text-[11px] text-slate-300">{activeDictEntry.extraExample.vi}</div>
                     </div>
-                  )}
-                </div>
-              ) : (
-                <div className="text-xs text-slate-400 text-center py-8">
-                  Bấm vào bất kỳ từ tiếng Trung nào trong lời thoại bên trái để xem nghĩa, Hán-Việt và hướng dẫn nét viết!
-                </div>
-              )}
-            </aside>
-          )}
+
+                    <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
+
+                    <div className="space-y-1">
+                      {(activeDictEntry.defs?.length
+                        ? activeDictEntry.defs
+                        : [activeDictEntry.vi || 'Từ giao tiếp trong tình huống']
+                      ).map((def, i) => (
+                        <div key={i} className="text-xs text-slate-100 leading-relaxed flex gap-2">
+                          <span className="text-amber-300 font-black">{i + 1}.</span>
+                          <span>{def}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-xs text-slate-400 text-center py-6">
+                    Bấm vào bất kỳ chữ Hán nào bên Khu 1 (Hội thoại) để xem nghĩa &amp; thứ tự nét viết ngay tại đây!
+                  </div>
+                )}
+              </div>
+            )}
+          </aside>
         </div>
       </div>
     );
