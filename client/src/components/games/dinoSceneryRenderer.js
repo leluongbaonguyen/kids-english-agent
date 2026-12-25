@@ -1,5 +1,6 @@
 import { CANVAS_W, CANVAS_H, GROUND_Y, DINO_X } from '../../services/dinoRunnerEngine.js';
 import { INK, rRect, drawSparkle, drawGlowOrb, lerpHex, smoothstep } from '../../utils/canvasPrimitives.js';
+import { registerSubsystem } from '../../services/resourceLifecycleManager.js';
 
 /**
  * Offscreen-Cached Storybook 2D/3D Illustrated Scenery Renderer (60 FPS Locked):
@@ -8,7 +9,20 @@ import { INK, rRect, drawSparkle, drawGlowOrb, lerpHex, smoothstep } from '../..
  * 3) 100% SOLID, OPAQUE, 3D-beveled plush running track with sculpted masonry & underground crystals
  */
 const skyCacheMap = new Map();
-const MAX_CACHE = 10;
+const MAX_CACHE = 8;
+
+registerSubsystem({
+  id: 'dino_scenery_sky_cache',
+  name: 'Bộ Đệm Cảnh 50 Biomes Khủng Long',
+  category: 'data',
+  routeScope: ['super_arena', 'games'],
+  estMemoryMB: 4.5,
+  canHibernate: true,
+  initialState: 'sleeping',
+  onSleep: () => {
+    skyCacheMap.clear();
+  }
+});
 
 function drawStorybookSun(s, cx, cy) {
   // Warm radial atmospheric bloom

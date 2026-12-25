@@ -119,9 +119,9 @@ export function GameTopBar({
           </div>
         </div>
 
-        <div data-game-topbar-stats="true" className="dino-no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto">
+        <div data-game-topbar-stats="true" className="flex flex-nowrap items-center justify-between lg:justify-end gap-1.5 min-w-0 shrink-0">
           {stats.length > 0 && (
-            <div className="flex flex-nowrap items-stretch gap-1 sm:gap-1.5 shrink-0">
+            <div className="dino-no-scrollbar flex flex-nowrap items-stretch gap-1 sm:gap-1.5 min-w-0 overflow-x-auto">
               {stats.map((st, idx) => (
                 <div
                   key={`${st.label}_${idx}`}
@@ -137,7 +137,7 @@ export function GameTopBar({
               ))}
             </div>
           )}
-          {rightExtra && <div className="flex items-center shrink-0">{rightExtra}</div>}
+          {rightExtra && <div className="flex items-center gap-1.5 shrink-0">{rightExtra}</div>}
         </div>
       </div>
 

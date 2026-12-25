@@ -35,7 +35,9 @@ export const DINO_MASCOTS = [
     crest: '#059669',
     accent: '#34d399',
     scarf: '#fb7185',
-    perk: 'Khủng Long vuông pixel bản đầu siêu dễ thương!'
+    perk: 'Khủng Long vuông pixel bản đầu siêu dễ thương!',
+    passiveName: 'Bản Năng Vương Giả',
+    formatPassive: (lv = 1) => `+${(Math.max(1, lv) - 1) * 8 + 6}% Điểm • +${(Math.max(1, lv) - 1) * 5}% Sạc Fever`
   },
   {
     id: 'fox',
@@ -48,7 +50,9 @@ export const DINO_MASCOTS = [
     crest: '#c2410c',
     accent: '#fdba74',
     scarf: '#38bdf8',
-    perk: 'Đuôi cáo bông trắng + tai nhọn tinh nghịch!'
+    perk: 'Đuôi cáo bông trắng + tai nhọn tinh nghịch!',
+    passiveName: 'Linh Hỏa Tốc Biến',
+    formatPassive: (lv = 1) => `-${Math.min(1.2, ((Math.max(1, lv) - 1) * 0.12 + 0.1)).toFixed(2)}s Hồi Lướt • +${Math.max(1, lv) * 12}% Phá Cản`
   },
   {
     id: 'bunny',
@@ -61,7 +65,9 @@ export const DINO_MASCOTS = [
     crest: '#ec4899',
     accent: '#fbcfe8',
     scarf: '#fde047',
-    perk: 'Tai thỏ dài nhún nhảy + đuôi bông gòn!'
+    perk: 'Tai thỏ dài nhún nhảy + đuôi bông gòn!',
+    passiveName: 'Bước Nhảy Trăng Mềm',
+    formatPassive: (lv = 1) => `+${Math.min(95, Math.max(1, lv) * 12)} Lực Nhảy • +${Math.max(1, lv) * 6}% Điểm Combo`
   },
   {
     id: 'panda',
@@ -74,7 +80,9 @@ export const DINO_MASCOTS = [
     crest: '#1e293b',
     accent: '#4ade80',
     scarf: '#ef4444',
-    perk: 'Mắt gấu trúc tròn xinh + lá tre xanh!'
+    perk: 'Mắt gấu trúc tròn xinh + lá tre xanh!',
+    passiveName: 'Hộ Thể Trúc Ngọc',
+    formatPassive: (lv = 1) => `+${Math.max(1, lv) * 8}% Xu Rương & Cổng • +${Math.min(60, Math.max(1, lv) * 6)}% Tỷ Lệ Khiên`
   },
   {
     id: 'unicorn',
@@ -87,7 +95,9 @@ export const DINO_MASCOTS = [
     crest: '#f472b6',
     accent: '#fde047',
     scarf: '#38bdf8',
-    perk: 'Sừng vàng lấp lánh + bờm & đuôi cầu vồng!'
+    perk: 'Sừng vàng lấp lánh + bờm & đuôi cầu vồng!',
+    passiveName: 'Phép Thuật Hút Sao',
+    formatPassive: (lv = 1) => `+${Math.max(1, lv) * 28}px Nam Châm • +${Math.max(1, lv) * 10}% Xu Ngọc`
   },
   {
     id: 'dragon',
@@ -100,9 +110,58 @@ export const DINO_MASCOTS = [
     crest: '#fde047',
     accent: '#67e8f9',
     scarf: '#f43f5e',
-    perk: 'Sừng hươu hoàng kim + cánh nhỏ bay trên mây!'
+    perk: 'Sừng hươu hoàng kim + cánh nhỏ bay trên mây!',
+    passiveName: 'Long Uy Hủy Boss',
+    formatPassive: (lv = 1) => `+${Math.floor(Math.max(1, lv) / 2)} Sát Thương Boss • +${Math.max(1, lv) * 12}% Thưởng Boss`
   }
 ];
+
+/**
+ * 8 Progressive Difficulty Phases — smoothly escalates pace, obstacle variety & combos!
+ */
+export const DINO_DIFFICULTY_PHASES = [
+  { phase: 1, minDist: 0, name: 'Khởi Động Mượt', emoji: '🌱', badgeCls: 'text-emerald-200 border-emerald-400/50 bg-emerald-950/85', color: '#34d399', tip: 'Đường chạy êm ái làm quen nhịp nhảy' },
+  { phase: 2, minDist: 200, name: 'Tăng Nhịp Nhẹ', emoji: '🌿', badgeCls: 'text-teal-200 border-teal-400/50 bg-teal-950/85', color: '#2dd4bf', tip: 'Xuất hiện Khủng Long Bay & Đá Lăn' },
+  { phase: 3, minDist: 500, name: 'Chiến Thuật', emoji: '⚡', badgeCls: 'text-cyan-200 border-cyan-400/50 bg-cyan-950/85', color: '#38bdf8', tip: 'Cổng Laser trượt cúi & Đĩa Bay UFO' },
+  { phase: 4, minDist: 900, name: 'Thử Thách Cao', emoji: '🔥', badgeCls: 'text-amber-200 border-amber-400/55 bg-amber-950/85', color: '#fbbf24', tip: 'Sao Băng có tia ngắm đỏ & Cột Cổ Ngữ' },
+  { phase: 5, minDist: 1450, name: 'Cao Thủ Tốc Độ', emoji: '💎', badgeCls: 'text-indigo-200 border-indigo-400/55 bg-indigo-950/85', color: '#818cf8', tip: 'Nhịp vật cản nối tiếp mượt mà' },
+  { phase: 6, minDist: 2250, name: 'Đại Sư Phản Xạ', emoji: '⚔️', badgeCls: 'text-violet-200 border-violet-400/55 bg-violet-950/85', color: '#a78bfa', tip: 'Combo đa tầng thưởng Ngọc & Sao dày' },
+  { phase: 7, minDist: 3500, name: 'Huyền Thoại', emoji: '👑', badgeCls: 'text-fuchsia-200 border-fuchsia-400/55 bg-fuchsia-950/85', color: '#e879f9', tip: 'Tốc độ đỉnh cao cân bằng công bằng' },
+  { phase: 8, minDist: 5500, name: 'Vô Cực Tối Thượng ∞', emoji: '🌌', badgeCls: 'text-rose-200 border-rose-400/60 bg-rose-950/85', color: '#fb7185', tip: 'Đấu trường Vô Cực nhân điểm tối đa!' }
+];
+
+export function getDinoDifficultyPhase(distMeters = 0, level100 = 1) {
+  const safeDist = Math.max(0, Number(distMeters) || 0);
+  const lv = Math.max(1, Math.min(100, Math.floor(Number(level100) || 1)));
+  // Smooth gradual effective meter progression (starts gentle at 0m even on high levels!)
+  const rampWeight = Math.min(1, safeDist / 240);
+  const effDist = safeDist + (lv - 1) * 12 * rampWeight;
+  let cur = DINO_DIFFICULTY_PHASES[0];
+  for (const ph of DINO_DIFFICULTY_PHASES) {
+    if (effDist >= ph.minDist) cur = ph;
+  }
+  const next = DINO_DIFFICULTY_PHASES.find((p) => p.phase === cur.phase + 1) || null;
+  const pct = next
+    ? Math.max(0, Math.min(100, Math.round(((effDist - cur.minDist) / Math.max(1, next.minDist - cur.minDist)) * 100)))
+    : 100;
+  return { ...cur, nextPhase: next, progressPct: pct, effDist: Math.round(effDist) };
+}
+
+/**
+ * 6 EVEN Unlockable & Upgradeable Running Trails (Zero-Blur 60FPS Canvas Geometry!).
+ */
+export const DINO_TRAILS = [
+  { id: 'stardust', name: 'Bụi Sao Mơ', icon: '✨', cost: 0, colors: ['#fde047', '#38bdf8'], desc: 'Vệt sao lấp lánh nhẹ nhàng', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 4}% Điểm Chạy` },
+  { id: 'rainbow', name: 'Dải Cầu Vồng', icon: '🌈', cost: 40, colors: ['#fb7185', '#fde047', '#34d399', '#38bdf8'], desc: 'Dải lụa 4 màu cầu vồng cực mượt', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 6}% Tích Fever` },
+  { id: 'neon_bolt', name: 'Tia Chớp Neon', icon: '⚡', cost: 55, colors: ['#22d3ee', '#818cf8'], desc: 'Tia điện tử xanh tím sắc nét', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 10}% Điểm Lướt ⚡` },
+  { id: 'sakura', name: 'Cánh Hoa Anh Đào', icon: '🌸', cost: 65, colors: ['#f9a8d4', '#fbcfe8'], desc: 'Cánh hoa đào bay theo bước chân', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 6}% Xu Rơi` },
+  { id: 'dragon_fire', name: 'Hỏa Diệm Long', icon: '🔥', cost: 85, colors: ['#fb923c', '#f43f5e', '#fde047'], desc: 'Ngọn lửa thần long rực rỡ 60FPS', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 8}% Điểm Boss & Combo` },
+  { id: 'frost_prism', name: 'Pha Lê Tuyết', icon: '❄️', cost: 95, colors: ['#7dd3fc', '#e0f2fe', '#c084fc'], desc: 'Tinh thể băng lấp lánh quý hiếm', formatEffect: (lv = 1) => `+${(Math.max(1, lv) * 0.25).toFixed(2)}s Bất Tử Cánh 🪽` }
+];
+
+export function getTrailById(trailId = 'stardust') {
+  return DINO_TRAILS.find((t) => t.id === trailId) || DINO_TRAILS[0];
+}
 
 export function getMascotById(mascotId = 'dino') {
   return DINO_MASCOTS.find((m) => m.id === mascotId) || DINO_MASCOTS[0];
@@ -717,13 +776,125 @@ export function getUpgradeCost(track, currentLv = 1) {
  * 6 EVEN Kawaii Wearable Accessories rendered LIVE on Dino!
  */
 export const DINO_ACCESSORIES = [
-  { id: 'none', name: 'Khăn Choàng Chuẩn', icon: '🧣', cost: 0, desc: 'Phong cách khăn bay năng động mặc định' },
-  { id: 'bow', name: 'Nơ Hồng Kawaii', icon: '🎀', cost: 35, desc: 'Chiếc nơ chấm bi hồng siêu dễ thương' },
-  { id: 'crown', name: 'Vương Miện Vàng', icon: '👑', cost: 45, desc: 'Vương miện hoàng gia đính hồng ngọc' },
-  { id: 'goggles', name: 'Kính Phi Công', icon: '🥽', cost: 55, desc: 'Kính phi công vũ trụ cực ngầu' },
-  { id: 'bunny', name: 'Tai Thỏ Bông', icon: '🐰', cost: 65, desc: 'Đôi tai thỏ hồng nhún nhảy theo bước chạy' },
-  { id: 'halo', name: 'Hào Quang Thiên Thần', icon: '😇', cost: 90, desc: 'Vòng hào quang vàng lơ lửng phát sáng' }
+  { id: 'none', name: 'Khăn Choàng Chuẩn', icon: '🧣', cost: 0, desc: 'Phong cách khăn bay năng động mặc định', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 5}% Điểm Tổng` },
+  { id: 'bow', name: 'Nơ Hồng Kawaii', icon: '🎀', cost: 35, desc: 'Chiếc nơ chấm bi hồng siêu dễ thương', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 7}% Điểm Combo` },
+  { id: 'crown', name: 'Vương Miện Vàng', icon: '👑', cost: 45, desc: 'Vương miện hoàng gia đính hồng ngọc', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 8}% Xu Mọi Nguồn` },
+  { id: 'goggles', name: 'Kính Phi Công', icon: '🥽', cost: 55, desc: 'Kính phi công vũ trụ cực ngầu', formatEffect: (lv = 1) => `+${Math.max(1, lv) * 7}% Tốc Độ Sạc Fever` },
+  { id: 'bunny', name: 'Tai Thỏ Bông', icon: '🐰', cost: 65, desc: 'Đôi tai thỏ hồng nhún nhảy theo bước chạy', formatEffect: (lv = 1) => `+${Math.min(80, Math.max(1, lv) * 10)} Lực Bật Nhảy` },
+  { id: 'halo', name: 'Hào Quang Thiên Thần', icon: '😇', cost: 90, desc: 'Vòng hào quang vàng lơ lửng phát sáng', formatEffect: (lv = 1) => `+${(Math.max(1, lv) * 0.35).toFixed(2)}s Bất Tử` }
 ];
+
+export function getMascotUpgradeCost(currentLv = 1) {
+  return getUpgradeCost({ baseCost: 35, growth: 1.5 }, currentLv);
+}
+
+export function getAccessoryUpgradeCost(acc, currentLv = 1) {
+  const base = Math.max(25, Number(acc?.cost) || 28);
+  return getUpgradeCost({ baseCost: base, growth: 1.48 }, currentLv);
+}
+
+export function getTrailUpgradeCost(trail, currentLv = 1) {
+  const base = Math.max(25, Number(trail?.cost) || 30);
+  return getUpgradeCost({ baseCost: base, growth: 1.48 }, currentLv);
+}
+
+export function getCollectibleUpgradeCost(itemId, currentLv = 1) {
+  const baseMap = { coin: 25, gem: 35, star: 30, shield: 35, magnet: 30, wing_boost: 45 };
+  return getUpgradeCost({ baseCost: baseMap[itemId] || 30, growth: 1.5 }, currentLv);
+}
+
+export function formatCollectibleItemEffect(itemId, lv = 1) {
+  const safeLv = Math.max(1, Math.floor(Number(lv) || 1));
+  if (itemId === 'coin') return `+${2 + (safeLv - 1)}🪙 • +${18 + (safeLv - 1) * 6}đ`;
+  if (itemId === 'gem') return `+${6 + (safeLv - 1) * 3}🪙 • +${70 + (safeLv - 1) * 25}đ`;
+  if (itemId === 'star') return `+${18 + (safeLv - 1) * 4}% Fever • +${48 + (safeLv - 1) * 16}đ`;
+  if (itemId === 'shield') return `+${35 + (safeLv - 1) * 20}đ • +${(0.4 + (safeLv - 1) * 0.25).toFixed(1)}s An Toàn`;
+  if (itemId === 'magnet') return `Hút ${(8.0 + (safeLv - 1) * 1.1).toFixed(1)}s • +${(safeLv - 1) * 12}% Xu`;
+  if (itemId === 'wing_boost') return `Bất Tử ${(5.5 + (safeLv - 1) * 0.75).toFixed(1)}s • +${24 + (safeLv - 1) * 5}% Fever`;
+  return `Lv${safeLv}`;
+}
+
+/**
+ * Aggregates live combat, movement, economy & fever bonuses from ALL upgraded
+ * Species + Mascot Lv + Accessory Lv + Trail Lv + Collectible Item Lvs!
+ */
+export function computeDinoTotalBonuses(save = {}) {
+  const s = save && typeof save === 'object' ? save : getDefaultDinoSave();
+  const mascotId = s.mascotId || 'dino';
+  const accessoryId = s.accessoryId || 'none';
+  const trailId = s.trailId || 'stardust';
+  const mLv = Math.max(1, Number(s.mascotLevels?.[mascotId]) || 1);
+  const aLv = Math.max(1, Number(s.accessoryLevels?.[accessoryId]) || 1);
+  const tLv = Math.max(1, Number(s.trailLevels?.[trailId]) || 1);
+  const itemLevels = {
+    coin: Math.max(1, Number(s.itemLevels?.coin) || 1),
+    gem: Math.max(1, Number(s.itemLevels?.gem) || 1),
+    star: Math.max(1, Number(s.itemLevels?.star) || 1),
+    shield: Math.max(1, Number(s.itemLevels?.shield) || 1),
+    magnet: Math.max(1, Number(s.itemLevels?.magnet) || 1),
+    wing_boost: Math.max(1, Number(s.itemLevels?.wing_boost) || 1)
+  };
+
+  let scoreMultBonus = 0;
+  let coinMultBonus = 0;
+  let feverChargeBonus = 0;
+  let jumpBonus = 0;
+  let magnetRadiusBonus = 0;
+  let dashCdReduction = 0;
+  let extraBossDmg = 0;
+  let extraInvulnSec = 0;
+
+  // Active Mascot Lv passive
+  if (mascotId === 'dino') {
+    scoreMultBonus += (mLv - 1) * 0.08 + 0.06;
+    feverChargeBonus += (mLv - 1) * 0.05;
+  } else if (mascotId === 'fox') {
+    dashCdReduction += Math.min(1.2, (mLv - 1) * 0.12 + 0.1);
+    scoreMultBonus += mLv * 0.05;
+  } else if (mascotId === 'bunny') {
+    jumpBonus += Math.min(95, mLv * 12);
+    scoreMultBonus += mLv * 0.06;
+  } else if (mascotId === 'panda') {
+    coinMultBonus += mLv * 0.08;
+  } else if (mascotId === 'unicorn') {
+    magnetRadiusBonus += mLv * 28;
+    coinMultBonus += mLv * 0.06;
+  } else if (mascotId === 'dragon') {
+    extraBossDmg += Math.floor(mLv / 2);
+    scoreMultBonus += mLv * 0.07;
+  }
+
+  // Active Accessory Lv passive
+  if (accessoryId === 'none') scoreMultBonus += aLv * 0.05;
+  else if (accessoryId === 'bow') scoreMultBonus += aLv * 0.07;
+  else if (accessoryId === 'crown') coinMultBonus += aLv * 0.08;
+  else if (accessoryId === 'goggles') feverChargeBonus += aLv * 0.07;
+  else if (accessoryId === 'bunny') jumpBonus += Math.min(80, aLv * 10);
+  else if (accessoryId === 'halo') extraInvulnSec += aLv * 0.35;
+
+  // Active Trail Lv passive
+  if (trailId === 'stardust') scoreMultBonus += tLv * 0.04;
+  else if (trailId === 'rainbow') feverChargeBonus += tLv * 0.06;
+  else if (trailId === 'neon_bolt') scoreMultBonus += tLv * 0.06;
+  else if (trailId === 'sakura') coinMultBonus += tLv * 0.06;
+  else if (trailId === 'dragon_fire') scoreMultBonus += tLv * 0.08;
+  else if (trailId === 'frost_prism') extraInvulnSec += tLv * 0.25;
+
+  return {
+    mascotLv: mLv,
+    accessoryLv: aLv,
+    trailLv: tLv,
+    itemLevels,
+    scoreMult: Number((1 + scoreMultBonus).toFixed(2)),
+    coinMult: Number((1 + coinMultBonus).toFixed(2)),
+    feverChargeMult: Number((1 + feverChargeBonus).toFixed(2)),
+    jumpBonus,
+    magnetRadiusBonus,
+    dashCdReduction,
+    extraBossDmg,
+    extraInvulnSec: Number(extraInvulnSec.toFixed(2))
+  };
+}
 
 /**
  * 4 EVEN Endless Distance Milestones (plus auto-repeating 500m chests during runs).
@@ -774,7 +945,13 @@ export function getDefaultDinoSave() {
     bossesDefeated: 0,
     accessoryId: 'none',
     ownedAccessories: ['none'],
+    accessoryLevels: { none: 1, bow: 1, crown: 1, goggles: 1, bunny: 1, halo: 1 },
     mascotId: 'dino',
+    mascotLevels: { dino: 1, fox: 1, bunny: 1, panda: 1, unicorn: 1, dragon: 1 },
+    trailId: 'stardust',
+    ownedTrails: ['stardust'],
+    trailLevels: { stardust: 1, rainbow: 1, neon_bolt: 1, sakura: 1, dragon_fire: 1, frost_prism: 1 },
+    itemLevels: { coin: 1, gem: 1, star: 1, shield: 1, magnet: 1, wing_boost: 1 },
     claimedMilestones: [],
     totalObstaclesDodged: 0,
     maxCombo: 0,
@@ -793,6 +970,19 @@ export function loadDinoSave() {
       : ['none'];
     const acc = owned.includes(raw.accessoryId) ? raw.accessoryId : 'none';
     const validMascot = DINO_MASCOTS.some((m) => m.id === raw.mascotId) ? raw.mascotId : 'dino';
+    const ownedTrails = Array.isArray(raw.ownedTrails)
+      ? Array.from(new Set(['stardust', ...raw.ownedTrails.map(String)]))
+      : ['stardust'];
+    const trailId = ownedTrails.includes(raw.trailId) ? raw.trailId : 'stardust';
+    const normalizeLevelMap = (defaults, input) => {
+      const out = { ...defaults };
+      if (input && typeof input === 'object') {
+        for (const k of Object.keys(defaults)) {
+          out[k] = Math.max(1, Math.floor(Number(input[k]) || 1));
+        }
+      }
+      return out;
+    };
     return {
       coins: Math.max(0, Number(raw.coins) || 0),
       bestDist: Math.max(0, Number(raw.bestDist) || 0),
@@ -810,7 +1000,13 @@ export function loadDinoSave() {
       bossesDefeated: Math.max(0, Math.floor(Number(raw.bossesDefeated) || 0)),
       accessoryId: acc,
       ownedAccessories: owned,
+      accessoryLevels: normalizeLevelMap(def.accessoryLevels, raw.accessoryLevels),
       mascotId: validMascot,
+      mascotLevels: normalizeLevelMap(def.mascotLevels, raw.mascotLevels),
+      trailId,
+      ownedTrails,
+      trailLevels: normalizeLevelMap(def.trailLevels, raw.trailLevels),
+      itemLevels: normalizeLevelMap(def.itemLevels, raw.itemLevels),
       claimedMilestones: Array.isArray(raw.claimedMilestones) ? raw.claimedMilestones.map(String) : [],
       totalObstaclesDodged: Math.max(0, Number(raw.totalObstaclesDodged) || 0),
       maxCombo: Math.max(0, Number(raw.maxCombo) || 0),
@@ -835,8 +1031,10 @@ export function persistDinoSave(save) {
 export function computeInfiniteSpeed(distMeters = 0, { turbo = false, fever = false, dash = false, level100 = 1 } = {}) {
   const safeDist = Math.max(0, Number(distMeters) || 0);
   const lv = Math.max(1, Math.min(100, Math.floor(Number(level100) || 1)));
-  const lvOffset = lv > 1 ? Math.round(((lv - 1) / 99) * 195 + (lv >= 91 ? 35 : 0)) : 0;
-  const base = 310 + lvOffset + 255 * (1 - Math.exp(-safeDist / 3000));
+  // Smooth gradual difficulty ramp: even on higher levels, 0m->240m ramps up gracefully!
+  const gradualRamp = 0.28 + 0.72 * Math.min(1, safeDist / 240);
+  const lvOffset = lv > 1 ? Math.round((((lv - 1) / 99) * 185 + (lv >= 91 ? 30 : 0)) * gradualRamp) : 0;
+  const base = 310 + lvOffset + 255 * (1 - Math.exp(-safeDist / 3200));
   const boost = (turbo ? 85 : 0) + (fever ? 95 : 0) + (dash ? 185 : 0);
   return Math.round(base + boost);
 }
@@ -865,8 +1063,9 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
   const safeDist = Math.max(0, Number(distMeters) || 0);
   const safeSpeed = Math.max(300, Number(speed) || 360);
   const lv = Math.max(1, Math.min(100, Math.floor(Number(level100) || 1)));
-  // Higher levels unlock tougher obstacles earlier while Lv1 stays super friendly!
-  const effectiveDist = safeDist + (lv - 1) * 14;
+  // Gradual obstacle unlock: first 180m stays friendly even on high levels, then escalates smoothly!
+  const rampWeight = Math.min(1, safeDist / 220);
+  const effectiveDist = safeDist + (lv - 1) * 11 * rampWeight;
   const unlocked = DINO_OBSTACLES.filter((o) => effectiveDist >= o.minDist);
   const pool = unlocked.length > 0 ? unlocked : [DINO_OBSTACLES[0]];
 
@@ -1021,11 +1220,12 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     });
   }
 
-  // Generous rhythmic spacing at Cơ Bản (Lv1), tightening cleanly toward Địa Ngục (Lv100)
-  const lvGapMult = Math.max(0.68, 1 - ((lv - 1) / 99) * 0.28 - (lv >= 91 ? 0.04 : 0));
-  const minGapPx = (375 + Math.min(185, (safeSpeed - 310) * 0.6)) * lvGapMult;
+  // Gradual spacing curve: starts generous at 0m, tightens smoothly as distance & level climb!
+  const distTighten = Math.min(1, safeDist / 1600);
+  const lvGapMult = Math.max(0.7, 1 - (((lv - 1) / 99) * 0.24 * (0.35 + 0.65 * distTighten)) - (lv >= 91 ? 0.04 : 0));
+  const minGapPx = (390 + Math.min(185, (safeSpeed - 310) * 0.62)) * lvGapMult;
   const randExtraPx = rng() * 195 * lvGapMult;
-  const cooldownSec = Math.max(0.75, (minGapPx + randExtraPx) / safeSpeed);
+  const cooldownSec = Math.max(0.75, Math.min(2.5, (minGapPx + randExtraPx) / safeSpeed));
 
   return { obstacles, collectibles, cooldownSec };
 }

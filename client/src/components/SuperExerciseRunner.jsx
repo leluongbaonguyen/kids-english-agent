@@ -31,6 +31,7 @@ import {
 } from '../services/superArenaEngine.js';
 import { recordWrongExercises, getSuperArenaState } from '../services/superArenaStorage.js';
 import { analyzeSessionCognitiveReport } from '../services/arenaAdaptiveDirector.js';
+import { recordDetailedMistake, recordMistakeReviewPass } from '../services/mistakeNotebookService.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
 import DinoAnswerFeedbackOverlay from './games/DinoAnswerFeedbackOverlay.jsx';
@@ -495,8 +496,19 @@ export default function SuperExerciseRunner({
         setBurstKey((k) => k + 1);
         if (nextStreak >= 3) playComboSound(nextStreak);
         else playMatchSound();
+        if (current._wrongBookKey) {
+          try { recordMistakeReviewPass(current._wrongBookKey); } catch {}
+        }
       } else {
         playMismatchSound();
+        try {
+          recordDetailedMistake({
+            exercise: current,
+            chosenAnswer: entry.chosenLabel,
+            elapsedSec,
+            source: singleQuestionMode ? 'dino_runner' : (stage ? 'campaign_300' : 'super_arena')
+          });
+        } catch {}
         if (showAnswerFx) {
           try { playAlarmWrongSound(); } catch {}
           try {

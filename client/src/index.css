@@ -2925,3 +2925,39 @@ html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-body,
 html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-orbit {
   animation-play-state: paused !important;
 }
+
+/* ============================================================================
+   WHOLE-WEB ZERO-LAG 60FPS GAME LOCK & LAYOUT CONTAINMENT
+   Pauses non-essential background animations & blur readbacks whenever ANY
+   game is active so 100% of GPU & main-thread budget serves smooth 60FPS!
+   ============================================================================ */
+[data-dino-stage="true"],
+[data-arena-game-host="true"] {
+  contain: layout style;
+}
+
+[data-dino-canvas-box="true"] canvas {
+  transform: translateZ(0);
+}
+
+html[data-game-active="true"] .kawaii-backdrop-root *,
+html[data-dino-active="true"] .kawaii-backdrop-root *,
+html[data-game-active="true"] header *,
+html[data-dino-active="true"] header *,
+html[data-game-active="true"] aside *,
+html[data-dino-active="true"] aside *,
+html[data-dino-active="true"] .cute-cursor-hover-aura,
+html[data-dino-active="true"] .cute-cursor-fx-particle {
+  animation-play-state: paused !important;
+}
+
+html[data-game-active="true"] [class*="backdrop-blur"],
+html[data-dino-active="true"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.arena-card-3d,
+.campaign-stage-node {
+  contain: layout style;
+}

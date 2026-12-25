@@ -56,6 +56,7 @@ import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import SuperExerciseRunner from './SuperExerciseRunner.jsx';
 import SuperArenaLeaderboard from './SuperArenaLeaderboard.jsx';
 import Campaign300MapPanel from './Campaign300MapPanel.jsx';
+import MistakeNotebookProModal from './MistakeNotebookProModal.jsx';
 import {
   GameBannerArt,
   ExerciseModeBannerArt,
@@ -147,6 +148,7 @@ export default function SuperArenaPage() {
   const [questionCount, setQuestionCount] = useState(10);
   const [paceId, setPaceId] = useState('chill');
   const [showWrongBook, setShowWrongBook] = useState(false);
+  const [mistakeNotebookOpen, setMistakeNotebookOpen] = useState(false);
   const [activeRunner, setActiveRunner] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
   const [syncBadge, setSyncBadge] = useState(() => getCloudSyncStatus());
@@ -739,6 +741,19 @@ export default function SuperArenaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextRecommendedStage]);
 
+  // Whole-web zero-lag lock: pause outer shell decorative animations while ANY 3D game is open
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    if (activeGame) {
+      document.documentElement.dataset.gameActive = 'true';
+    } else {
+      delete document.documentElement.dataset.gameActive;
+    }
+    return () => {
+      delete document.documentElement.dataset.gameActive;
+    };
+  }, [activeGame]);
+
   const activeGameMeta = activeGame ? BRAIN_GAMES.find((g) => g.id === activeGame) : null;
   const isFocusSession = Boolean(activeGame || activeRunner);
 
@@ -1020,11 +1035,14 @@ export default function SuperArenaPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setShowWrongBook((s) => !s)}
+                      onClick={() => {
+                        playClickSound();
+                        setMistakeNotebookOpen(true);
+                      }}
                       className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-rose-500/35 to-rose-700/45 border border-rose-300/45 text-[11px] font-black text-rose-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <span>📓</span>
-                      <span>Sổ Sai ({wrongBook.length})</span>
+                      <span>Sổ Lỗi Pro ({wrongBook.length})</span>
                     </button>
                     <button
                       type="button"
@@ -1313,6 +1331,29 @@ export default function SuperArenaPage() {
             )}
           </div>
         )}
+
+        {/* Super-Detailed Mistake Analysis & Personal Study Notes Notebook Modal */}
+        <MistakeNotebookProModal
+          isOpen={mistakeNotebookOpen}
+          onClose={() => setMistakeNotebookOpen(false)}
+          onPracticeMistakes={(batch) => {
+            if (!Array.isArray(batch) || !batch.length) return;
+            setActiveGame(null);
+            setActiveRunner({
+              key: `notebook_drill_${Date.now()}`,
+              mode: 'mixed',
+              gameId: null,
+              tier: safeGameTier,
+              stage: null,
+              maxHearts: 0,
+              secondsPerQuestion: 0,
+              title: `📓 Ôn Luyện Sổ Tay Lỗi Sai (${batch.length} câu)`,
+              subtitle: 'Trả lời đúng để nâng cấp mức thành thạo & xóa lỗi trong Sổ Tay!',
+              exercises: batch,
+              replayFn: () => setMistakeNotebookOpen(true)
+            });
+          }}
+        />
 
         {/* Collapsible Wrong Book Panel */}
         {showWrongBook && !activeRunner && !activeGame && (

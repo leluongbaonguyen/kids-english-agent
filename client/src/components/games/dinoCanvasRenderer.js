@@ -3,7 +3,9 @@ import {
   CANVAS_H,
   GROUND_Y,
   DINO_X,
-  getSceneryAtDistance
+  getSceneryAtDistance,
+  getDinoDifficultyPhase,
+  getTrailById
 } from '../../services/dinoRunnerEngine.js';
 import { INK, rRect, drawStar } from '../../utils/canvasPrimitives.js';
 import { drawCuteObstacle } from './dinoObstacleRenderer.js';
@@ -99,32 +101,116 @@ function drawCollectible(ctx, c, tick) {
   ctx.restore();
 }
 
-function getSmartCanvasDpr() {
+function getSmartCanvasDpr(adaptiveDprCap = 1.5) {
   if (typeof window === 'undefined') return 1;
   const tier = document.documentElement?.getAttribute?.('data-perf-tier') || 'balanced';
   if (tier === 'eco' || tier === 'lite') return 1;
-  return Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+  const cap = Math.max(1, Math.min(1.5, Number(adaptiveDprCap) || 1.5));
+  return Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
 }
 
-/**
- * Renders one silky-smooth 60FPS, 100% SOLID (non-transparent), EDGE-TO-EDGE responsive frame:
- * Dynamically adapts viewW / viewH to the canvas container aspect ratio so ZERO black letterbox
- * bars appear on ANY device (iPhone portrait/landscape, Android, iPad, or Desktop), while keeping
- * physics, hitboxes, DINO_X, and GROUND_Y 100% unchanged!
- */
+function drawEquipTrail(ctx, e, trailId, trailLv, tick) {
+  if (e.isDead || (e.speed || 0) < 60) return;
+  const trail = getTrailById(trailId);
+  const cols = trail.colors || ['#fde047', '#38bdf8'];
+  const lvScale = Math.min(1.6, 1 + (Math.max(1, trailLv || 1) - 1) * 0.08);
+  const count = Math.min(6, 3 + Math.floor((trailLv || 1) / 3));
+  const baseX = DINO_X + 4;
+  const baseY = (e.y || GROUND_Y) - (e.ducking ? 16 : 24);
+
+  ctx.save();
+  if (trail.id === 'rainbow' || trail.id === 'neon_bolt') {
+    ctx.lineCap = 'round';
+    const bands = Math.min(4, cols.length);
+    for (let b = 0; b < bands; b += 1) {
+      ctx.strokeStyle = cols[b];
+      ctx.lineWidth = (trail.id === 'rainbow' ? 3.2 : 2.6) * lvScale;
+      ctx.globalAlpha = 0.62 - b * 0.08;
+      ctx.beginPath();
+      const oy = (b - (bands - 1) / 2) * 4.5;
+      ctx.moveTo(baseX, baseY + oy);
+      const len = 34 + count * 7;
+      for (let seg = 1; seg <= 4; seg += 1) {
+        const sx = baseX - (len * seg) / 4;
+        const wave = Math.sin(tick * 0.28 + seg * 1.1 + b) * (trail.id === 'neon_bolt' ? 5.2 : 2.6);
+        ctx.lineTo(sx, baseY + oy + wave);
+      }
+      ctx.stroke();
+    }
+  } else {
+    for (let i = 0; i < count; i += 1) {
+      const lag = 12 + i * 13 + ((tick * 3 + i * 7) % 10);
+      const py = baseY + Math.sin(tick * 0.22 + i * 1.4) * 9;
+      const r = Math.max(2.2, (5.2 - i * 0.55) * lvScale);
+      ctx.globalAlpha = Math.max(0.18, 0.72 - i * 0.11);
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.beginPath();
+      if (trail.id === 'sakura') {
+        ctx.ellipse(baseX - lag, py, r * 1.3, r * 0.7, tick * 0.08 + i, 0, Math.PI * 2);
+      } else {
+        ctx.arc(baseX - lag, py, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawObstacleTelegraph(ctx, ob, tick) {
+  if (ob.kind !== 'meteor' || (ob.yOffset || 0) <= 24) return;
+  const cx = ob.x + ob.w * 0.5;
+  const cy = GROUND_Y - (ob.yOffset || 0) - ob.h * 0.5;
+  const speedRatio = (ob.speedFactor || 1.2) * 340;
+  const tDrop = Math.max(0.05, (ob.yOffset || 0) / Math.max(120, ob.vy || 190));
+  const impactX = Math.max(DINO_X - 20, cx - speedRatio * tDrop * 0.35);
+
+  ctx.save();
+  // Dashed laser trajectory guide so diagonal meteors are 100% fair & readable!
+  ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(impactX, GROUND_Y - 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Pulsing ground target reticle
+  const pulse = 1 + Math.sin(tick * 0.35) * 0.18;
+  ctx.strokeStyle = '#fb7185';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(impactX, GROUND_Y - 2, 16 * pulse, 5 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+  ctx.fill();
+  ctx.restore();
+}
+
 export function renderDinoFrame(
   canvas,
   engineState,
   species,
   accessoryId,
-  { calmMode = true, mascotId = 'dino', isFullscreen = false, hudTopInsetPx = 12 } = {}
+  {
+    calmMode = true,
+    mascotId = 'dino',
+    trailId = 'stardust',
+    trailLv = 1,
+    level100 = 1,
+    isFullscreen = false,
+    hudTopInsetPx = 12,
+    boxWidth = 0,
+    boxHeight = 0,
+    adaptiveDprCap = 1.5
+  } = {}
 ) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return;
 
-  const boxW = canvas.clientWidth || CANVAS_W;
-  const boxH = canvas.clientHeight || CANVAS_H;
+  const boxW = boxWidth > 0 ? boxWidth : (canvas.clientWidth || CANVAS_W);
+  const boxH = boxHeight > 0 ? boxHeight : (canvas.clientHeight || CANVAS_H);
   const baseAspect = CANVAS_W / CANVAS_H;
   const boxAspect = Math.max(0.45, Math.min(4.2, boxW / Math.max(1, boxH)));
 
@@ -147,7 +233,7 @@ export function renderDinoFrame(
     padBottom = extraH - padTop;
   }
 
-  const dpr = getSmartCanvasDpr();
+  const dpr = getSmartCanvasDpr(adaptiveDprCap);
   const targetW = Math.round(viewW * dpr);
   const targetH = Math.round(viewH * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -171,8 +257,9 @@ export function renderDinoFrame(
     if (!c.taken) drawCollectible(ctx, c, tick);
   }
 
-  // 4. All 42 Ultra-Cute Thick-Outlined Obstacles (12 core + 30 extra!)
+  // 4. Danger Telegraph Guides + All 42 Ultra-Cute Thick-Outlined Obstacles (12 core + 30 extra!)
   for (const o of e.obstacles || []) {
+    drawObstacleTelegraph(ctx, o, tick);
     drawCuteObstacle(ctx, o, tick);
   }
 
@@ -196,6 +283,9 @@ export function renderDinoFrame(
     ctx.stroke();
     ctx.restore();
   }
+
+  // 5a. Lightweight Upgradeable Equipped Trail FX (Zero shadowBlur, locked 60FPS!)
+  drawEquipTrail(ctx, e, trailId, trailLv, tick);
 
   // 5. Restored Classic V1 Blocky T-Rex OR 5 Ultra-Cute Companion Beasts + smooth squash-and-stretch & 3D ground contact shadow!
   const altitude = Math.max(0, GROUND_Y - (e.y || GROUND_Y));
@@ -279,13 +369,14 @@ export function renderDinoFrame(
     ctx.restore();
   }
 
-  // 8. Solid High-Contrast Scene Pill — accurately converted from CSS px to logical px (ZERO HUD overlap on portrait phones!)
+  // 8. Solid High-Contrast Scene + Progressive Difficulty Phase Pill (ZERO HUD overlap on portrait phones!)
   const logicalHudInset = Math.round(hudTopInsetPx * (viewH / Math.max(1, boxH)));
   const pillY = -padTop + logicalHudInset;
+  const diffPhase = getDinoDifficultyPhase(e.dist || 0, level100);
   ctx.save();
-  const label = `${scene.emoji} ${scene.name} (${sceneNumber}/${totalScenes})`;
+  const label = `${scene.emoji} ${scene.name} (${sceneNumber}/${totalScenes}) • ${diffPhase.emoji} GĐ${diffPhase.phase}`;
   ctx.font = 'bold 10.5px ui-sans-serif, system-ui, sans-serif';
-  const pillW = Math.min(Math.min(280, viewW - 24), Math.max(162, label.length * 6.3 + 22));
+  const pillW = Math.min(Math.min(320, viewW - 24), Math.max(185, label.length * 6.1 + 22));
   rRect(ctx, 12, pillY, pillW, 23, 11.5);
   ctx.fillStyle = 'rgba(30,27,75,0.88)';
   ctx.fill();

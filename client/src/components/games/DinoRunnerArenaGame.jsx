@@ -13,9 +13,12 @@ import {
   Gift,
   Eye,
   Maximize2,
-  Minimize2
+  Minimize2,
+  BookOpen,
+  Gem
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
+import MistakeNotebookProModal from '../MistakeNotebookProModal.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
@@ -24,6 +27,12 @@ import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
 import { getNextUniqueExerciseBatch, getPetEvolution } from '../../services/superArenaEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import {
+  getMistakeNotebook,
+  subscribeMistakeNotebook,
+  computeNotebookAnalytics,
+  recordDinoCrashLog
+} from '../../services/mistakeNotebookService.js';
 import {
   DINO_UPGRADE_STORAGE_KEY,
   CANVAS_W,
@@ -39,17 +48,27 @@ import {
   DINO_OBSTACLES,
   DINO_CORE_OBSTACLE_COUNT,
   DINO_EXTRA_OBSTACLE_COUNT,
+  DINO_COLLECTIBLES,
   DINO_UPGRADE_TRACKS,
   DINO_CHARACTER_UPGRADES,
   DINO_ACCESSORIES,
+  DINO_TRAILS,
   DINO_MILESTONES,
   DINO_MASCOTS,
   getMascotById,
+  getTrailById,
   getSceneryAtDistance,
   getObstacleMetaById,
   getEffectiveSpecies,
   getInfiniteBiomeAtDistance,
+  getDinoDifficultyPhase,
   getUpgradeCost,
+  getMascotUpgradeCost,
+  getAccessoryUpgradeCost,
+  getTrailUpgradeCost,
+  getCollectibleUpgradeCost,
+  formatCollectibleItemEffect,
+  computeDinoTotalBonuses,
   loadDinoSave,
   persistDinoSave,
   computeInfiniteSpeed,
@@ -104,6 +123,19 @@ function setTextFast(el, text) {
   } else {
     el.textContent = next;
   }
+}
+
+/** Zero-GC in-place array compaction (eliminates 240 array allocations/sec in the 60fps loop!) */
+function compactInPlace(arr, keepFn) {
+  let write = 0;
+  for (let read = 0; read < arr.length; read += 1) {
+    const item = arr[read];
+    if (keepFn(item)) {
+      if (write !== read) arr[write] = item;
+      write += 1;
+    }
+  }
+  arr.length = write;
 }
 
 function createInitialEngine(save) {
@@ -182,7 +214,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [correctCount, setCorrectCount] = useState(0);
   const [sessionSeenIds, setSessionSeenIds] = useState([]);
   const [activeChallenge, setActiveChallenge] = useState(null); // { kind: 'gate' | 'revive', exercise }
-  const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'wardrobe'
+  const [workshopTab, setWorkshopTab] = useState('upgrades'); // 'upgrades' | 'characters' | 'items' | 'atlas'
+  const [notebookOpen, setNotebookOpen] = useState(false);
+  const [notebookTab, setNotebookTab] = useState('questions');
+  const [notebookSummary, setNotebookSummary] = useState(() => computeNotebookAnalytics(getMistakeNotebook()));
   const [calmMode, setCalmMode] = useState(false); // Default OFF so all 50 super-cute scenes shine vibrantly!
   const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
   const { isFullscreen, portalTarget, toggleFullscreen, exitFullscreen } = useActiveGameFullscreen();
@@ -191,14 +226,45 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   useEffect(() => {
     if (!isFullscreen) setFocusStage(false);
   }, [isFullscreen]);
+
+  useEffect(() => {
+    return subscribeMistakeNotebook((nb) => setNotebookSummary(computeNotebookAnalytics(nb)));
+  }, []);
+
   const [bossAlert, setBossAlert] = useState(null);
   const [bannerTip, setBannerTip] = useState('');
+  const bannerTimerRef = useRef(null);
+  const showAutoTip = useCallback((msg, durationMs = 2800) => {
+    setBannerTip(msg);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    if (msg && durationMs > 0) {
+      bannerTimerRef.current = setTimeout(() => setBannerTip(''), durationMs);
+    }
+  }, []);
+
   const [answerFx, setAnswerFx] = useState(null); // { id, kind: 'correct'|'wrong', label }
   const answerFxTimerRef = useRef(null);
 
   const canvasRef = useRef(null);
+  const canvasBoxSizeRef = useRef({ w: CANVAS_W, h: CANVAS_H });
+  const adaptiveDprRef = useRef(1.5);
   const workshopAnchorRef = useRef(null);
   const touchStartYRef = useRef(null);
+
+  // Measure canvas box via ResizeObserver instead of polling clientWidth/clientHeight 60x/sec (Zero Layout Thrash!)
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const syncSize = () => {
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        canvasBoxSizeRef.current = { w: el.clientWidth, h: el.clientHeight };
+      }
+    };
+    syncSize();
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isFullscreen]);
 
   // Direct lightweight DOM refs updated at ~10Hz during gameplay -> ZERO React re-renders!
   const hudDistRef = useRef(null);
@@ -228,6 +294,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const activeSpecies = useMemo(() => getEffectiveSpecies(dinoSave.evoLv), [dinoSave.evoLv]);
   const activeBiomeInfo = useMemo(() => getInfiniteBiomeAtDistance(summaryDist), [summaryDist]);
+  const activeDiffPhase = useMemo(() => getDinoDifficultyPhase(summaryDist, gameLevel), [summaryDist, gameLevel]);
+  const totalBonuses = useMemo(() => computeDinoTotalBonuses(dinoSave), [dinoSave]);
   const maxJumps = useMemo(() => computeMaxJumps(dinoSave.jumpLv), [dinoSave.jumpLv]);
   const activeAccessoryObj = useMemo(
     () => DINO_ACCESSORIES.find((a) => a.id === dinoSave.accessoryId) || DINO_ACCESSORIES[0],
@@ -236,6 +304,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const activeMascotObj = useMemo(
     () => getMascotById(dinoSave.mascotId || 'dino'),
     [dinoSave.mascotId]
+  );
+  const activeTrailObj = useMemo(
+    () => getTrailById(dinoSave.trailId || 'stardust'),
+    [dinoSave.trailId]
   );
 
   const activeExercises = useMemo(
@@ -342,6 +414,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   useEffect(() => {
     return () => {
       if (answerFxTimerRef.current) clearTimeout(answerFxTimerRef.current);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
       const eng = engineRef.current;
       if (eng?.pendingCoins > 0) {
         const cur = loadDinoSave();
@@ -442,7 +515,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       const canCoyote = eng.jumpsUsed === 0 && eng.coyoteSec > 0;
       if (!canCoyote && eng.jumpsUsed >= allowed) return false;
 
-      const bonus = Math.min(180, (curSave.jumpLv - 1) * 20);
+      const bonus = Math.min(180, (curSave.jumpLv - 1) * 20) + (computeDinoTotalBonuses(curSave).jumpBonus || 0);
       const mult = eng.jumpsUsed === 0 ? 1 : eng.jumpsUsed === 1 ? 0.94 : 0.9;
       eng.vy = -(615 + bonus) * mult;
       eng.jumpsUsed = canCoyote ? 1 : eng.jumpsUsed + 1;
@@ -488,7 +561,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     const eng = engineRef.current;
     if (eng.dashCd > 0 || eng.dashSec > 0) return;
 
-    const cd = computeDashCooldownSec(saveRef.current.dashLv);
+    const bonuses = computeDinoTotalBonuses(saveRef.current);
+    const cd = Math.max(1.2, computeDashCooldownSec(saveRef.current.dashLv) - (bonuses.dashCdReduction || 0));
     eng.dashSec = 0.45;
     eng.dashCd = cd;
     eng.vy = Math.min(0, eng.vy * 0.2);
@@ -571,17 +645,38 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     let lastIdlePaint = 0;
     let lastHudSync = 0;
     let lastStaticSignature = '';
+    let emaFrameMs = 16.6;
 
     const tick = (now) => {
-      const dt = Math.min(0.04, Math.max(0.001, (now - lastTime) / 1000));
+      // Zero wasted CPU/GPU when browser tab is hidden!
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastTime = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      const rawMs = Math.max(1, now - lastTime);
+      const dt = Math.min(0.036, Math.max(0.001, rawMs / 1000));
       lastTime = now;
       const eng = engineRef.current;
       const curSave = saveRef.current;
+      const bonuses = computeDinoTotalBonuses(curSave);
       const species = getEffectiveSpecies(curSave.evoLv);
       const statusNow = runStatusRef.current;
       const running = statusNow === 'running';
       const isCalm = calmModeRef.current;
       let shouldRender = running;
+
+      // Adaptive DPR Auto-Guard: locks smooth 60 FPS even on low-end mobile GPUs!
+      if (running && rawMs < 120) {
+        emaFrameMs = emaFrameMs * 0.92 + rawMs * 0.08;
+        if (emaFrameMs > 23 && adaptiveDprRef.current > 1.0) {
+          adaptiveDprRef.current = Math.max(1.0, Number((adaptiveDprRef.current - 0.25).toFixed(2)));
+          emaFrameMs = 17;
+        } else if (emaFrameMs < 15.5 && adaptiveDprRef.current < 1.5) {
+          adaptiveDprRef.current = Math.min(1.5, Number((adaptiveDprRef.current + 0.1).toFixed(2)));
+        }
+      }
 
       if (statusNow === 'idle') {
         if (now - lastIdlePaint >= 50) {
@@ -648,7 +743,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
         const feverMult = eng.feverSec > 0 ? 2.0 : 1.0;
         const comboMult = 1 + Math.min(2.0, eng.combo * 0.1);
-        eng.score += (dx / 10) * species.mult * feverMult * comboMult * levelConfigRef.current.rewardMult;
+        eng.score += (dx / 10) * species.mult * bonuses.scoreMult * feverMult * comboMult * levelConfigRef.current.rewardMult;
 
         // Smooth 50-Scene Cross-Fade Transition every 160m (ZERO jarring cut!)
         const scNow = getSceneryAtDistance(eng.dist);
@@ -731,15 +826,16 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           }
         }
 
-        // Collectibles (ZERO localStorage / setState calls here!)
-        const baseMagnetR = 95 + (curSave.magnetLv - 1) * 48;
-        const activeMagnetR = eng.magnetSec > 0 || eng.feverSec > 0 ? 480 : baseMagnetR;
+        // Collectibles (ZERO localStorage / setState / Array-filter GC calls here!)
+        const baseMagnetR = 95 + (curSave.magnetLv - 1) * 48 + (bonuses.magnetRadiusBonus || 0);
+        const activeMagnetR = eng.magnetSec > 0 || eng.feverSec > 0 ? 500 : baseMagnetR;
         const activeMagnetRSq = activeMagnetR * activeMagnetR;
         const dinoCx = DINO_X + 24;
         const dinoCy = eng.y - (eng.ducking ? 18 : 30);
-        const coinMult = computeCoinMultiplier(curSave.greedLv);
-        const feverChargeBoost = 1 + (curSave.feverLv - 1) * 0.14;
+        const coinMult = computeCoinMultiplier(curSave.greedLv) * bonuses.coinMult;
+        const feverChargeBoost = (1 + (curSave.feverLv - 1) * 0.14) * bonuses.feverChargeMult;
         const maxShieldsCap = Math.min(4, 1 + Math.floor(curSave.shieldLv / 2));
+        const itLvs = bonuses.itemLevels;
 
         for (const c of eng.collectibles) {
           if (c.taken) continue;
@@ -750,7 +846,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
           if (distSq < activeMagnetRSq) {
             const d = Math.max(12, Math.sqrt(distSq));
-            const pull = eng.magnetSec > 0 || eng.feverSec > 0 ? 620 : 360;
+            const pull = eng.magnetSec > 0 || eng.feverSec > 0 ? 640 : 380;
             c.x += (ddx / d) * pull * dt;
             c.y += (ddy / d) * pull * dt;
           }
@@ -758,17 +854,19 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           if (distSq < 1156) { // 34^2
             c.taken = true;
             if (c.kind === 'coin') {
-              const gain = Math.max(1, Math.round(2 * coinMult));
+              const baseC = 2 + (itLvs.coin - 1);
+              const gain = Math.max(1, Math.round(baseC * coinMult));
               eng.coins += gain;
               eng.pendingCoins += gain;
-              eng.score += 18 * species.mult * feverMult;
+              eng.score += (18 + (itLvs.coin - 1) * 6) * species.mult * bonuses.scoreMult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 4 * feverChargeBoost);
               safeSfx(playMatchSound);
             } else if (c.kind === 'gem') {
-              const gain = Math.max(3, Math.round(6 * coinMult));
+              const baseG = 6 + (itLvs.gem - 1) * 3;
+              const gain = Math.max(3, Math.round(baseG * coinMult));
               eng.coins += gain;
               eng.pendingCoins += gain;
-              eng.score += 70 * species.mult * feverMult;
+              eng.score += (70 + (itLvs.gem - 1) * 25) * species.mult * bonuses.scoreMult * feverMult;
               eng.feverPct = Math.min(100, eng.feverPct + 11 * feverChargeBoost);
               eng.happySec = 0.65;
               addPopup(eng, DINO_X + 54, 118, `💎 +${gain}🪙`, '#38bdf8');
@@ -778,25 +876,28 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               const gain = Math.max(2, Math.round(3 * coinMult));
               eng.coins += gain;
               eng.pendingCoins += gain;
-              eng.score += 48 * species.mult * feverMult;
-              eng.feverPct = Math.min(100, eng.feverPct + 18 * feverChargeBoost);
+              eng.score += (48 + (itLvs.star - 1) * 16) * species.mult * bonuses.scoreMult * feverMult;
+              eng.feverPct = Math.min(100, eng.feverPct + (18 + (itLvs.star - 1) * 4) * feverChargeBoost);
               spawnBurst(eng, c.x, c.y, '#fde047', 6, 95);
               safeSfx(playMatchSound);
             } else if (c.kind === 'shield') {
               eng.shields = Math.min(maxShieldsCap, eng.shields + 1);
-              eng.score += 35;
+              eng.score += 35 + (itLvs.shield - 1) * 20;
+              eng.turboSec = Math.max(eng.turboSec, 0.4 + (itLvs.shield - 1) * 0.25);
               addPopup(eng, DINO_X + 54, 118, `🛡️ KHIÊN ×${eng.shields}`, '#34d399');
               spawnBurst(eng, c.x, c.y, '#34d399', 6, 95);
               safeSfx(playHintSound);
             } else if (c.kind === 'magnet') {
-              eng.magnetSec = Math.max(eng.magnetSec, 8.0);
-              addPopup(eng, DINO_X + 64, 118, '🧲 NAM CHÂM 8s', '#fb7185');
+              const magDur = 8.0 + (itLvs.magnet - 1) * 1.1;
+              eng.magnetSec = Math.max(eng.magnetSec, magDur);
+              addPopup(eng, DINO_X + 64, 118, `🧲 NAM CHÂM ${magDur.toFixed(0)}s`, '#fb7185');
               safeSfx(playHintSound);
             } else if (c.kind === 'wing_boost') {
-              eng.turboSec = Math.max(eng.turboSec, 5.5);
-              eng.feverPct = Math.min(100, eng.feverPct + 24 * feverChargeBoost);
+              const wingDur = 5.5 + (itLvs.wing_boost - 1) * 0.75 + (bonuses.extraInvulnSec || 0);
+              eng.turboSec = Math.max(eng.turboSec, wingDur);
+              eng.feverPct = Math.min(100, eng.feverPct + (24 + (itLvs.wing_boost - 1) * 5) * feverChargeBoost);
               eng.happySec = 1.8;
-              addPopup(eng, DINO_X + 68, 112, '🪽 BẤT TỬ 5.5s', '#e879f9');
+              addPopup(eng, DINO_X + 68, 112, `🪽 BẤT TỬ ${wingDur.toFixed(1)}s`, '#e879f9');
               spawnBurst(eng, c.x, c.y, '#e879f9', 8, 110);
               safeSfx(playVictorySound);
             }
@@ -811,7 +912,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             }
           }
         }
-        eng.collectibles = eng.collectibles.filter((c) => !c.taken && c.x > -60);
+        compactInPlace(eng.collectibles, (c) => !c.taken && c.x > -60);
 
         // Obstacles & Fair Mortal Hitboxes (Fever multiplies score x2 without making Dino immortal!)
         const dLeft = DINO_X + 10;
@@ -887,7 +988,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             }
           }
         }
-        eng.obstacles = eng.obstacles.filter((ob) => ob.x > -110);
+        compactInPlace(eng.obstacles, (ob) => ob.x > -110);
 
         // Update Live Cute Stage Boss Encounter (Projectiles + ⚡ Counter-Strike Orbs + Victory Loot!)
         if (!crashed && eng.activeBoss?.active) {
@@ -896,8 +997,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             dinoDucking: eng.ducking,
             invincible,
             shields: eng.shields,
-            powerLv: curSave.powerLv || 1,
-            viewW: canvasRef.current ? Math.max(680, Math.round(canvasRef.current.width)) : CANVAS_W
+            powerLv: (curSave.powerLv || 1) + (bonuses.extraBossDmg || 0),
+            viewW: Math.max(680, Math.round(canvasBoxSizeRef.current.w || CANVAS_W))
           });
           if (bossEv) {
             if (bossEv.orbCollected || bossEv.bossDamaged > 0) {
@@ -933,7 +1034,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
               if (nextProg.currentLevel !== lvCfg.level) {
                 setGameLevel(nextProg.currentLevel);
               }
-              setBannerTip(`👑 Hạ gục ${eng.activeBoss.meta.emoji} ${eng.activeBoss.meta.name}! +${loot} 🪙 Xu • Mở khóa Cấp ${nextProg.currentLevel}/100!`);
+              showAutoTip(`👑 Hạ gục ${eng.activeBoss.meta.emoji} ${eng.activeBoss.meta.name}! +${loot} 🪙 • Mở Cấp ${nextProg.currentLevel}/100!`, 3500);
             }
           }
         }
@@ -944,13 +1045,13 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           p.vy += 280 * dt;
           p.life -= dt;
         }
-        eng.particles = eng.particles.filter((p) => p.life > 0);
+        compactInPlace(eng.particles, (p) => p.life > 0);
 
         for (const pop of eng.popups) {
           pop.y += pop.vy * dt;
           pop.life -= dt;
         }
-        eng.popups = eng.popups.filter((pop) => pop.life > 0);
+        compactInPlace(eng.popups, (pop) => pop.life > 0);
 
         // Knowledge Gate every 250m
         if (!crashed && eng.dist >= eng.nextGateDist) {
@@ -970,7 +1071,17 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           eng.deadAtMs = performance.now();
           eng.ducking = false;
           spawnBurst(eng, DINO_X + 24, eng.y - 26, '#fb7185', 8, 130);
-          setKilledByMeta(getObstacleMetaById(killerObstacleType));
+          const killerMeta = getObstacleMetaById(killerObstacleType);
+          setKilledByMeta(killerMeta);
+          try {
+            recordDinoCrashLog({
+              distM: Math.floor(eng.dist),
+              score: Math.floor(eng.score),
+              level100: levelConfigRef.current.level,
+              speed: Math.round(eng.speed),
+              obstacle: killerMeta
+            });
+          } catch {}
           flushRunToStorage(true);
           setRunStatus('crashed');
         }
@@ -985,11 +1096,18 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
       if (shouldRender && canvasRef.current) {
         const fsNow = isFullscreenRef.current;
+        const box = canvasBoxSizeRef.current;
         renderDinoFrame(canvasRef.current, eng, species, curSave.accessoryId, {
           calmMode: isCalm,
           mascotId: curSave.mascotId || 'dino',
+          trailId: curSave.trailId || 'stardust',
+          trailLv: curSave.trailLevels?.[curSave.trailId || 'stardust'] || 1,
+          level100: levelConfigRef.current.level,
           isFullscreen: fsNow,
-          hudTopInsetPx: fsNow ? 38 : 10
+          hudTopInsetPx: fsNow ? 38 : 10,
+          boxWidth: box.w,
+          boxHeight: box.h,
+          adaptiveDprCap: adaptiveDprRef.current
         });
       }
 
@@ -1137,7 +1255,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     const cost = getUpgradeCost(track, curLv);
     if (dinoSave.coins < cost) {
       safeSfx(playMismatchSound);
-      setBannerTip(`Cần ${cost} 🪙 Xu Khủng Long để nâng ${track.name} lên Lv${curLv + 1}!`);
+      showAutoTip(`Cần ${cost} 🪙 Xu để nâng ${track.name} lên Lv${curLv + 1}!`);
       return;
     }
     safeSfx(playVictorySound);
@@ -1146,13 +1264,31 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       coins: prev.coins - cost,
       [track.key]: curLv + 1
     }));
-    setBannerTip(`✨ Đã nâng ${track.name} lên Lv${curLv + 1} ∞!`);
+    showAutoTip(`✨ Đã nâng ${track.name} lên Lv${curLv + 1} ∞!`);
   };
 
   const handleSelectMascot = (mascot) => {
     safeSfx(playClickSound);
     commitSave((prev) => ({ ...prev, mascotId: mascot.id }));
-    setBannerTip(`✨ Đã đổi sang ${mascot.emoji} ${mascot.name} (${mascot.title})!`);
+    showAutoTip(`✨ Đổi sang ${mascot.emoji} ${mascot.name} (Lv${dinoSave.mascotLevels?.[mascot.id] || 1})!`);
+  };
+
+  const handleUpgradeMascot = (mascot) => {
+    const curLv = dinoSave.mascotLevels?.[mascot.id] || 1;
+    const cost = getMascotUpgradeCost(curLv);
+    if (dinoSave.coins < cost) {
+      safeSfx(playMismatchSound);
+      showAutoTip(`Cần ${cost} 🪙 Xu để nâng ${mascot.emoji} ${mascot.shortName} lên Lv${curLv + 1}!`);
+      return;
+    }
+    safeSfx(playVictorySound);
+    commitSave((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      mascotId: mascot.id,
+      mascotLevels: { ...(prev.mascotLevels || {}), [mascot.id]: curLv + 1 }
+    }));
+    showAutoTip(`🚀 Nâng ${mascot.emoji} ${mascot.name} lên Lv${curLv + 1} • ${mascot.formatPassive(curLv + 1)}!`);
   };
 
   const handleSelectOrBuyAccessory = (acc) => {
@@ -1160,12 +1296,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     if (owned) {
       safeSfx(playClickSound);
       commitSave((prev) => ({ ...prev, accessoryId: acc.id }));
-      setBannerTip(`🎀 Đã đeo ${acc.icon} ${acc.name} cho Khủng Long!`);
+      showAutoTip(`🎀 Đã đeo ${acc.icon} ${acc.name} (Lv${dinoSave.accessoryLevels?.[acc.id] || 1})!`);
       return;
     }
     if (dinoSave.coins < acc.cost) {
       safeSfx(playMismatchSound);
-      setBannerTip(`Cần ${acc.cost} 🪙 Xu để mở khóa ${acc.icon} ${acc.name}!`);
+      showAutoTip(`Cần ${acc.cost} 🪙 Xu để mở khóa ${acc.icon} ${acc.name}!`);
       return;
     }
     safeSfx(playVictorySound);
@@ -1175,7 +1311,92 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       ownedAccessories: Array.from(new Set([...(prev.ownedAccessories || ['none']), acc.id])),
       accessoryId: acc.id
     }));
-    setBannerTip(`👑 Đã mở khóa & đeo ngay ${acc.icon} ${acc.name}!`);
+    showAutoTip(`👑 Mở khóa & đeo ${acc.icon} ${acc.name}!`);
+  };
+
+  const handleUpgradeAccessory = (acc) => {
+    const curLv = dinoSave.accessoryLevels?.[acc.id] || 1;
+    const cost = getAccessoryUpgradeCost(acc, curLv);
+    if (dinoSave.coins < cost) {
+      safeSfx(playMismatchSound);
+      showAutoTip(`Cần ${cost} 🪙 Xu để nâng ${acc.icon} ${acc.name} lên Lv${curLv + 1}!`);
+      return;
+    }
+    safeSfx(playVictorySound);
+    commitSave((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      accessoryId: acc.id,
+      ownedAccessories: Array.from(new Set([...(prev.ownedAccessories || ['none']), acc.id])),
+      accessoryLevels: { ...(prev.accessoryLevels || {}), [acc.id]: curLv + 1 }
+    }));
+    showAutoTip(`✨ Nâng ${acc.icon} ${acc.name} lên Lv${curLv + 1} (${acc.formatEffect(curLv + 1)})!`);
+  };
+
+  const handleUpgradeCollectible = (item) => {
+    const curLv = dinoSave.itemLevels?.[item.id] || 1;
+    const cost = getCollectibleUpgradeCost(item.id, curLv);
+    if (dinoSave.coins < cost) {
+      safeSfx(playMismatchSound);
+      showAutoTip(`Cần ${cost} 🪙 Xu để nâng ${item.icon} ${item.name} lên Lv${curLv + 1}!`);
+      return;
+    }
+    safeSfx(playVictorySound);
+    commitSave((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      itemLevels: { ...(prev.itemLevels || {}), [item.id]: curLv + 1 }
+    }));
+    showAutoTip(`💎 Nâng ${item.icon} ${item.name} lên Lv${curLv + 1}: ${formatCollectibleItemEffect(item.id, curLv + 1)}!`);
+  };
+
+  const handleSelectOrBuyTrail = (trail) => {
+    const owned = (dinoSave.ownedTrails || ['stardust']).includes(trail.id);
+    if (owned) {
+      safeSfx(playClickSound);
+      commitSave((prev) => ({ ...prev, trailId: trail.id }));
+      showAutoTip(`🌈 Đã trang bị vệt ${trail.icon} ${trail.name} (Lv${dinoSave.trailLevels?.[trail.id] || 1})!`);
+      return;
+    }
+    if (dinoSave.coins < trail.cost) {
+      safeSfx(playMismatchSound);
+      showAutoTip(`Cần ${trail.cost} 🪙 Xu để mở khóa vệt ${trail.icon} ${trail.name}!`);
+      return;
+    }
+    safeSfx(playVictorySound);
+    commitSave((prev) => ({
+      ...prev,
+      coins: prev.coins - trail.cost,
+      ownedTrails: Array.from(new Set([...(prev.ownedTrails || ['stardust']), trail.id])),
+      trailId: trail.id
+    }));
+    showAutoTip(`✨ Đã mở khóa & trang bị vệt ${trail.icon} ${trail.name}!`);
+  };
+
+  const handleUpgradeTrail = (trail) => {
+    const curLv = dinoSave.trailLevels?.[trail.id] || 1;
+    const cost = getTrailUpgradeCost(trail, curLv);
+    if (dinoSave.coins < cost) {
+      safeSfx(playMismatchSound);
+      showAutoTip(`Cần ${cost} 🪙 Xu để nâng vệt ${trail.icon} ${trail.name} lên Lv${curLv + 1}!`);
+      return;
+    }
+    safeSfx(playVictorySound);
+    commitSave((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      trailId: trail.id,
+      ownedTrails: Array.from(new Set([...(prev.ownedTrails || ['stardust']), trail.id])),
+      trailLevels: { ...(prev.trailLevels || {}), [trail.id]: curLv + 1 }
+    }));
+    showAutoTip(`⚡ Nâng vệt ${trail.icon} ${trail.name} lên Lv${curLv + 1} (${trail.formatEffect(curLv + 1)})!`);
+  };
+
+  const openMistakeNotebook = (defaultTab = 'questions') => {
+    safeSfx(playClickSound);
+    if (runStatusRef.current === 'running') pauseRunCleanly();
+    setNotebookTab(defaultTab);
+    setNotebookOpen(true);
   };
 
   const handleClaimMilestone = (ms) => {
@@ -1274,22 +1495,27 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
     >
       {challengePortal}
 
-      {/* Top Studio Bar — automatically hidden in Focus Mode so the eye sees ONLY the track! */}
+      <MistakeNotebookProModal
+        isOpen={notebookOpen}
+        onClose={() => setNotebookOpen(false)}
+        initialTab={notebookTab}
+        portalTarget={portalTarget}
+      />
+
+      {/* Ultra-Clean Pro Studio Top Bar — ZERO redundant text, ZERO clipped buttons on any viewport! */}
       {!focusStage && (
         <GameTopBar
           compact
-          badge={`CUTE DINO PRO • ${activeSpecies.badge.toUpperCase()}`}
+          badge={`DINO PRO • ×${(activeSpecies.mult * totalBonuses.scoreMult).toFixed(2)}Đ`}
           badgeCls="bg-emerald-500/25 text-emerald-200 border-emerald-400/45"
-          title={`${activeMascotObj.emoji} ${activeMascotObj.name} • Đường Chạy Vô Cực`}
-          subtitle={`Kỷ lục: ${dinoSave.bestDist.toLocaleString()}m (∞${dinoSave.bestLoop || 1}) • ${activeMascotObj.title} • Lv${dinoSave.evoLv} ${activeSpecies.name} • Đã giải ${correctCount}/${solvedCount} câu`}
-          objective="Đường chạy đặc 100% siêu cute qua 50 cảnh & 42 chướng ngại — va chạm sẽ CHẾT & bấm Space để chạy lại ngay!"
+          title={`${activeMascotObj.emoji} ${activeMascotObj.name} Lv${totalBonuses.mascotLv}`}
+          subtitle=""
+          objective="Đường chạy đặc 100% mượt 60FPS • Tăng độ khó dần qua 8 giai đoạn • 50 cảnh & 42 chướng ngại!"
           accentGrad="from-emerald-950 via-slate-900 to-indigo-950"
           onClose={onClose}
           stats={[
             { label: 'Kỷ Lục', value: `${dinoSave.bestDist.toLocaleString()}m`, tone: 'border-cyan-400/35 text-cyan-200' },
-            { label: 'Điểm Cao', value: dinoSave.bestScore.toLocaleString(), tone: 'border-fuchsia-400/35 text-fuchsia-200' },
-            { label: 'Xu Khủng Long', value: `${dinoSave.coins.toLocaleString()} 🪙`, tone: 'border-amber-400/40 text-amber-200' },
-            { label: 'Loài Hiện Tại', value: `${activeSpecies.emoji} Lv${dinoSave.evoLv}`, tone: 'border-emerald-400/35 text-emerald-200' }
+            { label: 'Tiến Hóa', value: `${activeSpecies.emoji} Lv${dinoSave.evoLv}`, tone: 'border-emerald-400/35 text-emerald-200' }
           ]}
           rules={DINO_RULES}
           level100={{
@@ -1303,25 +1529,42 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             }
           }}
           rightExtra={
-            <button
-              type="button"
-              onClick={jumpToWorkshop}
-              className="arena-tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer"
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              <span>Xưởng ({dinoSave.coins} 🪙)</span>
-            </button>
+            <>
+              <button
+                type="button"
+                data-dino-notebook-btn="true"
+                onClick={() => openMistakeNotebook('questions')}
+                className="arena-tactile-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 font-black text-xs shadow cursor-pointer whitespace-nowrap"
+                title="Mở Sổ Tay Lỗi Sai, Phân Tích & Ghi Chú Học Lại"
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Sổ Lỗi</span>
+                {notebookSummary.activeCount > 0 && (
+                  <span className="px-1.5 py-[1px] rounded-full bg-rose-500 text-white text-[9.5px] font-black">
+                    {notebookSummary.activeCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={jumpToWorkshop}
+                className="arena-tactile-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs shadow cursor-pointer whitespace-nowrap"
+              >
+                <Wrench className="w-3.5 h-3.5 shrink-0" />
+                <span>Xưởng ({dinoSave.coins.toLocaleString()})</span>
+              </button>
+            </>
           }
         />
       )}
 
       {bannerTip && (
-        <div className="rounded-2xl bg-emerald-950/90 border border-emerald-400/40 px-3.5 py-2 text-xs font-bold text-emerald-100 flex items-center justify-between gap-2">
-          <span>{bannerTip}</span>
+        <div className="rounded-xl bg-emerald-950/90 border border-emerald-400/40 px-3 py-1.5 text-[11.5px] font-bold text-emerald-100 flex items-center justify-between gap-2">
+          <span className="truncate">{bannerTip}</span>
           <button
             type="button"
             onClick={() => setBannerTip('')}
-            className="text-slate-300 hover:text-white text-xs font-black cursor-pointer px-1"
+            className="text-slate-300 hover:text-white text-xs font-black cursor-pointer px-1 shrink-0"
             aria-label="Đóng thông báo"
           >
             ✕
@@ -1611,13 +1854,20 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   )}
                   <button
                     type="button"
+                    onClick={() => openMistakeNotebook('crashes')}
+                    className="arena-tactile-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-rose-500/25 hover:bg-rose-500/40 border-2 border-rose-300/60 text-rose-100 font-black text-[10.5px] sm:text-sm cursor-pointer"
+                  >
+                    📓 Sổ Lỗi ({notebookSummary.activeCount})
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       if (isFullscreen) exitFullscreen();
                       jumpToWorkshop();
                     }}
                     className="hidden sm:inline-flex arena-tactile-btn px-3.5 py-2 rounded-2xl bg-[#334155] hover:bg-[#475569] border-2 border-[#94a3b8] border-b-[4px] border-b-[#0f172a] text-white font-black text-xs sm:text-sm cursor-pointer"
                   >
-                    🔧 Xưởng ({dinoSave.coins} 🪙)
+                    🔧 Xưởng ({dinoSave.coins.toLocaleString()} 🪙)
                   </button>
                 </div>
               </div>
@@ -1703,7 +1953,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </div>
           ) : null
         ) : (
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 pr-10 sm:pr-12 lg:pr-0">
             {/* Compact Inline 2-Way Control Group (↑ Jump / ↓ Duck) */}
             <div
               data-dino-dpad="true"
@@ -1814,100 +2064,321 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           ]}
         >
           <div className="space-y-4">
-            {/* 2 EVEN Workshop Sub-Tabs */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-dino-tab="upgrades"
-                onClick={() => {
-                  safeSfx(playClickSound);
-                  setWorkshopTab('upgrades');
-                }}
-                className={`min-h-[42px] px-3 py-2 rounded-2xl font-black text-xs sm:text-sm border flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                  workshopTab === 'upgrades'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 border-amber-200 shadow'
-                    : 'bg-slate-900/80 border-white/15 text-slate-300 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>8 Nâng Cấp Vô Cực ∞</span>
-              </button>
-              <button
-                type="button"
-                data-dino-tab="wardrobe"
-                onClick={() => {
-                  safeSfx(playClickSound);
-                  setWorkshopTab('wardrobe');
-                }}
-                className={`min-h-[42px] px-3 py-2 rounded-2xl font-black text-xs sm:text-sm border flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                  workshopTab === 'wardrobe'
-                    ? 'bg-gradient-to-r from-fuchsia-500 to-cyan-400 text-slate-950 border-fuchsia-200 shadow'
-                    : 'bg-slate-900/80 border-white/15 text-slate-300 hover:text-white'
-                }`}
-              >
-                <Crown className="w-4 h-4" />
-                <span>6 Phụ Kiện • 50 Cảnh • 42 Chướng Ngại</span>
-              </button>
+            {/* 4 EVEN Pro Workshop Sub-Tabs (Skills | Characters | Items+Accessories+Trails | Atlas+Milestones) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              {[
+                { id: 'upgrades', icon: <Sparkles className="w-3.5 h-3.5 shrink-0" />, label: '⚡ 10 Kỹ Năng ∞', activeCls: 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 border-amber-200' },
+                { id: 'characters', icon: <Crown className="w-3.5 h-3.5 shrink-0" />, label: '🦖 6 Nhân Vật ∞', activeCls: 'bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 border-emerald-200' },
+                { id: 'items', icon: <Gem className="w-3.5 h-3.5 shrink-0" />, label: '💎 Vật Phẩm & Đồ ∞', activeCls: 'bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white border-fuchsia-200' },
+                { id: 'atlas', icon: <Gift className="w-3.5 h-3.5 shrink-0" />, label: '🗺️ 50 Cảnh & Mốc', activeCls: 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 border-cyan-200' }
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  data-dino-tab={t.id}
+                  onClick={() => {
+                    safeSfx(playClickSound);
+                    setWorkshopTab(t.id);
+                  }}
+                  className={`min-h-[40px] px-2.5 py-2 rounded-2xl font-black text-[11px] sm:text-xs border flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
+                    workshopTab === t.id
+                      ? `${t.activeCls} shadow`
+                      : 'bg-slate-900/80 border-white/15 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t.icon}
+                  <span className="truncate">{t.label}</span>
+                </button>
+              ))}
             </div>
 
-            {workshopTab === 'upgrades' ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  {[...DINO_UPGRADE_TRACKS, ...DINO_CHARACTER_UPGRADES].map((tr) => {
-                    const curLv = dinoSave[tr.key] || 1;
-                    const cost = getUpgradeCost(tr, curLv);
+            {workshopTab === 'upgrades' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {[...DINO_UPGRADE_TRACKS, ...DINO_CHARACTER_UPGRADES].map((tr) => {
+                  const curLv = dinoSave[tr.key] || 1;
+                  const cost = getUpgradeCost(tr, curLv);
+                  const canAfford = dinoSave.coins >= cost;
+                  return (
+                    <div
+                      key={tr.key}
+                      className="rounded-2xl border border-white/15 bg-slate-950/85 p-3 flex flex-col justify-between gap-2"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xl">{tr.icon}</span>
+                          <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-[10px] font-black text-cyan-200">
+                            Lv{curLv} ∞
+                          </span>
+                        </div>
+                        <div className="text-xs font-black text-white leading-snug">{tr.name}</div>
+                        <div className="px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 leading-snug">
+                          {tr.formatEffect(curLv)}
+                        </div>
+                        <div className="text-[9.5px] font-bold text-amber-300/90 leading-snug">
+                          → Lv{curLv + 1}: {tr.formatEffect(curLv + 1)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleBuyUpgrade(tr)}
+                        className={`arena-tactile-btn w-full min-h-[36px] py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer ${
+                          canAfford
+                            ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:brightness-110'
+                            : 'bg-slate-900 border border-white/15 text-slate-400'
+                        }`}
+                      >
+                        ⬆️ Nâng ({cost.toLocaleString()} 🪙)
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {workshopTab === 'characters' && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-black text-emerald-200">
+                    🦖 Nâng Cấp Riêng Từng Nhân Vật (6 Linh Thú • Lv1 → ∞)
+                  </span>
+                  <span className="text-[11px] font-bold text-cyan-200">
+                    Tổng thưởng hiện tại: ×{(activeSpecies.mult * totalBonuses.scoreMult).toFixed(2)} Điểm • ×{(computeCoinMultiplier(dinoSave.greedLv) * totalBonuses.coinMult).toFixed(2)} Xu
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {DINO_MASCOTS.map((m) => {
+                    const selected = (dinoSave.mascotId || 'dino') === m.id;
+                    const mLv = dinoSave.mascotLevels?.[m.id] || 1;
+                    const cost = getMascotUpgradeCost(mLv);
                     const canAfford = dinoSave.coins >= cost;
                     return (
                       <div
-                        key={tr.key}
-                        className="rounded-2xl border border-white/15 bg-slate-950/80 p-3.5 flex flex-col justify-between gap-2.5"
+                        key={m.id}
+                        data-dino-char-card={m.id}
+                        className={`rounded-2xl border p-3 flex flex-col justify-between gap-2.5 ${
+                          selected
+                            ? 'bg-emerald-950/50 border-emerald-400/70 shadow-lg'
+                            : 'bg-slate-950/80 border-white/15'
+                        }`}
                       >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-xl">{tr.icon}</span>
-                            <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-[10.5px] font-black text-cyan-200">
-                              Lv{curLv} / ∞
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-2xl shrink-0">
+                                {m.emoji}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-xs sm:text-sm font-black text-white truncate">{m.name}</div>
+                                <div className="text-[10px] font-bold text-amber-300 truncate">{m.passiveName}</div>
+                              </div>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-black text-cyan-200 shrink-0">
+                              Lv{mLv} ∞
                             </span>
                           </div>
-                          <div className="text-xs sm:text-sm font-black text-white">{tr.name}</div>
-                          <p className="text-[11px] text-slate-300 mt-1 leading-snug">{tr.desc}</p>
-                          <div className="mt-2 px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] font-bold text-emerald-200">
-                            Hiện tại: {tr.formatEffect(curLv)}
+                          <div className="px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] font-bold text-emerald-200">
+                            Hiện tại: {m.formatPassive(mLv)}
+                          </div>
+                          <div className="text-[10px] font-bold text-amber-200">
+                            → Lv{mLv + 1}: {m.formatPassive(mLv + 1)}
                           </div>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleBuyUpgrade(tr)}
-                          className={`arena-tactile-btn w-full py-2 rounded-xl font-black text-xs transition ${
-                            canAfford
-                              ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 cursor-pointer hover:brightness-110'
-                              : 'bg-slate-900 border border-white/15 text-slate-400 cursor-pointer'
-                          }`}
-                        >
-                          ⬆️ Nâng Lv{curLv + 1} ({cost.toLocaleString()} 🪙)
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectMascot(m)}
+                            className={`min-h-[36px] py-1.5 rounded-xl text-[11px] font-black cursor-pointer ${
+                              selected
+                                ? 'bg-emerald-400 text-slate-950'
+                                : 'bg-white/10 hover:bg-white/20 text-white'
+                            }`}
+                          >
+                            {selected ? '✓ Đang Chọn' : 'Chọn Chạy'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpgradeMascot(m)}
+                            className={`arena-tactile-btn min-h-[36px] py-1.5 rounded-xl text-[11px] font-black cursor-pointer ${
+                              canAfford
+                                ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                                : 'bg-slate-900 border border-white/15 text-slate-400'
+                            }`}
+                          >
+                            ⬆️ Lv{mLv + 1} ({cost}🪙)
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
+              </div>
+            )}
 
+            {workshopTab === 'items' && (
+              <div className="space-y-4">
+                {/* 6 In-Run Collectible / Power-Up Upgrades */}
+                <div className="space-y-2">
+                  <div className="text-xs font-black text-cyan-200">
+                    💎 Nâng Cấp 6 Vật Phẩm Trên Đường Chạy (Lv1 → ∞)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {DINO_COLLECTIBLES.map((item) => {
+                      const lv = dinoSave.itemLevels?.[item.id] || 1;
+                      const cost = getCollectibleUpgradeCost(item.id, lv);
+                      const canAfford = dinoSave.coins >= cost;
+                      return (
+                        <div key={item.id} className="rounded-2xl border border-white/15 bg-slate-950/85 p-2.5 flex flex-col justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xl">{item.icon}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 text-[9.5px] font-black">Lv{lv}</span>
+                            </div>
+                            <div className="text-[11px] font-black text-white leading-tight">{item.name}</div>
+                            <div className="text-[9.5px] font-bold text-emerald-300 leading-snug">{formatCollectibleItemEffect(item.id, lv)}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleUpgradeCollectible(item)}
+                            className={`arena-tactile-btn w-full py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
+                              canAfford ? 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950' : 'bg-slate-900 border border-white/10 text-slate-400'
+                            }`}
+                          >
+                            ⬆️ {cost} 🪙
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Wearable Accessories — Unlock + Infinite Upgrade */}
+                <div className="space-y-2">
+                  <div className="text-xs font-black text-pink-200">
+                    🎀 6 Phụ Kiện Kawaii (Mở Khóa &amp; Nâng Cấp Lv1 → ∞)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {DINO_ACCESSORIES.map((acc) => {
+                      const owned = (dinoSave.ownedAccessories || ['none']).includes(acc.id);
+                      const equipped = dinoSave.accessoryId === acc.id;
+                      const lv = dinoSave.accessoryLevels?.[acc.id] || 1;
+                      const upgCost = getAccessoryUpgradeCost(acc, lv);
+                      return (
+                        <div
+                          key={acc.id}
+                          className={`rounded-2xl border p-2.5 flex flex-col justify-between gap-2 ${
+                            equipped ? 'bg-fuchsia-950/60 border-fuchsia-300' : 'bg-slate-950/80 border-white/15'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xl">{acc.icon}</span>
+                              {owned && <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-200 text-[9.5px] font-black">Lv{lv}</span>}
+                            </div>
+                            <div className="text-[11px] font-black text-white leading-tight">{acc.name}</div>
+                            <div className="text-[9.5px] font-bold text-amber-200 leading-snug">{acc.formatEffect(lv)}</div>
+                          </div>
+                          <div className="space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectOrBuyAccessory(acc)}
+                              className={`w-full py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                                equipped ? 'bg-fuchsia-400 text-slate-950' : owned ? 'bg-cyan-500/20 text-cyan-200' : 'bg-amber-400 text-slate-950'
+                              }`}
+                            >
+                              {equipped ? '✨ Đang Đeo' : owned ? 'Đeo Ngay' : `Mở ${acc.cost} 🪙`}
+                            </button>
+                            {owned && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpgradeAccessory(acc)}
+                                className={`w-full py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                                  dinoSave.coins >= upgCost ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200' : 'bg-slate-900 text-slate-500'
+                                }`}
+                              >
+                                ⬆️ Lv{lv + 1} ({upgCost}🪙)
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 6 Zero-Lag Running Trails — Unlock + Infinite Upgrade */}
+                <div className="space-y-2">
+                  <div className="text-xs font-black text-amber-200">
+                    🌈 6 Vệt Chạy Hiệu Ứng 60FPS (Mở Khóa &amp; Nâng Cấp Lv1 → ∞)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {DINO_TRAILS.map((tr) => {
+                      const owned = (dinoSave.ownedTrails || ['stardust']).includes(tr.id);
+                      const equipped = (dinoSave.trailId || 'stardust') === tr.id;
+                      const lv = dinoSave.trailLevels?.[tr.id] || 1;
+                      const upgCost = getTrailUpgradeCost(tr, lv);
+                      return (
+                        <div
+                          key={tr.id}
+                          className={`rounded-2xl border p-2.5 flex flex-col justify-between gap-2 ${
+                            equipped ? 'bg-indigo-950/65 border-cyan-300' : 'bg-slate-950/80 border-white/15'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xl">{tr.icon}</span>
+                              {owned && <span className="px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 text-[9.5px] font-black">Lv{lv}</span>}
+                            </div>
+                            <div className="text-[11px] font-black text-white leading-tight">{tr.name}</div>
+                            <div className="text-[9.5px] font-bold text-emerald-300 leading-snug">{tr.formatEffect(lv)}</div>
+                          </div>
+                          <div className="space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectOrBuyTrail(tr)}
+                              className={`w-full py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                                equipped ? 'bg-cyan-400 text-slate-950' : owned ? 'bg-white/10 text-cyan-200' : 'bg-amber-400 text-slate-950'
+                              }`}
+                            >
+                              {equipped ? '✨ Đang Dùng' : owned ? 'Trang Bị' : `Mở ${tr.cost} 🪙`}
+                            </button>
+                            {owned && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpgradeTrail(tr)}
+                                className={`w-full py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                                  dinoSave.coins >= upgCost ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200' : 'bg-slate-900 text-slate-500'
+                                }`}
+                              >
+                                ⬆️ Lv{lv + 1} ({upgCost}🪙)
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {workshopTab === 'atlas' && (
+              <div className="space-y-4">
                 {/* 4 EVEN Distance Milestone Chests */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-black text-amber-200">
                     <span className="inline-flex items-center gap-1.5">
-                      <Gift className="w-4 h-4" /> 4 Rương Mốc Vô Cực (+ Tự động tặng Rương mỗi 500m khi chạy!)
+                      <Gift className="w-4 h-4" /> 4 Rương Mốc Vô Cực (+ Rương mỗi 500m khi chạy)
                     </span>
-                    <span className="text-slate-400">Kỷ lục: {Math.max(dinoSave.bestDist, summaryDist).toLocaleString()}m</span>
+                    <span className="text-slate-400">Giai đoạn: {activeDiffPhase.emoji} {activeDiffPhase.name}</span>
                   </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     {DINO_MILESTONES.map((ms) => {
                       const reached = Math.max(dinoSave.bestDist, summaryDist) >= ms.dist;
                       const claimed = (dinoSave.claimedMilestones || []).includes(ms.id);
                       return (
                         <div
                           key={ms.id}
-                          className={`rounded-2xl border p-3 flex flex-col justify-between gap-2 ${
+                          className={`rounded-2xl border p-2.5 flex flex-col justify-between gap-2 ${
                             claimed
                               ? 'bg-emerald-950/45 border-emerald-400/35'
                               : reached
@@ -1916,8 +2387,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                           }`}
                         >
                           <div className="flex items-center justify-between text-xs font-black">
-                            <span className="text-white">{ms.icon} {ms.title}</span>
-                            <span className="text-amber-300">+{ms.rewardCoins}🪙</span>
+                            <span className="text-white truncate">{ms.icon} {ms.title}</span>
+                            <span className="text-amber-300 shrink-0">+{ms.rewardCoins}🪙</span>
                           </div>
                           <button
                             type="button"
@@ -1931,54 +2402,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                                   : 'bg-slate-900 text-slate-500 cursor-not-allowed'
                             }`}
                           >
-                            {claimed ? '✅ Đã Nhận' : reached ? '🎁 Nhận Ngay' : `🔒 Đạt ${ms.dist.toLocaleString()}m`}
+                            {claimed ? '✅ Đã Nhận' : reached ? '🎁 Nhận Ngay' : `🔒 ${ms.dist.toLocaleString()}m`}
                           </button>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="text-xs font-black text-pink-200">
-                    🎀 6 Phụ Kiện Kawaii (Đeo trực tiếp lên Khủng Long trên đường chạy!)
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                    {DINO_ACCESSORIES.map((acc) => {
-                      const owned = (dinoSave.ownedAccessories || ['none']).includes(acc.id);
-                      const equipped = dinoSave.accessoryId === acc.id;
-                      return (
-                        <button
-                          key={acc.id}
-                          type="button"
-                          onClick={() => handleSelectOrBuyAccessory(acc)}
-                          className={`rounded-2xl border p-3 text-left flex flex-col justify-between gap-2 cursor-pointer transition ${
-                            equipped
-                              ? 'bg-fuchsia-950/65 border-fuchsia-300 shadow-lg'
-                              : owned
-                                ? 'bg-slate-950/75 border-cyan-400/30 hover:border-cyan-300'
-                                : 'bg-slate-950/70 border-white/15 hover:border-amber-300/50'
-                          }`}
-                        >
-                          <div>
-                            <div className="text-2xl mb-1">{acc.icon}</div>
-                            <div className="text-xs font-black text-white leading-tight">{acc.name}</div>
-                            <div className="text-[10px] text-slate-300 mt-0.5 leading-snug">{acc.desc}</div>
-                          </div>
-                          <span
-                            className={`inline-block text-center w-full py-1 rounded-lg text-[10.5px] font-black ${
-                              equipped
-                                ? 'bg-fuchsia-400 text-slate-950'
-                                : owned
-                                  ? 'bg-cyan-500/20 text-cyan-200'
-                                  : 'bg-amber-500/20 text-amber-200'
-                            }`}
-                          >
-                            {equipped ? '✨ Đang Đeo' : owned ? 'Đeo Ngay' : `Mở ${acc.cost} 🪙`}
-                          </span>
-                        </button>
                       );
                     })}
                   </div>
@@ -1986,9 +2412,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
                 <div className="space-y-2">
                   <div className="text-xs font-black text-cyan-200">
-                    🌄 50 Cảnh Phía Sau Siêu Đẹp (Luân chuyển mỗi {SCENERY_SPAN_M}m — lặp vô hạn!)
+                    🌄 50 Cảnh Nền (Luân chuyển mỗi {SCENERY_SPAN_M}m)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-64 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-56 overflow-y-auto pr-1">
                     {DINO_SCENERY_SCENES.map((sc) => {
                       const activeSc = getSceneryAtDistance(summaryDist).sceneIdx === sc.index - 1;
                       return (
@@ -1999,7 +2425,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                           }`}
                         >
                           <span
-                            className="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 border border-white/30"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 border border-white/30"
                             style={{ backgroundColor: sc.skyMid }}
                           >
                             {sc.emoji}
@@ -2016,9 +2442,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
                 <div className="space-y-2">
                   <div className="text-xs font-black text-rose-200">
-                    ⚡ Bách Khoa {DINO_OBSTACLES.length} Chướng Ngại Siêu Cute ({DINO_CORE_OBSTACLE_COUNT} gốc + {DINO_EXTRA_OBSTACLE_COUNT} mới • Đã gặp {unlockedObstaclesCount}/{DINO_OBSTACLES.length})
+                    ⚡ {DINO_OBSTACLES.length} Chướng Ngại ({unlockedObstaclesCount}/{DINO_OBSTACLES.length} đã gặp)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1">
                     {DINO_OBSTACLES.map((ob) => {
                       const seen = Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
                       return (
@@ -2036,7 +2462,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                               {ob.minDist}m+
                             </span>
                           </div>
-                          <p className="text-[10.5px] text-slate-300 mt-1 leading-snug">{ob.hint}</p>
+                          <p className="text-[10px] text-slate-300 mt-1 leading-snug">{ob.hint}</p>
                         </div>
                       );
                     })}
