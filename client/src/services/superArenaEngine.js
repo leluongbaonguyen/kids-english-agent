@@ -9,6 +9,7 @@
  */
 
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
+import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
 import { getVocabIconUrl } from '../constants/vocabIcons.js';
 import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
 import { getSemanticFluentEmoji } from '../constants/vocabSemanticIcons.js';
@@ -300,6 +301,20 @@ export function getRankTitleForTier(highestTier = 1, xp = 0) {
 
 let cachedPool = null;
 
+registerSubsystem({
+  id: 'super_arena_3830_pool',
+  name: 'Chỉ Mục Đấu Trường Song Ngữ (3,830 Từ & 8 Game)',
+  category: 'data',
+  routeScope: ['super_arena', 'games', 'quiz'],
+  estMemoryMB: 9.2,
+  canHibernate: true,
+  initialState: 'sleeping',
+  onSleep: () => {
+    cachedPool = null;
+    try { MONOPOLY_CATALOG_CACHE.clear(); } catch {}
+  }
+});
+
 function mapEnglishLevelToTier(item, idx) {
   const lv = String(item.level || 'L1').toUpperCase();
   const wordLen = String(item.word || '').trim().length;
@@ -453,6 +468,7 @@ export function getNormalizedBilingualPool() {
   }
 
   cachedPool = { en: enItems, zh: zhItems, both: bothItems, index: { en: enIndex, zh: zhIndex } };
+  markSubsystemActive('super_arena_3830_pool', 9.2);
   return cachedPool;
 }
 

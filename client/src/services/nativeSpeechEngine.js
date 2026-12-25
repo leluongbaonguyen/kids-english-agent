@@ -11,6 +11,7 @@
  */
 
 import { getSystemSpeechDefaults } from './liveSystemConfig.js';
+import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
 import {
   playCharacterAudioBuffer,
   stopCharacterDspPlayback,
@@ -201,6 +202,52 @@ const cloudAudioCache = new Map(); // cacheKey -> { blobUrl, model, speaker }
 const inflightCloudFetches = new Map(); // cacheKey -> Promise<{ blobUrl, model, speaker, cached } | null>
 const MAX_ZH_CLOUD_CACHE = 48;
 const zhCloudBufferCache = new Map(); // cacheKey -> { arrayBuffer, isNativeActor, model, speaker }
+
+function reclaimSpeechCachesAndAudio({ closeAudioCtx = false, stopActive = false } = {}) {
+  if (stopActive) {
+    try { stopSpeaking(); } catch {}
+  } else if (isSpeechActiveNow()) {
+    // STRICT FINISH-BEFORE-SWITCH: never cut off active pronunciation unless closing/freezing tab!
+    return;
+  }
+  cloudAudioCache.forEach((entry) => {
+    if (entry?.blobUrl) {
+      try { URL.revokeObjectURL(entry.blobUrl); } catch {}
+    }
+  });
+  cloudAudioCache.clear();
+  zhCloudBufferCache.clear();
+  if (sharedAudioCtx) {
+    try {
+      if (closeAudioCtx && sharedAudioCtx.state !== 'closed') {
+        sharedAudioCtx.close().catch(() => {});
+        sharedAudioCtx = null;
+      } else if (sharedAudioCtx.state === 'running') {
+        sharedAudioCtx.suspend().catch(() => {});
+      }
+    } catch {}
+  }
+}
+
+registerSubsystem({
+  id: 'tts_cloud_audio_cache',
+  name: 'Bộ Nhớ Đệm Giọng Studio HD & WebAudio',
+  category: 'audio',
+  estMemoryMB: 8.5,
+  canHibernate: true,
+  initialState: 'sleeping',
+  onIdle: () => {
+    if (!isSpeechActiveNow() && sharedAudioCtx && sharedAudioCtx.state === 'running') {
+      try { sharedAudioCtx.suspend().catch(() => {}); } catch {}
+    }
+  },
+  onSleep: (_reason, meta = {}) => {
+    reclaimSpeechCachesAndAudio({ closeAudioCtx: Boolean(meta?.shutdown), stopActive: Boolean(meta?.shutdown) });
+  },
+  onShutdown: () => {
+    reclaimSpeechCachesAndAudio({ closeAudioCtx: true, stopActive: true });
+  }
+});
 const ZH_PERSONA_CLOUD_MAP = {
   yunjian: 'zh_cn_yunjian',
   yunxi: 'zh_cn_yunxi',
@@ -1551,6 +1598,7 @@ function storeCloudAudioCacheEntry(cacheKey, entry) {
   }
   cloudAudioCache.delete(cacheKey);
   cloudAudioCache.set(cacheKey, entry);
+  markSubsystemActive('tts_cloud_audio_cache', Number(Math.max(1.2, cloudAudioCache.size * 0.08 + zhCloudBufferCache.size * 0.14).toFixed(1)));
 }
 
 function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurrentAbort = false } = {}) {

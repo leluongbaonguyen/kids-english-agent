@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, Suspense } from 'react';
-import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap, MousePointer2 } from 'lucide-react';
+import { Volume2, VolumeX, Lock, ShieldCheck, Search, Star, Flame, LayoutGrid, Sparkles, ChevronLeft, DownloadCloud, PanelLeftClose, PanelLeftOpen, Timer, ChevronsDownUp, ChevronsUpDown, MessageCircle, SlidersHorizontal, ChevronDown, Zap, MousePointer2, Moon } from 'lucide-react';
 import { openCuteCursorPicker } from '../services/cuteCursorEngine.js';
 import {
   AUTOPILOT_FEATURES_CATALOG,
@@ -653,18 +653,34 @@ export const Header = memo(function Header({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      data-header-cursor-picker-btn="true"
-                      onClick={() => {
-                        setIsToolsFolderOpen(false);
-                        openCuteCursorPicker();
-                      }}
-                      className="w-full py-2 px-3 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110 transition"
-                    >
-                      <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-                      <span>✨ Chọn 30 Con Trỏ Chuột Siêu Cute</span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-header-cursor-picker-btn="true"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          openCuteCursorPicker();
+                        }}
+                        className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                      >
+                        <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+                        <span className="truncate">30 Con Trỏ Cute</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-header-autosleep-btn="true"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          onOpenEcoSleep?.();
+                        }}
+                        className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/28 via-teal-500/25 to-cyan-500/25 border border-emerald-300/50 text-emerald-100 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                        title="Cài đặt Tự Động Ngủ Đông 4 tầng (Chức năng, Layout, Dữ liệu, Đóng trang)"
+                      >
+                        <Moon className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                        <span className="truncate">Ngủ Đông ({ecoSnap.sleepingCount || 0})</span>
+                      </button>
+                    </div>
 
                     <button
                       type="button"

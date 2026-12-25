@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Zap,
   ShieldCheck,
@@ -11,9 +11,17 @@ import {
   RefreshCw,
   Layers,
   Trash2,
-  Sparkles
+  Sparkles,
+  Moon,
+  Power
 } from 'lucide-react';
 import { ANTI_LAG_PRESETS } from '../services/systemAntiLagOptimizer.js';
+import {
+  getLifecycleSnapshot,
+  subscribeLifecycle,
+  sleepLayerNow,
+  executeCleanShutdown
+} from '../services/resourceLifecycleManager.js';
 
 function formatIsoTime(iso) {
   if (!iso) return 'Chưa chạy lần nào';
@@ -43,6 +51,9 @@ export default function AdminSystemOptimizerPanel({
   onRunOptimize,
   onResetStandard
 }) {
+  const [lifeSnap, setLifeSnap] = useState(() => getLifecycleSnapshot());
+  useEffect(() => subscribeLifecycle(setLifeSnap), []);
+
   const activeGlobalMode = sysConfig?.performanceOptimizeMode || 'balanced';
   const activePreset = ANTI_LAG_PRESETS[activeGlobalMode] || ANTI_LAG_PRESETS.balanced;
   const serverRes = optimizeReport?.server || null;
@@ -348,6 +359,48 @@ export default function AdminSystemOptimizerPanel({
             </div>
           );
         })}
+      </div>
+
+      {/* 4-Layer Real-Time Auto-Sleep Hibernation Strip */}
+      <div
+        data-admin-autosleep-strip="true"
+        className="rounded-2xl border border-cyan-400/30 bg-slate-950/90 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+            <Moon className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+            <span>Tự Động Ngủ Đông 4 Tầng (Chức Năng • Layout • Dữ Liệu • Đóng Trang)</span>
+          </div>
+          <div className="text-[11px] text-slate-300 flex flex-wrap items-center gap-2 font-mono-code">
+            <span>⚡ Chức năng: {lifeSnap.byLayer?.functions?.sleeping || 0}/{lifeSnap.byLayer?.functions?.total || 0} ngủ</span>
+            <span>• 🎨 Layout: {lifeSnap.byLayer?.layout?.sleeping || 0}/{lifeSnap.byLayer?.layout?.total || 0} ngủ</span>
+            <span>• 📚 Dữ liệu: {lifeSnap.byLayer?.data?.sleeping || 0}/{lifeSnap.byLayer?.data?.total || 0} ngủ</span>
+            <span className="text-emerald-300 font-black">• Xả ~{lifeSnap.estSavedMB || 0} MB RAM</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => sleepLayerNow('data', 'Admin xả ngủ tầng Dữ Liệu')}
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black cursor-pointer"
+          >
+            📚 Ngủ Dữ Liệu
+          </button>
+          <button
+            type="button"
+            onClick={() => sleepLayerNow('layout', 'Admin đóng băng tầng Layout')}
+            className="px-2.5 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/40 text-pink-200 text-[10.5px] font-black cursor-pointer"
+          >
+            🎨 Ngủ Layout
+          </button>
+          <button
+            type="button"
+            onClick={() => executeCleanShutdown('Admin kích hoạt Xả Sạch Toàn Diện 0% CPU')}
+            className="px-2.5 py-1.5 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/40 text-fuchsia-200 text-[10.5px] font-black flex items-center gap-1 cursor-pointer"
+          >
+            <Power className="h-3 w-3" /> Xả Sạch 0% CPU
+          </button>
+        </div>
       </div>
     </section>
   );

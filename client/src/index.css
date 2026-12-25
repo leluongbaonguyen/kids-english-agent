@@ -2894,3 +2894,34 @@ html[data-system-fold="compact"] [data-fold-section] {
     display: none !important;
   }
 }
+
+/* ============================================================================
+   AUTO-SLEEP LAYOUT & GPU HIBERNATION (0% CPU/GPU WHEN IDLE, SLEEPING OR HIDDEN)
+   ============================================================================ */
+.auto-sleep-viewport {
+  content-visibility: auto;
+  contain: layout style;
+}
+
+.auto-sleep-viewport[data-viewport-awake="false"] *,
+html[data-sleep-state="sleeping"][data-sleep-layout="on"] *,
+html[data-sleep-state="sleeping"][data-sleep-layout="on"] *::before,
+html[data-sleep-state="sleeping"][data-sleep-layout="on"] *::after,
+html[data-page-hidden="true"] *,
+html[data-page-hidden="true"] *::before,
+html[data-page-hidden="true"] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+}
+
+html[data-sleep-state="sleeping"][data-sleep-layout="on"] [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-sleep-state="idle"][data-sleep-layout="on"] .animate-pulse,
+html[data-sleep-state="idle"][data-sleep-layout="on"] .animate-bounce,
+html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-body,
+html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-orbit {
+  animation-play-state: paused !important;
+}

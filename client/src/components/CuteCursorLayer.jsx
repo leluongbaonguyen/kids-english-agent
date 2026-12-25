@@ -9,6 +9,7 @@ import {
   resolveEffectiveCursorState,
   subscribeUserCursorPreference
 } from '../services/cuteCursorEngine.js';
+import { registerSubsystem } from '../services/resourceLifecycleManager.js';
 
 const INTERACTIVE_SELECTOR = 'a, button, [role="button"], select, summary, label[for], .cursor-pointer';
 
@@ -29,7 +30,32 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
   const [userPref, setUserPref] = useState(() => getUserCursorPreference());
   const fxContainerRef = useRef(null);
   const hoverAuraRef = useRef(null);
+  const fxSleepingRef = useRef(false);
   const stateRef = useRef(null);
+
+  useEffect(() => {
+    const unregister = registerSubsystem({
+      id: 'cute_cursor_fx_engine',
+      name: 'Hiệu Ứng Vệt Sao & Bung Hạt 30 Con Trỏ Cute',
+      category: 'layout',
+      estMemoryMB: 1.6,
+      canHibernate: true,
+      initialState: 'active',
+      onIdle: () => {
+        fxSleepingRef.current = true;
+        if (hoverAuraRef.current) hoverAuraRef.current.style.opacity = '0';
+      },
+      onSleep: () => {
+        fxSleepingRef.current = true;
+        if (hoverAuraRef.current) hoverAuraRef.current.style.opacity = '0';
+        if (fxContainerRef.current) fxContainerRef.current.innerHTML = '';
+      },
+      onWake: () => {
+        fxSleepingRef.current = false;
+      }
+    });
+    return unregister;
+  }, []);
 
   useEffect(() => subscribeUserCursorPreference(setUserPref), []);
 
@@ -125,7 +151,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     };
 
     const onPointerMove = (e) => {
-      if (document.hidden || e.pointerType === 'touch') return;
+      if (document.hidden || fxSleepingRef.current || e.pointerType === 'touch') return;
       const st = stateRef.current;
       if (!st?.active || !st.cursor) return;
 
@@ -173,7 +199,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     };
 
     const onPointerDown = (e) => {
-      if (document.hidden || e.pointerType === 'touch') return;
+      if (document.hidden || fxSleepingRef.current || e.pointerType === 'touch') return;
       const st = stateRef.current;
       if (!st?.active || !st.clickBurstEnabled || !st.cursor) return;
 

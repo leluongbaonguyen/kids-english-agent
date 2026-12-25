@@ -8,6 +8,7 @@ import {
 } from './components/SystemVerticalSidebar.jsx';
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
+import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { ToastContainer } from './components/ToastContainer.jsx';
@@ -1262,6 +1263,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         role={currentUser?.role || 'student'}
         isAdminView={false}
       />
+      <AutoSleepStatusPill onOpenEcoModal={() => setEcoModalOpen(true)} />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getEcoMode } from '../services/resourceLifecycleManager.js';
+import { getEcoMode, registerSubsystem } from '../services/resourceLifecycleManager.js';
 import { getDevicePerfSnapshot, getEffectivePerfTier } from '../services/devicePerformanceEngine.js';
 
 const TILT_SELECTOR = '.studio-card, .glass-card, .card-3d-tilt, [data-3d-tilt]';
@@ -66,6 +66,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     let lastClientY = -999;
     let lastMoveAt = 0;
     let isScrolling = false;
+    let isSleeping = false;
     let scrollTimer = null;
     const cardEligibilityCache = new WeakMap();
 
@@ -166,6 +167,7 @@ export function Global3DMotionEngine({ enabled = true }) {
       if (
         !isFinePointer ||
         isScrolling ||
+        isSleeping ||
         document.hidden ||
         document.documentElement.hasAttribute('data-fast-scrolling') ||
         !isMotionActive()
@@ -226,6 +228,30 @@ export function Global3DMotionEngine({ enabled = true }) {
       trigger3DSparkleBurst(cx, cy, e?.detail?.count || 12);
     };
 
+    const unregisterSleep = registerSubsystem({
+      id: 'global_3d_motion_engine',
+      name: 'Động Cơ Nghiêng Thẻ 3D & Hạt Lấp Lánh',
+      category: 'layout',
+      estMemoryMB: 2.2,
+      canHibernate: true,
+      initialState: 'active',
+      onIdle: () => {
+        isSleeping = true;
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+        if (activeCard) { resetCard(activeCard); activeCard = null; }
+        if (activeIcon) { resetIcon4D(activeIcon); activeIcon = null; }
+      },
+      onSleep: () => {
+        isSleeping = true;
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+        if (activeCard) { resetCard(activeCard); activeCard = null; }
+        if (activeIcon) { resetIcon4D(activeIcon); activeIcon = null; }
+      },
+      onWake: () => {
+        isSleeping = false;
+      }
+    });
+
     document.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerout', onPointerOut, { passive: true });
     document.addEventListener('click', onClick, { passive: true });
@@ -234,6 +260,7 @@ export function Global3DMotionEngine({ enabled = true }) {
     window.addEventListener('kids-sparkle-burst', onCustomBurst);
 
     return () => {
+      unregisterSleep();
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (scrollTimer) clearTimeout(scrollTimer);
       if (activeCard) resetCard(activeCard);

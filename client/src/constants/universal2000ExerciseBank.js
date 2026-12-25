@@ -17,6 +17,7 @@ import { UNIVERSAL_ZH_DAILY_PACKS } from './universal2000ZhDaily.js';
 import { UNIVERSAL_ZH_ACADEMIC_PACKS } from './universal2000ZhAcademic.js';
 import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 import { getFluent3DEmojiUrl } from '../data/fluent3dEmojiMap.js';
+import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 
 export const UNIVERSAL_2000_TOTAL = 2000;
 export const UNIVERSAL_2000_PER_BUCKET = 100;
@@ -193,6 +194,20 @@ function flattenInterleavedPacks(packs, lang) {
 let cachedCatalog = null;
 let cachedByBucket = null;
 
+registerSubsystem({
+  id: 'universal_2000_exercise_bank',
+  name: 'Kho +2,000 Bài Tập Giao Tiếp & Học Thuật',
+  category: 'data',
+  routeScope: ['super_arena', 'games', 'quiz', 'co_study', 'english_theory', 'chinese_theory', 'chinese_dict'],
+  estMemoryMB: 6.8,
+  canHibernate: true,
+  initialState: 'sleeping',
+  onSleep: () => {
+    cachedCatalog = null;
+    cachedByBucket = null;
+  }
+});
+
 /**
  * Builds and caches the exact 2,000-entry Universal Bilingual Exercise Catalog
  * distributed evenly across all 20 buckets (exact 100 unique exercises per bucket).
@@ -261,6 +276,7 @@ export function getUniversal2000Catalog() {
 
   cachedCatalog = catalog;
   cachedByBucket = byBucket;
+  markSubsystemActive('universal_2000_exercise_bank', 6.8);
   return cachedCatalog;
 }
 
