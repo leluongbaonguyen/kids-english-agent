@@ -3,6 +3,7 @@ import { Check, Lock, MousePointer2, RotateCcw, Search, Sparkles, Star, X } from
 import {
   CUTE_CURSOR_CATEGORIES,
   CUTE_CURSOR_SIZES,
+  CUTE_CURSOR_TRAIL_DENSITIES,
   CUTE_CURSORS_CATALOG,
   DEFAULT_CUTE_CURSOR_CONFIG,
   buildCuteCursorDataUri,
@@ -180,13 +181,44 @@ export const CuteCursorPickerModal = memo(function CuteCursorPickerModal({
                           : 'bg-slate-950 border-white/10 text-slate-400'
                       }`}
                     >
-                      💥 Bung Hạt Click: {effective.clickBurstEnabled ? 'BẬT' : 'TẮT'}
+                      💥 Click / Giữ: {effective.clickBurstEnabled ? 'BẬT' : 'TẮT'}
+                    </button>
+                  )}
+
+                  {safeAdmin.hoverGlowEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => saveUserCursorPreference({ hoverGlowEnabled: !(effective.hoverGlowEnabled) })}
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
+                        effective.hoverGlowEnabled
+                          ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                          : 'bg-slate-950 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      🌟 Hào Quang Hover: {effective.hoverGlowEnabled ? 'BẬT' : 'TẮT'}
                     </button>
                   )}
                 </div>
 
-                {/* Size & Reset Controls */}
+                {/* Size, Trail Density & Reset Controls */}
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {CUTE_CURSOR_TRAIL_DENSITIES.map((d) => {
+                    const isSel = effective.trailDensity === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => saveUserCursorPreference({ trailDensity: d.id, trailEnabled: true, enabled: true })}
+                        className={`px-2 py-1 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                          isSel
+                            ? 'bg-pink-400 text-slate-950 border-pink-200'
+                            : 'bg-slate-950 border-white/15 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
                   {CUTE_CURSOR_SIZES.map((sz) => {
                     const isSel = effective.size === sz.id;
                     return (
@@ -218,40 +250,59 @@ export const CuteCursorPickerModal = memo(function CuteCursorPickerModal({
                 </div>
               </div>
 
-              {/* Interactive Live Test Sandbox — Test Hover, Click, Double-Click, Hold-Charge, Drag & Scroll! */}
+              {/* Interactive Live Test Sandbox — Test ALL 4 States Right Here (Hover / Click-Dbl-Right / Hold-100% / Drag-Scroll)! */}
               <div
                 data-cursor-sandbox="true"
-                className="rounded-xl bg-slate-950/90 border border-pink-400/30 px-3.5 py-2.5 space-y-2"
+                className="rounded-2xl bg-slate-950/95 border border-pink-400/35 p-3 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs text-slate-200">
                     <MousePointer2 className="w-4 h-4 text-pink-300 shrink-0" />
                     <span>
-                      Hiệu ứng 4 trạng thái: <strong className="text-pink-200">{activeCursor.particles.join(' ')}</strong>
+                      Phòng thử 4 hiệu ứng GPU trực tiếp: <strong className="text-pink-200">{activeCursor.particles.join(' ')}</strong>
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setTestClicks((c) => c + 1)}
-                      className="px-3 py-1 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white text-[11px] font-black shadow cursor-pointer hover:brightness-110 active:scale-95 transition"
-                    >
-                      ✨ Nhấn / Đúp / Giữ ({testClicks})
-                    </button>
-                  </div>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200">
+                    60 FPS • 0 Re-Render
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-bold text-slate-300">
-                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
-                    🌟 <strong className="text-pink-200">Rơ chuột:</strong> Vòng quỹ đạo + 2 sao xoay
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[10.5px]">
+                  {/* 1. Button Hover + Single/Double/Right-Click + Hold 100% */}
+                  <button
+                    type="button"
+                    onClick={() => setTestClicks((c) => c + 1)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="rounded-xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 hover:from-pink-500/40 hover:to-cyan-500/40 border border-pink-300/45 px-2.5 py-2 text-left cursor-pointer transition space-y-0.5"
+                  >
+                    <div className="font-black text-white">💥 Nhấn / Đúp / Giữ / Chuột Phải ({testClicks})</div>
+                    <div className="text-[9.5px] text-pink-200">Rơ thấy vòng quỹ đạo • Giữ 0.8s nổ ⚡</div>
+                  </button>
+
+                  {/* 2. Text Input Neon Caret Aura */}
+                  <div className="rounded-xl bg-white/[0.04] border border-cyan-400/30 px-2.5 py-2 space-y-1">
+                    <div className="font-black text-cyan-200">✨ Rơ vào ô chữ (Hào quang neon)</div>
+                    <input
+                      type="text"
+                      readOnly
+                      value="Rơ chuột vào đây..."
+                      className="w-full rounded-lg bg-slate-900 border border-cyan-400/40 px-2 py-0.5 text-[10px] text-cyan-100 focus:outline-none"
+                    />
                   </div>
-                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
-                    💥 <strong className="text-cyan-200">Nhấn / Đúp:</strong> Sóng xung kích + Siêu nổ
+
+                  {/* 3. 3D Card & Drag Comet Pad */}
+                  <div
+                    data-cursor-card="true"
+                    className="rounded-xl bg-white/[0.04] border border-amber-400/35 px-2.5 py-2 select-none space-y-0.5"
+                  >
+                    <div className="font-black text-amber-200">☄️ Thẻ 3D &amp; Kéo Sao Chổi</div>
+                    <div className="text-[9.5px] text-slate-300">Rơ thấy vầng sáng • Giữ chuột kéo vẽ sao chổi</div>
                   </div>
-                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
-                    ⚡ <strong className="text-amber-200">Nhấn giữ:</strong> Vòng tụ năng lượng 100%
-                  </div>
-                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
-                    ☄️ <strong className="text-emerald-200">Kéo &amp; Cuộn:</strong> Vệt sao chổi + Sóng ▲▼
+
+                  {/* 4. Scroll Wheel Direction Wave Pad */}
+                  <div className="rounded-xl bg-white/[0.04] border border-emerald-400/35 px-2.5 py-2 space-y-0.5">
+                    <div className="font-black text-emerald-200">🌊 Sóng Cuộn Chuột ▲ / ▼</div>
+                    <div className="text-[9.5px] text-slate-300">Lăn bánh xe chuột để bật sóng chỉ hướng</div>
                   </div>
                 </div>
               </div>

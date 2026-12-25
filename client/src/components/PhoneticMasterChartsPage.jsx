@@ -425,64 +425,64 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
         )}
 
         {/* EXACT 4 EVEN Centered Mode Switcher Cards (2x2 mobile / 4x1 desktop) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/10">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 pt-2 border-t border-white/10">
           <button
             type="button"
             onClick={() => setActiveChart('en')}
-            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
+            className={`w-full p-2.5 sm:p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1 sm:gap-1.5 touch-anchor-btn ${
               activeChart === 'en'
                 ? 'bg-gradient-to-r from-cyan-600/90 to-blue-600/90 border-cyan-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-cyan-400/50'
             }`}
           >
-            <span className="text-2xl shrink-0">🇬🇧</span>
+            <span className="text-xl sm:text-2xl shrink-0">🇬🇧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">44 Âm IPA Tiếng Anh</div>
-              <div className="text-[10.5px] opacity-85">20 Nguyên âm • 24 Phụ âm</div>
+              <div className="text-[11.5px] sm:text-sm font-black leading-tight">44 Âm IPA Anh</div>
+              <div className="hidden sm:block text-[10.5px] opacity-85">20 Nguyên âm • 24 Phụ âm</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveChart('zh')}
-            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
+            className={`w-full p-2.5 sm:p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1 sm:gap-1.5 touch-anchor-btn ${
               activeChart === 'zh'
                 ? 'bg-gradient-to-r from-rose-600/90 to-amber-500/90 border-amber-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-rose-400/50'
             }`}
           >
-            <span className="text-2xl shrink-0">🇨🇳</span>
+            <span className="text-xl sm:text-2xl shrink-0">🇨🇳</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">Pinyin Tiếng Trung</div>
-              <div className="text-[10.5px] opacity-85">21 Thanh mẫu × 36 Vận mẫu</div>
+              <div className="text-[11.5px] sm:text-sm font-black leading-tight">Pinyin Trung</div>
+              <div className="hidden sm:block text-[10.5px] opacity-85">21 Thanh mẫu × 36 Vận mẫu</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveChart('lab')}
-            className={`w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn ${
+            className={`w-full p-2.5 sm:p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1 sm:gap-1.5 touch-anchor-btn ${
               activeChart === 'lab'
                 ? 'bg-gradient-to-r from-purple-600/90 to-pink-600/90 border-pink-300/60 text-white shadow-lg'
                 : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-purple-400/50'
             }`}
           >
-            <span className="text-2xl shrink-0">🎧</span>
+            <span className="text-xl sm:text-2xl shrink-0">🎧</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">So Sánh &amp; Quiz Tai Nghe</div>
-              <div className="text-[10.5px] opacity-85">Minimal Pairs • +2⭐/câu</div>
+              <div className="text-[11.5px] sm:text-sm font-black leading-tight">Quiz Tai Nghe</div>
+              <div className="hidden sm:block text-[10.5px] opacity-85">Minimal Pairs • +2⭐/câu</div>
             </div>
           </button>
 
           <button
             type="button"
             onClick={() => openStudyClockStudio({ subjectId: 'pronunciation', tab: 'clock' })}
-            className="w-full p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1.5 touch-anchor-btn bg-gradient-to-r from-amber-500/15 to-cyan-500/15 hover:from-amber-500/30 hover:to-cyan-500/30 border-amber-400/40 text-amber-100"
+            className="w-full p-2.5 sm:p-3.5 rounded-2xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-1 sm:gap-1.5 touch-anchor-btn bg-gradient-to-r from-amber-500/15 to-cyan-500/15 hover:from-amber-500/30 hover:to-cyan-500/30 border-amber-400/40 text-amber-100"
           >
-            <span className="text-2xl shrink-0">⏱️</span>
+            <span className="text-xl sm:text-2xl shrink-0">⏱️</span>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black">Đồng Hồ Phát Âm 3D</div>
-              <div className="text-[10.5px] opacity-85">Hẹn giờ luyện nói &amp; Shadowing</div>
+              <div className="text-[11.5px] sm:text-sm font-black leading-tight">Đồng Hồ 3D</div>
+              <div className="hidden sm:block text-[10.5px] opacity-85">Hẹn giờ luyện nói &amp; Shadowing</div>
             </div>
           </button>
         </div>
@@ -559,13 +559,13 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
 
           {/* Selected IPA Sound Inspector Card (Sticky Detailed Spotlight) */}
           {selectedIpa && (
-            <div className="rounded-3xl border-2 border-cyan-400/50 bg-gradient-to-br from-slate-900 via-cyan-950/35 to-slate-950 p-4 sm:p-6 shadow-2xl space-y-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
-                <div className="flex items-center gap-4">
+            <div className="rounded-[22px] sm:rounded-3xl border-2 border-cyan-400/50 bg-gradient-to-br from-slate-900 via-cyan-950/35 to-slate-950 p-3.5 sm:p-6 shadow-2xl space-y-3.5 sm:space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-3.5 sm:pb-4">
+                <div className="flex items-center gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => playEnSample(selectedIpa.sampleWord.word)}
-                    className="h-20 w-20 sm:h-24 sm:w-24 rounded-3xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white font-black text-3xl sm:text-4xl font-mono-code shadow-xl border-2 border-white/30 flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition cursor-pointer"
+                    className="h-16 w-16 sm:h-24 sm:w-24 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white font-black text-2xl sm:text-4xl font-mono-code shadow-xl border-2 border-white/30 flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition cursor-pointer"
                     title="Bấm nghe lại từ mẫu"
                   >
                     {selectedIpa.symbol}
@@ -885,19 +885,19 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {activeChart === 'zh' && (
         <div className="space-y-5 animate-fadeIn">
-          {/* Sub-section Switcher */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 p-2 rounded-3xl bg-slate-950/95 border border-white/[0.08]">
+          {/* Sub-section Switcher (EXACT 2×2 on mobile / 4×1 on desktop) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-2 rounded-[22px] sm:rounded-3xl bg-slate-950/95 border border-white/[0.08]">
             {[
-              { id: 'vi_studio', label: '🇻🇳 Phiên Âm Câu Trung → Việt' },
-              { id: 'matrix', label: '🧮 Ma Trận Ghép Âm 24×37 & Bộ Ghép' },
-              { id: 'initials_finals', label: '🔤 21 Thanh Mẫu & 36 Vận Mẫu' },
-              { id: 'sandhi', label: '🎵 5 Thanh Điệu, Biến Điệu & Quy Tắc' }
+              { id: 'vi_studio', label: '🇻🇳 Câu Trung → Việt' },
+              { id: 'matrix', label: '🧮 Ma Trận 24×37' },
+              { id: 'initials_finals', label: '🔤 21×36 Thanh/Vận' },
+              { id: 'sandhi', label: '🎵 5 Thanh & Biến Điệu' }
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setZhSection(tab.id)}
-                className={`py-2.5 px-3 rounded-2xl text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${
+                className={`py-2.5 px-2.5 sm:px-3 rounded-2xl text-[11px] sm:text-xs font-black transition cursor-pointer text-center touch-anchor-btn ${
                   zhSection === tab.id
                     ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white shadow'
                     : 'bg-slate-900 text-slate-300 border border-slate-800 hover:text-white'

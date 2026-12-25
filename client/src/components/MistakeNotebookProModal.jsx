@@ -239,21 +239,21 @@ export default function MistakeNotebookProModal({
     >
       <div className="w-full max-w-6xl max-h-[94dvh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/45 bg-[#0c1028] text-white shadow-2xl flex flex-col overflow-hidden">
         {/* Top Studio Header */}
-        <div className="px-3.5 sm:px-5 py-3 border-b border-white/10 bg-gradient-to-r from-[#181446] via-[#13193e] to-[#201342] flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shrink-0 shadow-lg">
-              <BookOpen className="w-5 h-5 text-white" />
+        <div className="px-3 sm:px-5 py-2.5 sm:py-3 border-b border-white/10 bg-gradient-to-r from-[#181446] via-[#13193e] to-[#201342] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-rose-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shrink-0 shadow-lg">
+              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className="text-sm sm:text-lg font-black text-white truncate leading-tight">
-                  📓 Sổ Tay Lỗi Sai &amp; Phân Tích Toàn Hệ Thống Pro
+                <h3 className="text-xs sm:text-lg font-black text-white truncate leading-tight">
+                  📓 Sổ Tay Lỗi Sai Pro
                 </h3>
                 <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/45 text-[10px] font-black text-cyan-200">
                   Full Câu Hỏi • 6 Tầng Phân Tích AI
                 </span>
               </div>
-              <p className="text-[10.5px] sm:text-xs text-slate-300 truncate">
+              <p className="hidden sm:block text-xs text-slate-300 truncate">
                 Hiển thị nguyên văn câu hỏi &amp; tất cả đáp án • So sánh sai lệch • Bẫy người Việt • Lộ trình ôn SRS mọi phân hệ
               </p>
             </div>

@@ -148,12 +148,12 @@ export default function OnlineCoPlayDock({
     setChatInput('');
   };
 
-  // NOT IN A ROOM YET: Ultra-clean 1-row Online Multiplayer Launcher
+  // NOT IN A ROOM YET: Ultra-clean Compact Online Multiplayer Launcher (Balanced Mobile & Desktop)
   if (!isInRoom) {
     return (
       <div
         data-online-coplay-dock="idle"
-        className="rounded-2xl border border-cyan-400/35 bg-[#120d2f]/95 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-white shadow-lg"
+        className="rounded-2xl border border-cyan-400/35 bg-[#120d2f]/95 p-2.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-white shadow-lg"
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="h-7 w-7 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 flex items-center justify-center shrink-0">
@@ -161,9 +161,9 @@ export default function OnlineCoPlayDock({
           </span>
           <div className="min-w-0">
             <div className="text-[11.5px] font-black text-cyan-100 leading-tight truncate">
-              🌐 Chơi, Xem &amp; Làm Bài Trực Tuyến (2–12 Người)
+              🌐 Chơi, Xem &amp; Làm Bài Online (2–12 Người)
             </div>
-            <div className="text-[10px] text-slate-300 truncate">
+            <div className="hidden sm:block text-[10px] text-slate-300 truncate">
               {contextKind === 'game'
                 ? 'Tạo phòng để bạn bè vào cùng đua điểm hoặc xem trực tiếp ván game này!'
                 : contextKind === 'exercise'
@@ -173,7 +173,7 @@ export default function OnlineCoPlayDock({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-col xs:flex-row sm:flex-row items-stretch sm:items-center gap-1.5 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             data-coplay-create-btn="true"
@@ -186,27 +186,27 @@ export default function OnlineCoPlayDock({
                 }, 550);
               }
             }}
-            className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 text-[11px] font-black flex items-center gap-1 cursor-pointer whitespace-nowrap shadow"
+            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow shrink-0"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>Tạo Phòng Online</span>
           </button>
 
-          <div className="flex items-center gap-1 bg-slate-950/85 border border-white/15 rounded-xl p-0.5 pl-2">
+          <div className="flex items-center gap-1 bg-slate-950/85 border border-white/15 rounded-xl p-1 pl-2.5 flex-1 sm:flex-initial">
             <input
               type="text"
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
               onKeyDown={(e) => e.key === 'Enter' && handleQuickJoin(false)}
-              placeholder="Mã phòng (STAR-123)"
+              placeholder="Mã phòng..."
               aria-label="Nhập mã phòng trực tuyến"
-              className="w-28 sm:w-32 bg-transparent text-[11px] font-mono font-bold text-white placeholder-slate-400 focus:outline-none uppercase"
+              className="flex-1 min-w-0 sm:w-32 bg-transparent text-[11px] font-mono font-bold text-white placeholder-slate-400 focus:outline-none uppercase"
             />
             <button
               type="button"
               onClick={() => handleQuickJoin(false)}
               disabled={!joinCodeInput.trim()}
-              className="px-2 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-white text-[10.5px] font-black cursor-pointer whitespace-nowrap"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-white text-[10.5px] font-black cursor-pointer whitespace-nowrap shrink-0"
               title="Vào phòng để cùng chơi & làm bài"
             >
               Chơi
@@ -215,7 +215,7 @@ export default function OnlineCoPlayDock({
               type="button"
               onClick={() => handleQuickJoin(true)}
               disabled={!joinCodeInput.trim()}
-              className="px-2 py-1 rounded-lg bg-fuchsia-500/80 hover:bg-fuchsia-500 disabled:opacity-40 text-white text-[10.5px] font-black cursor-pointer whitespace-nowrap"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-fuchsia-500/80 hover:bg-fuchsia-500 disabled:opacity-40 text-white text-[10.5px] font-black cursor-pointer whitespace-nowrap shrink-0"
               title="Vào phòng ở chế độ Xem trực tiếp"
             >
               👁️ Xem

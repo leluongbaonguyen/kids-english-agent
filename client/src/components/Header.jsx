@@ -272,15 +272,15 @@ export const Header = memo(function Header({
       <header className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 border border-pink-200/25 bg-[#0f0b24]/95 select-none transition-colors duration-200">
         {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
-          {/* Left: Vertical Sidebar Toggle + Dynamic Back/Route Title or Brand Emblem */}
-          <div className="flex items-center gap-2 min-w-0 shrink">
+          {/* Left: Vertical Sidebar Toggle + Native Mobile App Title/Back or Brand Emblem */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
             {onToggleVerticalSidebar && (
               <button
                 type="button"
                 data-sidebar-header-toggle="true"
                 onClick={onToggleVerticalSidebar}
                 aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
-                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
                   ? 'w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
                   : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
                   }`}
@@ -312,31 +312,34 @@ export const Header = memo(function Header({
             <button
               type="button"
               onClick={() => navigateSafe('home', 'Bé bấm vào logo để về Trung Tâm')}
-              className="flex items-center gap-2 cursor-pointer group min-w-0 text-left shrink overflow-hidden"
+              className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 text-left flex-1 sm:flex-initial overflow-hidden"
               title="Về Trung Tâm Học Tập"
             >
               {!isOnHome && (
-                <span className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-white/[0.09] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
+                <span className="md:hidden inline-flex h-9 w-8 items-center justify-center rounded-xl bg-white/[0.08] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
                   <ChevronLeft className="h-4 w-4" />
                 </span>
               )}
 
-              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
+              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
                 <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
 
               <div className="min-w-0 overflow-hidden">
                 <div className="flex items-center gap-1 min-w-0">
                   {!isOnHome && (
-                    <span className="hidden sm:flex md:hidden items-center gap-1.5 min-w-0">
-                      <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
-                      <span className="text-[14px] font-black text-white truncate font-heading">
+                    <span
+                      data-mobile-route-title="true"
+                      className="flex md:hidden items-center gap-1 min-w-0"
+                    >
+                      <span className="text-sm sm:text-base shrink-0 leading-none">{currentRoute.icon}</span>
+                      <span className="text-[13px] sm:text-[14px] font-black text-white truncate font-heading">
                         {currentRoute.path || currentRoute.title}
                       </span>
                     </span>
                   )}
-                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'hidden sm:inline'} text-[14px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading whitespace-nowrap`}>
-                    Kids Academy 🇻🇳
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
+                    Kids Academy <span className="hidden sm:inline">🇻🇳</span>
                   </span>
                   <span
                     className="hidden xl:inline-flex items-center gap-1 ml-1 pl-1 pr-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/40 text-[10px] font-black text-amber-100 whitespace-nowrap"
@@ -350,14 +353,14 @@ export const Header = memo(function Header({
             </button>
           </div>
 
-          {/* Right: Ultra-Clean Folder-Style Utility Strip (4 calm controls instead of 10 cluttered icons!) */}
+          {/* Right: Ultra-Clean Native Mobile Strip (Exact 4 compact controls on phones, full desktop strip on sm+) */}
           <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
             {/* 0.9. Live Zoom Classroom Button (All roles can view/join; ONLY Teacher / Admin / Minh Anh can open) */}
             <button
               type="button"
               data-header-zoom-btn="true"
               onClick={() => openGlobalZoomClassroom()}
-              className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+              className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                 zoomInClass
                   ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
                   : zoomLiveCount > 0
@@ -390,7 +393,7 @@ export const Header = memo(function Header({
                 setChatUnreadCount(0);
                 window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
               }}
-              className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
               title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
               aria-label="Kênh Chat Chung"
             >
@@ -403,7 +406,7 @@ export const Header = memo(function Header({
               )}
             </button>
 
-            {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Thư Mục Tiện Ích!) */}
+            {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Tiện Ích!) */}
             {isTimerActive && <HeaderStudyClockButton />}
 
             {/* 3. User Profile + Live Stars / Streak */}
@@ -411,7 +414,7 @@ export const Header = memo(function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2.5 rounded-2xl bg-slate-900/90 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
+                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
                 title="Hồ sơ học tập, Sao thành tích & Chuỗi ngày học"
               >
                 <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
@@ -425,7 +428,7 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle (Admin & Minh Anh ONLY) */}
+            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle (Admin & Minh Anh ONLY; tucked in Tiện Ích on narrow phones) */}
             {canAccessSystemOps && (
               <button
                 type="button"
@@ -441,7 +444,7 @@ export const Header = memo(function Header({
                     'info'
                   );
                 }}
-                className={`inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                   autopilotCfg.masterEnabled
                     ? 'bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border-emerald-300/70 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
                     : 'bg-slate-900/90 border-white/15 text-slate-400 hover:text-white'
@@ -458,7 +461,7 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 4. Collapsible Popover: "Tiện Ích" (Nested group behavior without literal folder chrome!) */}
+            {/* 4. Collapsible Popover: "Tiện Ích" (Clean 36×36 icon on phones, labeled pill on sm+) */}
             <div className="relative">
               <button
                 type="button"
@@ -468,7 +471,7 @@ export const Header = memo(function Header({
                   setIsQuickAudioOpen(false);
                   setIsToolsFolderOpen((prev) => !prev);
                 }}
-                className={`relative inline-flex h-9 px-2.5 sm:px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                   isToolsFolderOpen
                     ? 'bg-gradient-to-r from-amber-400/30 via-pink-500/30 to-cyan-500/30 border-amber-300 text-white shadow-md'
                     : 'bg-slate-900/90 border-cyan-300/35 text-cyan-100 hover:text-white hover:border-cyan-300/75'
@@ -476,9 +479,9 @@ export const Header = memo(function Header({
                 title="Mở bảng Tiện Ích Nhanh (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)"
                 aria-label="Mở tiện ích nhanh"
               >
-                <SlidersHorizontal className={`h-3.5 w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-amber-300' : 'text-cyan-300'}`} />
+                <SlidersHorizontal className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-amber-300' : 'text-cyan-300'}`} />
                 <span className="hidden sm:inline">Tiện Ích</span>
-                <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`hidden sm:inline h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
                 {((canAccessSystemOps && (updateState.hasUpdate || isChildLocked)) || aiReminderCount > 0) && (
                   <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${canAccessSystemOps && isChildLocked ? 'bg-amber-400' : canAccessSystemOps && updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                 )}
@@ -486,22 +489,22 @@ export const Header = memo(function Header({
 
               {isToolsFolderOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsToolsFolderOpen(false)} />
+                  <div className="fixed inset-0 z-40 bg-slate-950/50 sm:bg-transparent" onClick={() => setIsToolsFolderOpen(false)} />
                   <div
                     data-header-tools-folder-panel="true"
-                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+60px)] sm:top-full sm:mt-2 sm:w-[340px] max-w-[94vw] mx-auto z-[90] rounded-3xl bg-[#110c2b]/96 border border-amber-300/45 shadow-2xl p-3.5 space-y-2.5 animate-fadeIn"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[340px] max-w-[96vw] max-h-[78dvh] overflow-y-auto custom-scrollbar mx-auto z-[90] rounded-2xl sm:rounded-3xl bg-[#110c2b]/98 border border-amber-300/45 shadow-2xl p-3 sm:p-3.5 space-y-2.5 animate-fadeIn"
                   >
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                       <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                        <span>{canAccessSystemOps ? 'Tiện Ích Nhanh (6 Mục)' : 'Tiện Ích Học Tập'}</span>
+                        <span>{canAccessSystemOps ? 'Tiện Ích Nhanh (6 Mục)' : 'Tiện Ích Học Tập (4 Mục)'}</span>
                       </span>
                       <span className="text-[10px] font-bold text-slate-400">
                         {activeRateDisplay.toFixed(1)}x • {activeVolDisplay}%
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div data-even-mobile="true" className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         data-study-clock-btn="true"
@@ -509,7 +512,7 @@ export const Header = memo(function Header({
                           setIsToolsFolderOpen(false);
                           openStudyClockStudio();
                         }}
-                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-fuchsia-500/20 border border-fuchsia-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                        className="min-h-[48px] p-2.5 rounded-2xl bg-slate-900/90 hover:bg-fuchsia-500/20 border border-fuchsia-300/35 text-left flex items-center gap-2 cursor-pointer transition"
                       >
                         <Timer className="h-4 w-4 text-fuchsia-300 shrink-0" />
                         <div className="min-w-0">
@@ -524,12 +527,13 @@ export const Header = memo(function Header({
                           setIsToolsFolderOpen(false);
                           onOpenCommandPalette?.();
                         }}
-                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-cyan-500/20 border border-cyan-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                        className="min-h-[48px] p-2.5 rounded-2xl bg-slate-900/90 hover:bg-cyan-500/20 border border-cyan-300/35 text-left flex items-center gap-2 cursor-pointer transition"
                       >
                         <Search className="h-4 w-4 text-cyan-300 shrink-0" />
                         <div className="min-w-0">
                           <div className="text-[11px] font-black text-white truncate">Tìm Nhanh</div>
-                          <div className="text-[9.5px] text-slate-300 truncate">Phím Ctrl+K</div>
+                          <div className="text-[9.5px] text-slate-300 truncate sm:hidden">Tra toàn App</div>
+                          <div className="text-[9.5px] text-slate-300 truncate hidden sm:block">Phím Ctrl+K</div>
                         </div>
                       </button>
 
@@ -539,7 +543,7 @@ export const Header = memo(function Header({
                           setIsToolsFolderOpen(false);
                           setIsQuickAudioOpen(true);
                         }}
-                        className="p-2.5 rounded-2xl bg-slate-900/90 hover:bg-indigo-500/20 border border-indigo-300/35 text-left flex items-center gap-2 cursor-pointer transition"
+                        className="min-h-[48px] p-2.5 rounded-2xl bg-slate-900/90 hover:bg-indigo-500/20 border border-indigo-300/35 text-left flex items-center gap-2 cursor-pointer transition"
                       >
                         {activeVolDisplay === 0 ? (
                           <VolumeX className="h-4 w-4 text-rose-400 shrink-0" />
@@ -563,7 +567,7 @@ export const Header = memo(function Header({
                               setCompactFold(Boolean(next?.globalCompact));
                               setIsToolsFolderOpen(false);
                             }}
-                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                            className={`min-h-[48px] p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
                               compactFold
                                 ? 'bg-amber-500/25 border-amber-300/65 text-amber-100'
                                 : 'bg-slate-900/90 hover:bg-cyan-500/20 border-cyan-300/30 text-white'
@@ -587,7 +591,7 @@ export const Header = memo(function Header({
                               setIsToolsFolderOpen(false);
                               setIsUpdateModalOpen(true);
                             }}
-                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                            className={`min-h-[48px] p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
                               updateState.hasUpdate
                                 ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
                                 : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
@@ -610,7 +614,7 @@ export const Header = memo(function Header({
                                 activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
                               }
                             }}
-                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                            className={`min-h-[48px] p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
                               isChildLocked
                                 ? 'bg-amber-400 text-slate-950 border-amber-200'
                                 : 'bg-slate-900/90 hover:bg-amber-500/20 border-amber-300/35 text-white'
@@ -633,21 +637,37 @@ export const Header = memo(function Header({
                         </>
                       )}
                       {!canAccessSystemOps && (
-                        <button
-                          type="button"
-                          data-header-cursor-picker-btn="true"
-                          onClick={() => {
-                            setIsToolsFolderOpen(false);
-                            openCuteCursorPicker();
-                          }}
-                          className="p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left flex items-center gap-2 cursor-pointer transition"
-                        >
-                          <MousePointer2 className="h-4 w-4 text-pink-300 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[11px] font-black text-white truncate">30 Con Trỏ</div>
-                            <div className="text-[9.5px] text-pink-200 truncate">Vector Cute HD</div>
-                          </div>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            data-header-cursor-picker-btn="true"
+                            onClick={() => {
+                              setIsToolsFolderOpen(false);
+                              openCuteCursorPicker();
+                            }}
+                            className="hidden sm:flex min-h-[48px] p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left items-center gap-2 cursor-pointer transition"
+                          >
+                            <MousePointer2 className="h-4 w-4 text-pink-300 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-black text-white truncate">30 Con Trỏ</div>
+                              <div className="text-[9.5px] text-pink-200 truncate">Vector Cute HD</div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsToolsFolderOpen(false);
+                              window.dispatchEvent(new CustomEvent('kids-toggle-bgm-player'));
+                            }}
+                            className="flex sm:hidden min-h-[48px] p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left items-center gap-2 cursor-pointer transition"
+                          >
+                            <Sparkles className="h-4 w-4 text-pink-300 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-black text-white truncate">Nhạc Chill</div>
+                              <div className="text-[9.5px] text-pink-200 truncate">Tập trung học</div>
+                            </div>
+                          </button>
+                        </>
                       )}
                     </div>
 
@@ -718,7 +738,7 @@ export const Header = memo(function Header({
                     )}
 
                     {canAccessSystemOps && (
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div data-even-mobile="true" className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           data-header-cursor-picker-btn="true"
@@ -726,10 +746,22 @@ export const Header = memo(function Header({
                             setIsToolsFolderOpen(false);
                             openCuteCursorPicker();
                           }}
-                          className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                          className="hidden sm:flex py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
                         >
                           <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
                           <span className="truncate">30 Con Trỏ Cute</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            window.dispatchEvent(new CustomEvent('kids-toggle-bgm-player'));
+                          }}
+                          className="flex sm:hidden py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+                          <span className="truncate">Nhạc Chill</span>
                         </button>
 
                         <button

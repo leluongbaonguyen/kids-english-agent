@@ -958,59 +958,59 @@ export default function SuperArenaPage() {
           <div className="relative arena-hero-flagship arena-reticle rounded-[26px] overflow-hidden">
             <div className="arena-kawaii-topstripe" aria-hidden="true" />
             <CelebrationBurst burstKey={arenaBurstKey} />
-            <div className="p-3.5 sm:p-5 space-y-3">
-              {/* TOP 100% SYMMETRIC EVEN COMMAND HEADER (6+6 EQUAL HALVES, ZERO LOPSIDED ASYMMETRY!) */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+            <div className="p-3 sm:p-5 space-y-2.5 sm:space-y-3">
+              {/* TOP 100% SYMMETRIC EVEN COMMAND HEADER (6+6 EQUAL HALVES — COMPACT HORIZONTAL ON MOBILE!) */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-4 items-stretch">
                 {/* Left Equal Half (6/12): Mascot Medallion & Identity */}
-                <div className="flex flex-col sm:flex-row items-center sm:items-center gap-3.5 text-center sm:text-left min-w-0">
+                <div className="flex flex-row items-center gap-3 sm:gap-3.5 text-left min-w-0">
                   <button
                     type="button"
                     onClick={() => launchBrainGame('pet')}
                     title={`Thăm ${arenaState.pet?.name || 'Bông Sao'} trong Đền Thú Cưng`}
-                    className="relative shrink-0 w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-[22px] kawaii-mascot-badge flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+                    className="relative shrink-0 w-[60px] h-[60px] sm:w-[82px] sm:h-[82px] rounded-[18px] sm:rounded-[22px] kawaii-mascot-badge flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-transform"
                   >
                     <KawaiiPetAvatar
                       stage={petEvo.stage}
                       accessory={arenaState.pet?.equippedAccessory || 'none'}
                       mood={arenaBurstKey > 0 ? 'excited' : 'happy'}
-                      size={62}
+                      size={50}
                       reactKey={arenaBurstKey}
                     />
-                    <span className="absolute -bottom-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-pink-400 text-slate-950 text-[9px] font-black shadow">
+                    <span className="absolute -bottom-1.5 px-1.5 sm:px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-pink-400 text-slate-950 text-[8.5px] sm:text-[9px] font-black shadow">
                       C{petEvo.stage}/5
                     </span>
                   </button>
 
-                  <div className="space-y-1.5 min-w-0 flex-1 w-full">
-                    {/* Exact 4 EVEN Telemetry Pills */}
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 text-[10px] font-black tracking-wide uppercase text-slate-950 shadow-sm whitespace-nowrap">
-                        ARENA V6.0 • 300 ẢI
+                  <div className="space-y-1 sm:space-y-1.5 min-w-0 flex-1 w-full">
+                    {/* Crisp Telemetry Pills (compact on phones, full on sm+) */}
+                    <div className="flex flex-wrap items-center justify-start gap-1 sm:gap-1.5">
+                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 text-[9.5px] sm:text-[10px] font-black tracking-wide uppercase text-slate-950 shadow-sm whitespace-nowrap">
+                        ARENA • 300 ẢI
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/45 text-[10px] font-black text-emerald-100 whitespace-nowrap">
+                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/45 text-[9.5px] sm:text-[10px] font-black text-emerald-100 whitespace-nowrap">
                         ⚡ {grandTotalBankCount.toLocaleString()}+ Bài
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 whitespace-nowrap">
+                      <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 whitespace-nowrap">
                         🎮 {BRAIN_GAMES.length} Siêu Game 3D
                       </span>
                       {canAccessSystemOps && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">
+                        <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">
                           {syncBadge?.connected ? '☁️ Sync <1s' : '💾 Auto-Sync'}
                         </span>
                       )}
-                      <span className="inline-flex items-center gap-1 pl-1 pr-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[10px] font-black text-amber-100 whitespace-nowrap">
+                      <span className="hidden sm:inline-flex items-center gap-1 pl-1 pr-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[10px] font-black text-amber-100 whitespace-nowrap">
                         <ThemeMascotArt motifId={activeMotif.id} size={18} showGlow={false} />
                         <span>{activeMotif.mascotName}</span>
                       </span>
                     </div>
                     <h1 className="arena-fluid-title font-black leading-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent">
-                      Đấu Trường 300 Ải • 26,000+ Bài &amp; {BRAIN_GAMES.length} Siêu Game 3D
+                      Đấu Trường 300 Ải &amp; {BRAIN_GAMES.length} Siêu Game 3D
                     </h1>
-                    <p className="arena-fluid-subtitle text-slate-200/90 leading-snug">
+                    <p className="arena-fluid-subtitle text-slate-200/90 leading-snug text-[11px] sm:text-xs">
                       <strong className="text-amber-300">{rankTitle}</strong> •{' '}
-                      <strong className="text-cyan-200">🧠 Elo {aiMasterPlan.profile.elo.toLocaleString()} ({aiMasterPlan.profile.division.name})</strong> •{' '}
-                      <strong className="text-emerald-300">⭐ {campaignStarsCount}/{MAX_CAMPAIGN_STARS} Sao Ải</strong> •{' '}
-                      <strong className="text-pink-200">{(arenaState.totalSolved || 0).toLocaleString()} câu</strong>
+                      <strong className="text-cyan-200">Elo {aiMasterPlan.profile.elo.toLocaleString()}</strong>
+                      <span className="hidden sm:inline"> ({aiMasterPlan.profile.division.name})</span> •{' '}
+                      <strong className="text-emerald-300">⭐ {campaignStarsCount}/{MAX_CAMPAIGN_STARS}</strong>
                     </p>
                   </div>
                 </div>
@@ -1152,10 +1152,10 @@ export default function SuperArenaPage() {
                 </div>
               )}
 
-              {/* FOLDER DRAWER B: UTILITIES (4 EVEN) + 8-STAT KPI + DAILY MISSIONS & CHEST (Only opens when user clicks Kho Công Cụ!) */}
+              {/* FOLDER DRAWER B: UTILITIES (EVEN) + 8-STAT KPI + DAILY MISSIONS & CHEST (2×2 EVEN) */}
               {openArenaFolder === 'tools' && (
                 <div className="rounded-2xl bg-[#140e33]/92 border border-amber-300/35 p-3 space-y-3 animate-fadeIn">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+                  <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent('kids-open-bilingual-dict', { detail: { term: 'love', tab: 'lookup' } }))}
@@ -1213,8 +1213,8 @@ export default function SuperArenaPage() {
                     ))}
                   </div>
 
-                  {/* Daily Arena Missions & Mystery Chest inside Folder B */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-white/10">
+                  {/* Daily Arena Missions & Mystery Chest inside Folder B (Exact 2×2 on mobile!) */}
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 pt-2 border-t border-white/10">
                     {DAILY_ARENA_MISSIONS.map((m) => {
                       const curVal = Math.min(m.target, Number(dailyArena[m.metric]) || 0);
                       const pct = Math.round((curVal / m.target) * 100);
@@ -1353,19 +1353,19 @@ export default function SuperArenaPage() {
                   <div className="text-xs sm:text-sm font-black text-white leading-snug">
                     {aiMasterPlan.primaryMission.title}
                   </div>
-                  <div className="text-[11px] text-slate-300 leading-snug line-clamp-2">
+                  <div className="hidden sm:block text-[11px] text-slate-300 leading-snug line-clamp-2">
                     {aiMasterPlan.primaryMission.reason}
                   </div>
                 </div>
               </div>
 
-              {/* Right: 1-Click Primary Launch + Smart AI Session + Expand 6-Skill Matrix */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
+              {/* Right: Even Mobile Action Layout (Full-width Primary + 2 Equal Secondary Controls) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
                 <button
                   type="button"
                   data-sparkle-click="true"
                   onClick={() => executeAiMission(aiMasterPlan.primaryMission)}
-                  className="arena-tactile-btn arena-btn-3d min-h-[42px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
+                  className="col-span-2 sm:col-span-1 arena-tactile-btn arena-btn-3d min-h-[42px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500 text-slate-950 font-black text-xs cursor-pointer whitespace-nowrap"
                 >
                   {aiMasterPlan.primaryMission.ctaLabel}
                 </button>
@@ -1373,9 +1373,9 @@ export default function SuperArenaPage() {
                   type="button"
                   data-sparkle-click="true"
                   onClick={() => launchAdaptiveSmartSession(questionCount)}
-                  className="arena-tactile-btn min-h-[42px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/30 to-indigo-500/35 hover:from-fuchsia-500/45 hover:to-indigo-500/50 border border-fuchsia-300/50 text-fuchsia-100 font-black text-xs cursor-pointer whitespace-nowrap"
+                  className="arena-tactile-btn min-h-[42px] px-2.5 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500/30 to-indigo-500/35 hover:from-fuchsia-500/45 hover:to-indigo-500/50 border border-fuchsia-300/50 text-fuchsia-100 font-black text-xs cursor-pointer whitespace-nowrap"
                 >
-                  🧠 Phiên AI ({questionCount} câu)
+                  🧠 Phiên AI ({questionCount})
                 </button>
                 <button
                   type="button"
@@ -1384,9 +1384,9 @@ export default function SuperArenaPage() {
                     playClickSound();
                     setShowAiDirectorMatrix((v) => !v);
                   }}
-                  className="arena-tactile-btn min-h-[42px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-cyan-100 font-black text-xs cursor-pointer whitespace-nowrap"
+                  className="arena-tactile-btn min-h-[42px] px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-cyan-100 font-black text-xs cursor-pointer whitespace-nowrap"
                 >
-                  📊 Phân Tích AI {showAiDirectorMatrix ? '▲' : '▼'}
+                  📊 Phân Tích {showAiDirectorMatrix ? '▲' : '▼'}
                 </button>
               </div>
             </div>
@@ -1834,11 +1834,11 @@ export default function SuperArenaPage() {
 
                   {showUniversal2000Folder && (
                     <div className="px-3.5 pb-3.5 pt-2.5 border-t border-white/10 space-y-3 animate-fadeIn">
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                         {[
-                          { id: 'all', label: '🌐 Tất cả (2,000)' },
-                          { id: 'daily_comm', label: '💬 Giao tiếp hằng ngày (1,000)' },
-                          { id: 'academic', label: '🎓 Học thuật chuẩn (1,000)' }
+                          { id: 'all', label: '🌐 Tất cả (2,000)', short: '🌐 Tất cả' },
+                          { id: 'daily_comm', label: '💬 Giao tiếp hằng ngày (1,000)', short: '💬 Giao tiếp' },
+                          { id: 'academic', label: '🎓 Học thuật chuẩn (1,000)', short: '🎓 Học thuật' }
                         ].map((rf) => (
                           <button
                             key={rf.id}
@@ -1850,7 +1850,8 @@ export default function SuperArenaPage() {
                                 : 'bg-slate-950/75 text-slate-300 border-white/10'
                             }`}
                           >
-                            {rf.label}
+                            <span className="sm:hidden">{rf.short}</span>
+                            <span className="hidden sm:inline">{rf.label}</span>
                           </button>
                         ))}
                       </div>
@@ -1955,10 +1956,10 @@ export default function SuperArenaPage() {
                             </div>
                           </div>
 
-                          <div className="p-4 space-y-3">
-                            <p className="text-xs text-slate-300 leading-relaxed">{m.desc}</p>
+                          <div className="p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+                            <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">{m.desc}</p>
 
-                            <div className="flex flex-wrap gap-1.5">
+                            <div className="hidden sm:flex flex-wrap gap-1.5">
                               {feats.map((f) => (
                                 <span key={f} className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/10 text-[10.5px] font-bold text-cyan-100">
                                   {f}
@@ -2045,14 +2046,14 @@ export default function SuperArenaPage() {
                       return (
                         <div key={g.id} data-3d-tilt="true" className="arena-panel-accent arena-cute-card arena-card-3d rounded-3xl overflow-hidden shadow-2xl border-2 border-amber-300/45 flex flex-col justify-between">
                           <div>
-                            <div className="relative h-32 sm:h-36 w-full overflow-hidden border-b border-white/15">
+                            <div className="relative h-24 sm:h-36 w-full overflow-hidden border-b border-white/15">
                               <GameBannerArt gameId={g.id} />
-                              <div className="absolute inset-0 bg-gradient-to-tr from-slate-950/90 via-slate-950/35 to-transparent p-4 flex flex-col justify-between">
+                              <div className="absolute inset-0 bg-gradient-to-tr from-slate-950/90 via-slate-950/35 to-transparent p-3 sm:p-4 flex flex-col justify-between">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[9.5px] font-black tracking-wider uppercase shadow">
                                     FLAGSHIP • 3D
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-md bg-black/60 border border-amber-300/40 text-[9.5px] font-black tracking-wider text-amber-200">
+                                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-black/60 border border-amber-300/40 text-[9.5px] font-black tracking-wider text-amber-200">
                                     {meta.genre}
                                   </span>
                                   {aiMatch?.isTopMatch && (
@@ -2062,11 +2063,11 @@ export default function SuperArenaPage() {
                                   )}
                                 </div>
                                 <div className="flex items-end justify-between gap-2">
-                                  <h3 className="text-base sm:text-lg font-black text-white leading-tight drop-shadow">
+                                  <h3 className="text-sm sm:text-lg font-black text-white leading-tight drop-shadow">
                                     {g.emoji} {g.name}
                                   </h3>
                                   {isMono && (
-                                    <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+                                    <div className="hidden sm:flex items-center gap-1.5 shrink-0" aria-hidden="true">
                                       <DiceCube3D value={6} rollKey={0} size={32} />
                                       <DiceCube3D value={5} rollKey={0} size={32} />
                                     </div>
@@ -2074,9 +2075,9 @@ export default function SuperArenaPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="p-4 space-y-3">
-                              <p className="text-xs text-slate-200 leading-relaxed">{g.desc}</p>
-                              <div className="flex flex-wrap gap-1.5">
+                            <div className="p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+                              <p className="text-xs text-slate-200 leading-relaxed line-clamp-2 sm:line-clamp-none">{g.desc}</p>
+                              <div className="hidden sm:flex flex-wrap gap-1.5">
                                 {feats.map((f) => (
                                   <span key={f} className="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-300/25 text-[10px] font-bold text-amber-100">
                                     {f}
@@ -2182,10 +2183,10 @@ export default function SuperArenaPage() {
                                 </div>
                               </div>
 
-                              <div className="p-4 space-y-3">
-                                <p className="text-xs text-slate-300 leading-relaxed">{g.desc}</p>
+                              <div className="p-3 sm:p-4 space-y-2.5 sm:space-y-3">
+                                <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">{g.desc}</p>
 
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="hidden sm:flex flex-wrap gap-1.5">
                                   {feats.map((f) => (
                                     <span key={f} className="px-2 py-0.5 rounded-md bg-white/10 border border-white/10 text-[10px] font-bold text-pink-100">
                                       {f}

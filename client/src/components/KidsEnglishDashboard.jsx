@@ -43,6 +43,8 @@ import LongmanEngine from '../services/longmanDictionary.js';
 import { DBSyncEngine } from '../services/dbSyncEngine.js';
 import { getCustomVocab } from '../services/localPersistentStore.js';
 import { applyVocabOverrides, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
+import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 
 function getCombinedVocabDatabase() {
   const customWords = getCustomVocab();
@@ -2156,12 +2158,16 @@ export function KidsEnglishDashboard({
     playWordAudio(`Đã thêm thành công từ mới ${newItem.word}!`);
   };
 
-  // AI Voice Pronunciation Grader Engine States
+  // AI Voice Pronunciation Grader Engine States (Universal Whisper + 5-Axis Rubric)
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [voiceTargetWord, setVoiceTargetWord] = useState(null);
   const [isListening, setIsListening] = useState(false);
+  const [isScoringVoice, setIsScoringVoice] = useState(false);
+  const [voiceSpectrum, setVoiceSpectrum] = useState(() => new Array(12).fill(0));
+  const [voiceErrorMsg, setVoiceErrorMsg] = useState('');
   const [recordedTranscript, setRecordedTranscript] = useState('');
   const [pronunciationResult, setPronunciationResult] = useState(null);
+  const voiceSessionRef = useRef(null);
 
   const [flippedCards, setFlippedCards] = useState({});
 
@@ -2353,50 +2359,123 @@ export function KidsEnglishDashboard({
     if (addToast) addToast('📥 Đã tải file dữ liệu JSON kho 2,000 từ vựng!', 'success');
   };
 
-  // AI Voice Pronunciation Grader Engine Functions
-  const handleStartVoiceRecording = (targetObj) => {
+  // AI Voice Pronunciation Grader Engine Functions (Real Universal DSP + Whisper + 5-Axis Rubric — ZERO fake simulation!)
+  const stopVoiceCaptureSession = () => {
+    try { voiceSessionRef.current?.cancel(); } catch {}
+    voiceSessionRef.current = null;
+    setIsListening(false);
+    setIsScoringVoice(false);
+    setVoiceSpectrum(new Array(12).fill(0));
+  };
+
+  const handleStartVoiceRecording = async (targetObj) => {
+    // If already recording, tap again stops & immediately scores!
+    if (isListening && voiceSessionRef.current) {
+      voiceSessionRef.current.stop();
+      return;
+    }
+    if (isScoringVoice) return;
+
     const item = targetObj || spotlightCard || filteredDatabase[0];
     if (!item) return;
     setVoiceTargetWord(item);
     setRecordedTranscript('');
     setPronunciationResult(null);
+    setVoiceErrorMsg('');
     setShowVoiceModal(true);
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      if (addToast) addToast('Trình duyệt hiện tại dùng chế độ Thử Âm AI Mô Phỏng!', 'info');
-      simulateVoiceRecognition(item);
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'en-US';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 3;
-
-      setIsListening(true);
-      recognition.start();
-
-      recognition.onresult = (event) => {
+    const session = await startUniversalSpeechCapture({
+      lang: 'en-US',
+      expectedText: item.word,
+      autoStopOnSilence: true,
+      silenceStopMs: 1500,
+      maxDurationMs: 10000,
+      moduleId: 'flashcard_voice',
+      onSpectrum: (bars) => setVoiceSpectrum(bars),
+      onInterim: (txt) => setRecordedTranscript(txt),
+      onPhase: (ph) => {
+        if (ph === 'listening') {
+          setIsListening(true);
+          setIsScoringVoice(false);
+        } else if (ph === 'scoring') {
+          setIsListening(false);
+          setIsScoringVoice(true);
+        } else {
+          setIsListening(false);
+          setIsScoringVoice(false);
+        }
+      },
+      onError: (errMsg) => {
+        voiceSessionRef.current = null;
         setIsListening(false);
-        const transcript = event.results[0][0].transcript.toLowerCase().trim();
-        setRecordedTranscript(transcript);
-        evaluatePronunciation(transcript, item.word);
-      };
-
-      recognition.onerror = (err) => {
+        setIsScoringVoice(false);
+        setVoiceSpectrum(new Array(12).fill(0));
+        setVoiceErrorMsg(errMsg);
+        if (addToast) addToast(`🎙️ ${errMsg}`, 'warning');
+      },
+      onFinish: (res) => {
+        voiceSessionRef.current = null;
         setIsListening(false);
-        console.warn('Speech recognition error:', err);
-        simulateVoiceRecognition(item);
-      };
+        setIsScoringVoice(false);
+        setVoiceSpectrum(new Array(12).fill(0));
 
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-    } catch (e) {
-      setIsListening(false);
-      simulateVoiceRecognition(item);
+        if (!res || res.noSpeechDetected || !res.transcript) {
+          const tip = res?.tipVi || 'Chưa thu được giọng đọc rõ ràng. Bé hãy nói to gần Micro rồi thử lại nhé!';
+          setVoiceErrorMsg(tip);
+          if (addToast) addToast(`🎙️ ${tip}`, 'info');
+          return;
+        }
+
+        const spoken = String(res.transcript || '').trim();
+        setRecordedTranscript(spoken);
+        const finalScore = Math.max(0, Math.min(100, Math.round(Number(res.score) || 0)));
+        const rubric = res.rubric || {
+          accuracy: finalScore,
+          completeness: finalScore,
+          fluency: finalScore,
+          clarity: finalScore,
+          prosody: finalScore
+        };
+
+        let feedbackLabel = res.praiseVi || '💪 Cố gắng lên!';
+        let badgeColor = 'text-rose-400 border-rose-500/40 bg-rose-950/60';
+        if (finalScore >= 90) {
+          feedbackLabel = `🏆 XUẤT SẮC ${finalScore}/100! Phát âm chuẩn bản xứ!`;
+          badgeColor = 'text-emerald-300 border-emerald-500/50 bg-emerald-950/80';
+        } else if (finalScore >= 75) {
+          feedbackLabel = `🌟 RẤT CHUẨN (${finalScore}/100)!`;
+          badgeColor = 'text-cyan-300 border-cyan-500/50 bg-cyan-950/80';
+        } else if (finalScore >= 55) {
+          feedbackLabel = `🎉 KHÁ TỐT (${finalScore}/100), chú ý âm đuôi nhé!`;
+          badgeColor = 'text-amber-300 border-amber-500/50 bg-amber-950/80';
+        }
+
+        setPronunciationResult({
+          ...res,
+          score: finalScore,
+          feedbackLabel,
+          badgeColor,
+          wordMatch: rubric.accuracy,
+          intonation: rubric.prosody,
+          fluency: rubric.fluency,
+          starsEarned: finalScore >= 80 ? 3 : finalScore >= 60 ? 1 : 0,
+          isRealMicrophone: true
+        });
+
+        if (finalScore >= 60) {
+          const bonusStars = finalScore >= 85 ? 3 : finalScore >= 75 ? 2 : 1;
+          setStars((prev) => {
+            const next = prev + bonusStars;
+            try { localStorage.setItem('kids_earned_stars_2000', String(next)); } catch {}
+            return next;
+          });
+          if (addToast) addToast(`🎯 Kết quả chấm âm '${item.word}': ${finalScore}/100 (Hạng ${res.grade || 'A'})! +${bonusStars} ⭐`, 'success');
+        }
+      }
+    });
+
+    if (session) {
+      voiceSessionRef.current = session;
     }
   };
 
@@ -2498,14 +2577,7 @@ export function KidsEnglishDashboard({
     }
   };
 
-  const simulateVoiceRecognition = (item) => {
-    setIsListening(true);
-    setTimeout(() => {
-      setIsListening(false);
-      setRecordedTranscript(item.word);
-      evaluatePronunciation(item.word, item.word);
-    }, 1800);
-  };
+  // Removed legacy fake simulation — real microphone DSP + Whisper scoring handles all devices accurately!
 
   // Filter Vocabulary Database — hiển thị đầy đủ 900 từ vựng theo lựa chọn của người dùng
   const [isTabLoading, setIsTabLoading] = useState(false);
@@ -4616,48 +4688,50 @@ export function KidsEnglishDashboard({
 
         {showVoiceModal && voiceTargetWord && (
           <ViewportModalPortal
-            onClose={() => setShowVoiceModal(false)}
+            onClose={() => {
+              stopVoiceCaptureSession();
+              setShowVoiceModal(false);
+            }}
             zIndexClass="z-[999925]"
             backdropClassName="bg-slate-950/92"
             className="font-sans cursor-pointer"
           >
-            <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-5 sm:p-7 shadow-2xl space-y-6 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
-              {/* Ambient Animated Glows */}
-              <div className="absolute top-0 right-0 -mt-10 -mr-10 h-48 w-48 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none"></div>
-              <div className="absolute bottom-0 left-0 -mb-10 -ml-10 h-48 w-48 rounded-full bg-pink-500/20 blur-3xl pointer-events-none"></div>
-
+            <div className="viewport-modal-panel w-full max-w-lg max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 text-center relative cursor-default" onClick={(e) => e.stopPropagation()}>
               {/* Modal Header */}
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
                   <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
-                    <Mic className="h-5 w-5 animate-pulse" />
+                    <Mic className="h-5 w-5" />
                   </div>
                   <div className="text-left">
-                    <h3 className="text-base md:text-lg font-black font-heading text-white">MÁY CHẤM PHÁT ÂM AI CHO BÉ MINH ANH</h3>
-                    <p className="text-[11px] text-cyan-300 font-bold">Phân tích âm tiết, phiên âm IPA & cấp điểm số thời gian thật</p>
+                    <h3 className="text-sm sm:text-base font-black font-heading text-white">MÁY CHẤM PHÁT ÂM AI PRO (5 TRỤC)</h3>
+                    <p className="text-[11px] text-cyan-300 font-bold">AI Whisper + Phân tích âm thanh thật &amp; nghe lại giọng bé</p>
                   </div>
                 </div>
                 <button
-                  onClick={() => setShowVoiceModal(false)}
-                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition"
+                  onClick={() => {
+                    stopVoiceCaptureSession();
+                    setShowVoiceModal(false);
+                  }}
+                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
               {/* Target Word Info */}
-              <div className="p-4 rounded-2xl border border-slate-800 bg-slate-950/90 space-y-2 relative">
+              <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-800 bg-slate-950/90 space-y-1.5 relative">
                 <div className="flex justify-center">
-                  <VocabSmartIcon item={voiceTargetWord} className="w-20 h-20 md:w-24 md:h-24 text-5xl md:text-6xl" />
+                  <VocabSmartIcon item={voiceTargetWord} className="w-16 h-16 sm:w-20 sm:h-20 text-4xl sm:text-5xl" />
                 </div>
-                <div className="text-3xl font-black font-heading text-white tracking-tight">{voiceTargetWord.word}</div>
+                <div className="text-2xl sm:text-3xl font-black font-heading text-white tracking-tight">{voiceTargetWord.word}</div>
                 <div className="font-mono-code text-sm text-cyan-300 font-bold">{voiceTargetWord.ipa}</div>
-                <div className="text-xs text-yellow-300 font-bold">"{voiceTargetWord.meaning}"</div>
+                <div className="text-xs text-yellow-300 font-bold">&ldquo;{voiceTargetWord.meaning}&rdquo;</div>
 
-                <div className="pt-2 flex justify-center">
+                <div className="pt-1.5 flex justify-center">
                   <button
                     onClick={() => playWordAudio(voiceTargetWord.word)}
-                    className="flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-700 px-4 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 transition active:scale-95"
+                    className="flex items-center gap-1.5 rounded-full bg-slate-900 border border-slate-700 px-4 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 transition active:scale-95 cursor-pointer"
                   >
                     <Volume2 className="h-4 w-4 text-cyan-400" /> Nghe Âm Mẫu Chuẩn
                   </button>
@@ -4665,44 +4739,59 @@ export function KidsEnglishDashboard({
               </div>
 
               {/* Mic Record Interactive Control */}
-              <div className="space-y-4">
-                <div className="relative flex justify-center py-2">
+              <div className="space-y-3">
+                <div className="relative flex justify-center py-1">
                   <button
                     onClick={() => handleStartVoiceRecording(voiceTargetWord)}
-                    disabled={isListening}
-                    className={`relative z-10 h-24 w-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-2xl ${isListening
-                      ? 'bg-rose-600 scale-110 ring-8 ring-rose-500/40 animate-pulse text-white'
-                      : 'bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white hover:scale-105 active:scale-95'
-                      }`}
+                    disabled={isScoringVoice}
+                    className={`relative z-10 h-20 w-20 sm:h-24 sm:w-24 rounded-full flex flex-col items-center justify-center transition-all duration-200 shadow-2xl cursor-pointer ${
+                      isListening
+                        ? 'bg-rose-600 scale-105 ring-4 ring-rose-400/50 text-white'
+                        : isScoringVoice
+                        ? 'bg-amber-500/30 border-2 border-amber-300 text-amber-200'
+                        : 'bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 text-white hover:scale-105 active:scale-95'
+                    }`}
                   >
-                    <Mic className={`h-10 w-10 ${isListening ? 'animate-bounce' : ''}`} />
+                    <Mic className="h-8 w-8 sm:h-9 sm:w-9" />
                     <span className="text-[10px] font-black uppercase mt-1">
-                      {isListening ? 'Đang Nghe...' : 'Bấm Đọc'}
+                      {isScoringVoice ? 'Đang Chấm' : isListening ? 'Bấm Dừng' : 'Bấm Đọc'}
                     </span>
                   </button>
-
-                  {/* Pulsing Audio Waves Ring */}
-                  {isListening && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="h-32 w-32 rounded-full border-4 border-rose-500/50 animate-ping"></div>
-                      <div className="h-40 w-40 rounded-full border-2 border-cyan-400/30 animate-pulse"></div>
-                    </div>
-                  )}
                 </div>
 
-                <p className="text-xs text-slate-400 font-bold">
-                  {isListening
-                    ? '🎙️ BÉ NÓI VÀO MICRO THIẾT BỊ ĐỂ MÁY GHI ÂM & CHẤM ĐIỂM THẬT...'
-                    : 'Bấm nút Micro màu xanh ở trên và đọc to từ vựng tiếng Anh nhé!'}
+                {isListening && (
+                  <div className="flex items-end justify-center gap-1 h-7">
+                    {voiceSpectrum.map((val, idx) => (
+                      <span
+                        key={idx}
+                        className="w-1.5 rounded-full bg-gradient-to-t from-rose-500 via-amber-300 to-cyan-300 transition-[height] duration-75"
+                        style={{ height: `${Math.max(18, Math.min(100, val))}%` }}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-xs text-slate-300 font-bold">
+                  {isScoringVoice
+                    ? '🎧 AI Whisper đang phân tích giọng đọc 5 trục…'
+                    : isListening
+                    ? '🎙️ Đang thu âm thật — đọc to từ tiếng Anh rồi ngừng 1.5s hoặc bấm Dừng!'
+                    : 'Bấm nút Micro xanh và đọc to từ tiếng Anh nhé!'}
                 </p>
+
+                {voiceErrorMsg && (
+                  <div className="rounded-xl bg-amber-950/70 border border-amber-400/50 p-2.5 text-xs text-amber-100 text-left">
+                    ⚠️ {voiceErrorMsg}
+                  </div>
+                )}
 
                 {/* MANUAL VERIFICATION & TESTING CONSOLE */}
                 <div className="pt-2 border-t border-slate-800 text-left space-y-1 text-xs">
-                  <label className="text-[11px] font-bold text-slate-400">🎯 Hoặc gõ thử từ/câu bé vừa đọc để kiểm tra điểm thuật toán:</label>
+                  <label className="text-[11px] font-bold text-slate-400">🎯 Hoặc gõ từ bé vừa đọc để kiểm tra đối chiếu nhanh:</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder={`Gõ từ bé vừa đọc (VD: '${voiceTargetWord.word}')`}
+                      placeholder={`Gõ từ (VD: '${voiceTargetWord.word}')`}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && e.target.value) {
                           setRecordedTranscript(e.target.value);
@@ -4719,7 +4808,7 @@ export function KidsEnglishDashboard({
                           evaluatePronunciation(input.value, voiceTargetWord.word);
                         }
                       }}
-                      className="rounded-xl bg-cyan-600 px-3 py-2 font-bold text-white text-xs hover:bg-cyan-500 transition"
+                      className="rounded-xl bg-cyan-600 px-3 py-2 font-bold text-white text-xs hover:bg-cyan-500 transition cursor-pointer"
                     >
                       Chấm Điểm
                     </button>
@@ -4727,64 +4816,39 @@ export function KidsEnglishDashboard({
                 </div>
               </div>
 
-              {/* Speech Transcript */}
-              {recordedTranscript && (
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono-code">
-                  <span className="text-slate-400">Giọng nói ghi nhận: </span>
-                  <span className="text-white font-bold">"{recordedTranscript}"</span>
-                </div>
-              )}
-
-              {/* Detailed Pronunciation Score Report */}
+              {/* Detailed Pro 5-Axis Pronunciation Report Card */}
               {pronunciationResult && (
-                <div className="p-5 rounded-2xl border-2 bg-slate-950/90 space-y-4 text-left animate-scaleIn border-cyan-500/50">
-                  {/* Main Score Header */}
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Độ Chuẩn Âm Thanh:</div>
-                      <div className="text-3xl font-black text-white font-heading">{pronunciationResult.score} / 100</div>
-                    </div>
-                    <div className={`px-3 py-1 rounded-xl text-xs font-black border ${pronunciationResult.badgeColor}`}>
-                      {pronunciationResult.feedbackLabel}
-                    </div>
-                  </div>
-
-                  {/* Score Breakdown Metrics */}
-                  <div className="grid grid-cols-3 gap-2 text-[11px] font-mono-code">
-                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                      <div className="text-slate-400 text-[10px]">Chính Xác</div>
-                      <div className="text-cyan-400 font-bold">{pronunciationResult.wordMatch}%</div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                      <div className="text-slate-400 text-[10px]">Trọng Âm</div>
-                      <div className="text-amber-400 font-bold">{pronunciationResult.intonation}%</div>
-                    </div>
-                    <div className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                      <div className="text-slate-400 text-[10px]">Trôi Chảy</div>
-                      <div className="text-emerald-400 font-bold">{pronunciationResult.fluency}%</div>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="space-y-1">
-                    <div className="h-2.5 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800">
-                      <div
-                        className={`h-full transition-all duration-700 ${pronunciationResult.score >= 85 ? 'bg-emerald-400' : 'bg-amber-400'
-                          }`}
-                        style={{ width: `${pronunciationResult.score}%` }}
-                      ></div>
-                    </div>
-                  </div>
+                <div className="text-left">
+                  <SpeechPronunciationReportCard
+                    result={{
+                      ...pronunciationResult,
+                      transcript: pronunciationResult.transcript || recordedTranscript,
+                      praiseVi: pronunciationResult.praiseVi || pronunciationResult.feedbackLabel,
+                      rubric: pronunciationResult.rubric || {
+                        accuracy: pronunciationResult.wordMatch ?? pronunciationResult.score,
+                        completeness: pronunciationResult.wordMatch ?? pronunciationResult.score,
+                        fluency: pronunciationResult.fluency ?? pronunciationResult.score,
+                        clarity: pronunciationResult.score,
+                        prosody: pronunciationResult.intonation ?? pronunciationResult.score
+                      }
+                    }}
+                    onPlaySample={() => playWordAudio(voiceTargetWord.word)}
+                    onRetry={() => handleStartVoiceRecording(voiceTargetWord)}
+                    onInspectUnit={(u) => u?.char && playWordAudio(u.char)}
+                  />
                 </div>
               )}
 
               {/* Close Button */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
-                  onClick={() => setShowVoiceModal(false)}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white font-black text-xs shadow-xl hover:scale-105 transition"
+                  onClick={() => {
+                    stopVoiceCaptureSession();
+                    setShowVoiceModal(false);
+                  }}
+                  className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 text-white font-black text-xs shadow-xl cursor-pointer transition"
                 >
-                  ĐÃ RÕ (ĐÓNG MÁY CHẤM PHÁT ÂM)
+                  ĐÓNG MÁY CHẤM PHÁT ÂM
                 </button>
               </div>
             </div>

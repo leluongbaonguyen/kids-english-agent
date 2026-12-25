@@ -7,6 +7,7 @@
 @import "./styles/universalBorderSystem.css";
 @import "./styles/kawaiiProDesign.css";
 @import "./styles/zeroLossGpuPerf.css";
+@import "./styles/mobileAppPro.css";
 
 html,
 body {
@@ -2771,11 +2772,11 @@ body,
   }
 }
 
-/* Respect reduced motion accessibility setting (overridable when user enables 3D inside app) */
+/* Respect reduced motion accessibility setting (overridable when user enables 3D/Cursor FX inside app) */
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-allow-motion="true"]) *,
-  html:not([data-allow-motion="true"]) *::before,
-  html:not([data-allow-motion="true"]) *::after {
+  html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *),
+  html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::before,
+  html:not([data-allow-motion="true"]) *:not([data-cute-cursor-layer="true"]):not([data-cute-cursor-layer="true"] *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -2918,73 +2919,82 @@ html[data-system-fold="compact"] [data-fold-section] {
   user-select: none;
   line-height: 1;
   will-change: transform, opacity;
-  animation: cuteCursorParticleFloat 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+  animation: cuteCursorParticleFloat 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .cute-cursor-fx-ring {
   position: fixed;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border-radius: 9999px;
-  border: 2.2px solid #f472b6;
+  border: 2.6px solid #f472b6;
   pointer-events: none;
   will-change: transform, opacity;
-  animation: cuteCursorClickRing 450ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cuteCursorClickRing 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .cute-cursor-fx-ring-inner {
-  border-width: 1.6px;
-  animation-duration: 380ms;
+  border-width: 2px;
+  animation-duration: 400ms;
 }
 
 .cute-cursor-fx-ring-super {
-  border-width: 2.8px;
-  animation: cuteCursorSuperRing 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  border-width: 3.4px;
+  animation: cuteCursorSuperRing 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .cute-cursor-fx-swirl {
   position: fixed;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
   border-radius: 9999px;
-  border: 2.2px dashed #f472b6;
+  border: 2.8px dashed #f472b6;
   pointer-events: none;
   will-change: transform, opacity;
-  animation: cuteCursorSwirlRing 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cuteCursorSwirlRing 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .cute-cursor-fx-comet {
   position: fixed;
-  width: 9px;
-  height: 9px;
+  width: 12px;
+  height: 12px;
   border-radius: 9999px;
   pointer-events: none;
   will-change: transform, opacity;
-  animation: cuteCursorCometFade 400ms ease-out forwards;
+  animation: cuteCursorCometFade 440ms ease-out forwards;
 }
 
 .cute-cursor-fx-scroll-wave {
   position: fixed;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 900;
   line-height: 1;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  background: rgba(10, 14, 34, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
   user-select: none;
   will-change: transform, opacity;
-  animation: cuteCursorScrollWave 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: cuteCursorScrollWave 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .cute-cursor-hover-aura {
   position: fixed;
   top: 0;
   left: 0;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: 9999px;
   pointer-events: none;
   will-change: transform, opacity;
-  transition: opacity 150ms ease-out;
-  background: radial-gradient(circle, var(--cc-glow, rgba(244,114,182,0.42)) 0%, transparent 72%);
+  transition: opacity 140ms ease-out;
+  background: radial-gradient(circle, var(--cc-glow, rgba(244,114,182,0.52)) 0%, transparent 72%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2994,95 +3004,114 @@ html[data-system-fold="compact"] [data-fold-section] {
   position: absolute;
   inset: 4px;
   border-radius: 9999px;
-  border: 1.6px dashed var(--cc-accent, #f472b6);
+  border: 2px dashed var(--cc-accent, #f472b6);
+  box-shadow: 0 0 12px var(--cc-glow, rgba(244,114,182,0.45));
   opacity: 0;
-  transition: opacity 140ms ease-out;
+  transition: opacity 130ms ease-out;
 }
 
 .cute-cursor-hover-aura[data-hover-kind="interactive"] .cute-cursor-hover-orbit {
-  opacity: 0.92;
-  animation: cuteCursorOrbitSpin 3.6s linear infinite;
+  opacity: 0.96;
+  animation: cuteCursorOrbitSpin 3.2s linear infinite;
 }
 
 .cute-cursor-hover-aura[data-hover-kind="text"] {
-  width: 24px;
-  height: 44px;
-  border-radius: 12px;
+  width: 28px;
+  height: 48px;
+  border-radius: 14px;
 }
 
 .cute-cursor-hover-aura[data-hover-kind="text"] .cute-cursor-hover-orbit {
-  inset: 2px 9px;
+  inset: 3px 11px;
   border-radius: 9999px;
-  border: 1.5px solid var(--cc-accent, #38bdf8);
-  opacity: 0.85;
-  animation: none;
+  border: 2px solid var(--cc-accent, #38bdf8);
+  box-shadow: 0 0 14px var(--cc-accent, #38bdf8);
+  opacity: 0.95;
+  animation: cuteCursorChargePulse 950ms ease-in-out infinite;
+}
+
+.cute-cursor-hover-aura[data-hover-kind="card"] {
+  width: 64px;
+  height: 64px;
 }
 
 .cute-cursor-hover-aura[data-hover-kind="card"] .cute-cursor-hover-orbit {
   inset: 6px;
   border-style: solid;
-  border-width: 1.2px;
-  opacity: 0.45;
+  border-width: 1.8px;
+  box-shadow: 0 0 18px var(--cc-glow, rgba(244,114,182,0.55));
+  opacity: 0.78;
   animation: none;
 }
 
 .cute-cursor-hover-spark {
   position: absolute;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1;
   opacity: 0;
   pointer-events: none;
   user-select: none;
-  transition: opacity 140ms ease-out;
+  filter: drop-shadow(0 0 6px var(--cc-accent, #f472b6));
+  transition: opacity 130ms ease-out;
 }
 
 .cute-cursor-hover-aura[data-hover-kind="interactive"] .cute-cursor-hover-spark {
-  opacity: 0.95;
+  opacity: 1;
 }
 
 .cute-cursor-hover-spark-a {
-  top: -3px;
-  right: 1px;
+  top: -4px;
+  right: 0px;
 }
 
 .cute-cursor-hover-spark-b {
-  bottom: -2px;
-  left: 1px;
+  bottom: -3px;
+  left: 0px;
 }
 
 .cute-cursor-charge-wrap {
   position: fixed;
   top: 0;
   left: 0;
-  width: 52px;
-  height: 52px;
+  width: 60px;
+  height: 60px;
   pointer-events: none;
   will-change: transform, opacity;
-  transition: opacity 120ms ease-out;
+  transition: opacity 110ms ease-out;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .cute-cursor-charge-wrap[data-charged="true"] {
-  animation: cuteCursorChargePulse 500ms ease-in-out infinite;
+  animation: cuteCursorChargePulse 480ms ease-in-out infinite;
 }
 
 .cute-cursor-charge-core {
   position: absolute;
-  inset: 10px;
+  inset: 11px;
   border-radius: 9999px;
   pointer-events: none;
 }
 
+.cute-cursor-charge-label {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cute-cursor-fx-particle,
-  .cute-cursor-fx-ring,
-  .cute-cursor-fx-swirl,
-  .cute-cursor-fx-comet,
-  .cute-cursor-fx-scroll-wave,
-  .cute-cursor-hover-aura,
-  .cute-cursor-charge-wrap {
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-fx-particle,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-fx-ring,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-fx-swirl,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-fx-comet,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-fx-scroll-wave,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-hover-aura,
+  html:not([data-cute-cursor-fx="on"]):not([data-allow-motion="true"]) .cute-cursor-charge-wrap {
     display: none !important;
   }
 }

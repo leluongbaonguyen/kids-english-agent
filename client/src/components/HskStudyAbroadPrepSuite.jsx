@@ -30,6 +30,7 @@ import {
   subscribeLearningProgress,
   awardLearningStars
 } from '../services/learningProgressHub.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 
 const STORAGE_CHECKLIST_KEY = 'kids_china_checklist_v1';
 const STORAGE_PREP_DONE_KEY = 'kids_hsk30_prep_done_v1';
@@ -112,7 +113,8 @@ export default function HskStudyAbroadPrepSuite({
     return () => {
       stopSpeaking();
       try {
-        recognitionRef.current?.stop();
+        recognitionRef.current?.cancel?.();
+        recognitionRef.current?.stop?.();
       } catch {}
     };
   }, []);
@@ -130,79 +132,78 @@ export default function HskStudyAbroadPrepSuite({
   }, []);
 
   const handleStartSpeechCheck = useCallback(
-    (challenge) => {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        setSpeechTranscripts((prev) => ({
-          ...prev,
-          [challenge.id]: {
-            text: '',
-            matchedKeywords: [],
-            error: 'Trình duyệt hiện tại không bật Web Speech Recognition — hãy dùng nút 🔊 Nghe Chuẩn + 🔁 3 Tốc Độ để tự nhại theo mẫu bên dưới.'
-          }
-        }));
-        return;
-      }
-
-      if (recordingId === challenge.id) {
+    async (challenge) => {
+      if (recordingId === challenge.id && recognitionRef.current) {
         try {
-          recognitionRef.current?.stop();
+          recognitionRef.current.stop();
         } catch {}
-        setRecordingId(null);
         return;
       }
 
       stopSpeaking();
       try {
-        recognitionRef.current?.stop();
+        recognitionRef.current?.cancel?.();
       } catch {}
-
-      const rec = new SR();
-      rec.lang = 'zh-CN';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      recognitionRef.current = rec;
+      recognitionRef.current = null;
       setRecordingId(challenge.id);
 
-      rec.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript || '';
-        const kws = challenge.expectedKeywords || [];
-        const matched = kws.filter((kw) => spoken.includes(kw));
-        setSpeechTranscripts((prev) => ({
-          ...prev,
-          [challenge.id]: { text: spoken, matchedKeywords: matched, error: '' }
-        }));
-        if (matched.length >= Math.max(1, Math.floor(kws.length / 2))) {
-          markChallengeDone(challenge.id, true);
+      const expectedSample = challenge.sampleAnswer || challenge.promptZh || (challenge.expectedKeywords || []).join('，');
+      const session = await startUniversalSpeechCapture({
+        lang: 'zh-CN',
+        expectedText: expectedSample,
+        autoStopOnSilence: true,
+        silenceStopMs: 1800,
+        maxDurationMs: 16000,
+        moduleId: 'hskk_study_abroad',
+        onInterim: (txt) => {
+          setSpeechTranscripts((prev) => ({
+            ...prev,
+            [challenge.id]: { ...(prev[challenge.id] || {}), text: txt, error: '' }
+          }));
+        },
+        onError: (errMsg) => {
+          recognitionRef.current = null;
+          setRecordingId(null);
+          setSpeechTranscripts((prev) => ({
+            ...prev,
+            [challenge.id]: { text: '', matchedKeywords: [], error: errMsg }
+          }));
+        },
+        onFinish: (res) => {
+          recognitionRef.current = null;
+          setRecordingId(null);
+          if (!res || res.noSpeechDetected || !res.transcript) {
+            setSpeechTranscripts((prev) => ({
+              ...prev,
+              [challenge.id]: {
+                text: '',
+                matchedKeywords: [],
+                error: res?.tipVi || 'Chưa thu được giọng nói rõ ràng. Hãy đọc gần Micro hơn rồi thử lại nhé!'
+              }
+            }));
+            return;
+          }
+          const spoken = String(res.transcript || '').trim();
+          const kws = challenge.expectedKeywords || [];
+          const matched = kws.filter((kw) => spoken.includes(kw));
+          setSpeechTranscripts((prev) => ({
+            ...prev,
+            [challenge.id]: {
+              text: `${spoken}${Number.isFinite(res.score) ? ` (${res.score}/100 • Hạng ${res.grade || 'A'})` : ''}`,
+              matchedKeywords: matched,
+              error: ''
+            }
+          }));
+          if (matched.length >= Math.max(1, Math.floor(kws.length / 2)) || Number(res.score) >= 75) {
+            markChallengeDone(challenge.id, true);
+          }
         }
-        setRecordingId(null);
-      };
+      });
 
-      rec.onerror = (ev) => {
-        setSpeechTranscripts((prev) => ({
-          ...prev,
-          [challenge.id]: {
-            text: '',
-            matchedKeywords: [],
-            error: `Không thu được giọng (${ev.error || 'kiểm tra quyền micro'}). Bạn có thể xem câu mẫu và luyện đọc theo!`
-          }
-        }));
+      if (session) {
+        recognitionRef.current = session;
+      } else {
         setRecordingId(null);
-      };
-
-      rec.onend = () => setRecordingId(null);
-      try {
-        rec.start();
-      } catch (err) {
-        setRecordingId(null);
-        setSpeechTranscripts((prev) => ({
-          ...prev,
-          [challenge.id]: {
-            text: '',
-            matchedKeywords: [],
-            error: 'Không thể khởi động micro ngay lúc này (có thể đang thu âm hoặc chưa cấp quyền).'
-          }
-        }));
       }
     },
     [recordingId, markChallengeDone]

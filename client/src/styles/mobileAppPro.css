@@ -1,0 +1,334 @@
+/* ============================================================================
+   MOBILE APP PRO DESIGN SYSTEM (V30.0)
+   True Native iOS/Android Mobile App Precision for Kids Academy Pro
+   - Strict Even 4px/8px Spatial Rhythm (10px/12px unified edge alignment)
+   - Universal Zero-Orphan Even Grid System (`[data-even-mobile="true"]`)
+   - Clean Mobile Chrome: trims bulky desktop ornaments, mouse cursors & kbd hints
+   - Zero backdrop-filter overhead & zero infinite CSS animations (locked 60 FPS)
+   - Full safe-area coverage (Dynamic Island, Notch, Home Indicator, Landscape)
+   ============================================================================ */
+
+:root {
+  --mob-gutter: 12px;
+  --mob-header-h: 52px;
+  --mob-dock-h: 60px;
+  --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 64px);
+  --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  --mob-radius-shell: 20px;
+  --mob-radius-card: 16px;
+  --mob-radius-btn: 12px;
+  --mob-card-pad: 12px;
+  --mob-section-gap: 12px;
+  --mob-grid-gap: 8px;
+  --mob-btn-h: 42px;
+  --mob-btn-sm-h: 36px;
+}
+
+@media (max-width: 360px) {
+  :root {
+    --mob-gutter: 10px;
+    --mob-header-h: 50px;
+    --mob-dock-h: 58px;
+    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 60px);
+    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 80px);
+    --mob-radius-shell: 18px;
+    --mob-radius-card: 14px;
+    --mob-grid-gap: 8px;
+  }
+}
+
+/* ============================================================================
+   1. UNIVERSAL MOBILE-ONLY / DESKTOP-ONLY VISIBILITY & ZERO-ORPHAN EVEN GRIDS
+   ============================================================================ */
+@media (max-width: 767px) {
+  /* Hide desktop-only decorative/keyboard/cursor helpers on mobile */
+  .mobile-hide-decor,
+  .arena-kbd,
+  .kawaii-backdrop-dots {
+    display: none !important;
+  }
+
+  /* Universal Zero-Orphan Even Grid Guard:
+     Whenever a 2-col mobile grid has an odd number of dynamic items (search/RBAC),
+     the final item stretches cleanly across both columns -> 0 broken half-empty rows! */
+  [data-even-mobile="true"] > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* ==========================================================================
+     2. UNIFIED EDGE-TO-EDGE VERTICAL ALIGNMENT (Header == Main == Bottom Dock)
+     ========================================================================== */
+  html {
+    scroll-padding-top: 66px;
+  }
+
+  .app-fixed-header {
+    padding-left: var(--mob-gutter) !important;
+    padding-right: var(--mob-gutter) !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 6px) !important;
+    padding-bottom: 6px !important;
+    background: linear-gradient(
+      180deg,
+      rgba(9, 7, 24, 0.96) 0%,
+      rgba(9, 7, 24, 0.82) 68%,
+      rgba(9, 7, 24, 0) 100%
+    ) !important;
+  }
+
+  html body header.mobile-top-header {
+    min-height: var(--mob-header-h);
+    padding: 6px 10px !important;
+    border-radius: var(--mob-radius-shell) !important;
+    background-image: linear-gradient(
+      96deg,
+      var(--kawaii-velvet-top) 0%,
+      var(--kawaii-velvet-mid) 52%,
+      var(--kawaii-velvet-bot) 100%
+    ) !important;
+  }
+
+  .app-main-scroll-pad {
+    padding-left: var(--mob-gutter) !important;
+    padding-right: var(--mob-gutter) !important;
+    padding-top: var(--mob-header-clearance) !important;
+    padding-bottom: var(--mob-dock-clearance) !important;
+  }
+
+  /* Align Mobile Bottom Dock edges identically with Header & Main */
+  .mobile-bottom-bar {
+    padding-left: var(--mob-gutter) !important;
+    padding-right: var(--mob-gutter) !important;
+    padding-top: 4px !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important;
+  }
+
+  html body .mobile-bottom-bar > div {
+    max-width: 100% !important;
+    border-radius: 22px !important;
+    padding: 4px 6px !important;
+    background-image: linear-gradient(
+      96deg,
+      rgba(32, 20, 74, 0.97) 0%,
+      rgba(18, 14, 46, 0.98) 52%,
+      rgba(16, 26, 58, 0.97) 100%
+    ) !important;
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+      0 -6px 20px -6px rgba(4, 3, 16, 0.78),
+      0 8px 18px -6px rgba(4, 3, 16, 0.86) !important;
+  }
+
+  /* ==========================================================================
+     3. CLEAN NATIVE MOBILE SURFACES (Crisp 2.5px Top Rim — Zero Text Overlap!)
+     ========================================================================== */
+  .uni-ornate-frame::before,
+  .studio-surface::before,
+  .kawaii-hero-card::before,
+  .arena-hero-flagship::before,
+  .campaign-studio-surface::before,
+  .viewport-modal-panel::before,
+  [data-fold-section]::before,
+  [data-quiz-runner="true"]::before,
+  [data-hsk-question-card="true"]::before,
+  [data-lesson-modal-card="true"]::before,
+  html body header.mobile-top-header::before,
+  .system-vsidebar::before,
+  html body .mobile-bottom-bar > div::before,
+  main section[class*="rounded-3xl"]::before,
+  main section[class*="rounded-[2"]::before {
+    height: 2.5px !important;
+    background-image: var(--uni-celestial-rim-top) !important;
+    background-size: 100% 2.5px !important;
+    opacity: 0.88 !important;
+  }
+
+  /* Soften dense repeating cloud SVGs on small phone surfaces so typography pops */
+  .studio-surface,
+  .glass-panel,
+  .kawaii-hero-card,
+  .arena-hero-flagship,
+  .arena-panel,
+  .arena-panel-accent,
+  .campaign-studio-surface,
+  [data-fold-section],
+  .cloud-frost-section,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"] {
+    border-radius: var(--mob-radius-shell) !important;
+    background-image: linear-gradient(
+      154deg,
+      rgba(36, 24, 78, 0.94) 0%,
+      rgba(20, 17, 50, 0.96) 54%,
+      rgba(16, 26, 58, 0.95) 100%
+    ) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 245, 255, 0.18),
+      0 8px 18px -10px rgba(4, 3, 18, 0.82) !important;
+  }
+
+  /* Clean inner sub-cards on phones */
+  main div[class*="rounded-3xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]),
+  main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]) {
+    background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.04) 0%, rgba(12, 17, 38, 0.44) 100%);
+  }
+
+  /* Calm reticle corners on mobile hero panels */
+  .arena-reticle::before,
+  .arena-reticle::after {
+    display: none !important;
+  }
+
+  /* Dim background backdrop art slightly on phones so foreground text has maximum contrast */
+  .kawaii-static-backdrop {
+    --kb-art-opacity: 0.42;
+    --kb-charm-opacity: 0.34;
+    --kb-cloud-opacity: 0.48;
+  }
+
+  /* ==========================================================================
+     4. NATIVE MOBILE TYPOGRAPHY, SPACING & MODAL ERGONOMICS
+     ========================================================================== */
+  main h1 {
+    font-size: clamp(1.0625rem, 4.4vw, 1.375rem);
+    line-height: 1.24;
+  }
+
+  main h2 {
+    font-size: clamp(0.95rem, 3.8vw, 1.2rem);
+    line-height: 1.28;
+  }
+
+  /* Crisp iOS-safe input ergonomics (16px prevents auto-zoom while keeping clean box height) */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+    line-height: 1.35;
+  }
+
+  select {
+    min-height: 38px;
+  }
+
+  /* Native Modal & Bottom-Sheet Sizing on Mobile */
+  .viewport-modal-backdrop:not([data-mobile-sheet="true"]) {
+    padding:
+      max(8px, env(safe-area-inset-top, 0px))
+      8px
+      max(8px, env(safe-area-inset-bottom, 0px))
+      8px !important;
+  }
+
+  .viewport-modal-panel {
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px) !important;
+    border-radius: 20px !important;
+  }
+
+  .viewport-modal-backdrop[data-mobile-sheet="true"] > .mobile-bottom-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 24px !important;
+    border-top-right-radius: 24px !important;
+    max-height: calc(90dvh - env(safe-area-inset-top, 0px)) !important;
+  }
+
+  /* Tighten excessive desktop modal/empty-state padding on narrow phones */
+  .viewport-modal-panel.p-6,
+  .viewport-modal-panel.p-7,
+  .viewport-modal-panel.p-8 {
+    padding: 14px !important;
+  }
+
+  /* Smooth horizontal scrolling for dense data tables & Pinyin matrices */
+  main .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+
+  /* Keep native flashcards comfortable & balanced on narrow phones */
+  .card-flip-item {
+    height: 360px !important;
+  }
+
+  /* Crisp 3D button depression on mobile (less chunky shadow = cleaner stacked lists) */
+  .arena-tactile-btn,
+  .arena-btn-3d {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+      0 3px 0 rgba(10, 6, 32, 0.56),
+      0 5px 10px -6px rgba(8, 5, 26, 0.55);
+  }
+
+  .kawaii-kpi-card {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 250, 255, 0.16),
+      0 3px 0 rgba(10, 6, 30, 0.52);
+  }
+
+  /* Even compact spacing for mobile vertical stacks */
+  .mobile-tight-stack {
+    gap: 10px !important;
+  }
+}
+
+/* ============================================================================
+   5. EXTRA-COMPACT SMALL PHONES (<= 375px — iPhone SE / Mini / Compact Android)
+   ============================================================================ */
+@media (max-width: 375px) {
+  html body header.mobile-top-header {
+    padding: 5px 8px !important;
+  }
+
+  .mobile-bottom-bar button {
+    min-height: 46px !important;
+  }
+
+  .card-flip-item {
+    height: 344px !important;
+  }
+}
+
+/* ============================================================================
+   6. TOUCH-ONLY PHONES: ZERO CUSTOM MOUSE CURSOR LAYER & ZERO STICKY HOVER GLARE
+      (Scoped to <768px touch phones so Windows 2-in-1 touchscreen laptops keep 100% mouse FX!)
+   ============================================================================ */
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  .mobile-touch-hide,
+  .cute-cursor-hover-aura,
+  .cute-cursor-charge-wrap,
+  .cute-cursor-fx-particle,
+  .cute-cursor-fx-ring,
+  .cute-cursor-fx-swirl,
+  .cute-cursor-fx-comet,
+  .cute-cursor-fx-scroll-wave {
+    display: none !important;
+  }
+
+  .arena-cute-card:hover,
+  .kawaii-kpi-card:hover,
+  .arena-tactile-btn:hover:not(:disabled),
+  .arena-btn-3d:hover:not(:disabled),
+  .quiz-fit-choice-btn:hover:not(:disabled) {
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* ============================================================================
+   7. SHORT LANDSCAPE PHONES (e.g. 844×390, 667×375) — MAX VIEWPORT CONTENT
+   ============================================================================ */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --mob-header-h: 40px;
+    --mob-dock-h: 44px;
+    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 50px);
+    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 56px);
+  }
+
+  .card-flip-item {
+    height: 300px !important;
+  }
+}

@@ -48,6 +48,7 @@ import {
   VOICE_SHOWCASE_SAMPLES
 } from '../services/dialogueVoiceCastingEngine.js';
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
+import SpeechAssessmentDock from './SpeechAssessmentStudio.jsx';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
 
 const SMART_RESUME_STORAGE_KEY = 'kids_scenarios_smart_resume_v1';
@@ -514,12 +515,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [dictSearchResult, setDictSearchResult] = useState(null);
   const [savedWordsMap, setSavedWordsMap] = useState({});
 
-  // Shadowing / Universal Whisper + VAD Voice Scoring state
+  // Shadowing / Universal Pro Speech Capture + 5-Axis Scoring state
   const [isRecording, setIsRecording] = useState(false);
   const [isScoringSpeech, setIsScoringSpeech] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
+  const [micSpectrum, setMicSpectrum] = useState(() => new Array(12).fill(0));
+  const [micElapsedMs, setMicElapsedMs] = useState(0);
+  const [micSignalState, setMicSignalState] = useState('listening');
   const [micInterim, setMicInterim] = useState('');
   const [micErrorMsg, setMicErrorMsg] = useState('');
+  const [lastSpeechDiag, setLastSpeechDiag] = useState(null);
+  const [speechTargetMode, setSpeechTargetMode] = useState('auto'); // 'auto' | 'character' | 'reply'
   const [spokenResult, setSpokenResult] = useState(null);
   const speechSessionRef = useRef(null);
 
@@ -609,6 +615,9 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setIsRecording(false);
     setIsScoringSpeech(false);
     setMicLevel(0);
+    setMicSpectrum(new Array(12).fill(0));
+    setMicElapsedMs(0);
+    setMicSignalState('listening');
     setMicInterim('');
   }, []);
 
@@ -801,6 +810,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setStepIdx(bounded);
     setSpokenResult(null);
     setMicErrorMsg('');
+    setLastSpeechDiag(null);
+    setSpeechTargetMode('auto');
     setDictSearchResult(null);
     setShowVoiceLab(false);
     setTestingVoiceId(null);
@@ -1024,8 +1035,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     addToast?.(`ℹ️ Không tìm thấy từ "${q}". Hãy bấm trực tiếp vào bất kỳ chữ Hán nào trong lời thoại!`, 'info');
   };
 
-  const handleVoiceShadowing = async () => {
-    // If already recording, stop & immediately submit audio to AI Whisper scorer!
+  const handleVoiceShadowing = async (captureMode = 'auto') => {
+    // If already recording, stop & immediately submit DSP-normalized audio to AI Whisper scorer!
     if (isRecording && speechSessionRef.current) {
       speechSessionRef.current.stop();
       return;
@@ -1035,20 +1046,29 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     clearAutoAdvanceTimer();
     setAutoAdvancePaused(true);
     setMicErrorMsg('');
+    setLastSpeechDiag(null);
     setMicInterim('');
+    setMicElapsedMs(0);
+    setMicSignalState('calibrating');
     stopSpeaking();
 
     const pickedKey = selectedChoices[stepIdx];
     const targetChoice = currentTurn?.choices?.find((c) => c.key === pickedKey);
-    const expected = targetChoice?.zh || currentTurn?.zh || '';
+    const useReply = speechTargetMode === 'reply' ? Boolean(targetChoice) : speechTargetMode === 'character' ? false : Boolean(targetChoice);
+    const expected = (useReply && targetChoice?.zh) ? targetChoice.zh : (currentTurn?.zh || '');
 
     const session = await startUniversalSpeechCapture({
       lang: 'zh-CN',
       expectedText: expected,
       autoStopOnSilence: true,
-      silenceStopMs: 1500,
-      maxDurationMs: 14000,
+      silenceStopMs: 1650,
+      maxDurationMs: 15000,
+      moduleId: 'daily_scenarios',
+      mode: captureMode === 'browser_only' ? 'browser_only' : 'auto',
       onLevel: (lv) => setMicLevel(lv),
+      onSpectrum: (bars) => setMicSpectrum(bars),
+      onElapsed: (ms) => setMicElapsedMs(ms),
+      onSignalState: (st) => setMicSignalState(st),
       onInterim: (txt) => setMicInterim(txt),
       onPhase: (ph) => {
         if (ph === 'listening') {
@@ -1066,6 +1086,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         setIsRecording(false);
         setIsScoringSpeech(false);
         setMicLevel(0);
+        setMicSpectrum(new Array(12).fill(0));
         setMicErrorMsg(errMsg);
         addToast?.(`⚠️ ${errMsg}`, 'warning');
       },
@@ -1074,10 +1095,12 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         setIsRecording(false);
         setIsScoringSpeech(false);
         setMicLevel(0);
+        setMicSpectrum(new Array(12).fill(0));
         setMicInterim('');
 
         if (!res || res.noSpeechDetected || !res.transcript) {
           const tip = res?.tipVi || 'Chưa nghe rõ giọng nói. Hãy đưa miệng gần Micro, nói to rõ hơn rồi bấm dừng nhé!';
+          setLastSpeechDiag(res || null);
           setMicErrorMsg(tip);
           addToast?.(`🎙️ ${tip}`, 'info');
           return;
@@ -1091,19 +1114,27 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           expected,
           score: safeScore,
           grade: res.grade || (safeScore >= 90 ? 'S' : safeScore >= 75 ? 'A' : safeScore >= 55 ? 'B' : 'C'),
+          tierLabel: res.tierLabel || '',
+          matchedCount: res.matchedCount,
+          totalCount: res.totalCount,
           charBreakdown: Array.isArray(res.charBreakdown) ? res.charBreakdown : [],
+          weakUnits: Array.isArray(res.weakUnits) ? res.weakUnits : [],
+          rubric: res.rubric || null,
+          coachingTips: Array.isArray(res.coachingTips) ? res.coachingTips : [],
           praiseVi: res.praiseVi || (safeScore >= 75 ? '🎉 Phát âm rất tốt!' : '👍 Cố lên thêm chút nhé!'),
           tipVi: res.tipVi || '',
-          engine: res.engine || 'whisper'
+          audioUrl: res.audioUrl || '',
+          acousticMetrics: res.acousticMetrics || null,
+          engine: res.engine || 'workers_ai_whisper_v3_turbo'
         });
 
         if (safeScore >= 80) {
           awardLearningStars(3, 'scenario_pronunciation', `Phát âm chuẩn ${safeScore}% (${activeScenario?.code || 'tình huống'})`);
           addToast?.(`🌟 Phát âm chuẩn ${safeScore}/100 (Hạng ${res.grade || 'A'})! +3 ⭐`, 'success');
         } else if (safeScore >= 55) {
-          addToast?.(`🎤 Đạt ${safeScore}/100! Xem từng chữ được tô màu bên dưới để luyện chuẩn 100% nhé!`, 'info');
+          addToast?.(`🎤 Đạt ${safeScore}/100! Bấm vào từng chữ màu đỏ/vàng để nghe chậm và luyện chuẩn 100% nhé!`, 'info');
         } else {
-          addToast?.(`🎤 Máy nghe: "${res.transcript}" (${safeScore}/100) — bấm Nghe mẫu 0.7× rồi đọc lại nhé!`, 'info');
+          addToast?.(`🎤 Máy nghe: "${res.transcript}" (${safeScore}/100) — bấm Nghe mẫu hoặc Giọng bạn để so sánh nhé!`, 'info');
         }
       }
     });
@@ -1250,8 +1281,12 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       bestOrPickedReply?.zh ? { text: bestOrPickedReply.zh, voice: activeUserVoice } : null
     ].filter(Boolean);
     const progressPct = Math.round(((stepIdx + 1) / Math.max(1, totalSteps)) * 100);
-    const speakTargetZh = pickedChoice?.zh || currentTurn.zh;
-    const speakTargetVoice = pickedChoice ? activeUserVoice : activeSpeakerVoice;
+    const effectiveReplyMode =
+      speechTargetMode === 'reply' ? Boolean(pickedChoice) : speechTargetMode === 'character' ? false : Boolean(pickedChoice);
+    const speakTargetZh = effectiveReplyMode ? pickedChoice.zh : currentTurn.zh;
+    const speakTargetPinyin = effectiveReplyMode ? (pickedChoice.pinyin || '') : (currentTurn.pinyin || '');
+    const speakTargetVoice = effectiveReplyMode ? activeUserVoice : activeSpeakerVoice;
+    const speakTargetRoleLabel = effectiveReplyMode ? '🧑 Lời bạn chọn' : `🎭 ${currentTurn.speaker || 'Nhân vật'}`;
 
     return (
       <div
@@ -2151,144 +2186,110 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               )}
             </div>
 
-            {/* 4. SLEEK INTEGRATED BOTTOM VOICE & ACTION BAR (EXACT FOXHSK PRECISION!) */}
+            {/* 4. PRO SPEECH ASSESSMENT STUDIO DOCK (LIVE 12-BAND SPECTRUM + 5-AXIS RUBRIC + MIC TEST + SELF REPLAY!) */}
             <footer
               data-speech-score-card="true"
-              className={`border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-2 space-y-2 shrink-0 ${
+              className={`border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-2 shrink-0 ${
                 showDictDrawer ? 'lg:pl-14 lg:pr-3.5' : 'lg:px-14'
               }`}
             >
-              {/* Compact Whisper Pronunciation Result Strip (only appears when scored!) */}
-              {spokenResult && (
-                <div className="rounded-xl bg-slate-950/95 border border-emerald-400/45 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs animate-fadeIn">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-black shrink-0 ${
-                        spokenResult.score >= 85
-                          ? 'bg-emerald-400 text-slate-950'
-                          : spokenResult.score >= 60
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-rose-500 text-white'
+              <SpeechAssessmentDock
+                embedded
+                targetText={speakTargetZh}
+                targetPinyin={speakTargetPinyin}
+                targetRoleLabel={speakTargetRoleLabel}
+                canSwitchTarget={Boolean(pickedChoice)}
+                targetMode={effectiveReplyMode ? 'reply' : 'character'}
+                onToggleTargetMode={() => {
+                  setSpeechTargetMode(effectiveReplyMode ? 'character' : 'reply');
+                  setSpokenResult(null);
+                }}
+                isRecording={isRecording}
+                isScoring={isScoringSpeech}
+                micLevel={micLevel}
+                micSpectrum={micSpectrum}
+                micElapsedMs={micElapsedMs}
+                micSignalState={micSignalState}
+                micInterim={micInterim}
+                micErrorMsg={micErrorMsg}
+                lastDiagnostic={lastSpeechDiag}
+                spokenResult={spokenResult}
+                onClearError={() => {
+                  setMicErrorMsg('');
+                  setLastSpeechDiag(null);
+                }}
+                onClearResult={() => setSpokenResult(null)}
+                onPlaySample={() => speakZh(speakTargetZh, speakTargetVoice)}
+                onStartOrStopMic={() => handleVoiceShadowing('auto')}
+                onCancelMic={stopSpeechSession}
+                onRetryBrowserMode={() => handleVoiceShadowing('browser_only')}
+                onInspectUnit={(unitObj) => {
+                  const ch = String(unitObj?.char || '').trim();
+                  if (!ch) return;
+                  speakChineseWord(ch, '', { bilingual: false, slow: true, speedMultiplier: 0.72 });
+                  const hit = (currentTurn.tokens || []).find((t) => t.zh === ch || t.zh.includes(ch));
+                  if (hit) {
+                    setDictSearchResult(null);
+                    setSelectedToken(hit);
+                    setShowDictDrawer(true);
+                  }
+                }}
+                micBtnSlot={
+                  <button
+                    type="button"
+                    data-scenario-mic-btn="true"
+                    disabled={isScoringSpeech}
+                    onClick={() => handleVoiceShadowing('auto')}
+                    className={`flex-1 min-w-0 h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
+                      isRecording
+                        ? 'bg-gradient-to-r from-rose-600 to-red-500 text-white ring-2 ring-rose-300'
+                        : isScoringSpeech
+                        ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
+                        : 'bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-500 hover:brightness-110 text-white'
+                    }`}
+                    title={`Bấm để đọc và AI Whisper phân tích 5 trục: ${speakTargetZh}`}
+                  >
+                    {isScoringSpeech ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : isRecording ? (
+                      <MicOff className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Mic className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {isScoringSpeech
+                        ? 'AI đang phân tích & chấm 5 trục…'
+                        : isRecording
+                        ? 'Dừng & Chấm Điểm Ngay'
+                        : 'Bấm Nói & Chấm Điểm'}
+                    </span>
+                  </button>
+                }
+                rightAction={
+                  stepIdx < totalSteps - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => goToPage(stepIdx + 1)}
+                      className={`px-3 sm:px-4 h-10 rounded-xl text-xs font-black cursor-pointer shrink-0 transition shadow ${
+                        pickedChoice
+                          ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
+                          : 'bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200'
                       }`}
                     >
-                      Hạng {spokenResult.grade || 'A'} • {spokenResult.score}/100
-                    </span>
-                    <span className="text-slate-300 truncate">
-                      🎙️ <strong className="text-white">&ldquo;{spokenResult.transcript}&rdquo;</strong>
-                    </span>
-                    {Array.isArray(spokenResult.charBreakdown) && spokenResult.charBreakdown.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {spokenResult.charBreakdown.slice(0, 14).map((item, cIdx) => (
-                          <span
-                            key={`${item.char}_${cIdx}`}
-                            className={`px-1.5 py-0.5 rounded text-xs font-black border ${
-                              item.status === 'match'
-                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                                : item.status === 'close'
-                                ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                                : 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                            }`}
-                          >
-                            {item.char}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSpokenResult(null)}
-                    className="p-1 text-slate-400 hover:text-white cursor-pointer shrink-0"
-                    aria-label="Đóng kết quả chấm điểm"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {micErrorMsg && (
-                <div className="rounded-xl bg-amber-950/65 border border-amber-400/50 px-2.5 py-1.5 text-[11px] text-amber-100 flex items-center justify-between gap-2">
-                  <span>⚠️ {micErrorMsg}</span>
-                  <button type="button" onClick={() => setMicErrorMsg('')} className="text-amber-200 cursor-pointer shrink-0">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => speakZh(speakTargetZh, speakTargetVoice)}
-                  className="px-3 sm:px-3.5 h-10 rounded-xl bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/45 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
-                  title={`Nghe mẫu (${speakTargetVoice.shortLabel}): ${speakTargetZh}`}
-                >
-                  <Volume2 className="w-4 h-4" />
-                  <span>Nghe mẫu</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-scenario-mic-btn="true"
-                  disabled={isScoringSpeech}
-                  onClick={handleVoiceShadowing}
-                  className={`flex-1 min-w-0 h-10 px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
-                    isRecording
-                      ? 'bg-rose-500 text-white animate-pulse ring-2 ring-rose-300'
-                      : isScoringSpeech
-                      ? 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
-                      : 'bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white'
-                  }`}
-                  title={`Đọc to để AI Whisper chấm điểm: ${speakTargetZh}`}
-                >
-                  {isScoringSpeech ? (
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  ) : isRecording ? (
-                    <div className="flex items-end gap-0.5 h-4 shrink-0">
-                      {[0.4, 0.75, 1, 0.85, 0.55].map((mul, bIdx) => (
-                        <span
-                          key={bIdx}
-                          className="w-1 rounded-full bg-amber-200 transition-all duration-75"
-                          style={{ height: `${Math.max(25, Math.min(100, Math.round(micLevel * mul)))}%` }}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <Mic className="w-4 h-4 shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {isScoringSpeech
-                      ? 'AI đang chấm phát âm…'
-                      : isRecording
-                      ? micInterim
-                        ? `"${micInterim}" • Bấm dừng`
-                        : 'Đang nghe… (Bấm Dừng & Chấm)'
-                      : 'Bấm Nói & Chấm Điểm'}
-                  </span>
-                </button>
-
-                {stepIdx < totalSteps - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => goToPage(stepIdx + 1)}
-                    className={`px-3.5 sm:px-4 h-10 rounded-xl text-xs font-black cursor-pointer shrink-0 transition shadow ${
-                      pickedChoice
-                        ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
-                        : 'bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200'
-                    }`}
-                  >
-                    <span className="hidden sm:inline">Trang tiếp ({stepIdx + 2}/{totalSteps}) →</span>
-                    <span className="sm:hidden">Tiếp →</span>
-                  </button>
-                ) : activeScenario.nextId ? (
-                  <button
-                    type="button"
-                    onClick={() => openScenario(activeScenario.nextId)}
-                    className="px-3.5 sm:px-4 h-10 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shrink-0 shadow"
-                  >
-                    Bài tiếp →
-                  </button>
-                ) : null}
-              </div>
+                      <span className="hidden sm:inline">Trang tiếp ({stepIdx + 2}/{totalSteps}) →</span>
+                      <span className="sm:hidden">Tiếp →</span>
+                    </button>
+                  ) : activeScenario.nextId ? (
+                    <button
+                      type="button"
+                      onClick={() => openScenario(activeScenario.nextId)}
+                      className="px-3 sm:px-4 h-10 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shrink-0 shadow"
+                    >
+                      Bài tiếp →
+                    </button>
+                  ) : null
+                }
+              />
             </footer>
           </div>
 

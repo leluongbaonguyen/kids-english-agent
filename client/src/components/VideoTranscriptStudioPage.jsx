@@ -56,6 +56,7 @@ import {
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { isAutopilotFeatureActive, saveAutopilotResume } from '../services/systemAutopilotEngine.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import {
   VIDEO_DOCS_STORAGE_KEY,
   MAX_STORAGE_BYTES,
@@ -1280,43 +1281,59 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     }
   };
 
-  // Per-Sentence Shadowing Practice Scorer
-  const handleShadowSentence = (line) => {
+  // Per-Sentence Shadowing Practice Scorer (Universal Audio DSP + AI Whisper across ALL browsers!)
+  const handleShadowSentence = async (line) => {
     if (!line?.text) return;
-    if (shadowingCueId === line.id) {
-      try { shadowingRecRef.current?.stop(); } catch {}
-      setShadowingCueId('');
+    if (shadowingCueId === line.id && shadowingRecRef.current) {
+      try { shadowingRecRef.current.stop(); } catch {}
       return;
     }
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      addToast?.('⚠️ Trình duyệt không hỗ trợ chấm phát âm micro (hãy dùng Chrome/Edge).', 'warning');
-      return;
-    }
-    try {
-      stopSpeaking();
-      const rec = new Ctor();
-      const isZh = doc.lang === 'zh' || /[\u4e00-\u9fff]/.test(line.text);
-      rec.lang = isZh ? 'zh-CN' : 'en-US';
-      rec.continuous = false;
-      rec.interimResults = false;
-      rec.onresult = (ev) => {
-        const spoken = String(ev.results?.[0]?.[0]?.transcript || '').trim();
-        const score = scoreShadowingSpeech(line.text, spoken, isZh ? 'zh' : 'en');
-        setShadowingScores((prev) => ({ ...prev, [line.id]: { score, spoken } }));
+
+    stopSpeaking();
+    try { shadowingRecRef.current?.cancel?.(); } catch {}
+    shadowingRecRef.current = null;
+    const isZh = doc.lang === 'zh' || /[\u4e00-\u9fff]/.test(line.text);
+    setShadowingCueId(line.id);
+
+    const session = await startUniversalSpeechCapture({
+      lang: isZh ? 'zh-CN' : 'en-US',
+      expectedText: line.text,
+      autoStopOnSilence: true,
+      silenceStopMs: 1650,
+      maxDurationMs: 14000,
+      moduleId: 'video_shadowing',
+      onError: (errMsg) => {
+        shadowingRecRef.current = null;
+        setShadowingCueId('');
+        addToast?.(`🎙️ ${errMsg}`, 'warning');
+      },
+      onFinish: (res) => {
+        shadowingRecRef.current = null;
+        setShadowingCueId('');
+        if (!res || res.noSpeechDetected || !res.transcript) {
+          addToast?.(`🎙️ ${res?.tipVi || 'Chưa thu được giọng nói rõ ràng. Hãy thử đọc gần Micro hơn nhé!'}`, 'info');
+          return;
+        }
+        const spoken = String(res.transcript || '').trim();
+        const score = Number.isFinite(Number(res.score))
+          ? Number(res.score)
+          : scoreShadowingSpeech(line.text, spoken, isZh ? 'zh' : 'en');
+        setShadowingScores((prev) => ({
+          ...prev,
+          [line.id]: { score, spoken, grade: res.grade || '', tipVi: res.tipVi || '' }
+        }));
         addToast?.(
           score >= 80
-            ? `🌟 Xuất sắc! Phát âm khớp ${score}% ("${spoken}")`
-            : `🎤 Khớp ${score}% — Bạn nói: "${spoken}". Thử đọc chậm lại nhé!`,
+            ? `🌟 Xuất sắc! Phát âm khớp ${score}/100 (Hạng ${res.grade || 'A'} • "${spoken}")`
+            : `🎤 Khớp ${score}/100 — Bạn nói: "${spoken}". ${res.tipVi || 'Thử đọc chậm lại nhé!'}`,
           score >= 80 ? 'success' : 'info'
         );
-      };
-      rec.onend = () => setShadowingCueId('');
-      rec.onerror = () => setShadowingCueId('');
-      shadowingRecRef.current = rec;
-      setShadowingCueId(line.id);
-      rec.start();
-    } catch {
+      }
+    });
+
+    if (session) {
+      shadowingRecRef.current = session;
+    } else {
       setShadowingCueId('');
     }
   };

@@ -585,12 +585,12 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
         className={`music-player-anchor no-print z-[46] select-none font-sans ${
           musicFloat.hasCustomPos
             ? 'fixed'
-            : `${musicFloat.isDragging ? '' : 'transition-[left] duration-200 ease-out'} fixed bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] left-2.5 md:bottom-4 md:left-4`
+            : `${musicFloat.isDragging ? '' : 'transition-[left] duration-200 ease-out'} fixed bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] ${showWidget ? 'left-3 right-3 sm:right-auto' : 'left-3'} md:bottom-4 md:left-4 md:right-auto`
         } ${!showWidget && !isPlaying ? 'hidden md:block' : 'block'}`}
       >
         {/* Quick Chill Playlist Popover (Anh & Trung Chill) */}
         {showWidget && showPlaylist && (
-          <div className="music-player-popover mb-2.5 w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border border-pink-400/50 bg-[#0d0a1f]/98 shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">
+          <div className="music-player-popover mb-2.5 w-full sm:w-[356px] max-w-[calc(100vw-24px)] rounded-2xl border border-pink-400/50 bg-[#0d0a1f]/98 shadow-[0_18px_45px_-10px_rgba(236,72,153,0.45)] p-3 space-y-2.5 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-slate-800/90 pb-2">
               <span className="text-xs font-black text-pink-200 flex items-center gap-1.5">
                 <ListMusic className="h-3.5 w-3.5 text-pink-400" />
@@ -666,7 +666,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
         )}
 
         {showWidget ? (
-          <div className={`music-player-dock w-[308px] sm:w-[356px] max-w-[calc(100vw-20px)] rounded-2xl border ${musicFloat.isDragging ? 'border-amber-300 shadow-[0_20px_50px_rgba(0,0,0,0.75)]' : 'border-pink-400/55 shadow-[0_16px_42px_-10px_rgba(236,72,153,0.42),0_0_0_1px_rgba(255,255,255,0.06)]'} bg-[#0d0a1f]/98 p-2.5 sm:p-3 space-y-2.5 animate-fadeIn`}>
+          <div className={`music-player-dock w-full sm:w-[356px] max-w-[calc(100vw-24px)] rounded-2xl border ${musicFloat.isDragging ? 'border-amber-300 shadow-[0_20px_50px_rgba(0,0,0,0.75)]' : 'border-pink-400/55 shadow-[0_16px_42px_-10px_rgba(236,72,153,0.42),0_0_0_1px_rgba(255,255,255,0.06)]'} bg-[#0d0a1f]/98 p-2.5 sm:p-3 space-y-2.5 animate-fadeIn`}>
             {/* Row 1: Free-Drag Handle Header + Artwork Disc + Track Info + Controls */}
             <div
               {...musicFloat.dragHandlers}

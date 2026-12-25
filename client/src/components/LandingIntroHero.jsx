@@ -574,7 +574,7 @@ export default function LandingIntroHero({
               </div>
 
               {/* Symmetrical 3-Column Equal Highlights Strip */}
-              <div className="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-3 gap-2 sm:gap-2.5">
+              <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-3.5 border-t border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2.5">
                 {[
                   { flag: '🇬🇧', title: 'Anh Ngữ 3D', meta: '1,500 Từ · L1–L6', accent: 'text-cyan-300', border: 'border-cyan-400/25 bg-cyan-500/[0.07]' },
                   { flag: '🇨🇳', title: 'HSK 3.0 Chuẩn', meta: '2,310 Từ · 100 Đề', accent: 'text-rose-300', border: 'border-rose-400/25 bg-rose-500/[0.07]' },
@@ -582,12 +582,12 @@ export default function LandingIntroHero({
                 ].map((pillar) => (
                   <div
                     key={pillar.title}
-                    className={`rounded-2xl px-2 sm:px-3 py-2 border ${pillar.border} text-center flex flex-col items-center justify-center`}
+                    className={`rounded-2xl px-1.5 sm:px-3 py-1.5 sm:py-2 border ${pillar.border} text-center flex flex-col items-center justify-center`}
                   >
-                    <span className={`text-[11px] sm:text-xs font-black ${pillar.accent} leading-tight whitespace-nowrap`}>
+                    <span className={`text-[10.5px] sm:text-xs font-black ${pillar.accent} leading-tight whitespace-nowrap`}>
                       {pillar.flag} {pillar.title}
                     </span>
-                    <span className="text-[9.5px] sm:text-[10.5px] font-bold text-slate-300 mt-0.5 leading-tight">
+                    <span className="text-[9px] sm:text-[10.5px] font-bold text-slate-300 mt-0.5 leading-tight">
                       {pillar.meta}
                     </span>
                   </div>
@@ -595,7 +595,7 @@ export default function LandingIntroHero({
               </div>
             </div>
 
-            <p className="max-w-2xl text-sm sm:text-base text-slate-200 leading-relaxed font-medium">
+            <p className="max-w-2xl text-xs sm:text-base text-slate-200 leading-relaxed font-medium line-clamp-3 sm:line-clamp-none">
               Không gian học tập 3D chuẩn Studio tích hợp{' '}
               <strong className="text-cyan-300">1,500 từ Tiếng Anh 3D Pixar</strong>,{' '}
               <strong className="text-rose-300">2,310 từ Tiếng Trung HSK 1–6 &amp; 3.0</strong>,{' '}
@@ -658,11 +658,11 @@ export default function LandingIntroHero({
               </div>
 
               {/* 3-Role Quick Access Bar */}
-              <div className="grid grid-cols-3 gap-2 w-full">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full">
                 {[
                   { id: 'minh_anh', icon: '👧', label: 'Học Viên', sub: 'Đăng nhập học', border: 'border-pink-400/45 hover:border-pink-300' },
                   { id: 'parent_user', icon: '👨‍👩‍👧', label: 'Phụ Huynh', sub: 'Báo cáo & Khóa', border: 'border-cyan-400/45 hover:border-cyan-300' },
-                  { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị Viên', sub: 'Xác thực an toàn', border: 'border-amber-400/45 hover:border-amber-300' }
+                  { id: 'bao_nguyen', icon: '👨‍💼', label: 'Quản Trị', sub: 'Xác thực an toàn', border: 'border-amber-400/45 hover:border-amber-300' }
                 ].map((roleBtn) => (
                   <button
                     key={roleBtn.id}
@@ -672,11 +672,11 @@ export default function LandingIntroHero({
                       if (onQuickLogin) onQuickLogin(roleBtn.id);
                       else if (onOpenAuth) onOpenAuth();
                     }}
-                    className={`studio-card p-2.5 sm:p-3 rounded-2xl border ${roleBtn.border} text-center cursor-pointer flex flex-col items-center justify-center gap-0.5`}
+                    className={`studio-card p-2 sm:p-3 rounded-2xl border ${roleBtn.border} text-center cursor-pointer flex flex-col items-center justify-center gap-0.5`}
                   >
-                    <span className="text-xl sm:text-2xl">{roleBtn.icon}</span>
-                    <span className="text-[11px] sm:text-xs font-black text-white leading-tight">{roleBtn.label}</span>
-                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300">{roleBtn.sub}</span>
+                    <span className="text-lg sm:text-2xl">{roleBtn.icon}</span>
+                    <span className="text-[11px] sm:text-xs font-black text-white leading-tight truncate max-w-full">{roleBtn.label}</span>
+                    <span className="hidden min-[360px]:block text-[9px] sm:text-[10px] font-bold text-slate-300 truncate max-w-full">{roleBtn.sub}</span>
                   </button>
                 ))}
               </div>

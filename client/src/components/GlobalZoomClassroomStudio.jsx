@@ -542,7 +542,7 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
         {showGlobalLiveBanner && createPortal(
           <div
             data-zoom-global-live-banner="true"
-            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[400px] z-[999860] rounded-2xl border-2 border-cyan-300/80 bg-[#0b132b]/98 p-3.5 shadow-[0_18px_48px_rgba(6,182,212,0.35)] text-white flex flex-col gap-2.5"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[400px] z-[999860] rounded-2xl border-2 border-cyan-300/80 bg-[#0b132b]/98 p-3.5 shadow-[0_18px_48px_rgba(6,182,212,0.35)] text-white flex flex-col gap-2.5"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">

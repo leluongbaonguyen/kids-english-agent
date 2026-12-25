@@ -1417,7 +1417,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <div className="app-main-col min-w-0 flex-1 flex flex-col items-stretch">
           {/* Pinned Fixed Floating Rounded Navigation Header (NEVER drifts when scrolling!) */}
           {!isChildLocked && (
-            <div className="app-shell-header app-fixed-header w-auto px-2 sm:px-3 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-transparent flex justify-center pointer-events-none">
+            <div className="app-shell-header app-fixed-header w-auto px-3 sm:px-3 pt-[max(env(safe-area-inset-top,0px),6px)] sm:pt-[max(env(safe-area-inset-top,0px),8px)] pb-1.5 bg-transparent flex justify-center pointer-events-none">
               <div className="w-full pointer-events-auto">
                 <SectionErrorBoundary sectionName="Header">
                   <Header
@@ -1451,10 +1451,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
           {/* Main Learning Dashboard Workspace (Clear top pad for fixed header + safe bottom dock clearance) */}
           <main
-            className={`app-main-scroll-pad w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] md:pb-12 ${
+            className={`app-main-scroll-pad w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pb-[calc(env(safe-area-inset-bottom,0px)+84px)] md:pb-12 ${
               isChildLocked
                 ? 'pt-2'
-                : 'pt-[calc(env(safe-area-inset-top,0px)+66px)] sm:pt-[calc(env(safe-area-inset-top,0px)+74px)]'
+                : 'pt-[calc(env(safe-area-inset-top,0px)+64px)] sm:pt-[calc(env(safe-area-inset-top,0px)+74px)]'
             }`}
           >
             {/* Admin Student Preview Mode Alert Banner */}

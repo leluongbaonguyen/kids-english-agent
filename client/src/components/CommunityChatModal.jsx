@@ -247,23 +247,24 @@ export default function CommunityChatModal({
   return (
     <ViewportModalPortal
       onClose={onClose}
+      mobileSheet
       zIndexClass="z-[999930]"
       backdropClassName="bg-slate-950/80"
     >
       <div
         data-community-chat-modal="true"
-        className="viewport-modal-panel arena-hero-flagship w-full max-w-3xl h-[88dvh] max-h-[820px] rounded-[28px] overflow-hidden flex flex-col border-2 border-amber-300/55 shadow-2xl"
+        className="mobile-bottom-sheet viewport-modal-panel arena-hero-flagship w-full sm:max-w-3xl h-[90dvh] sm:h-[88dvh] sm:max-h-[820px] rounded-t-[24px] sm:rounded-[28px] overflow-hidden flex flex-col border-t-2 sm:border-2 border-amber-300/55 shadow-2xl pb-[env(safe-area-inset-bottom,0px)]"
       >
         {/* Top Header */}
-        <div className="shrink-0 px-4 py-3.5 border-b border-white/15 flex items-center justify-between gap-2 bg-[#1c1345]/95">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-10 w-10 rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
-              <ThemeMascotArt motifId={activeMotif.id} size={36} showGlow={false} />
+        <div className="shrink-0 px-3 py-2.5 sm:px-4 sm:py-3.5 border-b border-white/15 flex items-center justify-between gap-2 bg-[#1c1345]/95">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl kawaii-mascot-badge flex items-center justify-center shrink-0">
+              <ThemeMascotArt motifId={activeMotif.id} size={32} showGlow={false} />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-black text-white truncate">
-                  Kênh Chat Chung Học Viện Việt Nam
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <h2 className="text-xs sm:text-base font-black text-white truncate">
+                  Kênh Chat Chung 🇻🇳
                 </h2>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black whitespace-nowrap">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -271,7 +272,7 @@ export default function CommunityChatModal({
                   {onlineUsersCount} Online
                 </span>
               </div>
-              <p className="text-[10.5px] text-pink-200/85 truncate">
+              <p className="hidden sm:block text-[10.5px] text-pink-200/85 truncate">
                 Kết nối trực tiếp toàn bộ Học Viên, Phụ Huynh &amp; Quản Trị Viên Real-Time
               </p>
             </div>
@@ -281,7 +282,7 @@ export default function CommunityChatModal({
             <button
               type="button"
               onClick={() => loadMessages(channel)}
-              className="h-8 w-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center cursor-pointer"
+              className="h-9 w-9 sm:h-8 sm:w-8 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center cursor-pointer"
               title="Làm mới tin nhắn"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -289,7 +290,7 @@ export default function CommunityChatModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 w-8 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white flex items-center justify-center cursor-pointer transition"
+              className="h-9 w-9 sm:h-8 sm:w-8 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white flex items-center justify-center cursor-pointer transition"
               aria-label="Đóng Kênh Chat Chung"
             >
               <X className="w-4 h-4" />
@@ -298,7 +299,7 @@ export default function CommunityChatModal({
         </div>
 
         {/* Even 4-Channel Bar (2×2 Mobile / 4×1 Desktop) */}
-        <div className="shrink-0 px-3.5 py-2.5 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#140e34]/90">
+        <div className="shrink-0 px-3 sm:px-3.5 py-2 sm:py-2.5 border-b border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 bg-[#140e34]/90">
           {COMMUNITY_CHAT_CHANNELS.map((ch) => (
             <button
               key={ch.id}

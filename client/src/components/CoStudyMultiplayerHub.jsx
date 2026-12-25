@@ -1391,7 +1391,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
 
           {/* ═══════════ VIEW 3: LIVE SPEED QUIZ BATTLE ═══════════ */}
           {subView === 'quiz' && (
-            <div className="rounded-3xl border border-amber-400/30 bg-slate-900/90 p-5 sm:p-6 space-y-5 shadow-2xl">
+            <div className="rounded-[22px] sm:rounded-3xl border border-amber-400/30 bg-slate-900/90 p-3.5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl">
               {quizPhase === 'setup' && (
                 <div className="space-y-5 text-center max-w-lg mx-auto">
                   <div className="text-5xl">⚡🏆⚡</div>
@@ -1490,7 +1490,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                   </div>
 
                   {/* Question Card */}
-                  <div className="rounded-3xl bg-slate-950/80 border border-white/10 p-6 text-center space-y-2">
+                  <div className="rounded-[22px] sm:rounded-3xl bg-slate-950/80 border border-white/10 p-4 sm:p-6 text-center space-y-2">
                     <div className="flex items-center justify-center gap-2">
                       <span className="text-3xl">{currentQuestion.emoji}</span>
                       {currentQuestion.registerLabel && (

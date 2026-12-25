@@ -868,8 +868,8 @@ export default function GlobalAiCopilotDrawer({
         {/* ==================== VIEW 1: CHAT AI ==================== */}
         {activeView === 'chat' && (
           <>
-            {/* 6 Symmetric AI Modes (3×2 mobile & desktop — zero orphan) */}
-            <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] grid grid-cols-3 gap-1.5 shrink-0">
+            {/* 6 Symmetric AI Modes (2×3 mobile / 3×2 tablet+ — zero orphan, comfortable touch width) */}
+            <div className="px-3 py-2 bg-slate-950/90 border-b border-white/[0.07] grid grid-cols-2 sm:grid-cols-3 gap-1.5 shrink-0">
               {AI_MODES.map((m) => {
                 const isActive = mode === m.id;
                 const isAdmin = m.id === 'admin_ops';

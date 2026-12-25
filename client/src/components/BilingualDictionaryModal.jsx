@@ -414,25 +414,26 @@ export default function BilingualDictionaryModal({
   return (
     <ViewportModalPortal
       onClose={onClose}
+      mobileSheet
       zIndexClass="z-[999930]"
-      backdropClassName="bg-slate-950/85 backdrop-blur-xl"
+      backdropClassName="bg-slate-950/88"
       className="cursor-pointer"
     >
       <div
-        className="viewport-modal-panel relative w-full max-w-4xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-cyan-500/45 rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(6,182,212,0.28)] space-y-4 max-h-[92dvh] overflow-y-auto custom-scrollbar cursor-default"
+        className="mobile-bottom-sheet viewport-modal-panel relative w-full sm:max-w-4xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-t-2 sm:border-2 border-cyan-500/45 rounded-t-[24px] sm:rounded-3xl p-3 sm:p-6 shadow-[0_0_60px_rgba(6,182,212,0.28)] space-y-3 sm:space-y-4 max-h-[92dvh] overflow-y-auto custom-scrollbar cursor-default pb-[max(env(safe-area-inset-bottom,0px),12px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-indigo-500/25 border border-cyan-400/40 text-cyan-200 shadow-lg shrink-0">
-              <BookOpen className="h-5 w-5 sm:h-6 sm:w-6" />
+        <div className="flex items-center justify-between gap-2.5 border-b border-slate-800 pb-2.5 sm:pb-3.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="p-2 sm:p-3 rounded-xl sm:rounded-2xl bg-gradient-to-br from-cyan-500/25 to-indigo-500/25 border border-cyan-400/40 text-cyan-200 shadow-lg shrink-0">
+              <BookOpen className="h-4 w-4 sm:h-6 sm:w-6" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-xl font-black text-white tracking-tight truncate">
-                TỪ ĐIỂN SONG NGỮ ANH – TRUNG – VIỆT &amp; AI
+              <h2 className="text-sm sm:text-xl font-black text-white tracking-tight truncate">
+                TỪ ĐIỂN SONG NGỮ ANH–TRUNG–VIỆT
               </h2>
-              <p className="text-[11px] sm:text-xs text-cyan-300 font-semibold truncate">
+              <p className="hidden sm:block text-xs text-cyan-300 font-semibold truncate">
                 1,500 Từ Anh 3D • 2,329 Từ Trung HSK 3.0 • Free Dictionary API • AI Quản Lý &amp; Kiểm Duyệt
               </p>
             </div>
@@ -495,15 +496,15 @@ export default function BilingualDictionaryModal({
             </div>
           )}
 
-          {/* Quick Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            <span className="text-[10px] font-bold text-slate-400 mr-1">Gợi ý:</span>
+          {/* Quick Pills — Sleek single-row horizontal strip on mobile, wrap on sm+ */}
+          <div className="flex sm:flex-wrap items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="text-[10px] font-bold text-slate-400 mr-0.5 shrink-0">Gợi ý:</span>
             {QUICK_SEED_TERMS.map((q) => (
               <button
                 key={q.label}
                 type="button"
                 onClick={() => handleJumpToWord(q.label)}
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                className={`px-2.5 py-1 sm:py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                   activeTerm.toLowerCase() === q.label.toLowerCase()
                     ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200'
                     : 'bg-slate-900/90 border-slate-700 text-slate-300 hover:border-cyan-500/40 hover:text-white'

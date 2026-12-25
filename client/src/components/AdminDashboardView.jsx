@@ -691,29 +691,31 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          {/* Primary 1-Tap Zoom Classroom + Anti-Lag Boost + 4 Clean Utility Buttons */}
+          {/* Primary 1-Tap Zoom Classroom + Anti-Lag Boost (2×1 even on mobile) + 4 Clean Utility Buttons (2×2 even on mobile) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
-            <button
-              type="button"
-              data-admin-header-zoom-btn="true"
-              onClick={() => openGlobalZoomClassroom()}
-              title="Mở Phòng Học Zoom Toàn Hệ Thống (Video/Mic, Bảng Trắng đa trang, Sổ Ghi Chú Giáo Viên & Thu nhỏ PiP)"
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 hover:brightness-105 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
-            >
-              <Video className="h-3.5 w-3.5 shrink-0 stroke-[2.6]" />
-              <span>Mở Lớp Zoom</span>
-            </button>
-            <button
-              type="button"
-              data-admin-header-antilag-btn="true"
-              disabled={isOptimizingSystem || needsReAuth}
-              onClick={() => handleRunAntiLagOptimize(antiLagMode, true)}
-              title="Bấm 1 chạm: Dọn sạch rác SQLite, xả 5 tầng Edge Cache & kích hoạt Siêu Mượt Chống Lag cho toàn bộ hệ thống"
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:brightness-105 disabled:opacity-60 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
-            >
-              <Zap className={`h-3.5 w-3.5 shrink-0 stroke-[2.6] ${isOptimizingSystem ? 'animate-spin' : ''}`} />
-              <span>{isOptimizingSystem ? 'Đang Tối Ưu...' : 'Tối Ưu Chống Lag'}</span>
-            </button>
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                data-admin-header-zoom-btn="true"
+                onClick={() => openGlobalZoomClassroom()}
+                title="Mở Phòng Học Zoom Toàn Hệ Thống (Video/Mic, Bảng Trắng đa trang, Sổ Ghi Chú Giáo Viên & Thu nhỏ PiP)"
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 hover:brightness-105 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
+              >
+                <Video className="h-3.5 w-3.5 shrink-0 stroke-[2.6]" />
+                <span>Mở Lớp Zoom</span>
+              </button>
+              <button
+                type="button"
+                data-admin-header-antilag-btn="true"
+                disabled={isOptimizingSystem || needsReAuth}
+                onClick={() => handleRunAntiLagOptimize(antiLagMode, true)}
+                title="Bấm 1 chạm: Dọn sạch rác SQLite, xả 5 tầng Edge Cache & kích hoạt Siêu Mượt Chống Lag cho toàn bộ hệ thống"
+                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:brightness-105 disabled:opacity-60 text-slate-950 text-[11px] sm:text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition whitespace-nowrap"
+              >
+                <Zap className={`h-3.5 w-3.5 shrink-0 stroke-[2.6] ${isOptimizingSystem ? 'animate-spin' : ''}`} />
+                <span className="truncate">{isOptimizingSystem ? 'Đang Tối Ưu...' : 'Tối Ưu Chống Lag'}</span>
+              </button>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 flex-1 lg:flex-none">
               <button
                 type="button"

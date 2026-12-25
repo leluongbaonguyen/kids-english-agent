@@ -170,7 +170,7 @@ const ChineseDictCard = memo(function ChineseDictCard({
   return (
     <div
       onClick={() => onOpenDetail(entry)}
-      className={`group rounded-[26px] border p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors shadow-lg vocab-card-perf ${
+      className={`group rounded-[20px] sm:rounded-[26px] border p-3 sm:p-4 flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer transition-colors shadow-lg vocab-card-perf ${
         isMastered
           ? 'border-emerald-400/60 bg-gradient-to-br from-emerald-950/55 via-[#131d24] to-[#101521]'
           : `${theme.cardBg} ${theme.cardBorder}`
@@ -761,9 +761,9 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   }, []);
 
   return (
-    <div className="cq-container w-full mx-auto py-2 space-y-5 animate-fadeIn">
-      {/* TOP MODE SWITCHER: SYMMETRIC 2x4 / 4x2 CENTERED GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full p-2.5 rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
+    <div className="cq-container w-full mx-auto py-0.5 sm:py-2 space-y-3 sm:space-y-5 animate-fadeIn">
+      {/* TOP MODE SWITCHER: SYMMETRIC 2×4 / 4×2 CENTERED GRID */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
         <button
           type="button"
           onClick={() => setActiveSection('dictionary')}
@@ -1182,11 +1182,11 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             </div>
 
             {toneGuideTab === 'tones' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-stretch">
+              <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5 items-stretch">
                 {TONE_MARKS_GUIDE.map((t) => (
                   <div
                     key={t.tone}
-                    className="h-full p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col items-center justify-between text-center gap-1.5"
+                    className="h-full p-2.5 sm:p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col items-center justify-between text-center gap-1.5"
                   >
                     <div className="inline-flex items-center justify-center gap-1.5">
                       <span className="text-xs font-black text-rose-300">{t.name}</span>
@@ -1207,11 +1207,11 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-stretch">
+              <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5 items-stretch">
                 {PINYIN_TO_VI_RULES_GUIDE.map((r, idx) => (
                   <div
                     key={idx}
-                    className="h-full p-3.5 rounded-2xl bg-slate-950/90 border border-pink-500/30 flex flex-col items-center justify-between text-center gap-1.5"
+                    className="h-full p-2.5 sm:p-3.5 rounded-2xl bg-slate-950/90 border border-pink-500/30 flex flex-col items-center justify-between text-center gap-1.5"
                   >
                     <div className="inline-flex items-center justify-center gap-2">
                       <span className="text-xs font-black font-pinyin text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-500/30">
@@ -1243,23 +1243,23 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       )}
 
       {/* 1.5 DAILY HSK 3.0 REVIEW REMINDER BAR */}
-      <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-r from-amber-950/40 via-slate-950/95 to-rose-950/35 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
-            <Bell className="h-5 w-5" />
+      <div className="rounded-2xl sm:rounded-3xl border border-amber-400/40 bg-gradient-to-r from-amber-950/40 via-slate-950/95 to-rose-950/35 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shadow-lg">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-500/20 border border-amber-400/45 flex items-center justify-center text-amber-300 shrink-0">
+            <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-xs sm:text-sm font-black text-white flex items-center gap-2 flex-wrap">
-              <span>🔔 Nhắc Nhở Ôn Tập Hôm Nay:</span>
-              <span className="text-orange-300">🔥 Chuỗi {dailyPlanSummary.streakDays} ngày</span>
+            <div className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span>🔔 Ôn HSK:</span>
+              <span className="text-orange-300">🔥 {dailyPlanSummary.streakDays}d</span>
               <span className="text-emerald-300">
                 ✅ {dailyPlanSummary.todayCompletedSlots.length}/{dailyPlanSummary.enabledSlotCount} ca
               </span>
-              <span className="text-rose-300">🔁 {dailyPlanSummary.dueSrsWords.length} từ SRS đến hạn</span>
+              <span className="text-rose-300">🔁 {dailyPlanSummary.dueSrsWords.length} SRS</span>
             </div>
             {dailyPlanSummary.nextUpcomingSlot && (
-              <div className="text-[11px] text-slate-300 truncate">
-                ⏰ Ca nhắc kế tiếp: <strong className="text-amber-300">{dailyPlanSummary.nextUpcomingSlot.time}</strong> —{' '}
+              <div className="text-[10.5px] sm:text-[11px] text-slate-300 truncate">
+                ⏰ Kế tiếp: <strong className="text-amber-300">{dailyPlanSummary.nextUpcomingSlot.time}</strong> —{' '}
                 {dailyPlanSummary.nextUpcomingSlot.icon} {dailyPlanSummary.nextUpcomingSlot.title}
               </div>
             )}
@@ -1272,7 +1272,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             setActiveSection('curriculum_30');
             scrollToTop(true);
           }}
-          className="px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow shrink-0"
+          className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow shrink-0"
         >
           <Bell className="h-3.5 w-3.5" />
           <span>Mở Lịch Ôn &amp; Chuông iPhone →</span>
@@ -1372,7 +1372,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2">
                     {tier.themes.map((th) => {
                       const isPicked = selectedMasterTheme === th.id;
                       const masteredInTheme = th.entries.reduce(

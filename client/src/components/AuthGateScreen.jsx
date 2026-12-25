@@ -126,25 +126,25 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       data-viewport-modal="true"
       className="auth-gate-backdrop viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/25 p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
     >
-      <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-5 border-2 border-pink-300/45">
+      <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[94dvh] overflow-y-auto custom-scrollbar rounded-[22px] sm:rounded-3xl p-4 sm:p-7 text-white shadow-2xl space-y-4 sm:space-y-5 border-2 border-pink-300/45">
         {/* LOGO & TITLE */}
-        <div className="text-center space-y-2.5 flex flex-col items-center">
-          <div className="relative flex items-center justify-center w-20 h-20">
+        <div className="text-center space-y-2 flex flex-col items-center">
+          <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20">
             <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/65 shadow-[0_0_22px_rgba(244,114,182,0.5)]" />
             <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/55 shadow-[0_0_20px_rgba(56,189,248,0.4)]" />
-            <div className="icon-3d-float relative w-14 h-14 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80">
+            <div className="icon-3d-float relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shadow-xl border-2 border-white/80">
               <img src="/icons/icon-192.png" alt="Kids Academy 3D" className="w-full h-full object-cover" />
             </div>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10.5px] font-black tracking-wide">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] sm:text-[10.5px] font-black tracking-wide">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>ĐĂNG NHẬP BẢO MẬT • TỐI ĐA 5 THIẾT BỊ</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black font-heading text-white tracking-wide">
+          <h1 className="text-xl sm:text-3xl font-black font-heading text-white tracking-wide">
             KIDS ACADEMY PRO
           </h1>
-          <p className="text-xs text-slate-300 font-medium leading-relaxed">
-            Vui lòng đăng nhập bằng tài khoản do <strong className="text-amber-200">Quản Trị Viên</strong> cấp để vào học và đồng bộ tiến độ trên tối đa 5 thiết bị.
+          <p className="text-[11.5px] sm:text-xs text-slate-300 font-medium leading-relaxed">
+            Đăng nhập tài khoản do <strong className="text-amber-200">Quản Trị Viên</strong> cấp để vào học &amp; đồng bộ đa thiết bị.
           </p>
         </div>
 

@@ -60,12 +60,12 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
   const nextIds = (currentRoute.nextTabs || ['home', 'flashcards', 'chinese_dict', 'super_arena']).slice(0, 4);
 
   return (
-    <div className="w-full mx-auto mb-2.5 space-y-2">
+    <div className="w-full mx-auto mb-2 md:mb-2.5 space-y-2">
       <nav
         aria-label="Đường dẫn trang hiện tại"
-        className="flex w-full rounded-2xl px-3 sm:px-4 py-1.5 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-xs"
+        className="flex w-full rounded-xl md:rounded-2xl px-2.5 md:px-4 py-1 md:py-1.5 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-xs"
       >
-        {/* Ultra-Detailed Vietnamese Guided Trail (ZERO raw #/slug URLs!) */}
+        {/* Ultra-Detailed Vietnamese Guided Trail (Slim contextual badge on mobile, full trail on md+) */}
         <div className="flex items-center gap-1.5 min-w-0">
           {setActiveTab && (
             <button
@@ -75,23 +75,26 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
                 setActiveTab('home');
                 scrollToTop(true);
               }}
-              className="pl-1.5 pr-2 py-0.5 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black flex items-center gap-1.5 shrink-0 cursor-pointer transition whitespace-nowrap"
+              className="hidden md:inline-flex pl-1.5 pr-2 py-0.5 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black items-center gap-1.5 shrink-0 cursor-pointer transition whitespace-nowrap"
               title={`Quay về Trung Tâm Học Viện Việt Nam • ${activeMotif.mascotName}`}
             >
               <ThemeMascotArt motifId={activeMotif.id} size={20} showGlow={false} />
-              <span className="hidden sm:inline">Học Viện Việt Nam</span>
+              <span>Học Viện Việt Nam</span>
             </button>
           )}
-          <span className="hidden md:inline-flex items-center gap-1.5 shrink-0">
-            <ChevronRight className="h-3.5 w-3.5 text-amber-300/70 shrink-0" />
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 whitespace-nowrap">
-              <span>{currentRoute.groupIcon || '✨'}</span>
-              <span>{currentRoute.group || 'Học Viện'}</span>
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-amber-300/70 shrink-0" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 truncate">
+              <span className="shrink-0">{currentRoute.groupIcon || '✨'}</span>
+              <span className="truncate">{currentRoute.group || 'Học Viện'}</span>
             </span>
           </span>
-          <ChevronRight className="h-3.5 w-3.5 text-amber-300/70 shrink-0" />
-          <span className="text-sm shrink-0">{currentRoute.icon}</span>
-          <span className="font-black text-white truncate">{currentRoute.path || currentRoute.title}</span>
+          <span className="md:hidden px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-black text-cyan-200 shrink-0 whitespace-nowrap">
+            {currentRoute.badge}
+          </span>
+          <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-amber-300/70 shrink-0" />
+          <span className="hidden md:inline text-sm shrink-0">{currentRoute.icon}</span>
+          <span className="hidden md:inline font-black text-white truncate">{currentRoute.path || currentRoute.title}</span>
         </div>
 
         {/* Even Compact Actions: Guided Compass Toggle + Fold/Expand */}
@@ -158,7 +161,7 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
               {currentRoute.badge}
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {nextIds.map((nid, idx) => {
               const target = ROUTE_MAP[nid] || ROUTE_MAP.home;
               return (

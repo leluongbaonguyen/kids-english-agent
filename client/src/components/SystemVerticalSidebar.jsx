@@ -639,19 +639,23 @@ function SystemVerticalSidebarInner({
             <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           </button>
 
-          {/* Live Dynamic System Mascot Companion Strip (Auto-switches with all 20 Admin Motif Themes!) */}
+          {/* Live Dynamic System Mascot Companion Strip (Compact on Mobile Drawer, full on Desktop) */}
           <div
             data-sidebar-mascot-companion={activeMotif.id}
-            className="rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-500/12 via-pink-500/10 to-indigo-500/12 px-2.5 py-2 flex items-center gap-2.5"
+            className={`rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-500/12 via-pink-500/10 to-indigo-500/12 flex items-center gap-2 ${
+              isMobileDrawer ? 'px-2 py-1.5' : 'px-2.5 py-2 gap-2.5'
+            }`}
             title={activeMotif.mascotGreeting || activeMotif.name}
           >
-            <div className="h-10 w-10 rounded-xl kawaii-mascot-badge flex items-center justify-center shrink-0">
-              <ThemeMascotArt motifId={activeMotif.id} size={36} showGlow={false} />
+            <div className={`${isMobileDrawer ? 'h-8 w-8' : 'h-10 w-10'} rounded-xl kawaii-mascot-badge flex items-center justify-center shrink-0`}>
+              <ThemeMascotArt motifId={activeMotif.id} size={isMobileDrawer ? 28 : 36} showGlow={false} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[9.5px] font-black uppercase tracking-wide text-amber-200/90 truncate">
-                {activeMotif.icon} {activeMotif.region}
-              </div>
+              {!isMobileDrawer && (
+                <div className="text-[9.5px] font-black uppercase tracking-wide text-amber-200/90 truncate">
+                  {activeMotif.icon} {activeMotif.region}
+                </div>
+              )}
               <div className="text-[11.5px] font-black text-white leading-tight truncate">
                 {activeMotif.mascotName}
               </div>
@@ -1129,7 +1133,7 @@ function SystemVerticalSidebarInner({
               onClick={() => onCloseMobile?.()}
             />
             {/* Left Vertical Drawer Panel */}
-            <aside className="system-vsidebar system-vsidebar-drawer relative z-10 w-[min(86vw,312px)] max-w-[312px] h-[100dvh] border-r border-pink-200/30 shadow-[12px_0_48px_rgba(2,6,23,0.75)] flex flex-col pt-[env(safe-area-inset-top,0px)]">
+            <aside className="system-vsidebar system-vsidebar-drawer relative z-10 w-[min(84vw,304px)] max-w-[304px] h-[100dvh] rounded-r-[24px] border-r border-pink-200/30 shadow-[12px_0_48px_rgba(2,6,23,0.75)] flex flex-col pt-[env(safe-area-inset-top,0px)]">
               {renderPanelContent({ isCompactRail: false, isMobileDrawer: true })}
             </aside>
           </div>,

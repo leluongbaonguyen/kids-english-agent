@@ -571,9 +571,38 @@ app.post('/api/v1/scenarios/ai-roleplay', async (req, res) => {
   }
 });
 
+// Optional local cloud Whisper bridge when running Express locally with Cloudflare AI / Groq / OpenAI env keys
+function buildLocalSpeechAiEnv() {
+  const cfAccount = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const cfToken = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
+  if (cfAccount && cfToken) {
+    return {
+      AI: {
+        async run(model, input) {
+          const resp = await fetch(
+            `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccount)}/ai/run/${model}`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${cfToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(input)
+            }
+          );
+          if (!resp.ok) throw new Error(`CF_AI_${resp.status}`);
+          const data = await resp.json();
+          return data?.result || data;
+        }
+      }
+    };
+  }
+  return null;
+}
+
 app.post('/api/v1/scenarios/speech-score', async (req, res) => {
   try {
-    const out = await transcribeAndScoreSpeech(req.body || {}, null);
+    const out = await transcribeAndScoreSpeech(req.body || {}, buildLocalSpeechAiEnv());
     return res.status(out.ok ? 200 : (out.status || 400)).json(out);
   } catch (err) {
     return sendV1Error(res, 'SCENARIOS_SPEECH_ERROR', err?.message || 'Lỗi chấm điểm phát âm', 500);

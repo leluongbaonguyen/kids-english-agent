@@ -23,7 +23,7 @@ export const AutoSleepStatusPill = memo(function AutoSleepStatusPill({ onOpenEco
   return (
     <div
       data-auto-sleep-pill="true"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[999910] px-3 py-1.5 rounded-full bg-slate-950/92 border border-emerald-400/55 shadow-2xl flex items-center gap-2 text-[11px] font-bold text-emerald-100 max-w-[94vw]"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] md:bottom-4 left-1/2 -translate-x-1/2 z-[999910] px-3 py-1.5 rounded-full bg-slate-950/94 border border-emerald-400/55 shadow-2xl flex items-center gap-2 text-[11px] font-bold text-emerald-100 max-w-[calc(100vw-24px)]"
     >
       <Moon className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
       <span className="truncate">

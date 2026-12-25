@@ -214,29 +214,29 @@ export default function Campaign300MapPanel({
     : Number(arenaPolicy?.stagePassPct) || focusedBp.passPct;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* 1. EXPEDITION COMMAND HEADER — 300-STAGE GLOBAL TELEMETRY & 1-TAP CONTINUE */}
-      <div className="campaign-studio-surface rounded-[26px] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+      <div className="campaign-studio-surface rounded-[20px] sm:rounded-[26px] p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-[10px] font-black tracking-wider uppercase shadow">
-                CHIẾN DỊCH 300 ẢI • 10 ĐẠI CÕI
+              <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400 text-slate-950 text-[9.5px] sm:text-[10px] font-black tracking-wider uppercase shadow">
+                300 ẢI • 10 ĐẠI CÕI
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-200">
-                ✅ {campaignSummary.cleared}/{CAMPAIGN_TOTAL_STAGES} Ải ({campaignSummary.pct}%)
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[9.5px] sm:text-[10px] font-black text-emerald-200">
+                ✅ {campaignSummary.cleared}/{CAMPAIGN_TOTAL_STAGES} ({campaignSummary.pct}%)
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-black text-amber-200">
-                ⭐ {campaignSummary.totalStars}/{CAMPAIGN_MAX_STARS} Sao
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[9.5px] sm:text-[10px] font-black text-amber-200">
+                ⭐ {campaignSummary.totalStars}/{CAMPAIGN_MAX_STARS}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-[10px] font-black text-fuchsia-200">
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-[10px] font-black text-fuchsia-200">
                 👑 {campaignSummary.grandBosses}/10 Boss Cõi
               </span>
             </div>
-            <h2 className="text-base sm:text-xl font-black text-white leading-tight">
-              Hành Trình Chinh Phục 300 Ải Song Ngữ Anh–Trung
+            <h2 className="text-[15px] sm:text-xl font-black text-white leading-tight">
+              Hành Trình 300 Ải Song Ngữ Anh–Trung
             </h2>
-            <p className="text-xs text-slate-300 leading-snug">
+            <p className="hidden sm:block text-xs text-slate-300 leading-snug">
               Khóa ải nghiêm ngặt theo từng bước • Mỗi 5 ải gặp <strong className="text-cyan-200">Thủ Vệ Tinh Anh</strong> • Mỗi 10 ải đấu <strong className="text-fuchsia-200">Boss Chương</strong> • Ải 30 mỗi cõi quyết đấu <strong className="text-amber-300">Boss Đại Cõi</strong> để thăng cấp!
             </p>
           </div>
@@ -412,38 +412,38 @@ export default function Campaign300MapPanel({
                     • ~{tierStats?.[activeRealm.tier] || 0} mục từ vựng/dạng
                   </span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-black text-white leading-tight">
+                <h3 className="text-base sm:text-xl font-black text-white leading-tight">
                   {activeMergedTier?.name || activeRealm.name} — {activeRealm.realmTitle}
                 </h3>
-                <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
+                <p className="hidden sm:block text-xs text-slate-300 leading-relaxed max-w-2xl">
                   {activeRealm.lore}
                 </p>
               </div>
             </div>
 
             {/* Grand Realm Boss Preview Card */}
-            <div className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-950/40 via-slate-950/90 to-rose-950/35 p-3 sm:p-3.5 flex items-center gap-3 shrink-0 xl:max-w-sm">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-2xl shadow-lg shrink-0">
+            <div className="rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-950/40 via-slate-950/90 to-rose-950/35 p-2.5 sm:p-3.5 flex items-center gap-2.5 sm:gap-3 shrink-0 xl:max-w-sm">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-xl sm:text-2xl shadow-lg shrink-0">
                 {activeRealm.grandBoss.emoji}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-black text-amber-300 uppercase tracking-wider">
+                <div className="text-[9.5px] sm:text-[10px] font-black text-amber-300 uppercase tracking-wider truncate">
                   {activeRealm.grandBoss.title}
                 </div>
                 <div className="text-xs sm:text-sm font-black text-white truncate">
                   {activeRealm.grandBoss.name}
                 </div>
-                <div className="text-[10.5px] text-slate-300 line-clamp-2 mt-0.5">
+                <div className="text-[10px] sm:text-[10.5px] text-slate-300 line-clamp-1 sm:line-clamp-2 mt-0.5">
                   {activeRealmStats.bossDefeated
-                    ? `✅ Đã chinh phục • Danh hiệu: ${activeRealm.grandBoss.rewardTitle}`
-                    : `🏆 Thưởng: ${activeRealm.grandBoss.rewardTitle}`}
+                    ? `✅ Đã chinh phục • ${activeRealm.grandBoss.rewardTitle}`
+                    : `🏆 ${activeRealm.grandBoss.rewardTitle}`}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* EXACT 4 EVEN Realm Milestones (10 / 20 / 30 Stages + 90/90 Perfect Stars) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {/* EXACT 4 EVEN Realm Milestones (2×2 Mobile / 4×1 Desktop!) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {activeRealmStats.milestones.map((ms) => (
               <div
                 key={ms.target}

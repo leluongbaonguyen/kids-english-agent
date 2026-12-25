@@ -165,7 +165,7 @@ const VocabFlashcardItem = React.memo(function VocabFlashcardItem({
         {/* ---------------- CARD FACE 1 (FRONT) ---------------- */}
         <div
           onClick={() => toggleCardFlip(item.id, item)}
-          className={`card-flip-face card-flip-back rounded-3xl border p-4 bg-slate-900 shadow-lg flex flex-col justify-between cursor-pointer overflow-hidden ${isSpeaking
+          className={`card-flip-face card-flip-back rounded-2xl sm:rounded-3xl border p-3 sm:p-4 bg-slate-900 shadow-lg flex flex-col justify-between cursor-pointer overflow-hidden ${isSpeaking
             ? 'border-yellow-400 ring-2 ring-yellow-400/80'
             : 'border-slate-800 hover:border-cyan-400/80'
             }`}
@@ -826,17 +826,17 @@ export default function FullSystemVocabularyView({
   }, [vocabList, masteredCards]);
 
   return (
-    <div className="cq-container w-full mx-auto space-y-5 sm:space-y-6 animate-fadeIn pb-12 select-none">
-      {/* 1. COMPACT COMMAND HEADER & HORIZONTAL LEVEL RAIL (SEARCH & CARDS IMMEDIATELY ABOVE THE FOLD) */}
-      <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-3.5 sm:p-5 shadow-lg overflow-hidden space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="min-w-0 text-center md:text-left">
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
-              <h1 className="text-lg sm:text-xl md:text-2xl font-black font-heading text-white tracking-tight">
-                Kho Từ Vựng Anh 3D ({(stats.total || vocabList.length).toLocaleString()})
+    <div className="cq-container w-full mx-auto space-y-3 sm:space-y-6 animate-fadeIn pb-6 sm:pb-12 select-none">
+      {/* 1. COMPACT COMMAND HEADER & SYMMETRIC 5×2 / 10×1 LEVEL GRID */}
+      <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-3 sm:p-5 shadow-lg overflow-hidden space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 text-left">
+            <div className="flex flex-wrap items-center justify-between md:justify-start gap-2">
+              <h1 className="text-base sm:text-xl md:text-2xl font-black font-heading text-white tracking-tight">
+                Kho Từ Anh 3D ({(stats.total || vocabList.length).toLocaleString()})
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10.5px] font-black font-mono-code">
-                ⭐ {stats.mastered} thuộc ({stats.pct}%)
+              <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] sm:text-[10.5px] font-black font-mono-code">
+                ⭐ {stats.mastered} ({stats.pct}%)
               </span>
             </div>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 hidden sm:block">
@@ -844,8 +844,8 @@ export default function FullSystemVocabularyView({
             </p>
           </div>
 
-          {/* Compact Action Strip */}
-          <div className="flex items-center justify-center md:justify-end gap-1.5 flex-wrap shrink-0">
+          {/* Compact Action Strip — Strictly Even 2×2 on mobile, inline flex on sm+ */}
+          <div data-even-mobile="true" className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-1.5 shrink-0 w-full sm:w-auto">
             <button
               onClick={() => {
                 const next = !isAutoPlay;
@@ -862,7 +862,7 @@ export default function FullSystemVocabularyView({
                   );
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer border whitespace-nowrap ${isAutoPlay
+              className={`min-h-[38px] sm:min-h-0 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-[11px] transition cursor-pointer border whitespace-nowrap ${isAutoPlay
                 ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-yellow-200'
                 : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white hover:border-pink-400'
                 }`}
@@ -884,7 +884,7 @@ export default function FullSystemVocabularyView({
               <button
                 type="button"
                 onClick={() => onNavigateTab('memory_game')}
-                className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/45 border border-pink-400/35 text-pink-100 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+                className="child-lock-hide min-h-[38px] sm:min-h-0 flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-600/25 hover:bg-purple-600/45 border border-pink-400/35 text-pink-100 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
               >
                 <span>🃏</span>
                 <span>Lật Thẻ</span>
@@ -901,7 +901,7 @@ export default function FullSystemVocabularyView({
                   } catch { }
                   onNavigateTab('phonetics');
                 }}
-                className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-400/35 text-cyan-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+                className="child-lock-hide min-h-[38px] sm:min-h-0 flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-400/35 text-cyan-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
               >
                 <span>🗣️</span>
                 <span>44 IPA</span>
@@ -910,17 +910,17 @@ export default function FullSystemVocabularyView({
 
             <button
               onClick={handleDownloadExcel}
-              className="child-lock-hide flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-400/35 text-emerald-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
+              className="child-lock-hide min-h-[38px] sm:min-h-0 flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-400/35 text-emerald-200 font-black text-[11px] transition cursor-pointer whitespace-nowrap"
               title="Tải file Excel toàn bộ từ vựng"
             >
               <Download className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Excel</span>
+              <span>Excel</span>
             </button>
           </div>
         </div>
 
-        {/* Sleek Single-Row Scrollable Level Pills on Mobile -> Clean 5x2 / 10x1 Grid on Tablet/Desktop */}
-        <div className="flex sm:grid sm:grid-cols-5 lg:grid-cols-10 gap-1.5 pt-2.5 border-t border-white/[0.08] overflow-x-auto no-scrollbar">
+        {/* Exact 5×2 Symmetric Level Grid on Mobile/Tablet -> 10×1 on Desktop (Zero hidden scroll!) */}
+        <div className="grid grid-cols-5 lg:grid-cols-10 gap-1.5 pt-2.5 border-t border-white/[0.08]">
           {COURSE_LEVELS.map((lvl) => {
             const theme = LEVEL_THEMES[lvl.id] || LEVEL_THEMES.L1;
             const count = stats.levelCounts[lvl.id] || 150;
@@ -940,15 +940,15 @@ export default function FullSystemVocabularyView({
                   setSelectedLevel(isSelected ? 'all' : lvl.id);
                   setSelectedCategory('all');
                 }}
-                className={`shrink-0 flex items-center sm:flex-col justify-center gap-1.5 sm:gap-0.5 px-2.5 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer ${isSelected
+                className={`flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer min-w-0 ${isSelected
                   ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
                   : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900'
                   }`}
               >
-                <span className="text-sm sm:text-base shrink-0">{lvl.icon}</span>
+                <span className="text-sm sm:text-base shrink-0 leading-none">{lvl.icon}</span>
                 <div className="min-w-0 leading-tight">
-                  <div className="text-[11px] font-black whitespace-nowrap">{lvl.id}</div>
-                  <div className={`text-[9.5px] font-mono-code ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                  <div className="text-[10px] sm:text-[11px] font-black whitespace-nowrap">{lvl.id}</div>
+                  <div className={`text-[9px] sm:text-[9.5px] font-mono-code ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
                     {count}
                   </div>
                 </div>
@@ -961,17 +961,17 @@ export default function FullSystemVocabularyView({
       {/* ========================================================================= */}
       {/* 2. SMART CONTROLS & FILTER BAR                                            */}
       {/* ========================================================================= */}
-      <div className="rounded-3xl border border-slate-800 bg-slate-950/95 p-4 sm:p-5 shadow-xl space-y-4">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-950/95 p-3 sm:p-5 shadow-xl space-y-3 sm:space-y-4">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-3">
           {/* Live Search Box */}
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder={`Tra cứu tức thì trong ${vocabList.length} từ (tiếng Anh, nghĩa tiếng Việt, IPA, loại từ, chủ đề)...`}
+              placeholder={`Tìm nhanh trong ${vocabList.length} từ Anh–Việt, IPA...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-2xl border border-slate-700 bg-slate-900 pl-10 pr-9 py-2.5 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none transition font-medium"
+              className="w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-900 pl-10 pr-9 py-2 sm:py-2.5 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none transition font-medium"
             />
             {searchQuery && (
               <button
@@ -983,42 +983,42 @@ export default function FullSystemVocabularyView({
             )}
           </div>
 
-          {/* View Mode Switcher */}
-          <div className="flex flex-wrap items-center justify-center gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800 self-center shrink-0 max-w-full">
+          {/* View Mode Switcher — Even balanced segments on mobile */}
+          <div data-even-mobile="true" className="grid grid-cols-2 sm:flex sm:items-center justify-center gap-1 bg-slate-900 p-1 rounded-xl sm:rounded-2xl border border-slate-800 shrink-0 w-full sm:w-auto">
             <button
               onClick={() => setViewMode('detailed_cards')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'detailed_cards'
+              className={`min-h-[36px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer ${viewMode === 'detailed_cards'
                 ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
                 }`}
               title="Chế độ Thẻ Siêu Chi Tiết"
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Thẻ Chi Tiết</span>
+              <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+              <span>Thẻ 3D</span>
             </button>
 
             <button
               onClick={() => setViewMode('data_table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'data_table'
+              className={`min-h-[36px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer ${viewMode === 'data_table'
                 ? 'bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
                 }`}
               title="Chế độ Bảng Toàn Bộ CSDL"
             >
-              <Table className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Bảng Dữ Liệu</span>
+              <Table className="h-3.5 w-3.5 shrink-0" />
+              <span>Bảng</span>
             </button>
 
             <button
               onClick={() => setViewMode('compact_grid')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${viewMode === 'compact_grid'
+              className={`min-h-[36px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer ${viewMode === 'compact_grid'
                 ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
                 }`}
               title="Chế độ Lưới Thu Gọn"
             >
-              <Grid className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Thu Gọn</span>
+              <Grid className="h-3.5 w-3.5 shrink-0" />
+              <span>Thu Gọn</span>
             </button>
 
             {viewMode === 'detailed_cards' && (
@@ -1028,14 +1028,14 @@ export default function FullSystemVocabularyView({
                   setFlipAllMode(prev => !prev);
                   setFlippedCards({});
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${flipAllMode
+                className={`min-h-[36px] sm:min-h-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition cursor-pointer border ${flipAllMode
                   ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.5)]'
                   : 'bg-slate-800 border-slate-700 text-amber-300 hover:text-white hover:border-amber-400'
                   }`}
                 title="Lật đồng loạt tất cả các thẻ: Mặt Trước (Từ Tiếng Anh) / Mặt Sau (Nghĩa Tiếng Việt & Chi Tiết)"
               >
-                <RotateCw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{flipAllMode ? 'Hiện Từ Vựng' : 'Lật Thẻ 3D'}</span>
+                <RotateCw className="h-3.5 w-3.5 shrink-0" />
+                <span>{flipAllMode ? 'Hiện Từ' : 'Lật Hết'}</span>
               </button>
             )}
           </div>

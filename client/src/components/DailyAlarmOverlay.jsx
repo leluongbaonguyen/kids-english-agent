@@ -364,7 +364,7 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
   return (
     <>
       {completionBanner && (
-        <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:w-[390px] z-[999985] rounded-2xl border border-emerald-400/50 bg-[#0b1726]/95 p-3.5 shadow-[0_14px_40px_rgba(16,185,129,0.35)] text-left flex items-start gap-3">
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[390px] z-[999985] rounded-2xl border border-emerald-400/50 bg-[#0b1726]/95 p-3.5 shadow-[0_14px_40px_rgba(16,185,129,0.35)] text-left flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5 text-emerald-300" />
           </div>

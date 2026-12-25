@@ -166,6 +166,9 @@ test('Universal real-time online multiplayer (Co-Play, Co-Watch Spectator & Co-S
 test('30 Cute Vector HD Cursors deliver full 4-state interaction FX (Hover, Click/Dbl/Right, Hold-Charge Supernova, Drag & Scroll) with zero-lag guards', () => {
   const layerSrc = readRel('client/src/components/CuteCursorLayer.jsx');
   assert.match(layerSrc, /cute_cursor_fx_engine/);
+  assert.match(layerSrc, /createPortal\(layerNode,\s*document\.body\)/);
+  assert.match(layerSrc, /capture:\s*true/);
+  assert.match(layerSrc, /addEventListener\('contextmenu'/);
   assert.match(layerSrc, /data-cute-hover-aura="true"/);
   assert.match(layerSrc, /data-cute-charge-ring="true"/);
   assert.match(layerSrc, /runChargeLoop/);
@@ -177,7 +180,18 @@ test('30 Cute Vector HD Cursors deliver full 4-state interaction FX (Hover, Clic
   assert.match(layerSrc, /addEventListener\('pointerup'/);
   assert.match(layerSrc, /isDinoActiveNow/);
 
+  const engineSrc = readRel('client/src/services/cuteCursorEngine.js');
+  assert.match(engineSrc, /data-cute-cursor-fx/);
+  assert.match(engineSrc, /trailDensity/);
+
+  const pickerSrc = readRel('client/src/components/CuteCursorPickerModal.jsx');
+  assert.match(pickerSrc, /data-cursor-sandbox="true"/);
+  assert.match(pickerSrc, /data-cursor-card="true"/);
+  assert.match(pickerSrc, /hoverGlowEnabled/);
+
   const cssSrc = readRel('client/src/index.css');
+  assert.match(cssSrc, /data-cute-cursor-fx="on"/, 'index.css must exempt active Cute Cursor FX from Windows prefers-reduced-motion hide');
+  assert.match(cssSrc, /:not\(\[data-cute-cursor-layer="true"\]\)/, 'index.css reduced-motion 0.01ms rule must not zero out CuteCursorLayer animations');
   for (const keyframe of [
     '@keyframes cuteCursorSuperRing',
     '@keyframes cuteCursorSwirlRing',
@@ -186,6 +200,7 @@ test('30 Cute Vector HD Cursors deliver full 4-state interaction FX (Hover, Clic
     '@keyframes cuteCursorScrollWave',
     '@keyframes cuteCursorChargePulse',
     '.cute-cursor-charge-wrap',
+    '.cute-cursor-charge-label',
     '.cute-cursor-fx-comet',
     '.cute-cursor-fx-scroll-wave'
   ]) {

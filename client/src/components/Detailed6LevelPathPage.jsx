@@ -272,15 +272,15 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   return (
     <div className="cq-container w-full mx-auto py-3 space-y-5 animate-fadeIn">
       {/* 1. UNIFIED BILINGUAL ROADMAP HERO */}
-      <div className="glass-panel rounded-3xl p-4 sm:p-6 border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 shadow-2xl relative overflow-hidden">
+      <div className="glass-panel rounded-[22px] sm:rounded-3xl p-3.5 sm:p-6 border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-400" />
 
-        <div className="flex flex-col items-center text-center gap-4">
-          <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
+        <div className="flex flex-col items-center text-center gap-3 sm:gap-4">
+          <div className="space-y-1.5 sm:space-y-2 max-w-3xl mx-auto">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
                 <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                Lộ Trình Song Ngữ Backend SQLite
+                Lộ Trình Song Ngữ SQLite
               </span>
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black border ${
                 cloudSynced
@@ -288,44 +288,50 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
                   : 'bg-amber-500/15 border-amber-400/40 text-amber-200'
               }`}>
                 {isLoadingCloud ? <Loader2 className="h-3 w-3 animate-spin" /> : cloudSynced ? <Cloud className="h-3 w-3" /> : <CloudOff className="h-3 w-3" />}
-                {isLoadingCloud ? 'Đang đồng bộ...' : cloudSynced ? 'Cloud SQLite Đồng Bộ' : 'Chế độ Offline'}
+                {isLoadingCloud ? 'Đang đồng bộ...' : cloudSynced ? 'Cloud Đồng Bộ' : 'Offline'}
               </span>
             </div>
             <h2 className="fluid-heading-2 font-black text-white font-heading leading-tight text-balance">
-              LỘ TRÌNH ANH (A0–C2) &amp; TRUNG (HSK 1–9) ĐỒNG BỘ ĐÁM MÂY
+              LỘ TRÌNH ANH (A0–C2) &amp; TRUNG (HSK 1–9)
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
+            <p className="hidden sm:block text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl mx-auto">
               Kết nối trực tiếp <strong className="text-amber-300">140 bài tiếng Anh</strong>, <strong className="text-pink-300">7 cấp HSK 3.0</strong>, <strong className="text-cyan-300">{liveLessons.length} giáo trình Live từ Admin</strong> và mục tiêu cá nhân lưu riêng theo tài khoản trên Cloudflare SQLite.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 w-full max-w-4xl">
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-              <div className="text-lg font-black text-cyan-300 font-mono-code">{enPct}%</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Anh ({totalEnMastered}/{VOCABULARY_DATABASE.length})</div>
+          <div
+            data-even-mobile="true"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5 w-full max-w-4xl"
+          >
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+              <div className="text-base sm:text-lg font-black text-cyan-300 font-mono-code">{enPct}%</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase truncate">Anh ({totalEnMastered}/{VOCABULARY_DATABASE.length})</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-              <div className="text-lg font-black text-pink-300 font-mono-code">{zhPct}%</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Trung ({zhMasteredCount}/{ZH_DICT_TARGET_TOTAL})</div>
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+              <div className="text-base sm:text-lg font-black text-pink-300 font-mono-code">{zhPct}%</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase truncate">Trung ({zhMasteredCount}/{ZH_DICT_TARGET_TOTAL})</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-              <div className="text-lg font-black text-emerald-300 font-mono-code">{completedSet.size}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Mốc Đã Tích</div>
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+              <div className="text-base sm:text-lg font-black text-emerald-300 font-mono-code">{completedSet.size}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase truncate">Mốc Đã Tích</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-              <div className="text-lg font-black text-amber-300 font-mono-code">{liveLessons.length}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Bài Admin Live</div>
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+              <div className="text-base sm:text-lg font-black text-amber-300 font-mono-code">{liveLessons.length}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase truncate">Bài Admin Live</div>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 col-span-2 sm:col-span-1">
-              <div className="text-lg font-black text-purple-300 font-mono-code">{forecast.weeksNeeded}w</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Dự kiến ({roadmap.dailyWordGoal} từ/ngày)</div>
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/90 border border-slate-800 col-span-2 sm:col-span-1">
+              <div className="text-base sm:text-lg font-black text-purple-300 font-mono-code">{forecast.weeksNeeded}w</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase truncate">Dự kiến ({roadmap.dailyWordGoal} từ/ngày)</div>
             </div>
           </div>
         </div>
 
-        {/* Navigation Bar (5 balanced tabs) */}
-        <div className="mt-5 pt-4 border-t border-white/10 space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-800">
+        {/* Navigation Bar (5 balanced tabs — zero orphan on mobile) */}
+        <div className="mt-4 sm:mt-5 pt-3.5 sm:pt-4 border-t border-white/10 space-y-3">
+          <div
+            data-even-mobile="true"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-800"
+          >
             {[
               { id: 'tracks', label: '🇬🇧 Anh (140 Bài)', icon: Layers },
               { id: 'chinese', label: '🇨🇳 HSK 1–9', icon: Compass },

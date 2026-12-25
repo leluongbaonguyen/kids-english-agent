@@ -51,7 +51,7 @@ export default function VietnameseTtsStatusPill() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 sm:bottom-5 left-1/2 -translate-x-1/2 z-[999990] w-[calc(100vw-24px)] max-w-md pointer-events-auto animate-fadeIn"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] md:bottom-5 left-1/2 -translate-x-1/2 z-[999990] w-[calc(100vw-24px)] max-w-md pointer-events-auto animate-fadeIn"
     >
       <div className={`rounded-2xl border px-3.5 py-2.5 shadow-2xl space-y-1.5 ${
         isError

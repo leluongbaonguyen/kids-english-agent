@@ -300,56 +300,59 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* Header Banner — Symmetrically Centered */}
-      <div className="rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-5 sm:p-6 shadow-2xl">
-        <div className="flex flex-col items-center text-center gap-4">
-          <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-black">
+      {/* Header Banner — Symmetrically Centered & Compact Mobile App Header */}
+      <div className="rounded-[22px] sm:rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-slate-900/95 via-indigo-950/75 to-slate-950/95 p-3.5 sm:p-6 shadow-2xl">
+        <div className="flex flex-col items-center text-center gap-3 sm:gap-4">
+          <div className="space-y-1.5 sm:space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[10px] sm:text-xs font-black">
               <Video className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-              <span>HỌC VIỆN VIDEO SONG NGỮ ANH – TRUNG SIÊU CHI TIẾT</span>
+              <span>HỌC VIỆN VIDEO SONG NGỮ ANH – TRUNG</span>
             </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight font-heading text-balance">
-              🎬 Kho Video Giảng Dạy Chuẩn Quốc Tế ({allVideos.length} Bài Giảng Chọn Lọc)
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight font-heading text-balance">
+              🎬 Kho Video Giảng Dạy ({allVideos.length} Bài Chọn Lọc)
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto text-pretty">
+            <p className="hidden sm:block text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto text-pretty">
               Từ <strong>44 âm IPA &amp; 12 Thì Tiếng Anh → IELTS Shadowing</strong> và{' '}
               <strong>Pinyin, Bút Thuận Chữ Hán → HSK 1–5</strong>, kèm tóm tắt trọng tâm, mẫu câu luyện nói TTS &amp; theo dõi tiến độ.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="px-3.5 py-2 rounded-2xl bg-slate-900/80 border border-emerald-500/30 text-xs font-bold text-emerald-300">
+          <div
+            data-even-mobile="true"
+            className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 w-full sm:w-auto"
+          >
+            <div className="px-3 py-2 rounded-2xl bg-slate-900/80 border border-emerald-500/30 text-[11px] sm:text-xs font-bold text-emerald-300 text-center">
               ✅ Đã xem: {watchedIds.length}/{allVideos.length}
             </div>
             <button
               type="button"
               onClick={() => handleOpenInComposer(null)}
-              className="child-lock-hide px-4 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="child-lock-hide px-3 sm:px-4 py-2 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-500 text-white text-[11px] sm:text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <FileEdit className="h-3.5 w-3.5 shrink-0" />
-              <span>✍️ Trang Soạn Thảo Video → Văn Bản</span>
+              <span className="truncate">✍️ Video → Văn Bản</span>
             </button>
             <button
               type="button"
               onClick={() => setShowAddForm((prev) => !prev)}
-              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="px-3 sm:px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-[11px] sm:text-xs font-black shadow-lg hover:brightness-110 transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span>Thêm Video YouTube</span>
+              <span className="truncate">Thêm YouTube</span>
             </button>
             {onNavigateTab && (
               <>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('english_theory')}
-                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-slate-900 border border-indigo-400/30 text-indigo-200 hover:text-white text-xs font-bold cursor-pointer"
+                  className="child-lock-hide px-3 sm:px-3.5 py-2 rounded-2xl bg-slate-900 border border-indigo-400/30 text-indigo-200 hover:text-white text-[11px] sm:text-xs font-bold cursor-pointer truncate"
                 >
                   📖 Lý Thuyết Anh
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('chinese_theory')}
-                  className="child-lock-hide px-3.5 py-2 rounded-2xl bg-slate-900 border border-rose-400/30 text-rose-200 hover:text-white text-xs font-bold cursor-pointer"
+                  className="child-lock-hide px-3 sm:px-3.5 py-2 rounded-2xl bg-slate-900 border border-rose-400/30 text-rose-200 hover:text-white text-[11px] sm:text-xs font-bold cursor-pointer truncate"
                 >
                   🏮 Lý Thuyết Trung
                 </button>

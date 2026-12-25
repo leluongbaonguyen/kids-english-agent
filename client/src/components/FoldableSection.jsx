@@ -95,12 +95,12 @@ export default function FoldableSection({
       data-fold-section={id || ''}
       data-fold-scope={scope}
       data-folded={isFolded ? 'true' : 'false'}
-      className={`cloud-frost-section w-full rounded-[24px] sm:rounded-[28px] border ${theme.border} bg-[#0e1328]/60 overflow-hidden shadow-xl transition-colors ${className}`}
+      className={`cloud-frost-section w-full rounded-[20px] sm:rounded-[28px] border ${theme.border} bg-[#0e1328]/60 overflow-hidden shadow-xl transition-colors ${className}`}
     >
       {/* Crisp Clickable Collapsible Header Bar */}
       <div
         className={`cloud-frost-header ${theme.headerBg} ${
-          compactHeader ? 'px-3 py-2' : 'px-3.5 sm:px-4 py-2.5 sm:py-3'
+          compactHeader ? 'px-3 py-2' : 'px-3 sm:px-4 py-2.5 sm:py-3'
         } flex flex-wrap items-center justify-between gap-2 ${
           isFolded ? '' : 'border-b border-white/10'
         }`}

@@ -26,6 +26,7 @@ const DEFAULT_USER_PREF = {
   cursorId: '', // '' = follow Academy/Admin default for role
   enabled: true, // user personal quick mute toggle (when allowed by Admin)
   size: '', // '' = follow Admin size
+  trailDensity: '', // '' = follow Admin density ('soft' | 'medium' | 'rich')
   trailEnabled: null, // null = follow Admin
   clickBurstEnabled: null,
   hoverGlowEnabled: null
@@ -46,6 +47,7 @@ export function getUserCursorPreference() {
       cursorId: VALID_CUTE_CURSOR_IDS.has(parsed?.cursorId) ? parsed.cursorId : '',
       enabled: parsed?.enabled !== false,
       size: ['sm', 'md', 'lg'].includes(parsed?.size) ? parsed.size : '',
+      trailDensity: ['soft', 'medium', 'rich'].includes(parsed?.trailDensity) ? parsed.trailDensity : '',
       trailEnabled: typeof parsed?.trailEnabled === 'boolean' ? parsed.trailEnabled : null,
       clickBurstEnabled: typeof parsed?.clickBurstEnabled === 'boolean' ? parsed.clickBurstEnabled : null,
       hoverGlowEnabled: typeof parsed?.hoverGlowEnabled === 'boolean' ? parsed.hoverGlowEnabled : null
@@ -206,6 +208,7 @@ export function resolveEffectiveCursorState({
   }
 
   const effectiveSize = (canUserCustomize && pref.size) ? pref.size : cfg.size;
+  const effectiveDensity = (canUserCustomize && pref.trailDensity) ? pref.trailDensity : cfg.trailDensity;
   const effectiveTrail = (canUserCustomize && typeof pref.trailEnabled === 'boolean')
     ? (cfg.trailEnabled && pref.trailEnabled)
     : cfg.trailEnabled;
@@ -225,7 +228,7 @@ export function resolveEffectiveCursorState({
     size: effectiveSize,
     sizePx: getCursorPixelSize(effectiveSize),
     trailEnabled: Boolean(effectiveTrail),
-    trailDensity: cfg.trailDensity,
+    trailDensity: effectiveDensity,
     clickBurstEnabled: Boolean(effectiveBurst),
     hoverGlowEnabled: Boolean(effectiveHoverGlow),
     adminConfig: cfg
@@ -245,11 +248,16 @@ export function applyCuteCursorToDocument(effectiveState) {
     if (lastAppliedSignature !== 'OFF') {
       lastAppliedSignature = 'OFF';
       root.removeAttribute('data-cute-cursor');
+      root.removeAttribute('data-cute-cursor-fx');
       const existing = document.getElementById(STYLE_TAG_ID);
       if (existing) existing.remove();
     }
     return false;
   }
+
+  const hasFx = Boolean(effectiveState.trailEnabled || effectiveState.clickBurstEnabled || effectiveState.hoverGlowEnabled);
+  if (hasFx) root.setAttribute('data-cute-cursor-fx', 'on');
+  else root.removeAttribute('data-cute-cursor-fx');
 
   const { cursor, sizePx } = effectiveState;
   const sig = `${cursor.id}:${sizePx}`;

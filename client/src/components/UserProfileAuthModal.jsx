@@ -570,35 +570,35 @@ export default function UserProfileAuthModal({
         {viewState === 'profile' && (
           <div className="space-y-4">
             {/* HERO ACCOUNT CARD */}
-            <div className="relative overflow-hidden rounded-3xl border-2 border-pink-400/50 bg-gradient-to-br from-[#23103c] via-[#171238] to-[#0f1735] p-4 sm:p-5 shadow-2xl space-y-4">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
+            <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border-2 border-pink-400/50 bg-gradient-to-br from-[#23103c] via-[#171238] to-[#0f1735] p-3.5 sm:p-5 shadow-2xl space-y-3 sm:space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="relative shrink-0">
-                    <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-3xl bg-gradient-to-br from-pink-500 via-purple-500 to-cyan-500 border-4 border-amber-300 flex items-center justify-center text-4xl sm:text-5xl shadow-xl">
+                    <div className="h-14 w-14 sm:h-20 sm:w-20 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-pink-500 via-purple-500 to-cyan-500 border-2 sm:border-4 border-amber-300 flex items-center justify-center text-3xl sm:text-5xl shadow-xl">
                       {profileData.avatarIcon || identity.roleMeta.defaultAvatar}
                     </div>
-                    <span className="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 border border-amber-200 text-[10px] font-black shadow">
+                    <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-lg bg-amber-400 text-slate-950 border border-amber-200 text-[9.5px] sm:text-[10px] font-black shadow">
                       Lv{levelInfo.level}
                     </span>
                   </div>
 
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h1 data-profile-verified-name="true" className="text-lg sm:text-2xl font-black font-heading text-white truncate">
+                  <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <h1 data-profile-verified-name="true" className="text-base sm:text-2xl font-black font-heading text-white truncate">
                         {profileData.fullName}
                       </h1>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black border whitespace-nowrap ${identity.roleMeta.badgeCls}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10.5px] font-black border whitespace-nowrap ${identity.roleMeta.badgeCls}`}>
                         {identity.roleMeta.badge}
                       </span>
                     </div>
 
-                    <div className="text-xs font-bold text-amber-200">
+                    <div className="text-[11px] sm:text-xs font-bold text-amber-200 truncate">
                       {levelInfo.rankTitle} • <span className="text-cyan-200">@{identity.username}</span>
                     </div>
 
-                    <p className="text-[11px] text-slate-300 italic truncate">"{profileData.motto}"</p>
+                    <p className="hidden sm:block text-[11px] text-slate-300 italic truncate">"{profileData.motto}"</p>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono-code text-slate-300 font-bold">
+                    <div className="hidden sm:flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono-code text-slate-300 font-bold">
                       <span>📧 {profileData.email}</span>
                       {profileData.phone && <span>• 📱 {profileData.phone}</span>}
                       <span>• 🎯 Mục tiêu: {profileData.targetLevel}</span>
@@ -606,8 +606,8 @@ export default function UserProfileAuthModal({
                   </div>
                 </div>
 
-                {/* Action Controls */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {/* Action Controls — Even 2×2 on mobile, inline flex on sm+ */}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => {
@@ -615,9 +615,9 @@ export default function UserProfileAuthModal({
                       setEditForm(profileData);
                       setIsEditingProfile(true);
                     }}
-                    className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Edit className="h-3.5 w-3.5" /> Sửa Hồ Sơ
+                    <Edit className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Sửa Hồ Sơ</span>
                   </button>
 
                   <button
@@ -626,18 +626,18 @@ export default function UserProfileAuthModal({
                       onClose?.();
                       openGlobalMistakeNotebook({ tab: 'questions', source: 'all' });
                     }}
-                    className="px-3 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 font-black text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] px-3 py-2 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-100 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>Sổ Lỗi Sai ({mistakes.activeCount})</span>
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Sổ Lỗi ({mistakes.activeCount})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setViewState('login')}
-                    className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Key className="h-3.5 w-3.5" /> Đổi TK
+                    <Key className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Đổi TK</span>
                   </button>
 
                   <button
@@ -650,9 +650,9 @@ export default function UserProfileAuthModal({
                         setViewState('login');
                       }
                     }}
-                    className="px-3 py-2 rounded-xl bg-rose-950 border border-rose-500/45 text-rose-200 font-black text-xs hover:bg-rose-700 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] px-3 py-2 rounded-xl bg-rose-950 border border-rose-500/45 text-rose-200 font-black text-xs hover:bg-rose-700 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <LogOut className="h-3.5 w-3.5" /> Đăng Xuất
+                    <LogOut className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Đăng Xuất</span>
                   </button>
                 </div>
               </div>
@@ -759,7 +759,7 @@ export default function UserProfileAuthModal({
                   </div>
 
                   {!isEditingProfile ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 text-xs">
                       {[
                         { label: 'Họ & Tên Đầy Đủ', val: profileData.fullName, cls: 'text-white' },
                         { label: 'Tên Thường Gọi / Nickname', val: profileData.nickname || 'Chưa đặt', cls: 'text-amber-300' },
@@ -771,9 +771,9 @@ export default function UserProfileAuthModal({
                         { label: 'Mục Tiêu Trình Độ', val: profileData.targetLevel || 'L6 • HSK 4', cls: 'text-pink-200' },
                         { label: 'Mục Tiêu Học Mỗi Ngày', val: `${profileData.dailyGoalMinutes || 30} phút / ngày`, cls: 'text-emerald-200' }
                       ].map((row) => (
-                        <div key={row.label} className="p-3 rounded-2xl bg-[#0a0e22] border border-white/10">
-                          <div className="text-[10.5px] text-slate-400 font-bold">{row.label}</div>
-                          <div className={`text-sm font-black mt-0.5 break-words ${row.cls}`}>{row.val}</div>
+                        <div key={row.label} className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-[#0a0e22] border border-white/10">
+                          <div className="text-[10px] sm:text-[10.5px] text-slate-400 font-bold truncate">{row.label}</div>
+                          <div className={`text-xs sm:text-sm font-black mt-0.5 break-words ${row.cls}`}>{row.val}</div>
                         </div>
                       ))}
                     </div>

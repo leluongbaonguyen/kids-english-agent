@@ -34,6 +34,7 @@ const FEATURE_GROUPS = [
       { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA', desc: 'Phiên âm chuẩn Anh–Mỹ' },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp', desc: '140 Units bài bản' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan' },
+      { id: '__longman__', icon: '🔍', label: 'Từ Điển Anh–Việt', desc: 'Tra từ Longman & AI tức thì' },
     ],
   },
   {
@@ -55,13 +56,13 @@ const FEATURE_GROUPS = [
     gridCls: 'grid-cols-2 sm:grid-cols-4',
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
-      { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Bài Tập, 7 Game 3D (Cờ Tỉ Phú) & BXH', badge: 'HOT' },
+      { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Bài Tập, 8 Game 3D & BXH', badge: 'HOT' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
       { id: 'video_composer', icon: '✍️', label: 'Dịch Thuật Video AI', desc: 'Tự dịch YouTube/MP4, phụ đề đôi & Word' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ & PvP' },
       { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game tốc độ' },
-      { id: 'co_study', icon: '👥', label: 'Học 2 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },
+      { id: 'co_study', icon: '👥', label: 'Học 2–6 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },
     ],
   },
 ];
@@ -108,7 +109,13 @@ export function AppLauncherDrawer({
     const q = normText(filterText);
     const scopedGroups = FEATURE_GROUPS.map((g) => ({
       ...g,
-      items: canUseDailyPlanner ? g.items : g.items.filter((item) => item.id !== 'daily_planner')
+      items: canUseDailyPlanner
+        ? g.items
+        : g.items.map((item) =>
+            item.id === 'daily_planner'
+              ? { id: '__study_clock__', icon: '⏱️', label: 'Đồng Hồ Học 3D', desc: 'Pomodoro 3D & chuông tập trung' }
+              : item
+          )
     }));
     const base = activeGroup === 'all' ? scopedGroups : scopedGroups.filter((g) => g.id === activeGroup);
     if (!q) return base;
@@ -173,8 +180,8 @@ export function AppLauncherDrawer({
             </button>
           </div>
 
-          {/* Mobile/Quick Category Filter Pills */}
-          <div className="w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+          {/* Mobile/Quick Category Filter Pills — Even 2×2 on phones, inline on sm+ */}
+          <div className="w-full grid grid-cols-2 sm:flex sm:items-center gap-1.5 pt-1">
             {[
               { id: 'all', label: '✨ Tất cả' },
               { id: 'en', label: '🇬🇧 Tiếng Anh' },
@@ -185,7 +192,7 @@ export function AppLauncherDrawer({
                 key={pill.id}
                 type="button"
                 onClick={() => setActiveGroup(pill.id)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition ${
+                className={`px-2.5 py-1.5 sm:py-1 rounded-xl sm:rounded-full text-[11px] font-black border whitespace-nowrap shrink-0 cursor-pointer transition text-center ${
                   activeGroup === pill.id
                     ? 'bg-pink-500/30 border-pink-300/75 text-white'
                     : 'bg-slate-900/80 border-white/10 text-slate-300 hover:text-white'
@@ -206,12 +213,13 @@ export function AppLauncherDrawer({
           ) : (
             <div className="space-y-3">
               {filteredGroups.map((group) => (
-                <div key={group.id} className={`rounded-2xl border p-3 space-y-2 ${group.accent}`}>
+                <div key={group.id} className={`rounded-2xl border p-2.5 sm:p-3 space-y-2 ${group.accent}`}>
                   <h3 className="text-[11px] font-black text-white tracking-wide text-left px-1">{group.title}</h3>
-                  <div className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
+                  <div data-even-mobile="true" className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
                     {group.items.map((item) => {
-                      const isActive = activeTab === item.id;
-                      const isEnabledLive = isModuleEnabled(item.id, liveSnap);
+                      const isSpecial = item.id === '__longman__' || item.id === '__study_clock__';
+                      const isActive = !isSpecial && activeTab === item.id;
+                      const isEnabledLive = isSpecial ? true : isModuleEnabled(item.id, liveSnap);
                       return (
                         <button
                           key={item.id}
@@ -219,10 +227,20 @@ export function AppLauncherDrawer({
                           disabled={!isEnabledLive}
                           onClick={() => {
                             if (!isEnabledLive) return;
+                            if (item.id === '__longman__') {
+                              onClose();
+                              onOpenLongman?.();
+                              return;
+                            }
+                            if (item.id === '__study_clock__') {
+                              onClose();
+                              window.dispatchEvent(new CustomEvent('kids-open-study-clock'));
+                              return;
+                            }
                             onSelectTab(item.id, `Bé muốn mở ${item.label}`);
                             onClose();
                           }}
-                          className={`h-full min-h-[58px] text-left p-2.5 sm:p-3 rounded-2xl border transition flex items-start gap-2.5 touch-manipulation ${
+                          className={`h-full min-h-[54px] sm:min-h-[58px] text-left p-2.5 sm:p-3 rounded-2xl border transition flex items-start gap-2 sm:gap-2.5 touch-manipulation ${
                             !isEnabledLive
                               ? 'bg-slate-950/40 border-white/5 text-slate-500 opacity-60 cursor-not-allowed'
                               : isActive
@@ -234,7 +252,7 @@ export function AppLauncherDrawer({
                         >
                           <span
                             data-4d-icon="true"
-                            className={`icon-4d-nav text-xl leading-none shrink-0 mt-0.5 ${isActive ? 'icon-4d-nav-active' : ''}`}
+                            className={`icon-4d-nav text-lg sm:text-xl leading-none shrink-0 mt-0.5 ${isActive ? 'icon-4d-nav-active' : ''}`}
                           >
                             {item.icon}
                           </span>
@@ -253,7 +271,7 @@ export function AppLauncherDrawer({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5 line-clamp-2">
+                            <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5 line-clamp-1 sm:line-clamp-2">
                               {item.desc}
                             </div>
                             {item.id === 'co_study' && isCoStudyConnected && (
@@ -271,12 +289,12 @@ export function AppLauncherDrawer({
             </div>
           )}
 
-          {/* System Controls & Utilities (Balanced 2x6 / 4x3 grid with comfortable touch height) */}
-          <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-3 space-y-2">
+          {/* System Controls & Utilities (Strictly balanced zero-orphan even grid) */}
+          <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-2.5 sm:p-3 space-y-2">
             <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-left px-1">
               ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => {

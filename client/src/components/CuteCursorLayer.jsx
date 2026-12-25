@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CUTE_CURSOR_TRAIL_DENSITIES,
   DEFAULT_CUTE_CURSOR_CONFIG
@@ -13,20 +14,34 @@ import { registerSubsystem } from '../services/resourceLifecycleManager.js';
 
 const INTERACTIVE_SELECTOR = 'a, button, [role="button"], select, summary, label[for], .cursor-pointer';
 const TEXT_INPUT_SELECTOR = 'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"]';
-const CARD_DRAG_SELECTOR = '[draggable="true"], .arena-card-3d, [data-3d-tilt], [data-cursor-sandbox="true"]';
+const CARD_DRAG_SELECTOR = '[draggable="true"], .arena-card-3d, .kawaii-kpi-card, .arena-cute-card, [data-3d-tilt], [data-cursor-card="true"], [data-cursor-sandbox="true"]';
 
-const CHARGE_CIRCUMFERENCE = 2 * Math.PI * 20; // r = 20 -> 125.66
+const CHARGE_CIRCUMFERENCE = 2 * Math.PI * 22; // r = 22 -> 138.23
 
 /**
  * CuteCursorLayer — Hardware-accelerated OS SVG Cursor + Ultra-Detailed Zero-Rerender Interaction FX
- * Supports all 4 rich mouse interaction phases across ALL 30 Kawaii Vector HD Cursors:
- * 1. Hover (`Khi rơ chuột`): Context-aware orbital interactive ring + orbiting sparkles / text-caret shimmer / card elevation aura
- * 2. Click (`Khi nhấn`): Dual shockwave ripple + radial themed particle bloom + double-click Super Starburst + right-click magic swirl
- * 3. Press & Hold (`Khi giữ chuột`): Live SVG circular Charge Ring (0% -> 100%) + orbiting charge sparks + Charged Supernova Release burst
- * 4. Operations (`Khi thao tác`): Velocity-scaled magic trail, Drag Comet Stream while dragging, and Scroll Pulse Wave (▲ / ▼)
+ * Portaled directly into `document.body` at max safe z-index so all 4 interaction phases stay crisp
+ * ABOVE every modal, drawer & interactive sandbox, using capture-phase listeners immune to stopPropagation():
  *
- * Strictly zero React re-renders on pointer events, RAF-coalesced GPU transforms, Auto-Sleep compliant,
- * paused during active Dino 60fps runs, and disabled on touch-only / reduced-motion devices.
+ *  1. Hover (`Khi rơ chuột`):
+ *     - Interactive buttons/links: rotating dashed orbital ring + 2 orbiting themed stars + soft halo
+ *     - Text inputs/textareas: neon glowing vertical text-caret aura
+ *     - 3D cards / draggable zones: elevated wide luminous halo
+ *  2. Click (`Khi nhấn`):
+ *     - Single Click: 2-layer shockwave ripple + radial themed particle burst
+ *     - Double-Click: 10-way Super Starburst + dual gold/accent shockwaves
+ *     - Right-Click (mouse button 2 & 2-finger touchpad contextmenu): dual rotating magic swirl + spiral burst
+ *  3. Press & Hold (`Khi nhấn giữ > 140ms`):
+ *     - Live SVG circular Charge Ring (0% -> 100%) with live % core + orbiting charge sparks
+ *     - Release triggers Supernova Explosion (at 100% erupts with ⚡ lightning + 12-way burst + dual mega-rings)
+ *  4. Operations (`Khi thao tác`):
+ *     - Move: velocity-adaptive themed star trail
+ *     - Drag (> 12px): luminous color Drag Comet Stream (`cute-cursor-fx-comet`) hugging drag trajectory
+ *     - Scroll (wheel): themed directional pulse waves ▲ / ▼
+ *
+ * Zero React re-renders on pointer events, RAF-coalesced GPU transforms, Auto-Sleep compliant,
+ * paused during active Dino 60fps runs, disabled on touch-only phones, and resilient on Windows
+ * systems where Battery Saver sets `prefers-reduced-motion: reduce`.
  */
 export const CuteCursorLayer = memo(function CuteCursorLayer({
   adminConfig = DEFAULT_CUTE_CURSOR_CONFIG,
@@ -44,6 +59,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
   const chargeWrapRef = useRef(null);
   const chargeArcRef = useRef(null);
   const chargeCoreRef = useRef(null);
+  const chargeLabelRef = useRef(null);
   const fxSleepingRef = useRef(false);
   const stateRef = useRef(null);
 
@@ -98,7 +114,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
 
   stateRef.current = effectiveState;
 
-  // 1. Apply crisp native hardware SVG cursor to document root
+  // 1. Apply crisp native hardware SVG cursor + data-cute-cursor-fx flag to document root
   useEffect(() => {
     applyCuteCursorToDocument(effectiveState);
   }, [effectiveState]);
@@ -107,7 +123,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     applyCuteCursorToDocument({ active: false });
   }, []);
 
-  // 2. Imperative Zero-Rerender Hover, Click, Hold-Charge, Drag & Scroll FX Engine
+  // 2. Imperative Zero-Rerender Hover, Click, Double-Click, Right-Click, Hold-Charge, Drag & Scroll FX Engine
   useEffect(() => {
     if (typeof window === 'undefined' || !effectiveState.active) return undefined;
 
@@ -116,15 +132,19 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       window.matchMedia('(pointer: coarse)').matches &&
       !window.matchMedia('(any-pointer: fine)').matches
     );
-    const reducedMotion = Boolean(
+    const systemReducedMotion = Boolean(
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
-    if (isTouchOnly || reducedMotion) return undefined;
-
     const needsFx = Boolean(
       effectiveState.trailEnabled || effectiveState.clickBurstEnabled || effectiveState.hoverGlowEnabled
     );
-    if (!needsFx) return undefined;
+    // Respect touch-only phones; on Windows where Battery Saver triggers prefers-reduced-motion,
+    // allow FX whenever the user/academy actively has Cute Cursor FX enabled!
+    if (isTouchOnly || !needsFx) return undefined;
+    const allowMotionOverride = Boolean(
+      document.documentElement?.getAttribute('data-allow-motion') === 'true' || needsFx
+    );
+    if (systemReducedMotion && !allowMotionOverride) return undefined;
 
     let lastTrailAt = 0;
     let lastDragFxAt = 0;
@@ -132,12 +152,13 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     let lastClickAt = 0;
     let lastClickX = 0;
     let lastClickY = 0;
+    let lastRightClickAt = 0;
     let lastMoveX = 0;
     let lastMoveY = 0;
     let lastMoveAt = 0;
     let particleIdx = 0;
     let activeParticles = 0;
-    const MAX_LIVE_PARTICLES = 28;
+    const MAX_LIVE_PARTICLES = 36;
 
     // Press-and-Hold Charge & Drag State
     let isPointerDown = false;
@@ -158,7 +179,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       x,
       y,
       emoji,
-      { dx = 0, dy = -22, fontSize = 13, durationMs = 560, extraClass = '' } = {}
+      { dx = 0, dy = -24, fontSize = 14, durationMs = 580, extraClass = '' } = {}
     ) => {
       const container = fxContainerRef.current;
       if (!container || activeParticles >= MAX_LIVE_PARTICLES) return;
@@ -178,10 +199,10 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       window.setTimeout(() => {
         activeParticles = Math.max(0, activeParticles - 1);
         el.remove();
-      }, durationMs + 45);
+      }, durationMs + 50);
     };
 
-    const spawnRing = (x, y, color, { kind = 'click', delayMs = 0, sizePx = 28 } = {}) => {
+    const spawnRing = (x, y, color, { kind = 'click', delayMs = 0, sizePx = 34 } = {}) => {
       const container = fxContainerRef.current;
       if (!container) return;
       const ring = document.createElement('span');
@@ -198,13 +219,13 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       ring.style.width = `${sizePx}px`;
       ring.style.height = `${sizePx}px`;
       ring.style.borderColor = color || '#f472b6';
-      ring.style.boxShadow = `0 0 14px ${color || '#f472b6'}`;
+      ring.style.boxShadow = `0 0 18px ${color || '#f472b6'}, inset 0 0 8px ${color || '#f472b6'}`;
       if (delayMs > 0) ring.style.animationDelay = `${delayMs}ms`;
       container.appendChild(ring);
-      window.setTimeout(() => ring.remove(), 620 + delayMs);
+      window.setTimeout(() => ring.remove(), 680 + delayMs);
     };
 
-    const spawnDragComet = (x, y, color) => {
+    const spawnDragComet = (x, y, color, glowColor) => {
       const container = fxContainerRef.current;
       if (!container || activeParticles >= MAX_LIVE_PARTICLES) return;
       activeParticles += 1;
@@ -212,13 +233,13 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       dot.className = 'cute-cursor-fx-comet';
       dot.style.left = `${x}px`;
       dot.style.top = `${y}px`;
-      dot.style.background = color || '#f472b6';
-      dot.style.boxShadow = `0 0 10px ${color || '#f472b6'}`;
+      dot.style.background = `radial-gradient(circle, #ffffff 10%, ${color || '#f472b6'} 65%, transparent 100%)`;
+      dot.style.boxShadow = `0 0 14px ${color || '#f472b6'}, 0 0 24px ${glowColor || 'rgba(244,114,182,0.55)'}`;
       container.appendChild(dot);
       window.setTimeout(() => {
         activeParticles = Math.max(0, activeParticles - 1);
         dot.remove();
-      }, 420);
+      }, 460);
     };
 
     const spawnScrollPulse = (x, y, directionUp, color) => {
@@ -228,30 +249,41 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       const el = document.createElement('span');
       el.className = 'cute-cursor-fx-scroll-wave';
       el.textContent = directionUp ? '▲' : '▼';
-      el.style.left = `${x + 14}px`;
-      el.style.top = `${y + (directionUp ? -10 : 14)}px`;
+      el.style.left = `${x + 18}px`;
+      el.style.top = `${y + (directionUp ? -12 : 16)}px`;
       el.style.color = color || '#38bdf8';
-      el.style.textShadow = `0 0 10px ${color || '#38bdf8'}`;
-      el.style.setProperty('--cc-scroll-dy', directionUp ? '-22px' : '22px');
+      el.style.borderColor = color || '#38bdf8';
+      el.style.textShadow = `0 0 12px ${color || '#38bdf8'}`;
+      el.style.boxShadow = `0 0 14px ${color || '#38bdf8'}`;
+      el.style.setProperty('--cc-scroll-dy', directionUp ? '-28px' : '28px');
       container.appendChild(el);
       window.setTimeout(() => {
         activeParticles = Math.max(0, activeParticles - 1);
         el.remove();
-      }, 480);
+      }, 520);
     };
 
-    const spawnRadialBurst = (x, y, cursor, count = 6, minDist = 26, maxDist = 46, durationMs = 580) => {
+    const spawnRadialBurst = (x, y, cursor, count = 6, minDist = 28, maxDist = 52, durationMs = 600) => {
       const pool = cursor?.particles || ['✨', '💖', '⭐'];
       for (let i = 0; i < count; i += 1) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.36;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.34;
         const dist = minDist + Math.random() * (maxDist - minDist);
         spawnParticle(x, y, pool[i % pool.length], {
           dx: Math.round(Math.cos(angle) * dist),
           dy: Math.round(Math.sin(angle) * dist),
-          fontSize: 12 + (i % 3) * 2,
+          fontSize: 13 + (i % 3) * 2,
           durationMs
         });
       }
+    };
+
+    const triggerRightClickSwirl = (x, y, cursor) => {
+      const now = performance.now();
+      if (now - lastRightClickAt < 160) return;
+      lastRightClickAt = now;
+      spawnRing(x, y, cursor.accentColor, { kind: 'swirl', sizePx: 42 });
+      spawnRing(x, y, '#fde047', { kind: 'inner', delayMs: 65, sizePx: 24 });
+      spawnRadialBurst(x, y, cursor, 6, 26, 46, 560);
     };
 
     const hideChargeRing = () => {
@@ -265,6 +297,9 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       }
       if (chargeArcRef.current) {
         chargeArcRef.current.style.strokeDashoffset = `${CHARGE_CIRCUMFERENCE}`;
+      }
+      if (chargeLabelRef.current) {
+        chargeLabelRef.current.textContent = '';
       }
       chargePct = 0;
     };
@@ -284,37 +319,43 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       if (heldMs >= 140) {
         const ratio = Math.min(1, (heldMs - 140) / 680);
         chargePct = ratio;
+        const pctInt = Math.round(ratio * 100);
         const wrap = chargeWrapRef.current;
         const arc = chargeArcRef.current;
         const core = chargeCoreRef.current;
+        const lbl = chargeLabelRef.current;
         if (wrap && arc) {
           const accent = st.cursor.accentColor || '#f472b6';
-          const scale = 0.88 + ratio * 0.24;
+          const scale = 0.9 + ratio * 0.28;
           wrap.style.opacity = '1';
-          wrap.style.transform = `translate3d(${curX - 26}px, ${curY - 26}px, 0) scale(${scale.toFixed(3)})`;
+          wrap.style.transform = `translate3d(${curX - 30}px, ${curY - 30}px, 0) scale(${scale.toFixed(3)})`;
           wrap.dataset.charged = ratio >= 0.95 ? 'true' : 'false';
-          arc.style.stroke = accent;
+          arc.style.stroke = ratio >= 0.95 ? '#fde047' : accent;
           arc.style.strokeDashoffset = `${(CHARGE_CIRCUMFERENCE * (1 - ratio)).toFixed(2)}`;
           if (core) {
-            core.style.background = st.cursor.glowColor || 'rgba(244,114,182,0.45)';
-            core.style.opacity = `${(0.28 + ratio * 0.65).toFixed(2)}`;
+            core.style.background = st.cursor.glowColor || 'rgba(244,114,182,0.5)';
+            core.style.opacity = `${(0.32 + ratio * 0.62).toFixed(2)}`;
+          }
+          if (lbl) {
+            lbl.textContent = pctInt >= 100 ? '⚡' : `${pctInt}%`;
+            lbl.style.color = pctInt >= 100 ? '#fde047' : '#ffffff';
           }
         }
 
-        // Emit subtle orbiting charge sparks every 180ms while holding
-        if (now - lastChargeSparkAt >= 180) {
+        // Emit orbiting charge sparks every 140ms while holding
+        if (now - lastChargeSparkAt >= 140) {
           lastChargeSparkAt = now;
           const pool = st.cursor.particles || ['✨', '💖', '⭐'];
-          const ang = (now * 0.012) % (Math.PI * 2);
+          const ang = (now * 0.014) % (Math.PI * 2);
           spawnParticle(
-            curX + Math.cos(ang) * 20,
-            curY + Math.sin(ang) * 20,
+            curX + Math.cos(ang) * 24,
+            curY + Math.sin(ang) * 24,
             pool[(particleIdx++) % pool.length],
             {
-              dx: Math.round(Math.cos(ang) * 14),
-              dy: Math.round(Math.sin(ang) * 14 - 8),
-              fontSize: 11 + Math.round(ratio * 4),
-              durationMs: 440
+              dx: Math.round(Math.cos(ang) * 18),
+              dy: Math.round(Math.sin(ang) * 18 - 10),
+              fontSize: 12 + Math.round(ratio * 5),
+              durationMs: 460
             }
           );
         }
@@ -346,14 +387,15 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       }
 
       const accent = st.cursor.accentColor || '#f472b6';
-      const glow = st.cursor.glowColor || 'rgba(244,114,182,0.45)';
+      const glow = st.cursor.glowColor || 'rgba(244,114,182,0.52)';
       aura.dataset.hoverKind = kind;
-      aura.style.opacity = kind === 'interactive' ? '0.95' : kind === 'text' ? '0.88' : '0.68';
+      aura.style.opacity = kind === 'interactive' ? '1' : kind === 'text' ? '0.96' : '0.86';
       aura.style.setProperty('--cc-accent', accent);
       aura.style.setProperty('--cc-glow', glow);
-      const offset = 24;
-      const pressScale = isPointerDown ? 0.86 : 1;
-      aura.style.transform = `translate3d(${x - offset}px, ${y - offset}px, 0) scale(${pressScale})`;
+      const halfW = kind === 'text' ? 14 : kind === 'card' ? 32 : 28;
+      const halfH = kind === 'text' ? 24 : kind === 'card' ? 32 : 28;
+      const pressScale = isPointerDown ? 0.84 : 1;
+      aura.style.transform = `translate3d(${x - halfW}px, ${y - halfH}px, 0) scale(${pressScale})`;
 
       if (hoverOrbitRef.current) {
         hoverOrbitRef.current.style.borderColor = accent;
@@ -367,7 +409,8 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     };
 
     const onPointerMove = (e) => {
-      if (document.hidden || fxSleepingRef.current || e.pointerType === 'touch') return;
+      if (document.hidden || e.pointerType === 'touch') return;
+      if (fxSleepingRef.current) fxSleepingRef.current = false;
       const st = stateRef.current;
       if (!st?.active || !st.cursor) return;
 
@@ -389,16 +432,16 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
             isDragging = true;
             hideChargeRing();
           }
-          if (now - lastDragFxAt >= 42) {
+          if (now - lastDragFxAt >= 28) {
             lastDragFxAt = now;
-            spawnDragComet(x, y, st.cursor.accentColor);
+            spawnDragComet(x, y, st.cursor.accentColor, st.cursor.glowColor);
             if (st.trailEnabled && particleIdx % 2 === 0) {
               const pool = st.cursor.particles || ['✨', '💖', '⭐'];
               spawnParticle(x + 6, y + 6, pool[(particleIdx++) % pool.length], {
-                dx: Math.round((x - lastMoveX) * -0.35 + (Math.random() - 0.5) * 16),
-                dy: Math.round(-12 - Math.random() * 14),
-                fontSize: 12,
-                durationMs: 480
+                dx: Math.round((x - lastMoveX) * -0.4 + (Math.random() - 0.5) * 18),
+                dy: Math.round(-14 - Math.random() * 14),
+                fontSize: 13,
+                durationMs: 500
               });
             } else {
               particleIdx += 1;
@@ -423,22 +466,22 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
         CUTE_CURSOR_TRAIL_DENSITIES.find((d) => d.id === st.trailDensity) || CUTE_CURSOR_TRAIL_DENSITIES[0];
       const dt = Math.max(8, now - lastMoveAt);
       const speedPxPerMs = Math.hypot(x - lastMoveX, y - lastMoveY) / dt;
-      const adaptiveThrottle = speedPxPerMs > 1.2 ? Math.max(26, densityMeta.throttleMs * 0.65) : densityMeta.throttleMs;
+      const adaptiveThrottle = speedPxPerMs > 1.0 ? Math.max(24, densityMeta.throttleMs * 0.62) : densityMeta.throttleMs;
       if (now - lastTrailAt < adaptiveThrottle) return;
       lastTrailAt = now;
 
       const pool = st.cursor.particles || ['✨', '💖', '⭐'];
       const count = densityMeta.maxMoveParticles || 1;
-      const vxBias = Math.max(-22, Math.min(22, (x - lastMoveX) * -0.45));
+      const vxBias = Math.max(-24, Math.min(24, (x - lastMoveX) * -0.45));
       for (let i = 0; i < count; i += 1) {
         const emoji = pool[(particleIdx++) % pool.length];
-        const dx = vxBias + (Math.random() - 0.5) * 20;
-        const dy = -14 - Math.random() * 18;
-        spawnParticle(x + 10, y + 10, emoji, {
+        const dx = vxBias + (Math.random() - 0.5) * 22;
+        const dy = -16 - Math.random() * 20;
+        spawnParticle(x + 12, y + 12, emoji, {
           dx: Math.round(dx),
           dy: Math.round(dy),
-          fontSize: speedPxPerMs > 1.1 ? 13 + Math.round(Math.random() * 2) : 11 + Math.round(Math.random() * 2),
-          durationMs: 500 + Math.round(Math.random() * 150)
+          fontSize: speedPxPerMs > 0.9 ? 14 + Math.round(Math.random() * 3) : 12 + Math.round(Math.random() * 2),
+          durationMs: 540 + Math.round(Math.random() * 160)
         });
       }
 
@@ -448,7 +491,8 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     };
 
     const onPointerDown = (e) => {
-      if (document.hidden || fxSleepingRef.current || e.pointerType === 'touch' || isDinoActiveNow()) return;
+      if (document.hidden || e.pointerType === 'touch' || isDinoActiveNow()) return;
+      if (fxSleepingRef.current) fxSleepingRef.current = false;
       const st = stateRef.current;
       if (!st?.active || !st.cursor) return;
 
@@ -465,39 +509,49 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
 
       // Shrink hover aura slightly for tactile click press feel
       if (hoverAuraRef.current && lastHoverKind !== 'none') {
-        hoverAuraRef.current.style.transform = `translate3d(${x - 24}px, ${y - 24}px, 0) scale(0.84)`;
+        const halfW = lastHoverKind === 'text' ? 14 : lastHoverKind === 'card' ? 32 : 28;
+        const halfH = lastHoverKind === 'text' ? 24 : lastHoverKind === 'card' ? 32 : 28;
+        hoverAuraRef.current.style.transform = `translate3d(${x - halfW}px, ${y - halfH}px, 0) scale(0.84)`;
       }
 
       if (!st.clickBurstEnabled) return;
 
       // Right-click magic swirl ring
       if (e.button === 2) {
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'swirl', sizePx: 36 });
-        spawnRadialBurst(x, y, st.cursor, 5, 22, 36, 520);
+        triggerRightClickSwirl(x, y, st.cursor);
         return;
       }
 
-      // Detect rapid Double-Click Super Starburst!
-      const isDoubleClick = downAt - lastClickAt <= 320 && Math.hypot(x - lastClickX, y - lastClickY) <= 28;
+      // Detect rapid Double-Click 10-way Super Starburst!
+      const isDoubleClick = downAt - lastClickAt <= 340 && Math.hypot(x - lastClickX, y - lastClickY) <= 32;
       lastClickAt = downAt;
       lastClickX = x;
       lastClickY = y;
 
       if (isDoubleClick) {
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'super', sizePx: 40 });
-        spawnRing(x, y, '#fde047', { kind: 'inner', delayMs: 80, sizePx: 26 });
-        spawnRadialBurst(x, y, st.cursor, 10, 34, 62, 660);
+        spawnRing(x, y, st.cursor.accentColor, { kind: 'super', sizePx: 48 });
+        spawnRing(x, y, '#fde047', { kind: 'inner', delayMs: 75, sizePx: 30 });
+        spawnRadialBurst(x, y, st.cursor, 10, 38, 72, 680);
+        spawnParticle(x, y - 6, '✨', { dx: 0, dy: -26, fontSize: 18, durationMs: 600 });
       } else {
-        // Multi-layer Shockwave Click Ripple + Radial Particle Bloom
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'click', sizePx: 30 });
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'inner', delayMs: 65, sizePx: 20 });
-        const burstCount = st.trailDensity === 'rich' ? 7 : 5;
-        spawnRadialBurst(x, y, st.cursor, burstCount, 24, 44, 560);
+        // Dual-layer Shockwave Click Ripple + Radial Particle Bloom
+        spawnRing(x, y, st.cursor.accentColor, { kind: 'click', sizePx: 36 });
+        spawnRing(x, y, st.cursor.accentColor, { kind: 'inner', delayMs: 65, sizePx: 22 });
+        const burstCount = st.trailDensity === 'rich' ? 8 : 6;
+        spawnRadialBurst(x, y, st.cursor, burstCount, 28, 48, 580);
       }
 
-      // Start Press-and-Hold Charge Loop
+      // Start Press-and-Hold Charge Loop (> 140ms)
       if (chargeRafId) cancelAnimationFrame(chargeRafId);
       chargeRafId = requestAnimationFrame(runChargeLoop);
+    };
+
+    const onContextMenu = (e) => {
+      if (document.hidden || isDinoActiveNow()) return;
+      if (fxSleepingRef.current) fxSleepingRef.current = false;
+      const st = stateRef.current;
+      if (!st?.active || !st.cursor || !st.clickBurstEnabled) return;
+      triggerRightClickSwirl(e.clientX || curX, e.clientY || curY, st.cursor);
     };
 
     const onPointerUp = (e) => {
@@ -516,33 +570,34 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       const y = typeof e?.clientY === 'number' ? e.clientY : curY;
 
       // Charged Hold Release Supernova Burst!
-      if (!wasDrag && heldMs >= 220) {
+      if (!wasDrag && heldMs >= 200) {
         const isMaxCharge = finalCharge >= 0.92;
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'super', sizePx: isMaxCharge ? 48 : 38 });
+        spawnRing(x, y, st.cursor.accentColor, { kind: 'super', sizePx: isMaxCharge ? 56 : 42 });
         spawnRing(x, y, isMaxCharge ? '#fde047' : st.cursor.accentColor, {
           kind: 'inner',
           delayMs: 70,
-          sizePx: 26
+          sizePx: 30
         });
-        spawnRadialBurst(x, y, st.cursor, isMaxCharge ? 11 : 7, 32, isMaxCharge ? 68 : 50, 680);
+        spawnRadialBurst(x, y, st.cursor, isMaxCharge ? 12 : 8, 36, isMaxCharge ? 76 : 54, 700);
         if (isMaxCharge) {
-          spawnParticle(x, y - 16, '⚡', { dx: 0, dy: -36, fontSize: 16, durationMs: 640 });
+          spawnParticle(x, y - 16, '⚡', { dx: 0, dy: -42, fontSize: 20, durationMs: 680 });
         }
       } else if (wasDrag) {
-        // Soft drop-finish ring on Drag release
-        spawnRing(x, y, st.cursor.accentColor, { kind: 'click', sizePx: 26 });
-        spawnRadialBurst(x, y, st.cursor, 4, 18, 30, 480);
+        // Crisp drop-finish ring on Drag release
+        spawnRing(x, y, st.cursor.accentColor, { kind: 'click', sizePx: 32 });
+        spawnRadialBurst(x, y, st.cursor, 5, 22, 36, 500);
       }
     };
 
     const onWheel = (e) => {
-      if (document.hidden || fxSleepingRef.current || isDinoActiveNow()) return;
+      if (document.hidden || isDinoActiveNow()) return;
+      if (fxSleepingRef.current) fxSleepingRef.current = false;
       const st = stateRef.current;
       if (!st?.active || !st.cursor || !st.trailEnabled) return;
       const now = performance.now();
-      if (now - lastWheelFxAt < 140) return;
+      if (now - lastWheelFxAt < 130) return;
       lastWheelFxAt = now;
-      if (Math.abs(e.deltaY) < 4) return;
+      if (Math.abs(e.deltaY) < 3) return;
       spawnScrollPulse(curX || e.clientX, curY || e.clientY, e.deltaY < 0, st.cursor.accentColor);
     };
 
@@ -553,20 +608,23 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       if (hoverAuraRef.current) hoverAuraRef.current.style.opacity = '0';
     };
 
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
-    window.addEventListener('pointercancel', onPointerLeave, { passive: true });
-    window.addEventListener('wheel', onWheel, { passive: true });
+    // Capture phase guarantees 100% delivery even inside modals/buttons calling stopPropagation()!
+    window.addEventListener('pointermove', onPointerMove, { passive: true, capture: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true, capture: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true, capture: true });
+    window.addEventListener('pointercancel', onPointerLeave, { passive: true, capture: true });
+    window.addEventListener('contextmenu', onContextMenu, { passive: true, capture: true });
+    window.addEventListener('wheel', onWheel, { passive: true, capture: true });
     document.addEventListener('mouseleave', onPointerLeave, { passive: true });
 
     return () => {
       hideChargeRing();
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerLeave);
-      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointermove', onPointerMove, { capture: true });
+      window.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      window.removeEventListener('pointerup', onPointerUp, { capture: true });
+      window.removeEventListener('pointercancel', onPointerLeave, { capture: true });
+      window.removeEventListener('contextmenu', onContextMenu, { capture: true });
+      window.removeEventListener('wheel', onWheel, { capture: true });
       document.removeEventListener('mouseleave', onPointerLeave);
       if (fxContainerRef.current) fxContainerRef.current.innerHTML = '';
     };
@@ -577,15 +635,15 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     effectiveState.hoverGlowEnabled
   ]);
 
-  if (!effectiveState.active) return null;
+  if (!effectiveState.active || typeof document === 'undefined') return null;
 
-  return (
+  const layerNode = (
     <div
       data-cute-cursor-layer="true"
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-[999990] overflow-hidden"
+      className="fixed inset-0 pointer-events-none z-[2147483640] overflow-hidden"
     >
-      {/* 1. Context-Aware Hover Halo + Orbiting Theme Sparkles */}
+      {/* 1. Context-Aware Hover Halo + Orbiting Theme Sparkles (Buttons / Text Caret / 3D Cards) */}
       <div
         ref={hoverAuraRef}
         data-cute-hover-aura="true"
@@ -607,34 +665,37 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
         style={{ opacity: 0 }}
       >
         <span ref={chargeCoreRef} className="cute-cursor-charge-core" />
-        <svg viewBox="0 0 52 52" className="w-[52px] h-[52px] -rotate-90">
+        <svg viewBox="0 0 60 60" className="w-[60px] h-[60px] -rotate-90">
           <circle
-            cx="26"
-            cy="26"
-            r="20"
+            cx="30"
+            cy="30"
+            r="22"
             fill="none"
-            stroke="rgba(255,255,255,0.18)"
-            strokeWidth="3.2"
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth="3.8"
           />
           <circle
             ref={chargeArcRef}
-            cx="26"
-            cy="26"
-            r="20"
+            cx="30"
+            cy="30"
+            r="22"
             fill="none"
             stroke="#f472b6"
-            strokeWidth="3.6"
+            strokeWidth="4.4"
             strokeLinecap="round"
             strokeDasharray={CHARGE_CIRCUMFERENCE}
             strokeDashoffset={CHARGE_CIRCUMFERENCE}
           />
         </svg>
+        <span ref={chargeLabelRef} className="cute-cursor-charge-label" />
       </div>
 
-      {/* 3. Imperative Pool Container for Trails, Ripples, Swirls, Comets & Scroll Pulses */}
+      {/* 3. Imperative GPU Pool Container for Trails, Ripples, Swirls, Comets & Scroll Pulses */}
       <div ref={fxContainerRef} className="absolute inset-0 pointer-events-none" />
     </div>
   );
+
+  return createPortal(layerNode, document.body);
 });
 
 export default CuteCursorLayer;

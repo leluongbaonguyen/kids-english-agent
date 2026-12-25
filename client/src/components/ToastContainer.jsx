@@ -10,7 +10,7 @@ export function ToastContainer({ toasts, onDismiss }) {
       aria-live="polite"
       aria-atomic="false"
       data-viewport-modal="true"
-      className="fixed top-[calc(env(safe-area-inset-top,0px)+76px)] md:top-[128px] left-1/2 -translate-x-1/2 z-[999980] flex flex-col items-center gap-2 w-[min(calc(100vw-24px),480px)] pointer-events-none font-sans select-none"
+      className="fixed top-[calc(env(safe-area-inset-top,0px)+64px)] md:top-[80px] left-1/2 -translate-x-1/2 z-[999980] flex flex-col items-center gap-2 w-[min(calc(100vw-24px),460px)] pointer-events-none font-sans select-none"
     >
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';

@@ -536,9 +536,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   );
 
   return (
-    <div className="w-full mx-auto space-y-4 pb-24 sm:pb-10 font-sans">
+    <div className="w-full mx-auto space-y-3 sm:space-y-4 pb-4 sm:pb-10 font-sans">
       {/* 1. COMPACT HEADER, LIVE SYNC BAR & MODE SWITCHER */}
-      <section className="studio-surface rounded-2xl p-3.5 sm:p-4 space-y-3 border border-white/12">
+      <section className="studio-surface rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3 border border-white/12">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -808,9 +808,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
         <>
           {/* 2. COMPACT CONTROLS, FILTERS & 1-LINE QUICK-ADD */}
           <section className="studio-surface rounded-2xl p-3 space-y-2.5 border border-white/10">
-            {/* Row 1: Days + Utility Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1 flex-wrap">
+            {/* Row 1: Full-width 7-Day Bar + Even Utility Actions */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+              <div className="grid grid-cols-7 sm:flex sm:items-center gap-1 w-full sm:w-auto">
                 {WEEK_DAYS.map((d) => {
                   const isToday = d.code === todayDayCode;
                   const active = selectedDay === d.code;
@@ -819,7 +819,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                       key={d.code}
                       type="button"
                       onClick={() => setSelectedDay(d.code)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition ${
+                      className={`min-h-[34px] px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer transition text-center ${
                         active
                           ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100'
                           : 'bg-slate-950/80 border-white/10 text-slate-400 hover:text-white'
@@ -832,13 +832,13 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div data-even-mobile="true" className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-1.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => handleOpenAdd(selectedCategory)}
-                  className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Thêm chi tiết
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> <span>Thêm chi tiết</span>
                 </button>
                 <button
                   type="button"
@@ -847,9 +847,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                     setExcelError('');
                     setExcelOpen(true);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" /> <span>Excel</span>
                 </button>
                 <button
                   type="button"
@@ -857,16 +857,16 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                     playClickSound();
                     setIphoneStudioOpen(true);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Smartphone className="w-3.5 h-3.5" /> Chuông iPhone
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" /> <span>Chuông iPhone</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleLaunchOmniAiPlanner}
-                  className="px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> AI Lập Lịch
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" /> <span>AI Lập Lịch</span>
                 </button>
                 <button
                   type="button"
@@ -874,13 +874,13 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                     playClickSound();
                     setShowInlineColumns((v) => !v);
                   }}
-                  className={`px-2.5 py-1.5 rounded-lg border font-black text-[11px] flex items-center gap-1 cursor-pointer ${
+                  className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg border font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer ${
                     showInlineColumns
                       ? 'bg-teal-500/25 border-teal-400/50 text-teal-100'
                       : 'bg-slate-950/80 border-white/15 text-slate-300'
                   }`}
                 >
-                  <Columns3 className="w-3.5 h-3.5" />
+                  <Columns3 className="w-3.5 h-3.5 shrink-0" />
                   <span>{showInlineColumns ? 'Ẩn cột dọc' : 'Hiện cột dọc'}</span>
                 </button>
               </div>

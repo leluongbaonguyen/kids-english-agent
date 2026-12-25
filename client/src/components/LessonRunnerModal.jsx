@@ -40,6 +40,8 @@ import {
   isAutopilotFeatureActive,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
+import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 
 const DEFAULT_LESSON_WORDS = [
   { id: 'w1', word: 'Cat', meaning: 'Con mèo', type: 'Danh từ', ipa: '/kæt/', image: '🐱', example: 'This cute cat loves sleeping on the sofa.', exampleVi: 'Chú mèo dễ thương này thích ngủ trên ghế sofa.', hint: 'Động vật kêu meo meo' },
@@ -248,10 +250,15 @@ export default function LessonRunnerModal({
   const [quizSelected, setQuizSelected] = useState(null);
   const [quizAnswered, setQuizAnswered] = useState(false);
 
-  // State for Step 4: AI Speech Coach
+  // State for Step 4: AI Speech Coach (Universal DSP + Whisper + 5-Axis Rubric)
   const [isRecording, setIsRecording] = useState(false);
+  const [isScoringSpeech, setIsScoringSpeech] = useState(false);
+  const [speechSpectrum, setSpeechSpectrum] = useState(() => new Array(12).fill(0));
+  const [speechErrorMsg, setSpeechErrorMsg] = useState('');
+  const [speechReport, setSpeechReport] = useState(null);
   const [speechResult, setSpeechResult] = useState('');
   const [speechScore, setSpeechScore] = useState(null); // 'excellent' | 'good' | 'retry'
+  const speechSessionRef = useRef(null);
 
   // State for Step 5: Spelling (tracks tile objects { id, ch } so each letter is used once!)
   const [spellingInput, setSpellingInput] = useState([]);
@@ -374,6 +381,13 @@ export default function LessonRunnerModal({
       setHintTier(0);
       setEliminatedOptions([]);
       setIsFlipped(false);
+      try { speechSessionRef.current?.cancel(); } catch {}
+      speechSessionRef.current = null;
+      setIsRecording(false);
+      setIsScoringSpeech(false);
+      setSpeechSpectrum(new Array(12).fill(0));
+      setSpeechErrorMsg('');
+      setSpeechReport(null);
       setSpeechResult('');
       setSpeechScore(null);
       setIsAutoAdvancing(false);
@@ -459,50 +473,75 @@ export default function LessonRunnerModal({
     setTraceCompleted(false);
   };
 
-  // AI Speech Recognition trigger
-  const handleSpeechRecord = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      // Fallback simulation
-      setIsRecording(true);
-      setTimeout(() => {
-        setIsRecording(false);
-        setSpeechResult(currentWord.word);
-        setSpeechScore('excellent');
-        setEarnedXp((prev) => prev + 2);
-        playAudio(`Great job! You said ${currentWord.word}`);
-      }, 1500);
+  // AI Speech Recognition trigger (Real Universal DSP + Whisper + 5-Axis Rubric — ZERO fake simulation!)
+  const handleSpeechRecord = async () => {
+    if (isRecording && speechSessionRef.current) {
+      speechSessionRef.current.stop();
       return;
     }
+    if (isScoringSpeech) return;
 
-    try {
-      const rec = new SpeechRecognition();
-      rec.lang = 'en-US';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
+    setSpeechErrorMsg('');
+    setSpeechReport(null);
+    setSpeechResult('');
+    setSpeechScore(null);
 
-      rec.onstart = () => setIsRecording(true);
-      rec.onend = () => setIsRecording(false);
-      rec.onerror = () => {
+    const session = await startUniversalSpeechCapture({
+      lang: 'en-US',
+      expectedText: currentWord.word,
+      autoStopOnSilence: true,
+      silenceStopMs: 1500,
+      maxDurationMs: 10000,
+      moduleId: 'lesson_runner_step5',
+      onSpectrum: (bars) => setSpeechSpectrum(bars),
+      onInterim: (txt) => setSpeechResult(txt),
+      onPhase: (ph) => {
+        if (ph === 'listening') {
+          setIsRecording(true);
+          setIsScoringSpeech(false);
+        } else if (ph === 'scoring') {
+          setIsRecording(false);
+          setIsScoringSpeech(true);
+        } else {
+          setIsRecording(false);
+          setIsScoringSpeech(false);
+        }
+      },
+      onError: (errMsg) => {
+        speechSessionRef.current = null;
         setIsRecording(false);
-        setSpeechScore('retry');
-      };
+        setIsScoringSpeech(false);
+        setSpeechSpectrum(new Array(12).fill(0));
+        setSpeechErrorMsg(errMsg);
+      },
+      onFinish: (res) => {
+        speechSessionRef.current = null;
+        setIsRecording(false);
+        setIsScoringSpeech(false);
+        setSpeechSpectrum(new Array(12).fill(0));
 
-      rec.onresult = (e) => {
-        const transcript = e.results[0][0].transcript.toLowerCase().trim();
-        setSpeechResult(transcript);
-        if (transcript.includes(currentWord.word.toLowerCase())) {
+        if (!res || res.noSpeechDetected || !res.transcript) {
+          setSpeechErrorMsg(res?.tipVi || 'Chưa thu được giọng nói rõ ràng. Bé hãy đưa miệng gần Micro và đọc to lại nhé!');
+          setSpeechScore('retry');
+          return;
+        }
+
+        const spoken = String(res.transcript || '').trim();
+        setSpeechResult(spoken);
+        setSpeechReport(res);
+        const numericScore = Number(res.score) || 0;
+        if (numericScore >= 70 || spoken.toLowerCase().includes(currentWord.word.toLowerCase())) {
           setSpeechScore('excellent');
           setEarnedXp((prev) => prev + 3);
           playAudio('Awesome pronunciation!');
         } else {
           setSpeechScore('retry');
         }
-      };
+      }
+    });
 
-      rec.start();
-    } catch (err) {
-      setIsRecording(false);
+    if (session) {
+      speechSessionRef.current = session;
     }
   };
 
@@ -994,38 +1033,78 @@ export default function LessonRunnerModal({
                 <h3 className="text-3xl font-black font-heading text-white">{currentWord.word}</h3>
                 <p className="text-xs font-mono-code text-purple-300">{currentWord.ipa}</p>
 
-                <div className="pt-2 flex justify-center">
+                <div className="pt-2 flex flex-col items-center gap-2.5">
                   <button
+                    type="button"
+                    disabled={isScoringSpeech}
                     onClick={handleSpeechRecord}
-                    className={`px-8 py-4 rounded-3xl font-black text-sm transition-all duration-300 flex items-center gap-3 shadow-xl cursor-pointer ${
+                    className={`px-6 sm:px-8 py-3.5 rounded-3xl font-black text-sm transition-all duration-200 flex items-center gap-2.5 shadow-xl cursor-pointer ${
                       isRecording
-                        ? 'bg-rose-600 text-white animate-pulse border-2 border-rose-300'
+                        ? 'bg-rose-600 text-white border-2 border-rose-300'
+                        : isScoringSpeech
+                        ? 'bg-amber-500/25 border border-amber-300 text-amber-200'
                         : 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:scale-105'
                     }`}
                   >
-                    <Mic className="h-6 w-6" />
-                    <span>{isRecording ? 'Đang Thu Âm (Bé Hãy Nói)...' : '🎤 Bấm Nói Ngay'}</span>
+                    <Mic className="h-5 w-5" />
+                    <span>
+                      {isScoringSpeech
+                        ? '🎧 AI đang chấm điểm…'
+                        : isRecording
+                        ? '⏹️ Đang Thu Âm (Bấm Dừng & Chấm)'
+                        : '🎤 Bấm Nói & Chấm Điểm'}
+                    </span>
                   </button>
+
+                  {isRecording && (
+                    <div className="flex items-end justify-center gap-1 h-6">
+                      {speechSpectrum.map((v, i) => (
+                        <span
+                          key={i}
+                          className="w-1.5 rounded-full bg-gradient-to-t from-rose-500 via-amber-300 to-cyan-300 transition-[height] duration-75"
+                          style={{ height: `${Math.max(18, Math.min(100, v))}%` }}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {speechResult && (
+                {speechErrorMsg && (
+                  <div className="p-2.5 rounded-xl bg-amber-950/70 border border-amber-400/50 text-amber-100 text-xs text-left">
+                    ⚠️ {speechErrorMsg}
+                  </div>
+                )}
+
+                {speechReport && (
+                  <div className="text-left">
+                    <SpeechPronunciationReportCard
+                      result={speechReport}
+                      compact
+                      onPlaySample={() => playAudio(currentWord.word)}
+                      onRetry={handleSpeechRecord}
+                      onInspectUnit={(u) => u?.char && playAudio(u.char, true)}
+                    />
+                  </div>
+                )}
+
+                {!speechReport && speechResult && (
                   <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
                     <div className="text-xs text-slate-400">Giọng nói nhận diện được:</div>
-                    <div className="text-base font-extrabold text-cyan-300 font-mono-code">"{speechResult}"</div>
+                    <div className="text-base font-extrabold text-cyan-300 font-mono-code">&ldquo;{speechResult}&rdquo;</div>
                   </div>
                 )}
 
                 {speechScore === 'excellent' && (
-                  <div className="p-4 rounded-2xl bg-emerald-950 border border-emerald-500/50 text-emerald-300 text-sm font-black flex items-center justify-center gap-2 animate-bounce">
-                    <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                  <div className="p-3 rounded-2xl bg-emerald-950 border border-emerald-500/50 text-emerald-300 text-xs sm:text-sm font-black flex items-center justify-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
                     <span>🌟 Tuyệt Vời! Bé Phát Âm Rất Chuẩn! (+3 XP)</span>
                   </div>
                 )}
 
-                {speechScore === 'retry' && (
-                  <div className="p-4 rounded-2xl bg-amber-950 border border-amber-500/50 text-amber-300 text-sm font-black flex items-center justify-center gap-2">
-                    <RotateCw className="h-5 w-5 text-amber-400" />
-                    <span>👍 Gần Đúng Rồi! Bé Bấm Nói Lại Một Lần Nữa Nhé!</span>
+                {speechScore === 'retry' && !speechErrorMsg && (
+                  <div className="p-3 rounded-2xl bg-amber-950 border border-amber-500/50 text-amber-300 text-xs sm:text-sm font-black flex items-center justify-center gap-2">
+                    <RotateCw className="h-5 w-5 text-amber-400 shrink-0" />
+                    <span>👍 Gần Đúng Rồi! Bé Nghe Lại Mẫu Và Bấm Nói Lại Nhé!</span>
                   </div>
                 )}
               </div>
