@@ -488,42 +488,71 @@ main section[class*="rounded-[2"]::before {
 }
 
 /* ============================================================================
-   4. SIMPLE, CLEAN MULTI-DEVICE DIALOGUE & VOICE CHAT SHELL
-   Fits Mobile Portrait/Landscape, Tablet, Laptop & Desktop with zero overflow
-   and safe clearance above MobileBottomBar.
+   4. UNIFIED 1-SCREEN FLAGSHIP DIALOGUE & VOICE CHAT SHELL
+   Fits Desktop, Laptop (1280x720 / 1366x768), Tablet & Mobile cleanly with
+   zero vertical scrolling needed on desktop/laptop and zero overlap on phones.
    ============================================================================ */
 .dialogue-simple-shell {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   overflow-x: clip;
-  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+
+.dialogue-unified-frame,
+.dialogue-unified-dict {
+  width: 100%;
+  min-width: 0;
+}
+
+.dialogue-stage-zone {
+  min-height: 170px;
 }
 
 .dialogue-chat-card {
   width: 100%;
   min-width: 0;
-  height: clamp(410px, calc(100dvh - 210px), 630px);
+  height: clamp(410px, calc(100dvh - 208px), 630px);
 }
 
-/* Tablet & Desktop (>=768px) */
+/* Tablet Portrait (768px–1023px) */
 @media (min-width: 768px) {
   .dialogue-chat-card {
-    height: clamp(500px, calc(100dvh - 155px), 780px);
+    height: clamp(500px, calc(100dvh - 148px), 780px);
   }
 }
 
-/* Standard 1366x768 / 1280x720 Laptops */
-@media (min-width: 1024px) and (max-height: 780px) {
+/* Desktop & Laptop (>=1024px) — EXACT 1-SCREEN FIT (Header + Scene + A/B/C + Mic all visible at once!) */
+@media (min-width: 1024px) and (min-height: 620px) {
+  .dialogue-unified-frame,
+  .dialogue-unified-dict {
+    height: clamp(505px, calc(100dvh - 148px), 780px);
+  }
+  .dialogue-stage-zone {
+    min-height: 180px;
+  }
   .dialogue-chat-card {
-    height: clamp(450px, calc(100dvh - 145px), 620px);
+    height: clamp(505px, calc(100dvh - 148px), 780px);
+  }
+}
+
+/* Standard 1366x768 & 1280x720 Laptops — ultra-crisp 1-screen fit with zero cut-off */
+@media (min-width: 1024px) and (max-height: 785px) and (min-height: 620px) {
+  .dialogue-unified-frame,
+  .dialogue-unified-dict,
+  .dialogue-chat-card {
+    height: clamp(472px, calc(100dvh - 142px), 618px);
+  }
+  .dialogue-stage-zone {
+    min-height: 162px;
   }
 }
 
 /* Mobile Phone Landscape (844x390, 667x375) */
 @media (orientation: landscape) and (max-height: 520px) {
   .dialogue-chat-card {
-    height: clamp(320px, calc(100dvh - 82px), 440px);
+    height: clamp(315px, calc(100dvh - 82px), 440px);
   }
 }
 

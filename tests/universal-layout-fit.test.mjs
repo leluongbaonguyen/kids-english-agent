@@ -91,8 +91,9 @@ test('Simple, Intuitive Multi-Device Dialogue & Voice Chat Shell fits Mobile, Ta
 
   for (const token of [
     '.dialogue-simple-shell',
+    '.dialogue-unified-frame',
     '.dialogue-chat-card',
-    'max-height: 780px',
+    'max-height: 785px',
     'orientation: landscape',
     'safe-area-inset-bottom'
   ]) {
