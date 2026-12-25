@@ -3,6 +3,7 @@ import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } fro
 import {
   DAILY_SCENARIO_THEMES,
   SCENARIO_PAGES_PER_STORY,
+  SCENARIO_CONTENT_VERSION,
   generateAll1000ScenarioHeaders,
   generateCompact20PagesBySeq,
   hydrateCompactPages
@@ -6157,7 +6158,7 @@ export class SystemAdminDO extends DurableObject {
           .toArray()
       : [];
 
-    // Read normalized 20-page screenplay from SQLite `daily_scenario_pages` (auto-upgrading any legacy 4-turn row seamlessly!)
+    // Read normalized 20-page screenplay from SQLite `daily_scenario_pages` (auto-upgrading any legacy or older-version row seamlessly while preserving user progress & saved words!)
     let compactPages = null;
     const pageRow = sql
       .exec('SELECT pages_json, page_count FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1', row.id)
@@ -6165,9 +6166,13 @@ export class SystemAdminDO extends DurableObject {
     if (pageRow?.pages_json) {
       compactPages = safeJsonParse(pageRow.pages_json, null);
     }
-    if (!Array.isArray(compactPages) || compactPages.length === 0) {
-      const legacyTurns = safeJsonParse(row.turns_json, []);
-      if (Number(row.seq) >= 1 && Number(row.seq) <= 1000 && legacyTurns.length < 20) {
+    const needsUpgrade =
+      !Array.isArray(compactPages) ||
+      compactPages.length < 20 ||
+      compactPages[0]?.v !== SCENARIO_CONTENT_VERSION ||
+      !compactPages[0]?.visualExample?.imageUrl;
+    if (needsUpgrade) {
+      if (Number(row.seq) >= 1 && Number(row.seq) <= 1000) {
         compactPages = generateCompact20PagesBySeq(Number(row.seq));
         sql.exec(
           `INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
@@ -6177,8 +6182,8 @@ export class SystemAdminDO extends DurableObject {
           JSON.stringify(compactPages),
           new Date().toISOString()
         );
-      } else {
-        compactPages = legacyTurns;
+      } else if (!Array.isArray(compactPages) || compactPages.length === 0) {
+        compactPages = safeJsonParse(row.turns_json, []);
       }
     }
     const hydratedTurns = hydrateCompactPages(compactPages);

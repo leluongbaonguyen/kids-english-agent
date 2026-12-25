@@ -11,9 +11,10 @@
  */
 
 import { SCENARIO_LEXICON } from './scenarioLexiconDb.js';
+import { SCENARIO_CONTENT_VERSION } from './scenarioScriptHelpers.js';
 import { build20PagesForScenario, hydrateCompactPages } from './scenario20PageBuilder.js';
 
-export { SCENARIO_LEXICON, hydrateCompactPages };
+export { SCENARIO_LEXICON, SCENARIO_CONTENT_VERSION, hydrateCompactPages };
 
 export const SCENARIO_PAGES_PER_STORY = 20;
 

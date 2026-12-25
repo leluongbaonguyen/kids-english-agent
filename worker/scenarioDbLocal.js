@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   DAILY_SCENARIO_THEMES,
   SCENARIO_PAGES_PER_STORY,
+  SCENARIO_CONTENT_VERSION,
   generateAll1000ScenarioHeaders,
   generateCompact20PagesBySeq,
   hydrateCompactPages
@@ -88,7 +89,24 @@ export function seedLocalScenariosDb(db, { forceReset = false } = {}) {
   }
   const existing = Number(db.prepare('SELECT COUNT(*) AS c FROM daily_scenarios').get()?.c || 0);
   const existingPages = Number(db.prepare('SELECT COUNT(*) AS c FROM daily_scenario_pages WHERE page_count >= 20').get()?.c || 0);
+  let versionCurrent = false;
   if (existing >= 1000 && existingPages >= 1000 && !forceReset) {
+    try {
+      const sample1 = db.prepare('SELECT pages_json FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1').get('scn_0001');
+      const sample2 = db.prepare('SELECT pages_json FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1').get('scn_0051');
+      const p1 = sample1?.pages_json ? JSON.parse(sample1.pages_json) : null;
+      const p2 = sample2?.pages_json ? JSON.parse(sample2.pages_json) : null;
+      versionCurrent = Boolean(
+        p1?.[0]?.v === SCENARIO_CONTENT_VERSION &&
+        p1?.[0]?.visualExample?.imageUrl &&
+        p2?.[0]?.v === SCENARIO_CONTENT_VERSION &&
+        p2?.[0]?.visualExample?.imageUrl
+      );
+    } catch {
+      versionCurrent = false;
+    }
+  }
+  if (existing >= 1000 && existingPages >= 1000 && versionCurrent && !forceReset) {
     return { seeded: false, total: existing, totalPages: existingPages * SCENARIO_PAGES_PER_STORY };
   }
 
@@ -324,14 +342,18 @@ export function getLocalScenarioById(db, id, userId = '') {
   if (pageRow?.pages_json) {
     try { compactPages = JSON.parse(pageRow.pages_json); } catch {}
   }
-  if (!Array.isArray(compactPages) || compactPages.length === 0) {
-    const legacyTurns = JSON.parse(row.turns_json || '[]');
-    if (row.seq >= 1 && row.seq <= 1000 && legacyTurns.length < 20) {
+  const needsUpgrade =
+    !Array.isArray(compactPages) ||
+    compactPages.length < 20 ||
+    compactPages[0]?.v !== SCENARIO_CONTENT_VERSION ||
+    !compactPages[0]?.visualExample?.imageUrl;
+  if (needsUpgrade) {
+    if (row.seq >= 1 && row.seq <= 1000) {
       compactPages = generateCompact20PagesBySeq(row.seq);
       db.prepare('INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at) VALUES (?, ?, ?, ?)')
         .run(row.id, compactPages.length, JSON.stringify(compactPages), new Date().toISOString());
-    } else {
-      compactPages = legacyTurns;
+    } else if (!Array.isArray(compactPages) || compactPages.length === 0) {
+      compactPages = JSON.parse(row.turns_json || '[]');
     }
   }
   const hydratedTurns = hydrateCompactPages(compactPages);

@@ -18,6 +18,7 @@ import {
 } from '../worker/videoTranslationEngine.js';
 import {
   DAILY_SCENARIO_THEMES,
+  SCENARIO_CONTENT_VERSION,
   generateAll1000DailyScenarios
 } from '../worker/scenarioSeedEngine.js';
 import {
@@ -106,8 +107,11 @@ test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenario
     assert.ok(Array.isArray(s.turns) && s.turns.length === 20, `Scenario ${s.id} must have EXACT 20 interactive pages (got ${s.turns?.length})`);
     totalPages += s.turns.length;
 
+    assert.equal(s.turns[0].v, SCENARIO_CONTENT_VERSION, `Scenario ${s.id} must carry content version ${SCENARIO_CONTENT_VERSION}`);
+
     const patterns = new Set();
-    for (const turn of s.turns) {
+    for (let idx = 0; idx < s.turns.length; idx += 1) {
+      const turn = s.turns[idx];
       const joinedTokens = turn.tokens.map((t) => t.zh).join('');
       assert.equal(joinedTokens, turn.zh, `Token stream must reconstruct turn.zh verbatim in ${s.id} page ${turn.step}`);
       assert.equal(turn.choices.length, 3, `Page must have 3 choices A/B/C in ${s.id} page ${turn.step}`);
@@ -115,6 +119,12 @@ test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenario
       assert.equal(bestCount, 1, `Page must have exact 1 optimal choice in ${s.id} page ${turn.step}`);
       assert.ok(turn.grammarPoint?.pattern && turn.grammarPoint?.explanation, `Missing grammarPoint in ${s.id} page ${turn.step}`);
       assert.ok(turn.cultureTip && turn.cultureTip.length >= 10, `Missing cultureTip in ${s.id} page ${turn.step}`);
+      assert.ok(turn.storyBridge?.label && turn.storyBridge?.prevReplyVi, `Missing storyBridge in ${s.id} page ${turn.step}`);
+      assert.equal(turn.storyBridge.fromStep, idx, `storyBridge.fromStep must link chronologically in ${s.id} page ${turn.step}`);
+      assert.match(turn.visualExample?.imageUrl || '', /^https:\/\//, `Missing HTTPS visualExample.imageUrl in ${s.id} page ${turn.step}`);
+      assert.notEqual(turn.visualExample.imageUrl, turn.sceneImageUrl, `visualExample photo should differ from stage backdrop in ${s.id} page ${turn.step}`);
+      assert.ok(turn.visualExample.zh && turn.visualExample.pinyin && turn.visualExample.vi && turn.visualExample.captionVi, `Incomplete visualExample in ${s.id} page ${turn.step}`);
+      assert.ok(!/系统显示有点异常|现在是清晨忙时|扫码确认一下/.test(turn.zh), `Legacy robotic template leaked into ${s.id} page ${turn.step}: ${turn.zh}`);
       patterns.add(turn.grammarPoint.pattern);
     }
     assert.ok(patterns.size >= 18, `Scenario ${s.id} should cover >=18 distinct grammar patterns across 20 pages (got ${patterns.size})`);
@@ -133,9 +143,24 @@ test('1,000 Daily-Life Scenarios Engine generates 1,000 strictly unique scenario
   assert.equal(all[0].turns.length, 20);
   assert.ok(all[0].turns[0].zh.includes('骂'));
 
-  // Domain authenticity check: Milk Tea scenario (#51) talks genuinely about milk tea, NOT delivery riders!
-  const boba1 = all.find((s) => s.theme_id === 'cafe_boba');
-  assert.ok(boba1 && boba1.turns.some((pg) => pg.zh.includes('奶茶') || pg.zh.includes('咖啡')), 'Cafe theme must use authentic cafe dialogue');
+  // Domain authenticity checks across ALL newly authored themes (ZERO generic customer-service drift!)
+  const domainExpectations = [
+    ['cafe_boba', /奶茶|咖啡/],
+    ['bank_payment', /银行卡|转账|二维码/],
+    ['housing_neighbors', /租房|押金|房东|水管/],
+    ['family_home', /妈妈|爸爸|野餐|爷爷/],
+    ['friends_social', /电影|聚餐|朋友|火锅/],
+    ['sports_fitness', /健身|深蹲|羽毛球|拉伸/],
+    ['tech_internet', /屏幕|WiFi|备份|充电宝/],
+    ['weather_nature', /下雨|台风|银杏|彩虹/],
+    ['emergency_help', /走散|失物招领|电梯|120|燃气/],
+    ['festivals_culture', /拜年|奥黛|月饼|李朝飞龙纹/],
+    ['interview_study', /奖学金|面试|毕业论文|签证/]
+  ];
+  for (const [themeId, rx] of domainExpectations) {
+    const sample = all.find((s) => s.theme_id === themeId);
+    assert.ok(sample && sample.turns.some((pg) => rx.test(pg.zh)), `Theme "${themeId}" must use authentic domain dialogue matching ${rx}`);
+  }
 });
 
 test('Real SQLite Database & CLI Command Tool (`scripts/scenarios-db.mjs`) query, progress & saved-words cleanly', () => {
@@ -161,11 +186,30 @@ test('Real SQLite Database & CLI Command Tool (`scripts/scenarios-db.mjs`) query
     const detailA = getLocalScenarioById(db, 'scn_0001', 'user_a');
     const detailB = getLocalScenarioById(db, 'scn_0001', 'user_b');
     assert.equal(detailA.scenario.turns.length, 20, 'Hydrated scenario from SQLite must have 20 pages');
+    assert.equal(detailA.scenario.turns[0].v, SCENARIO_CONTENT_VERSION);
+    assert.ok(detailA.scenario.turns[0].visualExample?.imageUrl?.startsWith('https://'));
     assert.equal(detailA.scenario.completed, true);
     assert.equal(detailA.scenario.isFavorite, true);
     assert.equal(detailA.savedWords.length, 1);
     assert.equal(detailB.scenario.completed, false);
     assert.equal(detailB.savedWords.length, 0);
+
+    // Simulate legacy v2 cached row without content version -> verify automatic v3 upgrade preserves user progress & saved words!
+    const legacyFake = JSON.stringify(Array.from({ length: 20 }, (_, i) => ({ step: i + 1, zh: '旧版对话', tokens: [['旧版对话', 'jiùbǎn', 'cũ', 3]] })));
+    db.prepare('UPDATE daily_scenario_pages SET pages_json = ? WHERE scenario_id = ?').run(legacyFake, 'scn_0001');
+    db.prepare('UPDATE daily_scenario_pages SET pages_json = ? WHERE scenario_id = ?').run(legacyFake, 'scn_0601');
+
+    const upgradedSingle = getLocalScenarioById(db, 'scn_0601', 'user_a');
+    assert.equal(upgradedSingle.scenario.turns[0].v, SCENARIO_CONTENT_VERSION, 'getLocalScenarioById must auto-upgrade legacy cached rows');
+    assert.ok(upgradedSingle.scenario.turns[0].visualExample?.imageUrl?.startsWith('https://'));
+
+    const reseedCheck = seedLocalScenariosDb(db, { forceReset: false });
+    assert.equal(reseedCheck.seeded, true, 'seedLocalScenariosDb must detect outdated sample version and auto-upgrade');
+    const preservedA = getLocalScenarioById(db, 'scn_0001', 'user_a');
+    assert.equal(preservedA.scenario.turns[0].v, SCENARIO_CONTENT_VERSION);
+    assert.equal(preservedA.scenario.completed, true, 'Auto-upgrade must NEVER wipe user_scenario_progress');
+    assert.equal(preservedA.scenario.isFavorite, true);
+    assert.equal(preservedA.savedWords.length, 1, 'Auto-upgrade must NEVER wipe user_scenario_saved_words');
     db.close();
 
     // Test CLI script commands against the temp SQLite DB
@@ -206,7 +250,13 @@ test('Zero scenario data hardcoded in client bundle + full system-wide wiring & 
   assert.ok(!studioSrc.includes('scenarioSeedEngine'), 'Client UI must NEVER import scenarioSeedEngine');
   assert.ok(!apiSrc.includes('scenarioSeedEngine'), 'Client API must NEVER import scenarioSeedEngine');
   assert.ok(apiSrc.includes('/api/v1/scenarios/themes') && apiSrc.includes('/api/v1/scenarios/saved-words'));
-  assert.ok(studioSrc.includes('data-daily-scenarios-list-view="true"') && studioSrc.includes('data-scenario-20page-nav="true"') && studioSrc.includes('data-scenario-grammar-box="true"'));
+  assert.ok(
+    studioSrc.includes('data-daily-scenarios-list-view="true"') &&
+      studioSrc.includes('data-scenario-20page-nav="true"') &&
+      studioSrc.includes('data-scenario-grammar-box="true"') &&
+      studioSrc.includes('data-scenario-visual-example="true"') &&
+      studioSrc.includes('data-scenario-story-bridge="true"')
+  );
 
   // System-wide wiring
   assert.ok(locSrc.includes("'daily_scenarios'"));

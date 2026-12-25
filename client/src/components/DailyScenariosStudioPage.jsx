@@ -291,6 +291,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showDictDrawer, setShowDictDrawer] = useState(true);
   const [autoAudio, setAutoAudio] = useState(false);
   const [showGrammarBox, setShowGrammarBox] = useState(true);
+  const [showVisualExample, setShowVisualExample] = useState(true);
   const [speedIdx, setSpeedIdx] = useState(1);
   const [brokenImages, setBrokenImages] = useState({});
 
@@ -621,8 +622,10 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     const pickedKey = selectedChoices[stepIdx];
     const pickedChoice = currentTurn.choices?.find((c) => c.key === pickedKey) || null;
     const activeSceneImg = currentTurn.sceneImageUrl || activeScenario.imageUrl;
-    const imgKey = `${activeScenario.id}_${currentTurn.act || 1}`;
+    const imgKey = `${activeScenario.id}_p_${currentTurn.step || stepIdx + 1}`;
     const imgBroken = Boolean(brokenImages[imgKey]);
+    const exImgKey = `ex_${activeScenario.id}_p_${currentTurn.step || stepIdx + 1}`;
+    const exImgBroken = Boolean(brokenImages[exImgKey]);
     const currentAct = currentTurn.act || Math.min(4, Math.floor(stepIdx / 5) + 1);
     const completedPagesCount = Object.keys(selectedChoices).length;
 
@@ -802,9 +805,16 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
                 {/* Top Scene Context & Character Glossary Callout */}
                 <div className="relative z-10 p-3.5 sm:p-4 flex flex-wrap items-start justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-white/20 text-[11px] font-bold text-slate-100 shadow-lg max-w-full">
-                    <span className="text-amber-300 shrink-0">📍 Trang {stepIdx + 1}/{totalSteps}:</span>
-                    <span className="truncate">{currentTurn.sceneTitle || activeScenario.settingVi}</span>
+                  <div className="flex flex-wrap items-center gap-1.5 max-w-full">
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-white/20 text-[11px] font-bold text-slate-100 shadow-lg max-w-full">
+                      <span className="text-amber-300 shrink-0">📍 Trang {stepIdx + 1}/{totalSteps}:</span>
+                      <span className="truncate">{currentTurn.sceneTitle || activeScenario.settingVi}</span>
+                    </div>
+                    {currentTurn.sceneMood && (
+                      <span className="px-2.5 py-1.5 rounded-xl bg-slate-950/85 border border-cyan-400/35 text-[10.5px] font-black text-cyan-200 shadow">
+                        {currentTurn.sceneMood}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
@@ -831,8 +841,66 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     >
                       📐 Cấu trúc &amp; Ngữ nghĩa
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowVisualExample((v) => !v)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer ${
+                        showVisualExample
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                          : 'bg-emerald-500/25 border-emerald-300/45 text-emerald-100'
+                      }`}
+                    >
+                      🖼️ Hình ảnh ví dụ
+                    </button>
                   </div>
                 </div>
+
+                {/* Story Continuity Bridge Banner (links Page k-1 -> Page k cleanly) */}
+                {currentTurn.storyBridge && (
+                  <div
+                    data-scenario-story-bridge="true"
+                    className="relative z-10 mx-3 sm:mx-14 mb-2 rounded-2xl bg-slate-950/88 border border-cyan-400/35 px-3.5 py-2 shadow-lg flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {currentTurn.storyBridge.fromStep > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => goToPage(currentTurn.storyBridge.fromStep - 1)}
+                            className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/45 text-cyan-200 text-[10px] font-black cursor-pointer transition"
+                            title={`Quay lại xem Trang ${currentTurn.storyBridge.fromStep}`}
+                          >
+                            🔗 {currentTurn.storyBridge.label}
+                          </button>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[10px] font-black">
+                            🎬 {currentTurn.storyBridge.label}
+                          </span>
+                        )}
+                        {currentTurn.storyBridge.prevReplyZh && (
+                          <span className="text-xs font-black text-white truncate max-w-full">
+                            “{currentTurn.storyBridge.prevReplyZh}”
+                          </span>
+                        )}
+                      </div>
+                      {showTranslation && currentTurn.storyBridge.prevReplyVi && (
+                        <div className="text-[11px] text-slate-300 truncate">
+                          ↳ {currentTurn.storyBridge.prevReplyVi}
+                        </div>
+                      )}
+                    </div>
+                    {currentTurn.storyBridge.prevReplyZh && (
+                      <button
+                        type="button"
+                        onClick={() => speakZh(currentTurn.storyBridge.prevReplyZh)}
+                        className="p-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/40 text-cyan-200 cursor-pointer shrink-0 transition"
+                        title="Nghe lại câu nối mạch từ trang trước"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Left / Right Page Flip Arrows */}
                 <button
@@ -997,6 +1065,71 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* RICH VISUAL EXAMPLE ILLUSTRATION CARD */}
+            {showVisualExample && currentTurn.visualExample && (
+              <div
+                data-scenario-visual-example="true"
+                className="rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-[#0e1b33] via-[#10203a] to-[#131a3a] p-3 shadow-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-center"
+              >
+                <div className="sm:col-span-4 relative aspect-[16/10] rounded-xl overflow-hidden border border-white/15 bg-slate-950 shrink-0 shadow-md">
+                  {!exImgBroken && currentTurn.visualExample.imageUrl ? (
+                    <img
+                      src={currentTurn.visualExample.imageUrl}
+                      alt={currentTurn.visualExample.captionVi || 'Hình ảnh ví dụ thực tế'}
+                      loading="lazy"
+                      onError={() => setBrokenImages((prev) => ({ ...prev, [exImgKey]: true }))}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-indigo-900 via-cyan-900 to-emerald-900 flex flex-col items-center justify-center p-2 text-center">
+                      <span className="text-3xl">{currentTurn.visualExample.icon || '🌟'}</span>
+                      <span className="text-[10px] font-black text-emerald-200 mt-1 line-clamp-2">
+                        {currentTurn.visualExample.captionVi}
+                      </span>
+                    </div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent px-2.5 py-1.5 flex items-center gap-1.5">
+                    <span className="text-base leading-none">{currentTurn.visualExample.icon || '🖼️'}</span>
+                    <span className="text-[10px] font-black text-amber-200 truncate">
+                      {currentTurn.visualExample.usageTag || `Hồi ${currentAct} • Ví dụ thực tế`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-8 space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="inline-flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span>Ví dụ minh họa thực tế • {currentTurn.visualExample.captionVi}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => speakZh(currentTurn.visualExample.zh)}
+                      className="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/45 text-emerald-200 text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0 transition"
+                      title="Nghe phát âm câu ví dụ minh họa"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Nghe ví dụ</span>
+                    </button>
+                  </div>
+
+                  {showPinyin && currentTurn.visualExample.pinyin && (
+                    <div className="text-[11px] font-mono-code font-bold text-rose-300 leading-snug">
+                      {currentTurn.visualExample.pinyin}
+                    </div>
+                  )}
+                  <div className="text-sm sm:text-base font-black text-white leading-snug">
+                    {currentTurn.visualExample.zh}
+                  </div>
+                  {showTranslation && currentTurn.visualExample.vi && (
+                    <div className="text-xs text-emerald-100/90 leading-relaxed">
+                      💡 {currentTurn.visualExample.vi}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

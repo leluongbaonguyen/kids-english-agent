@@ -12,71 +12,56 @@
  */
 
 import { DOMAIN_BLUEPRINTS } from './scenarioThemeBlueprints.js';
-import { SCENARIO_LEXICON, hydrateScenarioToken } from './scenarioLexiconDb.js';
+import { hydrateScenarioToken } from './scenarioLexiconDb.js';
+import {
+  SCENARIO_CONTENT_VERSION,
+  makePage,
+  t,
+  rotateChoices
+} from './scenarioScriptHelpers.js';
+import { THEME_SCRIPTS_PART_1 } from './scenarioScriptsPart1.js';
+import { THEME_SCRIPTS_PART_2 } from './scenarioScriptsPart2.js';
+import { THEME_SCRIPTS_PART_3 } from './scenarioScriptsPart3.js';
+import { THEME_SCRIPTS_PART_4 } from './scenarioScriptsPart4.js';
 
-const ACT_TITLES = {
-  1: 'Hồi 1 • Bối Cảnh & Khởi Đầu',
-  2: 'Hồi 2 • Cao Trào & Thử Thách Thực Tế',
-  3: 'Hồi 3 • Thương Lượng & Xử Lý Khéo Léo',
-  4: 'Hồi 4 • Hóa Giải Ấm Áp & Tổng Kết'
+const ALL_THEME_SCRIPTS = {
+  ...THEME_SCRIPTS_PART_1,
+  ...THEME_SCRIPTS_PART_2,
+  ...THEME_SCRIPTS_PART_3,
+  ...THEME_SCRIPTS_PART_4
 };
 
-function t(zh, py = '', vi = '', hsk = 3) {
-  const lex = SCENARIO_LEXICON[zh];
-  if (lex) return [zh, lex.py, lex.defs[0], lex.hsk];
-  return [zh, py, vi, hsk];
-}
-
-function rotateChoices(best, acceptable, wrong, shift) {
-  const trio = [best, acceptable, wrong];
-  const ordered = [trio[shift % 3], trio[(1 + shift) % 3], trio[(2 + shift) % 3]];
-  const keys = ['A', 'B', 'C'];
-  return ordered.map((c, i) => ({ ...c, key: keys[i] }));
-}
-
-function buildCompactPage({
-  step,
-  theme,
-  varIdx,
-  sceneTitle,
-  speaker,
-  speakerRole,
-  tokens,
-  pinyin,
-  vi,
-  en,
-  grammarPoint,
-  cultureTip,
-  choices
-}) {
-  const act = Math.min(4, Math.floor((step - 1) / 5) + 1);
-  const zh = tokens.map((x) => x[0]).join('');
-  return {
-    step,
-    act,
-    actTitle: ACT_TITLES[act],
-    sceneTitle,
-    sceneImageUrl: theme.images[(act - 1 + varIdx) % theme.images.length],
-    speaker,
-    speakerRole,
-    zh,
-    pinyin,
-    vi,
-    en,
-    tokens,
-    grammarPoint,
-    cultureTip,
-    choices
-  };
-}
+const FLAGSHIP_0001_VISUAL_EXAMPLES = [
+  ['📞', 'Giữ bình tĩnh xử lý khi khách hàng nóng giận qua điện thoại', '您好，千万别着急！小区保安规定骑手不能进大堂，麻烦您下楼取一下，我就在门口等您！', 'Nínhǎo, qiānwàn bié zháojí! Xiǎoqū bǎoān guīdìng qíshǒu bùnéng jìn dàtáng, máfan nín xiàlóu qǔ yíxià, wǒ jiù zài ménkǒu děng nín!', 'Chào anh, đừng nóng vội nhé! Quy định bảo vệ không cho tài xế vào sảnh, phiền anh xuống lấy giúp em, em đợi ngay cửa ạ!'],
+  ['📋', 'Trình bày rõ đầu đuôi sự việc bằng câu chữ 把', '别紧张，你先把刚才发生的时间、地点和经过清清楚楚说一遍！', 'Bié jǐnzhāng, nǐ xiān bǎ gāngcái fāshēng de shíjiān, dìdiǎn hé jīngguò qīngqīngchǔchǔ shuō yíbiàn!', 'Đừng căng thẳng, em kể lại rõ ràng thời gian, địa điểm và diễn biến lúc nãy trước đi!'],
+  ['🏢', 'Lễ phép xin chụp biển nội quy tòa nhà để khách tin tưởng', '大叔我理解您的规定，请问能拍一张门口告示牌发给顾客看看吗？', 'Dàshū wǒ lǐjiě nín de guīdìng, qǐngwèn néng pāi yì zhāng ménkǒu gàoshìpái fāgěi gùkè kànkan ma?', 'Chú ơi cháu hiểu quy định của chú ạ, cho cháu chụp tấm biển thông báo ngoài cửa gửi khách xem được không ạ?'],
+  ['🌧️', 'Bảo quản đồ ăn nóng hổi cẩn thận khi trời đổ mưa rào', '外面雨越下越大，我赶紧把热汤面放进保温箱盖严，免得凉了影响口感！', 'Wàimiàn yǔ yuè xià yuè dà, wǒ gǎnjǐn bǎ rètāngmiàn fàngjìn bǎowēnxiāng gàiyán, miǎnde liáng le yǐngxiǎng kǒugǎn!', 'Ngoài trời mưa càng lúc càng to, em cất ngay tô mì nóng vào thùng giữ nhiệt đậy kín kẻo nguội mất ngon!'],
+  ['🛵', 'Mở lời lịch sự báo đã giao tới cổng đúng giờ', '张先生您好，不好意思打扰您！您的牛肉面已经提前安全送到A栋大堂门口啦！', 'Zhāng xiānsheng nínhǎo, bùhǎoyìsi dǎrǎo nín! Nín de niúròumiàn yǐjīng tíqián ānquán sòngdào A dòng dàtáng ménkǒu la!', 'Em chào anh Trương ạ, ngại quá làm phiền anh! Mì bò của anh em đã giao sớm an toàn tới sảnh tòa A rồi ạ!'],
+  ['🤝', 'Đồng cảm chân thành khi biết gia đình khách đang gặp chuyện gấp', '听您说小朋友正在发烧真让人揪心！您安心在家照看孩子，我来想办法帮您解决！', 'Tīng nín shuō xiǎopéngyou zhèngzài fāshāo zhēn ràng rén jiūxīn! Nín ānxīn zàijiā zhàokàn háizi, wǒ lái xiǎng bànfǎ bāng nín jiějué!', 'Nghe anh nói bé đang sốt mà thương quá! Anh cứ yên tâm ở nhà trông bé, để em tìm cách hỗ trợ anh nhé!'],
+  ['📱', 'Vừa tận tâm giúp khách vừa chụp ảnh báo cáo hệ thống minh bạch', '我一边联系物业帮忙，一边把门禁牌和到达时间拍照上传平台报备留证！', 'Wǒ yìbiān liánxì wùyè bāngmáng, yìbiān bǎ ménjìnpái hé dàodá shíjiān pāizhào shàngchuán píngtái bàobèi liúzhèng!', 'Em vừa nhờ ban quản lý hỗ trợ vừa chụp biển cổng và giờ tới gửi báo cáo minh bạch lên hệ thống!'],
+  ['🙏', 'Nhờ bên thứ ba hỗ trợ bằng lý do nhân văn đầy thuyết phục', '师傅您好，十二楼业主家里孩子发烧走不开，请问值班管家方便帮带这袋热面上去吗？', 'Shīfu nínhǎo, shíèrlóu yèzhǔ jiālǐ háizi fāshāo zǒu bu kāi, qǐngwèn zhíbān guǎnjiā fāngbiàn bāng dài zhè dài rèmiàn shàngqù ma?', 'Chú ơi, nhà khách tầng 12 có bé bị sốt không rời đi được, quản gia trực ca có tiện mang giúp túi mì nóng này lên không ạ?'],
+  ['🏢', 'Cảm ơn chân thành và chờ đối chiếu đúng mã đơn khi bàn giao', '太谢谢保安叔叔和管家帮忙了！我核对完尾号交到管家手里再安心离开！', 'Tài xièxie bǎoān shūshu hé guǎnjiā bāngmáng le! Wǒ héduìwán wěihào jiāodào guǎnjiā shǒulǐ zài ānxīn líkāi!', 'Cháu cảm ơn chú bảo vệ và quản gia nhiều lắm! Cháu đối chiếu đúng mã đơn trao tận tay rồi mới yên tâm đi ạ!'],
+  ['⏱️', 'Báo mốc thời gian cụ thể giúp khách yên tâm chờ nhận', '好消息张先生！物业管家已经接手热面，大概两分钟就送到您家门口啦！', 'Hǎoxiāoxi Zhāng xiānsheng! Wùyè guǎnjiā yǐjīng jiēshǒu rèmiàn, dàgài liǎng fēnzhōng jiù sòngdào nín jiāménkǒu la!', 'Tin vui anh Trương ơi! Quản gia đã nhận túi mì nóng rồi, khoảng 2 phút nữa sẽ mang tận cửa nhà anh ạ!'],
+  ['💖', 'Rộng lượng hóa giải khi khách gọi lại xin lỗi chân thành', '没关系张先生，孩子发烧当父母的都会心急，互相理解最重要，祝宝宝早日退烧！', 'Méiguānxi Zhāng xiānsheng, háizi fāshāo dāng fùmǔ de dōu huì xīnjí, hùxiāng lǐjiě zuì zhòngyào, zhù bǎobao zǎorì tuìshāo!', 'Không sao đâu anh Trương, con sốt làm cha mẹ ai cũng lo, hiểu cho nhau là quý nhất, chúc bé mau hạ sốt ạ!'],
+  ['📝', 'Hướng dẫn khách viết ghi chú giao hàng rõ ràng cho lần sau', '下次下雨或晚上下单，您只要备注“联系物业代送或放保温柜”，我们一眼就明白！', 'Xiàcì xiàyǔ huò wǎnshang xiàdān, nín zhǐyào bèizhù liánxì wùyè dàisòng huò fàng bǎowēnguì, wǒmen yìyǎn jiù míngbai!', 'Lần sau mưa hay tối đặt đơn, anh chỉ cần ghi chú "nhờ ban quản lý giao hộ hoặc để tủ giữ nhiệt" là tụi em hiểu ngay!'],
+  ['⭐', 'Đáp lễ tinh tế khi nhận đánh giá 5 sao và tiền thưởng từ khách', '让您破费啦，感谢您的五星好评和认可，雨天我会慢骑注意安全，祝您全家安康！', 'Ràng nín pòfèi la, gǎnxiè nín de wǔxīng hǎopíng hé rènkě, yǔtiān wǒ huì mànqí zhùyì ānquán, zhù nín quánjiā ānkāng!', 'Anh khách sáo quá, em cảm ơn đánh giá 5 sao và sự ghi nhận của anh, trời mưa em sẽ chạy cẩn thận, chúc cả nhà anh bình an!'],
+  ['🤝', 'Quay lại báo kết quả và cảm ơn người đã hỗ trợ mình', '多亏您刚才热心帮忙，顾客已经吃上热面啦！以后送这栋楼我一定严格遵守门禁登记！', 'Duōkuī nín gāngcái rèxīn bāngmáng, gùkè yǐjīng chīshàng rèmiàn la! Yǐhòu sòng zhè dòng lóu wǒ yídìng yángé zūnshǒu ménjìn dēngjì!', 'May nhờ chú giúp đỡ lúc nãy, khách đã nhận được mì nóng rồi! Sau giao tòa này cháu luôn tuân thủ đăng ký nghiêm túc ạ!'],
+  ['💡', 'Đúc kết bài học 3 bước kiểm soát cảm xúc sau xung đột', '幸亏刚才没冲动回嘴，不然好事变坏事；记住“先冷静、找原因、给方案”三步准没错！', 'Xìngkuī gāngcái méi chōngdòng huízuǐ, bùrán hǎoshì biàn huàishì; jìzhù xiān lěngjìng, zhǎo yuányīn, gěi fāngàn sānbù zhǔn méicuò!', 'May mà lúc nãy không bốc đồng cãi lại kẻo hỏng việc; nhớ 3 bước "Bình tĩnh – Tìm nguyên nhân – Đưa giải pháp" luôn hiệu quả!'],
+  ['📦', 'Thói quen đối chiếu địa chỉ & ghi chú trước mỗi chuyến giao', '无论高峰期多忙，出餐前我都花五秒核对门牌号、电话尾号和顾客备注，零失误！', 'Wúlùn gāofēngqī duō máng, chūcān qián wǒ dōu huā wǔ miǎo héduì ménpáihào, diànhuà wěihào hé gùkè bèizhù, líng shīwù!', 'Dù giờ cao điểm bận tới đâu, trước khi đi mình đều dành 5 giây kiểm số nhà, đuôi số điện thoại và ghi chú, không bao giờ nhầm!'],
+  ['🚦', 'Đặt an toàn giao thông lên số một khi chạy xe trời mưa', '雨天路滑宁可慢两分钟，也绝不抢黄灯闯红灯，平平安安送达才是最重要的！', 'Yǔtiān lùhuá nìngkě màn liǎng fēnzhōng, yě juébù qiǎng huángdēng chuǎng hóngdēng, píngpíngānān sòngdá cáishì zuì zhòngyào de!', 'Trời mưa đường trơn thà chậm 2 phút chứ tuyệt đối không vượt đèn đỏ, đi đến nơi về đến chốn mới là quan trọng nhất!'],
+  ['🧋', 'Mua ly trà sữa nóng tri ân người sư phụ đã chỉ dẫn tận tình', '除了谢谢师傅教我化解纠纷的本领以外，我还买了一杯热奶茶给您暖暖手！', 'Chúle xièxie shīfu jiāo wǒ huàjiě jiūfēn de běnlǐng yǐwài, wǒ hái mǎi le yì bēi rè nǎichá gěi nín nuǎnnuan shǒu!', 'Ngoài cảm ơn sư phụ dạy em cách hóa giải mâu thuẫn, em còn mua tặng anh ly trà sữa nóng uống cho ấm tay ạ!'],
+  ['🌈', 'Trưởng thành và tự tin hơn sau khi vượt qua thử thách thực tế', '经过今天这场雨夜风波，我面对突发难题越来越沉着有信心，继续开心接单！', 'Jīngguò jīntiān zhè chǎng yǔyè fēngbō, wǒ miànduì tūfā nántí yuèláiyuè chénzhuó yǒu xìnxīn, jìxù kāixīn jiēdān!', 'Trải qua cơn gió mưa tối nay, mình đối mặt tình huống bất ngờ càng bình tĩnh tự tin hơn hẳn, tiếp tục vui vẻ chạy đơn thôi!'],
+  ['🏆', 'Đúc kết sức mạnh của sự bình tĩnh, thấu hiểu và lễ phép', '今天之所以化干戈为玉帛，是因为我们用冷静、共情和礼貌赢得了彼此的尊重！', 'Jīntiān zhīsuǒyǐ huàgāngē wéiyùbó, shì yīnwèi wǒmen yòng lěngjìng, gòngqíng hé lǐmào yíngdé le bǐcǐ de zūnzhòng!', 'Hôm nay sở dĩ biến căng thẳng thành ấm áp là vì chúng ta dùng sự bình tĩnh, thấu cảm và lễ phép để giành được tôn trọng từ hai phía!']
+];
 
 /**
  * Hand-crafted Flagship #1 (`scn_0001` — `顾客与骑手发生争执`) — 20 FULL CINEMATIC PAGES!
- * Page 1 opens directly on the exact iconic reference screenshot scene!
+ * Page 1 opens directly on the exact iconic reference screenshot scene, upgraded with
+ * Story Continuity Bridges + Curated Visual Example Cards on every single page.
  */
 export function buildFlagship20Pages0001(theme) {
-  const p = (cfg) => buildCompactPage({ ...cfg, theme, varIdx: 0 });
-  return [
+  const p = (cfg) => cfg;
+  const list = [
     // HỒI 1: XUNG ĐỘT BÙNG NỔ & ĐỐI THOẠI KINH ĐIỂN (TRANG 1–5)
     p({
       step: 1,
@@ -1048,507 +1033,79 @@ export function buildFlagship20Pages0001(theme) {
       )
     })
   ];
+
+  return list.map((cfg, idx) => {
+    const step = idx + 1;
+    const prevBest = idx > 0 ? (list[idx - 1].choices || []).find((c) => c.isBest) : null;
+    const ex = FLAGSHIP_0001_VISUAL_EXAMPLES[idx];
+    const act = Math.min(4, Math.floor(idx / 5) + 1);
+    const storyBridge =
+      idx === 0
+        ? {
+            fromStep: 0,
+            label: 'Mở màn câu chuyện • Sảnh tòa A buổi tối mưa rào',
+            prevReplyZh: '顾客与骑手发生争执',
+            prevReplyVi: 'Tình huống trọng tâm: Khách hàng tranh cãi với tài xế giao hàng — hóa giải êm đẹp bằng bình tĩnh & thấu hiểu.'
+          }
+        : {
+            fromStep: step - 1,
+            label: `Nối tiếp Trang ${step - 1} → Trang ${step}`,
+            prevReplyZh: prevBest?.zh || '',
+            prevReplyVi: prevBest?.vi || ''
+          };
+
+    return makePage({
+      step,
+      theme,
+      varIdx: 0,
+      sceneTitle: cfg.sceneTitle,
+      sceneMood: '🌧️ Buổi tối mưa rào • Sảnh tòa A',
+      storyBridge,
+      speaker: cfg.speaker,
+      speakerRole: cfg.speakerRole,
+      tokens: cfg.tokens,
+      pinyin: cfg.pinyin,
+      vi: cfg.vi,
+      en: cfg.en,
+      grammarPoint: cfg.grammarPoint,
+      cultureTip: cfg.cultureTip,
+      visualExample: ex
+        ? {
+            icon: ex[0],
+            captionVi: ex[1],
+            usageTag: `Hồi ${act} • Ví dụ giao tiếp thực tế`,
+            zh: ex[2],
+            pinyin: ex[3],
+            vi: ex[4]
+          }
+        : null,
+      choices: cfg.choices
+    });
+  });
 }
 
 /**
- * Generates a rich, 100% domain-authentic 20-page screenplay (4 Acts × 5 Pages)
- * for ANY of the 1,000 scenarios using its Theme's Domain Blueprint + Arc + Variation.
+ * Generates a 100% bespoke, naturally flowing, chronologically coherent 20-page screenplay
+ * (4 Acts × 5 Pages) with Story Continuity Bridges AND Curated Visual Example Cards
+ * for ALL 1,000 daily-life scenarios across all 20 themes (20,000 pages total).
  */
 export function build20PagesForScenario({ theme, arc, variation, seq, hsk }) {
   if (seq === 1) return buildFlagship20Pages0001(theme);
 
   const bp = DOMAIN_BLUEPRINTS[theme.id] || DOMAIN_BLUEPRINTS.delivery_rider;
-  const [arcZh, arcVi, arcEn, kwZh, kwPy, kwVi] = arc;
-  const v = variation;
-  const item = bp.items[v.idx % bp.items.length];
-  const place = bp.places[(seq + v.idx) % bp.places.length];
-  const [spA, roleA] = bp.roles.a;
-  const [spB, roleB] = bp.roles.b;
-  const [spC, roleC] = bp.roles.c;
-
-  const p = (cfg) => buildCompactPage({ ...cfg, theme, varIdx: v.idx });
-  const sh = (offset) => (seq + offset) % 3;
-
-  return [
-    // ================= HỒI 1: BỐI CẢNH & KHỞI ĐẦU THỰC TẾ (TRANG 1–5) =================
-    p({
-      step: 1,
-      sceneTitle: `Mở màn tại ${place.vi} — ${v.tagVi}`,
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('您好', 'nínhǎo', 'xin chào ạ', 1), t('！'), t('现在', 'xiànzài', 'bây giờ', 1),
-        t('是', 'shì', 'đang là', 1), t(v.tagZh, v.tagPy, v.tagVi, 3), t('，'),
-        t('我', 'wǒ', 'mình', 1), t('刚到', 'gāng dào', 'vừa tới', 2), t(place.zh, place.py, place.vi, 3),
-        t('，'), t('想', 'xiǎng', 'muốn', 1), t('咨询', 'zīxún', 'hỏi về', 4),
-        t(item.zh, item.py, item.vi, hsk), t('。')
-      ],
-      pinyin: `Nínhǎo! Xiànzài shì ${v.tagPy}, wǒ gāng dào ${place.py}, xiǎng zīxún ${item.py}.`,
-      vi: `Chào bạn ạ! Hiện đang vào lúc ${v.tagVi.toLowerCase()}, mình vừa tới ${place.vi}, muốn hỏi về ${item.vi}.`,
-      en: `Hello! It is ${v.tagEn.toLowerCase()} and I just arrived at ${place.vi} to ask about ${item.en}.`,
-      grammarPoint: { pattern: '刚 + Động từ + Địa điểm，想 + Động từ', meaningVi: 'Vừa mới đến đâu, muốn làm gì', explanation: 'Cách mở lời lịch sự, tự nhiên khi bắt đầu bất kỳ giao dịch đời sống nào.' },
-      cultureTip: `Mở đầu bằng "您好" kèm nói rõ mục đích ("${item.vi}") giúp đối phương hiểu và hỗ trợ nhanh ngay từ câu đầu.`,
-      choices: rotateChoices(
-        { zh: `欢迎光临！请问关于${item.zh}，您需要我怎么帮您办理？`, pinyin: `Huānyíng guānglín! Qǐngwèn guānyú ${item.py}, nín xūyào wǒ zěnme bāng nín bànlǐ?`, vi: `Chào mừng bạn! Xin hỏi về ${item.vi}, bạn cần mình hỗ trợ xử lý thế nào ạ?`, isBest: true, isAcceptable: true, feedback: '🌟 Chào đón niềm nở, hỏi thẳng nhu cầu cụ thể rất chuyên nghiệp!' },
-        { zh: `你好，稍等一下，我马上来看${item.zh}。`, pinyin: `Nǐhǎo, shāoděng yíxià, wǒ mǎshàng lái kàn ${item.py}.`, vi: `Chào bạn, đợi mình một chút mình xem ${item.vi} ngay nhé.`, isBest: false, isAcceptable: true, feedback: 'Lịch sự và thân thiện; thêm câu hỏi nhu cầu cụ thể sẽ càng chu đáo.' },
-        { zh: '我今天很累，你去问别人吧。', pinyin: 'Wǒ jīntiān hěn lèi, nǐ qù wèn biérén ba.', vi: 'Hôm nay tôi mệt lắm, bạn đi hỏi người khác đi.', isBest: false, isAcceptable: false, feedback: 'Đẩy trách nhiệm từ câu đầu tiên gây ấn tượng rất xấu.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 2,
-      sceneTitle: `Nêu rõ tình huống "${arcVi}"`,
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('这次', 'zhècì', 'lần này', 2), t('主要', 'zhǔyào', 'chủ yếu', 3), t('是', 'shì', 'là vì', 1),
-        t('遇到', 'yùdào', 'gặp phải', 3), t('「'), t(arcZh, kwPy, arcVi, hsk), t('」'),
-        t('，'), t('特别', 'tèbié', 'đặc biệt', 2), t('需要', 'xūyào', 'cần', 2),
-        t('先', 'xiān', 'trước tiên', 2), t('确认'), t(kwZh, kwPy, kwVi, hsk), t('细节。', 'xìjié.', 'chi tiết.', 4)
-      ],
-      pinyin: `Zhècì zhǔyào shì yùdào "${arcZh}", tèbié xūyào xiān quèrèn ${kwPy} xìjié.`,
-      vi: `Lần này chủ yếu vì gặp tình huống "${arcVi}", nên rất cần xác nhận trước chi tiết về "${kwVi}".`,
-      en: `This is mainly about "${arcEn}", so I really need to confirm the "${kwVi}" details first.`,
-      grammarPoint: { pattern: '主要是…，特别需要先…', meaningVi: 'Chủ yếu là…, đặc biệt cần trước tiên…', explanation: 'Giúp khoanh vùng trọng tâm câu chuyện để không lan man.' },
-      cultureTip: 'Nêu rõ điểm mấu chốt ngay bước 2 giúp tiết kiệm thời gian cho cả hai bên.',
-      choices: rotateChoices(
-        { zh: `没问题，您把关于${kwZh}的具体要求告诉我，我逐条记下来。`, pinyin: `Méiwèntí, nín bǎ guānyú ${kwPy} de jùtǐ yāoqiú gàosu wǒ, wǒ zhútiáo jì xiàlái.`, vi: `Không vấn đề gì, bạn cứ nói yêu cầu cụ thể về "${kwVi}", mình ghi lại từng mục nhé.`, isBest: true, isAcceptable: true, feedback: '🌟 Chủ động ghi nhận từng chi tiết ("逐条记下来") cực kỳ đáng tin cậy!' },
-        { zh: `好的，请问您希望几点前处理完${item.zh}？`, pinyin: `Hǎo de, qǐngwèn nín xīwàng jǐdiǎn qián chǔlǐ wán ${item.py}?`, vi: `Vâng, xin hỏi bạn mong muốn xử lý xong ${item.vi} trước mấy giờ ạ?`, isBest: false, isAcceptable: true, feedback: 'Hỏi mốc thời gian rất thiết thực; kết hợp ghi rõ yêu cầu nữa sẽ trọn vẹn.' },
-        { zh: '这些小细节不用管，随便弄就行。', pinyin: 'Zhèxiē xiǎo xìjié búyòng guǎn, suíbiàn nòng jiù xíng.', vi: 'Mấy chi tiết nhỏ đó khỏi cần để ý, làm đại là được.', isBest: false, isAcceptable: false, feedback: 'Chủ quan bỏ qua chi tiết là nguyên nhân hàng đầu gây nhầm lẫn.' },
-        sh(1)
-      )
-    }),
-    p({
-      step: 3,
-      sceneTitle: 'Trình bày quy định & nguyên tắc thực tế tại hiện trường',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('按照', 'ànzhào', 'dựa theo', 4), t('这里的', 'zhèlǐ de', 'ở đây', 1), t('规定'),
-        t('，'), t(bp.ruleZh, bp.rulePy, bp.ruleVi, hsk), t('，'),
-        t('麻烦'), t('您', 'nín', 'bạn / anh chị', 2), t('稍微', 'shāowēi', 'một chút', 4),
-        t('配合', 'pèihé', 'phối hợp', 4), t('一下。', 'yíxià.', 'nhé ạ.', 2)
-      ],
-      pinyin: `Ànzhào zhèlǐ de guīdìng, ${bp.rulePy}, máfan nín shāowēi pèihé yíxià.`,
-      vi: `Theo quy định ở đây, ${bp.ruleVi}, phiền bạn phối hợp giúp một chút ạ.`,
-      en: `According to our rules here, ${bp.ruleVi}, so please bear with us a little.`,
-      grammarPoint: { pattern: '按照 + Quy định，麻烦您 + V + 一下', meaningVi: 'Theo đúng quy định…, phiền bạn giúp một chút', explanation: 'Cách truyền đạt quy tắc khéo léo mà không gây cảm giác ra lệnh.' },
-      cultureTip: 'Dùng "稍微配合一下" (phối hợp nhẹ một chút) làm mềm câu đề nghị trong môi trường dịch vụ.',
-      choices: rotateChoices(
-        { zh: '完全理解！按规定办最放心，请问我下一步该做什么？', pinyin: 'Wánquán lǐjiě! Àn guīdìng bàn zuì fàngxīn, qǐngwèn wǒ xià yí bù gāi zuò shénme?', vi: 'Mình hoàn toàn hiểu! Làm đúng quy định là yên tâm nhất, bước tiếp theo mình cần làm gì ạ?', isBest: true, isAcceptable: true, feedback: '🌟 Thái độ hợp tác tích cực giúp mọi thủ tục diễn ra suôn sẻ.' },
-        { zh: '好的，那大概要花几分钟呢？我时间稍微有点紧。', pinyin: 'Hǎo de, nà dàgài yào huā jǐ fēnzhōng ne? Wǒ shíjiān shāowēi yǒudiǎn jǐn.', vi: 'Được ạ, vậy khoảng mất mấy phút thế? Mình đang hơi gấp một chút.', isBest: false, isAcceptable: true, feedback: 'Hỏi khéo thời gian chờ rất hợp lý và lịch sự.' },
-        { zh: '为什么规矩这么死板，能不能破例？', pinyin: 'Wèishénme guīju zhème sǐbǎn, néng bù néng pòlì?', vi: 'Sao quy định cứng nhắc thế, phá lệ cho tôi không được à?', isBest: false, isAcceptable: false, feedback: 'Ép nhân viên phá quy định chỉ làm tình huống căng thẳng thêm.' },
-        sh(2)
-      )
-    }),
-    p({
-      step: 4,
-      sceneTitle: 'Kiểm tra yếu tố thực tế & hoàn cảnh xung quanh',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('因为', 'yīnwèi', 'bởi vì', 2), t(v.contextZh, v.contextPy, v.contextVi, 3), t('，'),
-        t('我', 'wǒ', 'mình', 1), t('有点', 'yǒudiǎn', 'hơi', 2), t('担心', 'dānxīn', 'lo lắng', 3),
-        t(item.zh, item.py, item.vi, hsk), t('会', 'huì', 'sẽ bị', 2),
-        t('出', 'chū', 'xảy ra', 2), t('差错。', 'chācuò.', 'sai sót.', 5)
-      ],
-      pinyin: `Yīnwèi ${v.contextPy}, wǒ yǒudiǎn dānxīn ${item.py} huì chū chācuò.`,
-      vi: `Vì ${v.contextVi.toLowerCase()}, nên mình hơi lo ${item.vi} sẽ xảy ra sai sót.`,
-      en: `Because ${v.contextEn.toLowerCase()}, I am a bit worried something might go wrong with ${item.en}.`,
-      grammarPoint: { pattern: '因为 + Nguyên nhân，有点担心…会…', meaningVi: 'Bởi vì…, nên hơi lo rằng… sẽ…', explanation: 'Bày tỏ nỗi lo nhẹ nhàng bằng "有点担心" giúp đối phương đồng cảm thay vì phòng thủ.' },
-      cultureTip: 'Nói rõ nỗi lo cụ thể giúp người đối diện biết ưu tiên kiểm tra đúng chỗ bạn quan tâm.',
-      choices: rotateChoices(
-        { zh: `您别担心，我帮您当面检查好${item.zh}，确保万无一失！`, pinyin: `Nín bié dānxīn, wǒ bāng nín dāngmiàn jiǎnchá hǎo ${item.py}, quèbǎo wànwúyìshī!`, vi: `Bạn đừng lo, mình kiểm tra ${item.vi} ngay trước mặt bạn để đảm bảo chuẩn xác 100%!`, isBest: true, isAcceptable: true, feedback: '🌟 Kiểm tra trực tiếp trước mặt ("当面检查") trấn an tâm lý cực hiệu quả!' },
-        { zh: '放心吧，这里每天都处理很多类似情况，很有经验。', pinyin: 'Fàngxīn ba, zhèlǐ měitiān dōu chǔlǐ hěnduō lèisì qíngkuàng, hěn yǒu jīngyàn.', vi: 'Yên tâm đi, ở đây ngày nào cũng xử lý nhiều ca giống vậy, rất có kinh nghiệm.', isBest: false, isAcceptable: true, feedback: 'Trấn an tốt; kèm hành động kiểm tra cụ thể sẽ càng thuyết phục.' },
-        { zh: '担心那么多干嘛，出了错再说呗。', pinyin: 'Dānxīn nàme duō gànmá, chū le cuò zàishuō bei.', vi: 'Lo lắng nhiều làm gì, sai rồi tính sau.', isBest: false, isAcceptable: false, feedback: 'Thái độ thờ ơ khiến người nghe càng bất an.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 5,
-      sceneTitle: 'Đối chiếu thông tin ban đầu cho rõ ràng',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('为了', 'wèile', 'để nhằm', 3), t('避免', 'bìmiǎn', 'tránh khỏi', 4), t('误会', 'wùhuì', 'hiểu lầm', 4),
-        t('，'), t('我们', 'wǒmen', 'chúng ta', 1), t('先', 'xiān', 'trước tiên', 2),
-        t(bp.proofZh, bp.proofPy, bp.proofVi, hsk), t('，'), t('您看', 'nín kàn', 'bạn thấy', 2),
-        t('可以吗？', 'kěyǐ ma?', 'được không ạ?', 1)
-      ],
-      pinyin: `Wèile bìmiǎn wùhuì, wǒmen xiān ${bp.proofPy}, nín kàn kěyǐ ma?`,
-      vi: `Để tránh hiểu lầm, chúng ta cùng ${bp.proofVi} trước, bạn thấy được không ạ?`,
-      en: `To avoid misunderstandings, let us ${bp.proofVi} first—does that sound good?`,
-      grammarPoint: { pattern: '为了避免 + Vấn đề，我们先…', meaningVi: 'Để tránh điều không mong muốn, trước hết chúng ta…', explanation: 'Cấu trúc nêu mục đích tích cực trước khi đề xuất thao tác kiểm tra.' },
-      cultureTip: 'Kiểm chứng giấy tờ/hóa đơn công khai ngay từ Hồi 1 tạo nền tảng minh bạch cho cả cuộc trao đổi.',
-      choices: rotateChoices(
-        { zh: '太应该了！核对清楚对双方都好，这是我的信息请您看。', pinyin: 'Tài yīnggāi le! Héduì qīngchu duì shuāngfāng dōu hǎo, zhè shì wǒ de xìnxī qǐng nín kàn.', vi: 'Quá nên luôn ạ! Đối chiếu rõ ràng tốt cho cả hai bên, đây là thông tin của mình mời bạn xem.', isBest: true, isAcceptable: true, feedback: '🌟 Hợp tác văn minh và tinh tế ("对双方都好").' },
-        { zh: '好呀，我把手机屏幕亮给你对照一下。', pinyin: 'Hǎo ya, wǒ bǎ shǒujī píngmù liàng gěi nǐ duìzhào yíxià.', vi: 'Được nè, mình mở màn hình điện thoại cho bạn đối chiếu nhé.', isBest: false, isAcceptable: true, feedback: 'Rất nhanh nhẹn và rõ ràng.' },
-        { zh: '我不想给人看记录，你直接凭印象办吧。', pinyin: 'Wǒ bù xiǎng gěi rén kàn jìlù, nǐ zhíjiē píng yìnxiàng bàn ba.', vi: 'Tôi không muốn cho xem thông tin, bạn cứ làm theo trí nhớ đi.', isBest: false, isAcceptable: false, feedback: 'Từ chối xác minh thông tin cơ bản sẽ làm ách tắc việc xử lý.' },
-        sh(1)
-      )
-    }),
-
-    // ================= HỒI 2: CAO TRÀO & THỬ THÁCH THỰC TẾ (TRANG 6–10) =================
-    p({
-      step: 6,
-      sceneTitle: `Cao trào bất ngờ xuất hiện xung quanh "${arcVi}"`,
-      speaker: spC,
-      speakerRole: roleC,
-      tokens: [
-        t('刚才', 'gāngcái', 'vừa nãy', 3), t('系统', 'xìtǒng', 'hệ thống', 4), t('显示', 'xiǎnshì', 'hiển thị', 4),
-        t('有点', 'yǒudiǎn', 'có chút', 2), t('异常', 'yìcháng', 'bất thường', 5), t('，'),
-        t('关于', 'guānyú', 'về phần', 3), t(item.zh, item.py, item.vi, hsk), t('好像', 'hǎoxiàng', 'hình như', 3),
-        t('出现了', 'chūxiàn le', 'đã xuất hiện', 3), t('小', 'xiǎo', 'nhỏ', 1), t('问题'), t('！')
-      ],
-      pinyin: `Gāngcái xìtǒng xiǎnshì yǒudiǎn yìcháng, guānyú ${item.py} hǎoxiàng chūxiàn le xiǎo wèntí!`,
-      vi: `Vừa nãy hệ thống báo hơi bất thường, phần ${item.vi} hình như vừa nảy sinh trục trặc nhỏ rồi!`,
-      en: `The system just flagged an issue—something seems off with ${item.en}!`,
-      grammarPoint: { pattern: '好像 + Động từ + 了 (báo tin khéo)', meaningVi: 'Hình như vừa xảy ra…', explanation: 'Dùng "好像" khi báo tin trục trặc giúp giọng điệu khách quan, không quy chụp lỗi trước khi kiểm tra.' },
-      cultureTip: 'Khi sự cố phát sinh đột ngột, giữ đầu óc tỉnh táo hỏi rõ nguyên nhân luôn hiệu quả hơn hoảng loạn.',
-      choices: rotateChoices(
-        { zh: `先别慌，请告诉我具体是${kwZh}哪一步卡住了，我们一起查。`, pinyin: `Xiān bié huāng, qǐng gàosu wǒ jùtǐ shì ${kwPy} nǎ yí bù kǎzhù le, wǒmen yìqǐ chá.`, vi: `Đừng vội lo, cho mình biết cụ thể phần "${kwVi}" đang vướng ở bước nào để cùng kiểm tra nhé.`, isBest: true, isAcceptable: true, feedback: '🌟 Bình tĩnh định vị đúng điểm nghẽn để xử lý tận gốc!' },
-        { zh: '怎么突然出问题了？大概要等多久才能恢复？', pinyin: 'Zěnme tūrán chū wèntí le? Dàgài yào děng duōjiǔ cáinéng huīfù?', vi: 'Sao tự nhiên lại lỗi thế? Khoảng đợi bao lâu thì khắc phục được ạ?', isBest: false, isAcceptable: true, feedback: 'Câu hỏi tự nhiên, thêm chút điềm tĩnh sẽ tạo không khí phối hợp tốt hơn.' },
-        { zh: '太差劲了，我要马上投诉你们！', pinyin: 'Tài chàjìn le, wǒ yào mǎshàng tóusù nǐmen!', vi: 'Tệ quá đi mất, tôi sẽ khiếu nại ngay lập tức!', isBest: false, isAcceptable: false, feedback: 'Chưa biết nguyên nhân đã dọa khiếu nại làm mất cơ hội giải quyết êm đẹp.' },
-        sh(2)
-      )
-    }),
-    p({
-      step: 7,
-      sceneTitle: 'Căng thẳng dâng cao — Áp lực thời gian & cảm xúc',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('我', 'wǒ', 'mình', 1), t('连', 'lián', 'ngay cả', 4), t('备选', 'bèixuǎn', 'phương án dự phòng', 5),
-        t('时间', 'shíjiān', 'thời gian', 2), t('都', 'dōu', 'cũng đều', 1), t('快不够了', 'kuài búgòu le', 'sắp không đủ rồi', 3),
-        t('，'), t('要是', 'yàoshi', 'nếu lỡ', 3), t('耽误了', 'dānwu le', 'làm lỡ mất', 4),
-        t('后面的安排', 'hòumiàn de ānpái', 'kế hoạch phía sau', 4), t('怎么办？', 'zěnme bàn?', 'biết làm sao đây?', 2)
-      ],
-      pinyin: 'Wǒ lián bèixuǎn shíjiān dōu kuài búgòu le, yàoshi dānwu le hòumiàn de ānpái zěnme bàn?',
-      vi: 'Mình ngay cả thời gian dự phòng cũng sắp cạn rồi, nếu lỡ ảnh hưởng kế hoạch phía sau thì biết làm sao đây?',
-      en: 'I am even running out of buffer time—what if this delays my next plans?',
-      grammarPoint: { pattern: '连 + A + 都… / 要是…怎么办？', meaningVi: 'Ngay cả A cũng… / Nếu lỡ… thì làm sao?', explanation: 'Cấu trúc "连…都…" nhấn mạnh mức độ gấp gáp thực tế của tình huống.' },
-      cultureTip: 'Thừa nhận thẳng sự gấp gáp giúp đối phương chủ động ưu tiên xử lý nhanh cho bạn.',
-      choices: rotateChoices(
-        { zh: '非常理解您的焦急！我立刻把您的情况调到加急队列优先处理。', pinyin: 'Fēicháng lǐjiě nín de jiāojí! Wǒ lìkè bǎ nín de qíngkuàng tiáodào jiājí duìliè yōuxiān chǔlǐ.', vi: 'Rất hiểu bạn đang gấp! Mình lập tức chuyển hồ sơ của bạn sang hàng ưu tiên xử lý ngay nhé.', isBest: true, isAcceptable: true, feedback: '🌟 Đồng cảm kèm hành động thực tế ("加急队列优先处理") cực kỳ thuyết phục!' },
-        { zh: '您先坐下喝口水，我尽量五分钟内给您答复。', pinyin: 'Nín xiān zuòxià hē kǒu shuǐ, wǒ jǐnliàng wǔ fēnzhōng nèi gěi nín dáfù.', vi: 'Bạn ngồi nghỉ uống ngụm nước trước, mình cố gắng trả lời trong 5 phút.', isBest: false, isAcceptable: true, feedback: 'Chu đáo và có cam kết mốc thời gian cụ thể.' },
-        { zh: '大家都很忙，又不是只有你一个人赶时间。', pinyin: 'Dàjiā dōu hěn máng, yòu búshì zhǐyǒu nǐ yígèrén gǎn shíjiān.', vi: 'Ai cũng bận cả, đâu phải mỗi mình bạn vội.', isBest: false, isAcceptable: false, feedback: 'Lời nói đổ thêm dầu vào lửa khi người khác đang căng thẳng.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 8,
-      sceneTitle: 'Giữ bình tĩnh & phân tích nguyên nhân gốc rễ',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('虽然', 'suīrán', 'tuy rằng', 3), t('刚刚', 'gānggāng', 'vừa nãy', 3), t('确实', 'quèshí', 'thực sự', 4),
-        t('出了', 'chū le', 'gặp phải', 2), t('点', 'diǎn', 'chút', 1), t('小插曲', 'xiǎochāqǔ', 'trục trặc nhỏ', 5),
-        t('，'), t('但是', 'dànshì', 'nhưng mà', 2), t('千万'), t('别', 'bié', 'đừng', 2),
-        t('急躁', 'jízào', 'nóng vội', 5), t('，'), t('原因', 'yuányīn', 'nguyên nhân', 3),
-        t('我', 'wǒ', 'mình', 1), t('已经', 'yǐjīng', 'đã', 2), t('查清楚了！', 'chá qīngchu le!', 'tìm rõ rồi!', 4)
-      ],
-      pinyin: 'Suīrán gānggāng quèshí chū le diǎn xiǎochāqǔ, dànshì qiānwàn bié jízào, yuányīn wǒ yǐjīng chá qīngchu le!',
-      vi: 'Tuy lúc nãy thực sự gặp chút trục trặc nhỏ, nhưng tuyệt đối đừng nóng vội, nguyên nhân mình đã tìm rõ rồi!',
-      en: 'Although there was a small hiccup just now, do not worry—I have already found the exact cause!',
-      grammarPoint: { pattern: '虽然…，但是…', meaningVi: 'Tuy rằng…, nhưng mà…', explanation: 'Thừa nhận thực tế ở vế trước ("虽然确实…") rồi chuyển hướng tích cực ở vế sau ("但是已经查清楚").' },
-      cultureTip: 'Không đổ lỗi vòng vo mà thông báo thẳng đã tìm ra nguyên nhân giúp tạo sự tin cậy tuyệt đối.',
-      choices: rotateChoices(
-        { zh: `太好了！请您说说是哪里出了偏差，我们需要怎么配合解决？`, pinyin: `Tài hǎo le! Qǐng nín shuōshuo shì nǎlǐ chū le piānchā, wǒmen xūyào zěnme pèihé jiějué?`, vi: `Hay quá! Bạn nói rõ giúp xem lệch ở chỗ nào và tụi mình cần phối hợp giải quyết ra sao nhé?`, isBest: true, isAcceptable: true, feedback: '🌟 Phản hồi cầu thị, tập trung vào giải pháp thay vì truy cứu lỗi!' },
-        { zh: '找到原因就好办了，请问现在能直接修好吗？', pinyin: 'Zhǎodào yuányīn jiù hǎobàn le, qǐngwèn xiànzài néng zhíjiē xiūhǎo ma?', vi: 'Tìm ra nguyên nhân là dễ xử lý rồi, giờ khắc phục ngay được không ạ?', isBest: false, isAcceptable: true, feedback: 'Gọn gàng và đi thẳng vào kết quả.' },
-        { zh: '肯定是你们平时工作不认真才出错的。', pinyin: 'Kěndìng shì nǐmen píngshí gōngzuò bù rènzhēn cái chūcuò de.', vi: 'Chắc chắn do bình thường làm ăn cẩu thả mới sai sót.', isBest: false, isAcceptable: false, feedback: 'Công kích cá nhân không giúp việc giải quyết nhanh hơn chút nào.' },
-        sh(1)
-      )
-    }),
-    p({
-      step: 9,
-      sceneTitle: 'Bằng chứng & đối chiếu rõ ràng để không ai thiệt thòi',
-      speaker: spC,
-      speakerRole: roleC,
-      tokens: [
-        t('我们', 'wǒmen', 'chúng tôi', 1), t('一边', 'yìbiān', 'một mặt', 3), t('保留好', 'bǎoliú hǎo', 'lưu giữ kỹ', 4),
-        t('原始', 'yuánshǐ', 'ban đầu', 5), t('证据'), t('，'),
-        t('一边', 'yìbiān', 'một mặt', 3), t('重新', 'chóngxīn', 'lại lần nữa', 3), t('核对'),
-        t(item.zh, item.py, item.vi, hsk), t('的', 'de', 'của', 1), t('每一项', 'měi yí xiàng', 'từng hạng mục', 4), t('内容。', 'nèiróng.', 'nội dung.', 3)
-      ],
-      pinyin: `Wǒmen yìbiān bǎoliú hǎo yuánshǐ zhèngjù, yìbiān chóngxīn héduì ${item.py} de měi yí xiàng nèiróng.`,
-      vi: `Chúng tôi vừa lưu giữ kỹ bằng chứng gốc, vừa đối chiếu lại từng chi tiết của ${item.vi}.`,
-      en: `We are preserving the original record while double-checking every single detail of ${item.en}.`,
-      grammarPoint: { pattern: '一边 + Bảo lưu chứng cứ，一边 + Đối chiếu kiểm tra', meaningVi: 'Song song tiến hành hai bước minh bạch', explanation: 'Thể hiện cách làm việc có hệ thống, đảm bảo công bằng cho cả hai bên.' },
-      cultureTip: 'Minh bạch số liệu và đối chiếu công khai xóa bỏ hoàn toàn nghi ngờ.',
-      choices: rotateChoices(
-        { zh: '谢谢你们这么透明严谨！我也拍照备份一份，方便两边随时查证。', pinyin: 'Xièxie nǐmen zhème tòumíng yánjǐn! Wǒ yě pāizhào bèifèn yí fèn, fāngbiàn liǎngbiān suíshí cházhèng.', vi: 'Cảm ơn các bạn làm việc minh bạch kỹ lưỡng! Mình cũng chụp lưu một bản để hai bên tiện đối chiếu.', isBest: true, isAcceptable: true, feedback: '🌟 Chuyên nghiệp, công bằng và cực kỳ văn minh!' },
-        { zh: '好的，确认无误之后再进入下一步吧。', pinyin: 'Hǎo de, quèrèn wúwù zhīhòu zài jìnrù xià yí bù ba.', vi: 'Vâng, xác nhận không sai sót nữa rồi mình làm bước tiếp nhé.', isBest: false, isAcceptable: true, feedback: 'Cẩn thận và đúng quy trình.' },
-        { zh: '不用核对了，直接跳过这一步！', pinyin: 'Búyòng héduì le, zhíjiē tiàoguò zhè yí bù!', vi: 'Khỏi đối chiếu nữa, bỏ qua bước này luôn đi!', isBest: false, isAcceptable: false, feedback: 'Bỏ qua bước kiểm tra dễ dẫn tới sai sót lần hai.' },
-        sh(2)
-      )
-    }),
-    p({
-      step: 10,
-      sceneTitle: 'Hạ nhiệt căng thẳng — Hai bên đồng thuận cùng xử lý',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('刚才', 'gāngcái', 'lúc nãy', 3), t('我', 'wǒ', 'mình', 1), t('说话', 'shuōhuà', 'ăn nói', 1),
-        t('语气', 'yǔqì', 'giọng điệu', 5), t('有点', 'yǒudiǎn', 'hơi', 2), t('急', 'jí', 'nóng vội', 3),
-        t('，'), t('不好意思'), t('！'), t('谢谢', 'xièxie', 'cảm ơn', 1),
-        t('你们', 'nǐmen', 'các bạn', 1), t('这么', 'zhème', 'như vậy', 2), t('耐心'), t('地', 'de', 'một cách', 3), t('解释。', 'jiěshì.', 'giải thích.', 3)
-      ],
-      pinyin: 'Gāngcái wǒ shuōhuà yǔqì yǒudiǎn jí, bùhǎoyìsi! Xièxie nǐmen zhème nàixīn de jiěshì.',
-      vi: 'Lúc nãy giọng mình hơi nóng vội, ngại quá! Cảm ơn các bạn đã kiên nhẫn giải thích rõ ràng.',
-      en: 'My tone was a bit rushed earlier, sorry! Thank you for explaining everything so patiently.',
-      grammarPoint: { pattern: 'Tính từ (耐心) + 地 + Động từ (解释)', meaningVi: 'Làm việc gì một cách (kiên nhẫn)', explanation: 'Trợ từ kết cấu "地" (de) biến tính từ thành trạng ngữ mô tả thái độ hành động.' },
-      cultureTip: 'Biết dịu giọng nhận phần vội vàng của mình là dấu hiệu của người giao tiếp có EQ cao.',
-      choices: rotateChoices(
-        { zh: '您太客气了，遇到突发情况着急很正常，下面我们马上给您落实最好方案！', pinyin: 'Nín tài kèqi le, yùdào tūfā qíngkuàng zháojí hěn zhèngcháng, xiàmiàn wǒmen mǎshàng gěi nín luòshí zuìhǎo fāngàn!', vi: 'Bạn khách sáo quá, gặp sự cố đột xuất sốt ruột là chuyện thường, giờ tụi mình triển khai ngay phương án tốt nhất nhé!', isBest: true, isAcceptable: true, feedback: '🌟 Chuyển mạch từ căng thẳng sang hợp tác siêu mượt mà!' },
-        { zh: '没关系，大家都希望能尽快把事情办妥。', pinyin: 'Méiguānxi, dàjiā dōu xīwàng néng jǐnkuài bǎ shìqing bàntuǒ.', vi: 'Không sao đâu, ai cũng muốn giải quyết ổn thỏa nhanh nhất mà.', isBest: false, isAcceptable: true, feedback: 'Ấm áp và dễ chịu.' },
-        { zh: '以后记住别这么着急说话就行了。', pinyin: 'Yǐhòu jìzhù bié zhème zháojí shuōhuà jiù xíng le.', vi: 'Sau nhớ đừng nói năng vội vàng vậy là được.', isBest: false, isAcceptable: false, feedback: 'Phản ứng kiểu kẻ cả làm mất hòa khí vừa khôi phục.' },
-        sh(0)
-      )
-    }),
-
-    // ================= HỒI 3: THƯƠNG LƯỢNG & CÁCH XỬ LÝ KHÉO LÉO (TRANG 11–15) =================
-    p({
-      step: 11,
-      sceneTitle: 'Đề xuất phương án giải quyết tối ưu thực tế',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('针对', 'zhēnduì', 'đối với', 4), t('这次', 'zhècì', 'lần này', 2), t('情况', 'qíngkuàng', 'tình huống', 4),
-        t('，'), t('我们', 'wǒmen', 'chúng tôi', 1), t('打算', 'dǎsuàn', 'dự định', 3),
-        t(bp.solutionZh, bp.solutionPy, bp.solutionVi, hsk), t('，'),
-        t('您看', 'nín kàn', 'bạn thấy', 2), t('这个', 'zhège', 'này', 1), t('方案'), t('满意吗？', 'mǎnyì ma?', 'có hài lòng không?', 3)
-      ],
-      pinyin: `Zhēnduì zhècì qíngkuàng, wǒmen dǎsuàn ${bp.solutionPy}, nín kàn zhège fāngàn mǎnyì ma?`,
-      vi: `Với tình huống lần này, chúng tôi dự định ${bp.solutionVi}, bạn thấy phương án này có hài lòng không ạ?`,
-      en: `For this situation, we plan to ${bp.solutionVi}—does this solution work well for you?`,
-      grammarPoint: { pattern: '针对 + Sự việc，打算 + Phương án', meaningVi: 'Nhắm đúng vào sự việc…, dự định làm…', explanation: '"针对" giúp câu đề xuất mang tính chuyên môn cao, đúng trọng tâm vấn đề.' },
-      cultureTip: 'Hỏi ý kiến đối phương ("您看这个方案满意吗") thay vì áp đặt tạo cảm giác được tôn trọng.',
-      choices: rotateChoices(
-        { zh: '这个方案考虑得真周到！不仅省时间，而且彻底解决了我的顾虑。', pinyin: 'Zhège fāngàn kǎolǜ de zhēn zhōudào! Bùjǐn shěng shíjiān, érqiě chèdǐ jiějué le wǒ de gùlǜ.', vi: 'Phương án này tính chu đáo quá! Không chỉ tiết kiệm thời gian mà còn giải quyết triệt để nỗi lo của mình.', isBest: true, isAcceptable: true, feedback: '🌟 Dùng "不仅…而且…" khen đúng trọng tâm và khẳng định sự đồng thuận!' },
-        { zh: '听起来不错，请问需要我额外补费用或者填表吗？', pinyin: 'Tīng qǐlái búcuò, qǐngwèn xūyào wǒ éwài bǔ fèiyòng huòzhě tiánbiǎo ma?', vi: 'Nghe ổn đấy, xin hỏi mình có cần đóng thêm phí hay điền đơn gì không?', isBest: false, isAcceptable: true, feedback: 'Câu hỏi cực kỳ thực tế và cẩn trọng!' },
-        { zh: '我不想听方案，你们随便弄吧。', pinyin: 'Wǒ bù xiǎng tīng fāngàn, nǐmen suíbiàn nòng ba.', vi: 'Tôi chẳng muốn nghe phương án, làm gì thì làm.', isBest: false, isAcceptable: false, feedback: 'Không xác nhận phương án dễ gây bất đồng lúc bàn giao.' },
-        sh(1)
-      )
-    }),
-    p({
-      step: 12,
-      sceneTitle: 'Hỏi rõ về chi phí, thời gian và điều kiện đi kèm',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('请问', 'qǐngwèn', 'xin hỏi', 1), t('如果', 'rúguǒ', 'nếu như', 3),
-        t('按', 'àn', 'theo', 3), t('这个', 'zhège', 'này', 1), t('方案'), t('办', 'bàn', 'làm', 2),
-        t('，'), t('除了', 'chúle', 'ngoài', 3), t('原来的', 'yuánlái de', 'ban đầu', 3),
-        t('部分', 'bùfen', 'phần', 4), t('以外', 'yǐwài', 'ra', 3), t('，'),
-        t('还有', 'háiyǒu', 'còn có', 2), t('额外', 'éwài', 'phát sinh thêm', 5), t('费用吗？', 'fèiyòng ma?', 'chi phí nào không?', 4)
-      ],
-      pinyin: 'Qǐngwèn rúguǒ àn zhège fāngàn bàn, chúle yuánlái de bùfen yǐwài, háiyǒu éwài fèiyòng ma?',
-      vi: 'Xin hỏi nếu làm theo phương án này, ngoài phần ban đầu ra còn phát sinh thêm chi phí nào không ạ?',
-      en: 'If we go with this plan, will there be any extra fee beyond the original amount?',
-      grammarPoint: { pattern: '除了…以外，还有…吗？', meaningVi: 'Ngoài… ra, còn có… không?', explanation: 'Mẫu câu bắt buộc phải biết khi giao dịch ngoài đời để tránh chi phí ẩn.' },
-      cultureTip: 'Hỏi rõ chi phí và điều kiện trước khi đồng ý là thói quen tài chính thông minh và hoàn toàn lịch sự.',
-      choices: rotateChoices(
-        { zh: '完全没有任何额外费用，而且办理好后会给您正式凭证方便后续查询。', pinyin: 'Wánquán méiyǒu rènhé éwài fèiyòng, érqiě bànlǐ hǎo hòu huì gěi nín zhèngshì píngzhèng fāngbiàn hòuxù cháxún.', vi: 'Hoàn toàn không phát sinh thêm chi phí nào, làm xong còn cấp chứng từ chính thức để bạn tiện tra cứu sau này.', isBest: true, isAcceptable: true, feedback: '🌟 Minh bạch tuyệt đối ("完全没有任何额外费用") và có chứng từ rõ ràng!' },
-        { zh: '不加钱，大概十分钟左右就能全部弄好。', pinyin: 'Bù jiāqián, dàgài shí fēnzhōng zuǒyòu jiù néng quánbù nònghǎo.', vi: 'Không thêm tiền đâu ạ, khoảng 10 phút là xong hết.', isBest: false, isAcceptable: true, feedback: 'Rõ ràng, nhanh gọn.' },
-        { zh: '钱的事情等办完了再说，现在别问。', pinyin: 'Qián de shìqing děng bànwán le zàishuō, xiànzài bié wèn.', vi: 'Chuyện tiền nong làm xong rồi tính, giờ đừng hỏi.', isBest: false, isAcceptable: false, feedback: 'Mập mờ chi phí gây mất niềm tin nghiêm trọng.' },
-        sh(2)
-      )
-    }),
-    p({
-      step: 13,
-      sceneTitle: 'Thống nhất điều kiện phối hợp đôi bên cùng có lợi',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('只要', 'zhǐyào', 'chỉ cần', 4), t('您', 'nín', 'bạn', 2), t('在这里', 'zài zhèlǐ', 'ở đây', 1),
-        t('扫码'), t('确认'), t('一下', 'yíxià', 'một chút', 2), t('，'),
-        t('系统', 'xìtǒng', 'hệ thống', 4), t('就', 'jiù', 'lập tức', 2), t('自动', 'zìdòng', 'tự động', 4),
-        t('同步', 'tóngbù', 'đồng bộ', 5), t('最新', 'zuìxīn', 'mới nhất', 2), t('进度。', 'jìndù.', 'tiến độ.', 5)
-      ],
-      pinyin: 'Zhǐyào nín zài zhèlǐ sǎomǎ quèrèn yíxià, xìtǒng jiù zìdòng tóngbù zuìxīn jìndù.',
-      vi: 'Chỉ cần bạn quét mã xác nhận ở đây một chút, hệ thống sẽ tự động đồng bộ tiến độ mới nhất ngay.',
-      en: 'As long as you scan to confirm right here, the system automatically syncs the latest status.',
-      grammarPoint: { pattern: '只要 + Điều kiện đơn giản，就 + Kết quả', meaningVi: 'Chỉ cần…, thì sẽ…', explanation: 'Nhấn mạnh thao tác rất dễ thực hiện để đạt kết quả ngay.' },
-      cultureTip: 'Hướng dẫn từng thao tác ngắn gọn giúp người dùng thấy thuận tiện thay vì rắc rối.',
-      choices: rotateChoices(
-        { zh: '好的，我已经扫码确认成功了，页面上立刻显示已受理！', pinyin: 'Hǎo de, wǒ yǐjīng sǎomǎ quèrèn chénggōng le, yèmiàn shàng lìkè xiǎnshì yǐ shòulǐ!', vi: 'Xong rồi ạ, mình quét mã xác nhận thành công, màn hình hiện ngay đã tiếp nhận!', isBest: true, isAcceptable: true, feedback: '🌟 Xác nhận lại trạng thái trên màn hình giúp đôi bên chắc chắn 100%!' },
-        { zh: '麻烦您帮我看看，刚才扫完是不是这样就可以了？', pinyin: 'Máfan nín bāng wǒ kànkan, gāngcái sǎowán shì bù shì zhèyàng jiù kěyǐ le?', vi: 'Phiền bạn nhìn giúp mình xem quét xong thế này đã được chưa ạ?', isBest: false, isAcceptable: true, feedback: 'Cẩn thận kiểm tra lại rất tốt.' },
-        { zh: '我不想扫码，你替我点吧。', pinyin: 'Wǒ bù xiǎng sǎomǎ, nǐ tì wǒ diǎn ba.', vi: 'Tôi không muốn quét, bạn bấm giùm đi.', isBest: false, isAcceptable: false, feedback: 'Xác nhận cá nhân cần chính chủ thao tác để đảm bảo bảo mật.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 14,
-      sceneTitle: 'Chi tiết quan tâm chu đáo vượt mong đợi',
-      speaker: spC,
-      speakerRole: roleC,
-      tokens: [
-        t('都已经', 'dōu yǐjīng', 'đều đã', 2), t('处理', 'chǔlǐ', 'xử lý', 4), t('妥当了', 'tuǒdang le', 'ổn thỏa rồi', 5),
-        t('！'), t('另外', 'lìngwài', 'ngoài ra', 3), t('提醒您', 'tíxǐng nín', 'nhắc nhỏ bạn', 4), t('，'),
-        t(bp.careZh, bp.carePy, bp.careVi, hsk), t('。')
-      ],
-      pinyin: `Dōu yǐjīng chǔlǐ tuǒdang le! Lìngwài tíxǐng nín, ${bp.carePy}.`,
-      vi: `Mọi thứ đều đã xử lý ổn thỏa rồi! Ngoài ra nhắc nhỏ bạn nhé: ${bp.careVi}.`,
-      en: `Everything is all set! Also a friendly reminder: ${bp.careVi}.`,
-      grammarPoint: { pattern: '另外 + 提醒您 (dặn dò chu đáo)', meaningVi: 'Ngoài ra xin nhắc nhỏ bạn…', explanation: 'Chi tiết quan tâm thêm sau khi xong việc chính là điểm tạo ấn tượng sâu sắc nhất.' },
-      cultureTip: 'Lời dặn dò nhỏ về sức khỏe, thời tiết hay an toàn thể hiện sự tinh tế đặc trưng của văn hóa Á Đông.',
-      choices: rotateChoices(
-        { zh: '你们考虑得太贴心了！连这么小的细节都帮我想到，真的感动！', pinyin: 'Nǐmen kǎolǜ de tài tiēxīn le! Lián zhème xiǎo de xìjié dōu bāng wǒ xiǎngdào, zhēnde gǎndòng!', vi: 'Các bạn chu đáo quá đi mất! Ngay cả chi tiết nhỏ như vậy cũng nghĩ giúp mình, cảm động thật sự!', isBest: true, isAcceptable: true, feedback: '🌟 Ghi nhận sự tận tâm ("太贴心了") làm người giúp mình thấy công sức hoàn toàn xứng đáng!' },
-        { zh: '谢谢提醒，我会记住注意的！', pinyin: 'Xièxie tíxǐng, wǒ huì jìzhù zhùyì de!', vi: 'Cảm ơn đã nhắc nhé, mình sẽ ghi nhớ chú ý!', isBest: false, isAcceptable: true, feedback: 'Lịch sự và thân thiện.' },
-        { zh: '不用你提醒，我自己知道。', pinyin: 'Búyòng nǐ tíxǐng, wǒ zìjǐ zhīdào.', vi: 'Khỏi cần bạn nhắc, tôi tự biết.', isBest: false, isAcceptable: false, feedback: 'Đáp cộc lốc khi người ta có thiện chí sẽ làm mất lòng.' },
-        sh(1)
-      )
-    }),
-    p({
-      step: 15,
-      sceneTitle: 'Kiểm tra hoàn tất lần cuối & bàn giao trọn vẹn',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('我', 'wǒ', 'mình', 1), t('一', 'yī', 'vừa mới', 2), t('检查完', 'jiǎnchá wán', 'kiểm tra xong', 3),
-        t(item.zh, item.py, item.vi, hsk), t('，'), t('就', 'jiù', 'liền', 2),
-        t('彻底', 'chèdǐ', 'hoàn toàn', 5), t('放心了', 'fàngxīn le', 'yên tâm rồi', 3), t('，'),
-        t('既', 'jì', 'vừa', 4), t('准确', 'zhǔnquè', 'chính xác', 4),
-        t('又', 'yòu', 'lại vừa', 2), t('高效！', 'gāoxiào!', 'hiệu quả cao!', 5)
-      ],
-      pinyin: `Wǒ yì jiǎnchá wán ${item.py}, jiù chèdǐ fàngxīn le, jì zhǔnquè yòu gāoxiào!`,
-      vi: `Mình vừa kiểm tra xong ${item.vi} là hoàn toàn yên tâm ngay, vừa chính xác lại vừa nhanh gọn hiệu quả!`,
-      en: `As soon as I checked ${item.en}, I felt totally relieved—both accurate and efficient!`,
-      grammarPoint: { pattern: '一 + A，就 + B / 既 + Adj1 + 又 + Adj2', meaningVi: 'Vừa… liền… / Vừa… lại vừa…', explanation: 'Kết hợp hai cấu trúc kinh điển HSK 3–4 để khen ngợi trọn vẹn hai ưu điểm cùng lúc.' },
-      cultureTip: 'Kiểm tra trực tiếp rồi khen cụ thể 2 điểm tốt giúp khép lại khâu bàn giao thật vui vẻ.',
-      choices: rotateChoices(
-        { zh: '您满意就是对我们最大的鼓励！后续有任何需要欢迎随时联系。', pinyin: 'Nín mǎnyì jiùshì duì wǒmen zuìdà de gǔlì! Hòuxù yǒu rènhé xūyào huānyíng suíshí liánxì.', vi: 'Bạn hài lòng chính là nguồn động viên lớn nhất với tụi mình! Sau này cần gì cứ liên hệ bất cứ lúc nào nhé.', isBest: true, isAcceptable: true, feedback: '🌟 Câu đáp chuẩn mực, lịch thiệp và mở ngỏ mối quan hệ tốt đẹp!' },
-        { zh: '应该的，很高兴顺利帮您处理好了。', pinyin: 'Yīnggāi de, hěn gāoxìng shùnlì bāng nín chǔlǐ hǎo le.', vi: 'Việc nên làm mà, rất vui vì đã xử lý suôn sẻ giúp bạn.', isBest: false, isAcceptable: true, feedback: 'Khiêm tốn và ấm áp.' },
-        { zh: '没别的事我就先忙其他的了。', pinyin: 'Méi biéde shì wǒ jiù xiān máng qítā de le.', vi: 'Không còn việc gì nữa thì tôi bận việc khác đây.', isBest: false, isAcceptable: false, feedback: 'Hơi vội vã lạnh nhạt ở khâu kết thúc.' },
-        sh(2)
-      )
-    }),
-
-    // ================= HỒI 4: HÓA GIẢI ẤM ÁP & TỔNG KẾT NGÔN NGỮ (TRANG 16–20) =================
-    p({
-      step: 16,
-      sceneTitle: 'Nhìn lại bài học giao tiếp thực tế ngay sau sự việc',
-      speaker: spB,
-      speakerRole: roleB,
-      tokens: [
-        t('其实', 'qíshí', 'thật ra', 3), t('在', 'zài', 'trong', 1), t('「'),
-        t(theme.nameZh, kwPy, theme.nameVi, hsk), t('」'), t('生活里', 'shēnghuó lǐ', 'đời sống', 2),
-        t('，'), t('即使', 'jíshǐ', 'cho dù', 4), t('遇到', 'yùdào', 'gặp phải', 3),
-        t('麻烦'), t('，'), t('也', 'yě', 'cũng', 1), t('能', 'néng', 'có thể', 1),
-        t('靠', 'kào', 'nhờ vào', 4), t('沟通'), t('化解。', 'huàjiě.', 'hóa giải êm đẹp.', 5)
-      ],
-      pinyin: `Qíshí zài "${theme.nameZh}" shēnghuó lǐ, jíshǐ yùdào máfan, yě néng kào gōutōng huàjiě.`,
-      vi: `Thật ra trong đời sống "${theme.nameVi}", cho dù gặp rắc rối cũng có thể nhờ giao tiếp khéo léo mà hóa giải êm đẹp.`,
-      en: `In real-life "${theme.nameEn}" moments, even tricky snags can be resolved through thoughtful communication.`,
-      grammarPoint: { pattern: '即使 + Giả thiết khó khăn，也 + Kết quả tích cực', meaningVi: 'Cho dù gặp…, cũng vẫn có thể…', explanation: 'Cấu trúc nhượng bộ HSK 4 diễn tả thái độ lạc quan, chủ động trước khó khăn.' },
-      cultureTip: 'Người nói tiếng Trung giỏi không chỉ thuộc từ vựng mà còn biết cách chọn lời nói làm dịu tình thế.',
-      choices: rotateChoices(
-        { zh: '确实如此！与其互相埋怨浪费时间，不如心平气和商量办法。', pinyin: 'Quèshí rúcǐ! Yǔqí hùxiāng mányuàn làngfèi shíjiān, bùrú xīnpíngqìhé shāngliang bànfǎ.', vi: 'Đúng thế thật! Thay vì đổ lỗi nhau mất thời gian, chi bằng bình tâm bàn cách giải quyết.', isBest: true, isAcceptable: true, feedback: '🌟 Dùng thành ngữ "心平气和" + cấu trúc "与其…不如…" cực kỳ ấn tượng!' },
-        { zh: '对呀，好好说话比发火管用一百倍！', pinyin: 'Duì ya, hǎohǎo shuōhuà bǐ fāhuǒ guǎnyòng yìbǎi bèi!', vi: 'Đúng luôn, nói chuyện nhẹ nhàng hiệu quả gấp trăm lần nổi nóng!', isBest: false, isAcceptable: true, feedback: 'Tự nhiên, sinh động và rất đúng thực tế.' },
-        { zh: '遇到麻烦直接放弃算了。', pinyin: 'Yùdào máfan zhíjiē fàngqì suànle.', vi: 'Gặp rắc rối thì bỏ cuộc cho xong.', isBest: false, isAcceptable: false, feedback: 'Tránh né sẽ không bao giờ rèn được bản lĩnh giao tiếp.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 17,
-      sceneTitle: 'Chia sẻ bí quyết chuẩn bị cho những lần sau gặp lại',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('我', 'wǒ', 'mình', 1), t('打算', 'dǎsuàn', 'dự định', 3), t('以后', 'yǐhòu', 'sau này', 2),
-        t('每次', 'měicì', 'mỗi lần', 2), t('处理', 'chǔlǐ', 'xử lý', 4), t(kwZh, kwPy, kwVi, hsk),
-        t('前', 'qián', 'trước khi', 2), t('，'), t('无论', 'wúlùn', 'dù', 4),
-        t('多急', 'duō jí', 'vội đến mấy', 3), t('都', 'dōu', 'cũng đều', 1),
-        t('提前', 'tíqián', 'chủ động trước', 3), t('核对'), t('清楚。', 'qīngchu.', 'rõ ràng.', 3)
-      ],
-      pinyin: `Wǒ dǎsuàn yǐhòu měicì chǔlǐ ${kwPy} qián, wúlùn duō jí dōu tíqián héduì qīngchu.`,
-      vi: `Mình định sau này mỗi khi xử lý việc liên quan đến "${kwVi}", dù vội đến mấy cũng chủ động đối chiếu rõ ràng từ trước.`,
-      en: `From now on, whenever handling "${kwVi}", no matter how rushed I am, I will double-check clearly ahead of time.`,
-      grammarPoint: { pattern: '无论 + Mức độ，都 + Thói quen tốt', meaningVi: 'Bất kể thế nào, cũng đều…', explanation: 'Khẳng định nguyên tắc chủ động phòng tránh rủi ro.' },
-      cultureTip: 'Chủ động chuẩn bị trước là bí quyết giúp giao tiếp tự tin ngay cả ở môi trường ngoại ngữ.',
-      choices: rotateChoices(
-        { zh: '这个习惯太赞了！提前准备两分钟，能省下后面好多麻烦。', pinyin: 'Zhège xíguàn tài zàn le! Tíqián zhǔnbèi liǎng fēnzhōng, néng shěngxià hòumiàn hǎoduō máfan.', vi: 'Thói quen này đỉnh quá! Chuẩn bị trước 2 phút tiết kiệm bao nhiêu phiền phức về sau.', isBest: true, isAcceptable: true, feedback: '🌟 Ngắn gọn, thực tế và mang tính khích lệ cao!' },
-        { zh: '我也会向你学习，把常用词汇和注意事项记在手机里。', pinyin: 'Wǒ yě huì xiàng nǐ xuéxí, bǎ chángyòng cíhuì hé zhùyì shìxiàng jì zài shǒujī lǐ.', vi: 'Mình cũng học theo bạn, lưu từ vựng hay dùng và lưu ý vào điện thoại.', isBest: false, isAcceptable: true, feedback: 'Cách học gắn liền thực tế rất hiệu quả.' },
-        { zh: '不用准备，到时候随机应变就行。', pinyin: 'Búyòng zhǔnbèi, dào shíhou suíjīyìngbiàn jiù xíng.', vi: 'Khỏi cần chuẩn bị, tới lúc đó tùy cơ ứng biến thôi.', isBest: false, isAcceptable: false, feedback: 'Dễ bị lúng túng khi gặp tình huống gấp.' },
-        sh(1)
-      )
-    }),
-    p({
-      step: 18,
-      sceneTitle: `Thu hoạch thành quả "${bp.rewardVi}"`,
-      speaker: spC,
-      speakerRole: roleC,
-      tokens: [
-        t('看到', 'kàndào', 'nhìn thấy', 2), t('您', 'nín', 'bạn', 2), t('今天', 'jīntiān', 'hôm nay', 1),
-        t('收获了', 'shōuhuò le', 'thu hoạch được', 5), t(bp.rewardZh, bp.rewardPy, bp.rewardVi, hsk),
-        t('，'), t('我们', 'wǒmen', 'chúng tôi', 1), t('也', 'yě', 'cũng', 1),
-        t('发自内心', 'fāzì nèixīn', 'từ tận đáy lòng', 5), t('为您', 'wèi nín', 'thay bạn', 3), t('高兴！', 'gāoxìng!', 'vui mừng!', 1)
-      ],
-      pinyin: `Kàndào nín jīntiān shōuhuò le ${bp.rewardPy}, wǒmen yě fāzì nèixīn wèi nín gāoxìng!`,
-      vi: `Thấy bạn hôm nay có được ${bp.rewardVi}, chúng tôi cũng vui mừng thay bạn từ tận đáy lòng!`,
-      en: `Seeing you walk away with ${bp.rewardVi} makes us genuinely happy for you!`,
-      grammarPoint: { pattern: '发自内心 + 为 + Người + 高兴', meaningVi: 'Vui mừng thay ai đó từ tận đáy lòng', explanation: 'Cách bày tỏ niềm vui chân thành giàu sắc thái văn hóa.' },
-      cultureTip: 'Chia vui chân thành tạo dư âm ấm áp khó quên sau mỗi cuộc gặp gỡ.',
-      choices: rotateChoices(
-        { zh: '多亏有你们专业又温暖的帮助，我一定会把这次好体验推荐给朋友！', pinyin: 'Duōkuī yǒu nǐmen zhuānyè yòu wēnnuǎn de bāngzhù, wǒ yídìng huì bǎ zhècì hǎo tǐyàn tuījiàn gěi péngyou!', vi: 'May nhờ sự hỗ trợ chuyên nghiệp và ấm áp của các bạn, mình nhất định sẽ giới thiệu trải nghiệm tuyệt vời này cho bạn bè!', isBest: true, isAcceptable: true, feedback: '🌟 Lời khen ngợi và giới thiệu truyền miệng là phần thưởng lớn nhất!' },
-        { zh: '非常感谢今天的照顾，我心里特别踏实！', pinyin: 'Fēicháng gǎnxiè jīntiān de zhàogù, wǒ xīnlǐ tèbié tāshi!', vi: 'Vô cùng cảm ơn sự chu đáo hôm nay, trong lòng mình thấy yên tâm hẳn!', isBest: false, isAcceptable: true, feedback: 'Dùng "踏实" (yên lòng, vững dạ) cực kỳ tự nhiên như người bản xứ.' },
-        { zh: '没什么大不了的，都是应该的。', pinyin: 'Méishénme dàbuliǎo de, dōu shì yīnggāi de.', vi: 'Chẳng có gì to tát, vốn phải thế thôi.', isBest: false, isAcceptable: false, feedback: 'Thiếu lòng biết ơn khiến người giúp đỡ thấy lạnh lẽo.' },
-        sh(2)
-      )
-    }),
-    p({
-      step: 19,
-      sceneTitle: 'Lời chúc tốt đẹp & chào tạm biệt đầy thiện cảm',
-      speaker: spA,
-      speakerRole: roleA,
-      tokens: [
-        t('时间', 'shíjiān', 'thời gian', 2), t('不早了', 'bù zǎo le', 'cũng không còn sớm', 2), t('，'),
-        t('再次', 'zàicì', 'một lần nữa', 4), t('感谢'), t('您的', 'nín de', 'của bạn', 2),
-        t('热情', 'rèqíng', 'nhiệt tình', 3), t('帮忙', 'bāngmáng', 'giúp đỡ', 2), t('，'),
-        t('祝您', 'zhù nín', 'chúc bạn', 2), t('工作顺利', 'gōngzuò shùnlì', 'công việc thuận lợi', 3), t('，'),
-        t('我们', 'wǒmen', 'chúng ta', 1), t('下次再见！', 'xiàcì zàijiàn!', 'hẹn gặp lại lần sau!', 2)
-      ],
-      pinyin: 'Shíjiān bù zǎo le, zàicì gǎnxiè nín de rèqíng bāngmáng, zhù nín gōngzuò shùnlì, wǒmen xiàcì zàijiàn!',
-      vi: 'Cũng không còn sớm nữa rồi, một lần nữa cảm ơn sự nhiệt tình giúp đỡ của bạn, chúc bạn công việc thuận lợi, hẹn gặp lại!',
-      en: 'It is getting late—thanks again for your warm help, wish you smooth work, and see you next time!',
-      grammarPoint: { pattern: '再次感谢…，祝您…', meaningVi: 'Một lần nữa cảm ơn…, kính chúc bạn…', explanation: 'Cặp câu kết thúc chuẩn mực cho mọi cuộc giao tiếp lịch sự.' },
-      cultureTip: 'Lời chúc "工作顺利" (công việc thuận lợi) luôn mang lại nụ cười cho người làm dịch vụ.',
-      choices: rotateChoices(
-        { zh: '慢走！路上注意安全，欢迎下次再来交流！', pinyin: 'Mànzǒu! Lùshang zhùyì ānquán, huānyíng xiàcì zàilái jiāoliú!', vi: 'Đi thong thả nhé! Trên đường chú ý an toàn, hẹn lần sau gặp lại!', isBest: true, isAcceptable: true, feedback: '🌟 "慢走" (đi cẩn thận/thong thả) là câu tiễn khách kinh điển nhất của người Trung Quốc!' },
-        { zh: '不客气，也祝你今天一切顺心，拜拜！', pinyin: 'Búkèqi, yě zhù nǐ jīntiān yíqiè shùnxīn, bàibai!', vi: 'Không có chi, chúc bạn hôm nay mọi việc suôn sẻ nhé, tạm biệt!', isBest: false, isAcceptable: true, feedback: 'Thân thiện và vui vẻ.' },
-        { zh: '走吧走吧，我要关门了。', pinyin: 'Zǒu ba zǒu ba, wǒ yào guānmén le.', vi: 'Đi nhanh đi, tôi sắp đóng cửa rồi.', isBest: false, isAcceptable: false, feedback: 'Xua khách rất bất lịch sự.' },
-        sh(0)
-      )
-    }),
-    p({
-      step: 20,
-      sceneTitle: `Trang Tổng Kết 20/20 — Làm chủ tình huống "${arcVi}"`,
-      speaker: spB,
-      speakerRole: 'Tổng kết bài học',
-      tokens: [
-        t('之所以', 'zhīsuǒyǐ', 'sở dĩ', 5), t('在', 'zài', 'trong', 1), t(place.zh, place.py, place.vi, 3),
-        t('圆满', 'yuánmǎn', 'viên mãn', 5), t('解决'), t(kwZh, kwPy, kwVi, hsk), t('难题', 'nántí', 'bài toán khó', 5),
-        t('，'), t('是因为', 'shì yīnwèi', 'là bởi vì', 4), t('大家', 'dàjiā', 'mọi người', 2),
-        t('用', 'yòng', 'dùng', 2), t('冷静'), t('、'), t('礼貌'), t('和', 'hé', 'và', 1), t('理解'), t('合作！', 'hézuò!', 'phối hợp cùng nhau!', 4)
-      ],
-      pinyin: `Zhīsuǒyǐ zài ${place.py} yuánmǎn jiějué ${kwPy} nántí, shì yīnwèi dàjiā yòng lěngjìng, lǐmào hé lǐjiě hézuò!`,
-      vi: `Sở dĩ tại ${place.vi} giải quyết trọn vẹn tình huống "${kwVi}" là bởi vì mọi người dùng sự bình tĩnh, lễ phép và thấu hiểu để hợp tác!`,
-      en: `The reason we solved this "${kwVi}" challenge at ${place.vi} so smoothly is calm, polite, empathetic teamwork!`,
-      grammarPoint: { pattern: '之所以…，是因为… (Tổng kết nguyên nhân)', meaningVi: 'Sở dĩ đạt được kết quả này, là bởi vì…', explanation: 'Câu đúc kết hoàn hảo khép lại đủ 20 trang cấu trúc ngữ pháp từ HSK 1 đến HSK 5.' },
-      cultureTip: `🏆 Bạn đã hoàn thành trọn vẹn 20 trang thực tế của bài "${arcVi}"! Bấm "Bài tình huống tiếp theo" để tiếp tục hành trình 1.000 tình huống.`,
-      choices: rotateChoices(
-        { zh: `太充实了！我不仅掌握了「${kwZh}」的实景表达，还学会了整整20个实用句型！`, pinyin: `Tài chōngshí le! Wǒ bùjǐn zhǎngwò le "${kwPy}" de shíjǐng biǎodá, hái xuéhuì le zhěngzhěng èrshí gè shíyòng jùxíng!`, vi: `Bổ ích quá! Mình không chỉ nắm vững cách nói thực tế với "${kwVi}" mà còn thuộc trọn 20 mẫu câu ứng dụng!`, isBest: true, isAcceptable: true, feedback: '🏆 XUẤT SẮC 20/20 TRANG! Bạn đã mở khóa trọn vẹn điểm kinh nghiệm và sao thưởng cho bài tình huống này!' },
-        { zh: '这二十页对话特别贴近生活，我要再听一遍巩固发音！', pinyin: 'Zhè èrshí yè duìhuà tèbié tiējìn shēnghuó, wǒ yào zài tīng yíbiàn gǒnggù fāyīn!', vi: 'Hai mươi trang hội thoại này siêu sát đời thực, mình sẽ nghe lại để chắc phát âm!', isBest: false, isAcceptable: true, feedback: 'Tinh thần luyện nghe nói rất đáng khen!' },
-        { zh: '请问今天的篮球比赛谁赢了？', pinyin: 'Qǐngwèn jīntiān de lánqiú bǐsài shéi yíng le?', vi: 'Xin hỏi trận bóng rổ hôm nay ai thắng vậy?', isBest: false, isAcceptable: false, feedback: 'Lạc đề khỏi phần tổng kết tình huống.' },
-        sh(1)
-      )
-    })
-  ];
+  const builder = ALL_THEME_SCRIPTS[theme.id] || ALL_THEME_SCRIPTS.delivery_rider;
+  return builder({ theme, bp, arc, variation, seq, hsk });
 }
 
 export function hydrateCompactPages(compactPages = []) {
   return (Array.isArray(compactPages) ? compactPages : []).map((pg) => ({
     ...pg,
+    v: pg.v || undefined,
+    sceneMood: pg.sceneMood || '',
+    storyBridge: pg.storyBridge || null,
+    visualExample: pg.visualExample || null,
     tokens: (Array.isArray(pg.tokens) ? pg.tokens : []).map(hydrateScenarioToken).filter(Boolean)
   }));
 }
+
+export { SCENARIO_CONTENT_VERSION };
