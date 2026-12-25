@@ -139,6 +139,8 @@ export default defineConfig({
           if (
             normId.includes('nativeSpeechEngine') ||
             normId.includes('voiceProsodyEngine') ||
+            normId.includes('studioAudioMastering') ||
+            normId.includes('characterAudioDspEngine') ||
             normId.includes('vietnameseLocalTts')
           ) {
             return 'speech-engine';

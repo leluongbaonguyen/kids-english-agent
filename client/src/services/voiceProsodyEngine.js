@@ -1898,3 +1898,174 @@ export function getAllowedCloudTtsVoice(personaId) {
   }
   return null;
 }
+
+const ZH_PERSONA_TO_CLOUD_ID = {
+  xiaoxiao: 'zh_cn_xiaoxiao',
+  yunxi: 'zh_cn_yunxi',
+  yunjian: 'zh_cn_yunjian',
+  xiaoyi: 'zh_cn_xiaoyi',
+  xiaochen: 'zh_cn_xiaochen',
+  hsiaochen: 'zh_tw_hsiaochen',
+  yunjhe: 'zh_tw_yunjhe',
+  hiugaai: 'zh_hk_hiugaai'
+};
+
+export function getAllowedChineseCloudTtsVoice(personaId) {
+  const p = CHINESE_VOICE_PERSONAS[personaId];
+  if (!p) return null;
+  const voiceId = ZH_PERSONA_TO_CLOUD_ID[p.id];
+  if (!voiceId) return null;
+  return {
+    provider: 'zh_cloud',
+    voiceId,
+    region: p.region,
+    gender: p.gender,
+    title: p.title
+  };
+}
+
+/**
+ * Computes rich Broadcast Studio Acoustic DNA metadata for any of the 27 personas
+ * (Vocal register, fundamental F0 frequency range, recommended Studio Mastering preset,
+ * breathing cadence, and ideal study scenarios).
+ */
+export function getPersonaStudioDna(persona) {
+  if (!persona) return null;
+  const isMale = persona.gender === 'male';
+  const bright = Number(persona?.meters?.brightness ?? 55);
+  const pace = Number(persona?.meters?.pace ?? 52);
+  const expr = Number(persona?.meters?.expressiveness ?? 65);
+
+  let vocalRegister = 'Mezzo-Soprano';
+  let f0RangeHz = '185–235 Hz';
+  let recommendedPreset = 'podcast_warm';
+  let micCharacter = 'Condenser Studio Warm';
+
+  if (isMale) {
+    if (bright <= 24) {
+      vocalRegister = 'Bass-Baritone';
+      f0RangeHz = '92–128 Hz';
+      recommendedPreset = 'audiobook_velvet';
+      micCharacter = 'Shure SM7B • Deep Chest';
+    } else if (bright <= 38) {
+      vocalRegister = 'Warm Baritone';
+      f0RangeHz = '108–148 Hz';
+      recommendedPreset = 'podcast_warm';
+      micCharacter = 'Neumann U87 • Smooth Warmth';
+    } else {
+      vocalRegister = 'Lyric Tenor';
+      f0RangeHz = '125–168 Hz';
+      recommendedPreset = 'bbc_broadcast';
+      micCharacter = 'Broadcast Crisp • Bright Mid';
+    }
+  } else {
+    if (bright >= 80) {
+      vocalRegister = 'Bright Soprano';
+      f0RangeHz = '225–285 Hz';
+      recommendedPreset = 'kids_crystal';
+      micCharacter = 'AKG C414 • Airy & Lively';
+    } else if (bright >= 64) {
+      vocalRegister = 'Clear Lyric Soprano';
+      f0RangeHz = '195–250 Hz';
+      recommendedPreset = 'bbc_broadcast';
+      micCharacter = 'Neumann U87 • Crystal RP/HSK';
+    } else {
+      vocalRegister = 'Warm Alto';
+      f0RangeHz = '165–215 Hz';
+      recommendedPreset = 'ielts_exam';
+      micCharacter = 'MKH 416 • Balanced Academic';
+    }
+  }
+
+  return {
+    vocalRegister,
+    f0RangeHz,
+    recommendedPreset,
+    micCharacter,
+    cadenceLabel: pace >= 65 ? 'Linh hoạt • Phản xạ nhanh' : pace <= 42 ? 'Điềm tĩnh • Chậm rõ từng âm' : 'Cân bằng • Tự nhiên chuẩn',
+    expressionLabel: expr >= 75 ? 'Giàu sắc thái kể chuyện' : expr <= 52 ? 'Điềm đạm học thuật / bản tin' : 'Ấm áp giao tiếp chuẩn mực'
+  };
+}
+
+/**
+ * 4 Pro Multi-Speaker Broadcast Audition Scripts so learners can test the full
+ * 7-Stage Studio Mastering Rack + multi-actor voice contrast in 1 click!
+ */
+export const STUDIO_AUDITION_SCRIPTS = [
+  {
+    id: 'en_podcast_us',
+    lang: 'en',
+    icon: '🎙️',
+    title: 'Podcast Phòng Thu (Mỹ: Thalia ↔ Zeus)',
+    desc: 'Nghe tương phản Nữ Sáng & Nam Siêu Trầm qua 7 tầng Mastering DSP',
+    turns: [
+      {
+        label: '👩‍🏫 Cô Thalia (US)',
+        text: 'Welcome back to our bilingual studio! Today we are tuning every consonant for crystal clarity.',
+        options: { lang: 'en', accent: 'US', enPersona: 'en_us_thalia', enVoiceURI: '' }
+      },
+      {
+        label: '🎙️ MC Zeus (US)',
+        text: 'That is right, Thalia. Notice the warm chest resonance and calm, steady rhythm on every phrase.',
+        options: { lang: 'en', accent: 'US', enPersona: 'en_us_zeus', enVoiceURI: '' }
+      }
+    ]
+  },
+  {
+    id: 'en_ielts_uk',
+    lang: 'en',
+    icon: '🎓',
+    title: 'Phỏng Vấn IELTS Anh–Anh (Pandora ↔ Draco)',
+    desc: 'Chuẩn BBC Oxford RP, bật /t/ sắc nét, lên xuống ngữ điệu tự nhiên',
+    turns: [
+      {
+        label: '👑 Cô Pandora (UK)',
+        text: 'Good afternoon! Could you tell me what inspires you to practise languages every single day?',
+        options: { lang: 'en', accent: 'UK', enPersona: 'en_gb_pandora', enVoiceURI: '' }
+      },
+      {
+        label: '🎩 Thầy Draco (UK)',
+        text: 'Certainly! Consistent listening with authentic studio voices makes speaking feel completely natural.',
+        options: { lang: 'en', accent: 'UK', enPersona: 'en_gb_draco', enVoiceURI: '' }
+      }
+    ]
+  },
+  {
+    id: 'zh_studio_dialogue',
+    lang: 'zh',
+    icon: '🇨🇳',
+    title: 'Hội Thoại Chuẩn HSK (Hiểu Hiểu ↔ Vân Kiện)',
+    desc: 'Tương phản Nữ Bắc Kinh chuẩn HSK & Nam trầm thuyết minh bảo toàn 4 thanh',
+    turns: [
+      {
+        label: '👩‍🏫 Cô Hiểu Hiểu (CN)',
+        text: '欢迎来到中文录音室！今天我们一起用最清晰的声音练习标准普通话。',
+        options: { lang: 'zh', zhRegion: 'zh-CN', zhPersona: 'xiaoxiao', zhVoiceURI: '' }
+      },
+      {
+        label: '🎙️ Thầy Vân Kiện (CN)',
+        text: '没错，只要放慢一点节奏，把每一个声调读饱满，发音就会特别好听。',
+        options: { lang: 'zh', zhRegion: 'zh-CN', zhPersona: 'yunjian', zhVoiceURI: '' }
+      }
+    ]
+  },
+  {
+    id: 'vi_broadcast_pair',
+    lang: 'vi',
+    icon: '🇻🇳',
+    title: 'Phát Thanh Song Giọng (Minh Đức HN ↔ Ngọc Mai SG)',
+    desc: 'Kiểm chứng độ chuẩn 6 thanh điệu, đọc số tiền & chuẩn hóa ngữ âm Bắc – Nam',
+    turns: [
+      {
+        label: '🎙️ Anh Minh Đức (Hà Nội)',
+        text: 'Xin chào các bạn! Hôm nay trời Hà Nội 24°C, rất thích hợp để luyện phát âm chuẩn 6 thanh điệu.',
+        options: { lang: 'vi', viRegion: 'vi-HN', viPersona: 'hn_minh_duc', viVoiceURI: '' }
+      },
+      {
+        label: '🌺 Cô Ngọc Mai (Sài Gòn)',
+        text: 'Dạ đúng rồi anh! Chỉ cần 15 phút mỗi tối cùng phòng thu chuyên nghiệp, giọng đọc sẽ hay và tự tin hẳn lên.',
+        options: { lang: 'vi', viRegion: 'vi-SG', viPersona: 'sg_ngoc_mai', viVoiceURI: '' }
+      }
+    ]
+  }
+];

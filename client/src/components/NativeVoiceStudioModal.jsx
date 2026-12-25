@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Volume2,
@@ -18,7 +18,13 @@ import {
   Info,
   RefreshCw,
   Cloud,
-  Waves
+  Waves,
+  Download,
+  Headphones,
+  Save,
+  Trash2,
+  ShieldCheck,
+  Mic
 } from 'lucide-react';
 import {
   DEFAULT_VOICE_SETTINGS,
@@ -35,6 +41,10 @@ import {
   speakVietnameseDetailed,
   speakSpeakerSequence,
   getLastPlaybackSource,
+  getLastSynthesizedAudioSample,
+  getCustomStudioProfiles,
+  saveCustomStudioProfile,
+  deleteCustomStudioProfile,
   getEnglishVoiceDiagnostics,
   getChineseVoiceDiagnostics,
   getVietnameseVoiceDiagnostics,
@@ -58,6 +68,11 @@ import {
   VIETNAMESE_VOICE_PERSONAS,
   VIETNAMESE_READING_MODES,
   VIETNAMESE_SAMPLE_PHRASES,
+  STUDIO_MASTERING_PRESETS,
+  STUDIO_AUDITION_SCRIPTS,
+  getPersonaStudioDna,
+  getStudioAudioMeterSnapshot,
+  getStudioMasteringSummary,
   normalizeVietnameseText,
   decomposeVietnamesePhonetics,
   buildProsodyPlan,
@@ -179,6 +194,85 @@ function ProsodyDiagnosticStrip({ text, lang, accent, region, persona, baseRate,
 const QUICK_RATES_ZH = [0.65, 0.8, 0.9, 1.0, 1.15];
 const QUICK_RATES_VI = [0.75, 0.85, 0.92, 1.0, 1.15];
 
+function LiveStudioSpectrumMeter({ isSpeaking, compact = false }) {
+  const [meter, setMeter] = useState(() => ({ active: false, peakDb: -60, bands: new Array(24).fill(0) }));
+  const rafRef = useRef(null);
+
+  useEffect(() => {
+    if (!isSpeaking) {
+      setMeter({ active: false, peakDb: -60, bands: new Array(24).fill(0) });
+      return undefined;
+    }
+    let phase = 0;
+    const tick = () => {
+      phase += 0.19;
+      const snap = getStudioAudioMeterSnapshot();
+      if (snap.active) {
+        setMeter(snap);
+      } else {
+        // Gentle vocal-formant fallback animation when Web Speech API is driving audio
+        const bands = new Array(24);
+        for (let i = 0; i < 24; i += 1) {
+          const bell = Math.exp(-Math.pow((i - 9) / 7.5, 2));
+          const wave = 0.45 + 0.55 * Math.abs(Math.sin(phase * 1.1 + i * 0.55));
+          bands[i] = +(bell * wave * 0.78).toFixed(3);
+        }
+        setMeter({ active: true, peakDb: -16, bands });
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isSpeaking]);
+
+  return (
+    <div
+      data-studio-spectrum-meter="true"
+      className={`flex items-end gap-[2px] ${compact ? 'h-5 px-2' : 'h-12 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-cyan-400/25'}`}
+      aria-hidden="true"
+    >
+      {meter.bands.map((val, idx) => {
+        const pct = Math.max(8, Math.round((val || 0) * 100));
+        const barColor =
+          pct > 84
+            ? 'bg-gradient-to-t from-amber-400 to-rose-400'
+            : pct > 45
+              ? 'bg-gradient-to-t from-cyan-400 to-emerald-300'
+              : 'bg-cyan-500/65';
+        return (
+          <span
+            key={idx}
+            className={`w-[3px] sm:w-1 rounded-full transition-[height] duration-75 ${isSpeaking ? barColor : 'bg-slate-700/60'}`}
+            style={{ height: isSpeaking ? `${pct}%` : '14%' }}
+          />
+        );
+      })}
+      {!compact && (
+        <span className="ml-2 font-mono-code text-[9.5px] font-black text-cyan-200 self-center shrink-0">
+          {isSpeaking ? `${meter.peakDb} dB` : 'IDLE'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function PersonaStudioDnaBadge({ persona }) {
+  const dna = getPersonaStudioDna(persona);
+  if (!dna) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 mt-1.5 text-[9px] font-bold text-slate-300/90">
+      <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/35 text-indigo-200">
+        🎼 {dna.vocalRegister} ({dna.f0RangeHz})
+      </span>
+      <span className="px-1.5 py-0.5 rounded bg-slate-950/80 border border-white/10 text-slate-300 truncate max-w-[175px]">
+        🎙️ {dna.micCharacter}
+      </span>
+    </div>
+  );
+}
+
 function ProsodyMeters({ meters, accentColor = 'bg-cyan-400' }) {
   if (!meters) return null;
   const rows = [
@@ -293,8 +387,8 @@ function DiagnosticsBanner({
 }
 
 export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangTab = 'en' }) {
-  const safeInitial = initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : 'en';
-  const [studioLang, setStudioLang] = useState(safeInitial); // 'en' | 'zh' | 'vi'
+  const safeInitial = initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : initialLangTab === 'mixer' ? 'mixer' : 'en';
+  const [studioLang, setStudioLang] = useState(safeInitial); // 'en' | 'zh' | 'vi' | 'mixer'
   const [settings, setSettings] = useState(getVoiceSettings);
   const [testInput, setTestInput] = useState(SAMPLE_TEST_WORDS[0].word);
   const [zhTestInput, setZhTestInput] = useState(CHINESE_SAMPLE_PHRASES[0].zh);
@@ -302,15 +396,20 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speakingWord, setSpeakingWord] = useState(null);
   const [lastSource, setLastSource] = useState(getLastPlaybackSource);
+  const [lastSample, setLastSample] = useState(getLastSynthesizedAudioSample);
+  const [customProfiles, setCustomProfiles] = useState(getCustomStudioProfiles);
+  const [profileNameInput, setProfileNameInput] = useState('');
   const [voicesVersion, setVoicesVersion] = useState(0);
   const [viBlockedNotice, setViBlockedNotice] = useState(false);
   const [viAiStatus, setViAiStatus] = useState(getVietnameseLocalAiStatus);
 
   useEffect(() => {
     if (isOpen) {
-      setStudioLang(initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : 'en');
+      setStudioLang(initialLangTab === 'zh' ? 'zh' : initialLangTab === 'vi' ? 'vi' : initialLangTab === 'mixer' ? 'mixer' : 'en');
       setSettings(getVoiceSettings());
       setLastSource(getLastPlaybackSource());
+      setLastSample(getLastSynthesizedAudioSample());
+      setCustomProfiles(getCustomStudioProfiles());
       setViAiStatus(getVietnameseLocalAiStatus());
       setViBlockedNotice(false);
       setVoicesVersion((v) => v + 1);
@@ -324,6 +423,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     if (!isOpen) return undefined;
     const onVoices = () => setVoicesVersion((v) => v + 1);
     const onSource = (e) => setLastSource(e.detail || null);
+    const onSample = (e) => setLastSample(e.detail || null);
     const onViMissing = () => setViBlockedNotice(true);
     const onViAiProgress = (e) => { if (e.detail) setViAiStatus(e.detail); };
     const onState = (e) => {
@@ -335,6 +435,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     const unsub = subscribeVoiceSettings((next) => setSettings(next));
     window.addEventListener('kids-voices-loaded', onVoices);
     window.addEventListener('kids-speech-source-used', onSource);
+    window.addEventListener('kids-studio-sample-ready', onSample);
     window.addEventListener('kids-vi-voice-missing', onViMissing);
     window.addEventListener('kids-vi-ai-progress', onViAiProgress);
     window.addEventListener('kids-speaking-state-changed', onState);
@@ -348,6 +449,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       unsub();
       window.removeEventListener('kids-voices-loaded', onVoices);
       window.removeEventListener('kids-speech-source-used', onSource);
+      window.removeEventListener('kids-studio-sample-ready', onSample);
       window.removeEventListener('kids-vi-voice-missing', onViMissing);
       window.removeEventListener('kids-vi-ai-progress', onViAiProgress);
       window.removeEventListener('kids-speaking-state-changed', onState);
@@ -432,6 +534,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     const opts = {
       zhRegion: cfg.zhRegion,
       zhPersona: cfg.zhPersona,
+      zhEngine: cfg.zhEngine || 'auto',
       rate: cfg.zhRate,
       pitch: cfg.zhPitch,
       zhBreathPauseMs: cfg.zhBreathPauseMs,
@@ -484,15 +587,48 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     ...Object.values(VIETNAMESE_VOICE_PERSONAS).filter((p) => p.region !== activeViRegion.id)
   ];
 
+  const masteringInfo = getStudioMasteringSummary(settings);
+
+  const applyMasteringPreset = (presetId, previewNow = false) => {
+    const preset = STUDIO_MASTERING_PRESETS[presetId];
+    if (!preset) return;
+    const next = applyPatch({
+      studioPreset: preset.id,
+      studioBypass: preset.id === 'pure_raw',
+      ...preset.params
+    });
+    if (previewNow) {
+      if (studioLang === 'zh') playChinesePreview(zhTestInput, next, 'natural');
+      else if (studioLang === 'vi') playVietnamesePreview(viTestInput, next, 'natural');
+      else playEnglishPreview(testInput, next);
+    }
+  };
+
+  const handleDownloadLastSample = () => {
+    if (!lastSample?.blobUrl) return;
+    try {
+      const a = document.createElement('a');
+      a.href = lastSample.blobUrl;
+      a.download = lastSample.filename || `kids-studio-voice.${lastSample.ext || 'mp3'}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      addToast?.(`💾 Đã tải bản thu Studio (${lastSample.filename})!`, 'success');
+    } catch {
+      addToast?.('⚠️ Không thể tải file âm thanh lúc này.', 'warning');
+    }
+  };
+
   const handleSaveAndApply = () => {
     saveVoiceSettings(settings);
     if (addToast) {
+      const dspTag = masteringInfo.active ? ` • ${masteringInfo.preset.shortTitle}` : ' • Gốc Bypass';
       addToast(
         studioLang === 'zh'
-          ? `🇨🇳 Đã lưu giọng ${activeZhPersona.title} (${activeZhRegion.shortName} • ${Number(settings.zhRate ?? 0.9).toFixed(2)}x)!`
+          ? `🇨🇳 Đã lưu giọng ${activeZhPersona.title} (${activeZhRegion.shortName} • ${Number(settings.zhRate ?? 0.9).toFixed(2)}x${dspTag})!`
           : studioLang === 'vi'
-            ? `🇻🇳 Đã lưu giọng ${activeViPersona.title} (${activeViRegion.shortName} • ${Number(settings.viRate ?? 0.92).toFixed(2)}x)!`
-            : `🌍 Đã lưu giọng ${activeEnPersona.title} (${activeEnAccent.shortName} • ${Number(settings.rate ?? 0.92).toFixed(2)}x)!`,
+            ? `🇻🇳 Đã lưu giọng ${activeViPersona.title} (${activeViRegion.shortName} • ${Number(settings.viRate ?? 0.96).toFixed(2)}x${dspTag})!`
+            : `🌍 Đã lưu giọng ${activeEnPersona.title} (${activeEnAccent.shortName} • ${Number(settings.rate ?? 0.92).toFixed(2)}x${dspTag})!`,
         'success'
       );
     }
@@ -503,7 +639,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
     stopSpeaking();
     const def = saveVoiceSettings({ ...DEFAULT_VOICE_SETTINGS });
     setSettings(def);
-    addToast?.('🔄 Đã khôi phục cấu hình giọng đọc chuẩn (Anh Cloud Neural HD • Trung Xiaoxiao • Việt Minh Đức HN)!', 'info');
+    addToast?.('🔄 Đã khôi phục cấu hình Phòng Thu Studio Pro (Podcast Ấm • Anh Cloud HD • Trung Xiaoxiao • Việt Minh Đức HN)!', 'info');
   };
 
   const modalContent = (
@@ -513,57 +649,61 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-3xl max-h-[92dvh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950/95 to-slate-950 border-2 border-indigo-400/50 shadow-[0_0_65px_rgba(99,102,241,0.45)] overflow-hidden"
+        data-studio-pro-modal="true"
+        className="relative w-full max-w-4xl max-h-[93dvh] min-h-0 m-auto flex flex-col rounded-3xl bg-gradient-to-b from-slate-900 via-indigo-950/95 to-slate-950 border-2 border-indigo-400/50 shadow-[0_0_65px_rgba(99,102,241,0.45)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ================= HEADER ================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
-          <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
+          <div className="flex items-center justify-between lg:justify-start gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className={`p-2 sm:p-2.5 rounded-2xl text-white shadow-lg border border-white/20 shrink-0 ${studioLang === 'zh'
                 ? 'bg-gradient-to-tr from-rose-500 via-red-500 to-amber-500'
                 : studioLang === 'vi'
                   ? 'bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-400'
-                  : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
+                  : studioLang === 'mixer'
+                    ? 'bg-gradient-to-tr from-amber-500 via-fuchsia-500 to-cyan-500'
+                    : 'bg-gradient-to-tr from-pink-500 via-purple-600 to-cyan-500'
                 }`}>
-                <Volume2 className="h-5 w-5" />
+                {studioLang === 'mixer' ? <Headphones className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h2 className="text-sm sm:text-base lg:text-lg font-black text-white font-heading tracking-tight truncate">
-                    Studio Giọng Đọc Anh – Trung – Việt Siêu Chi Tiết
+                    Phòng Thu Giọng Đọc Studio Master Pro
                   </h2>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 text-[9px] font-black uppercase shrink-0">
-                    Neural HD
+                    24-Bit DSP • Neural HD
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-indigo-200/80 font-medium truncate">
-                  Chuẩn ngữ âm quốc gia • 27 nhân vật Anh, Trung &amp; Việt (Hà Nội trầm ấm) • Đồng bộ 1s
+                  27 diễn viên bản ngữ Anh–Trung–Việt • 7 tầng Mastering EQ / De-Esser / Compressor / Limiter • Lưu hồ sơ riêng
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="sm:hidden p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer shrink-0"
+              className="lg:hidden p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer shrink-0"
               aria-label="Đóng cửa sổ"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-            <div className="inline-flex p-1 rounded-xl bg-slate-950 border border-white/10 gap-0.5 w-full sm:w-auto">
+          <div className="flex items-center justify-between lg:justify-end gap-2 shrink-0">
+            <div className="grid grid-cols-4 p-1 rounded-xl bg-slate-950 border border-white/10 gap-0.5 w-full lg:w-auto">
               {[
-                { id: 'en', label: '🇺🇸 Anh (4 nước)', activeCls: 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950' },
-                { id: 'zh', label: '🇨🇳 Trung (4 vùng)', activeCls: 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' },
-                { id: 'vi', label: '🇻🇳 Việt (3 miền)', activeCls: 'bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950' }
+                { id: 'en', label: '🇺🇸 Anh (13)', activeCls: 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950' },
+                { id: 'zh', label: '🇨🇳 Trung (8)', activeCls: 'bg-gradient-to-r from-rose-500 to-amber-500 text-white' },
+                { id: 'vi', label: '🇻🇳 Việt (6)', activeCls: 'bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950' },
+                { id: 'mixer', label: '🎚️ Mixer Pro', activeCls: 'bg-gradient-to-r from-amber-400 via-fuchsia-500 to-cyan-400 text-slate-950' }
               ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setStudioLang(t.id)}
-                  className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg text-[10.5px] sm:text-[11px] font-black cursor-pointer transition whitespace-nowrap ${studioLang === t.id ? `${t.activeCls} shadow` : 'text-slate-300 hover:text-white'
+                  className={`px-2 sm:px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-black cursor-pointer transition whitespace-nowrap text-center ${studioLang === t.id ? `${t.activeCls} shadow` : 'text-slate-300 hover:text-white'
                     }`}
                 >
                   {t.label}
@@ -573,7 +713,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
             <button
               type="button"
               onClick={onClose}
-              className="hidden sm:flex p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer shrink-0"
+              className="hidden lg:flex p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer shrink-0"
               title="Đóng cửa sổ"
             >
               <X className="h-4 w-4" />
@@ -581,12 +721,80 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
           </div>
         </div>
 
+        {/* Always-accessible 1-Click Broadcast Mastering Preset Strip + Live 24-Band Spectrum + A/B Bypass + Sample Download */}
+        <div
+          data-studio-mastering-strip="true"
+          className="px-3.5 sm:px-5 py-2 bg-slate-950/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] shrink-0"
+        >
+          <div className="flex items-center gap-1 flex-wrap min-w-0">
+            <span className="text-[9.5px] font-black uppercase tracking-wider text-amber-300 mr-1 flex items-center gap-1 shrink-0">
+              <Mic className="h-3 w-3" />
+              Chất Âm:
+            </span>
+            {Object.values(STUDIO_MASTERING_PRESETS).map((pr) => {
+              const selected = !settings.studioBypass && (settings.studioPreset || 'podcast_warm') === pr.id;
+              return (
+                <button
+                  key={pr.id}
+                  type="button"
+                  onClick={() => applyMasteringPreset(pr.id, false)}
+                  className={`px-2 py-1 rounded-lg border text-[10px] font-black transition cursor-pointer whitespace-nowrap ${
+                    selected
+                      ? 'bg-gradient-to-r from-amber-400/25 to-cyan-400/25 border-amber-300 text-white shadow'
+                      : 'bg-slate-900/90 border-white/10 text-slate-300 hover:text-white hover:border-white/25'
+                  }`}
+                  title={`${pr.title} (${pr.micModel}) — ${pr.desc}`}
+                >
+                  {pr.icon} {pr.shortTitle}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {isSpeaking && <LiveStudioSpectrumMeter isSpeaking={isSpeaking} compact={true} />}
+            <button
+              type="button"
+              onClick={() => applyPatch({ studioBypass: !settings.studioBypass })}
+              className={`px-2 py-1 rounded-lg border text-[9.5px] font-black cursor-pointer transition whitespace-nowrap ${
+                masteringInfo.active
+                  ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200 hover:bg-emerald-500/30'
+                  : 'bg-slate-800 border-white/15 text-slate-300 hover:text-white'
+              }`}
+              title="Bật / Tắt nhanh 7 tầng xử lý Mastering DSP để nghe so sánh trực tiếp (A/B Bypass)"
+            >
+              {masteringInfo.active ? '🎚️ DSP BẬT' : '⚪ GỐC BYPASS'}
+            </button>
+            {lastSample?.blobUrl && (
+              <button
+                type="button"
+                onClick={handleDownloadLastSample}
+                className="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 text-[9.5px] font-black flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                title={`Tải file âm thanh vừa thu: ${lastSample.filename}`}
+              >
+                <Download className="h-3 w-3" />
+                <span>Tải .{lastSample.ext}</span>
+              </button>
+            )}
+            {isSpeaking && (
+              <button
+                type="button"
+                onClick={() => stopSpeaking()}
+                className="px-2 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white font-black text-[9.5px] flex items-center gap-1 cursor-pointer"
+              >
+                <Square className="h-2.5 w-2.5 fill-current" />
+                <span>Dừng</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Live last-played audio source strip */}
         {(isSpeaking || lastSource) && (
-          <div className="px-4 py-1.5 bg-slate-950/90 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="px-4 py-1.5 bg-slate-950/75 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 text-[10px] shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
               <Waves className={`h-3.5 w-3.5 shrink-0 ${isSpeaking ? 'text-emerald-400 animate-pulse' : 'text-slate-500'}`} />
-              <span className="text-slate-300 truncate">
+              <span className="text-slate-300 truncate max-w-[320px] sm:max-w-[460px]">
                 {isSpeaking ? (
                   <>Đang đọc: <strong className="text-white">{speakingWord}</strong></>
                 ) : (
@@ -594,19 +802,19 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                 )}
               </span>
               {lastSource?.cached && (
-                <span className="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[9px]">Cache</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[9px]">Cache</span>
+              )}
+              {lastSource?.studioDsp && masteringInfo.active && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-amber-200 font-black text-[9px]">
+                  7-Stage DSP Active
+                </span>
               )}
             </div>
-            {isSpeaking && (
-              <button
-                type="button"
-                onClick={() => stopSpeaking()}
-                className="px-2 py-0.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white font-black text-[10px] flex items-center gap-1 cursor-pointer"
-              >
-                <Square className="h-2.5 w-2.5 fill-current" />
-                <span>Dừng</span>
-              </button>
-            )}
+            <div className="hidden md:flex items-center gap-1 text-[9px] font-mono-code text-slate-400">
+              {masteringInfo.chainTags.slice(0, 4).map((t) => (
+                <span key={t} className="px-1.5 py-0.5 rounded bg-slate-900 border border-white/5">{t}</span>
+              ))}
+            </div>
           </div>
         )}
 
@@ -774,6 +982,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                                   </span>
                                 ))}
                               </div>
+                              <PersonaStudioDnaBadge persona={vp} />
                             </div>
                           </div>
                           {active && (
@@ -1145,6 +1354,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                                   </span>
                                 ))}
                               </div>
+                              <PersonaStudioDnaBadge persona={vp} />
                             </div>
                           </div>
                           {active && <Check className="h-4 w-4 text-amber-400 stroke-[3] shrink-0" />}
@@ -1255,6 +1465,29 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                       </div>
                     </button>
                   ))}
+                  <div className="pt-1.5 border-t border-white/10 space-y-1">
+                    <div className="text-[10px] font-black text-amber-200">Nguồn phát tiếng Trung (Studio Cloud DSP):</div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { id: 'auto', label: '✨ Tự động', title: 'Ưu tiên Edge Neural, tự nâng lên Cloud Studio DSP khi máy thiếu giọng' },
+                        { id: 'cloud_hd', label: '☁️ Cloud DSP', title: 'Luôn chạy Cloud Trung + WSOLA Vocal-Tract & 7 tầng Studio Mastering' },
+                        { id: 'browser', label: '🧠 Máy', title: 'Chỉ dùng Web Speech API trên máy' }
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          title={opt.title}
+                          onClick={() => {
+                            const next = applyPatch({ zhEngine: opt.id });
+                            playChinesePreview(activeZhPersona.signatureLine, next, 'natural');
+                          }}
+                          className={`py-1.5 px-1 rounded-xl border text-[9.5px] font-black cursor-pointer transition ${(settings.zhEngine || 'auto') === opt.id ? 'bg-rose-500/25 border-rose-400 text-rose-100' : 'bg-slate-950 border-white/10 text-slate-400'}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1458,10 +1691,10 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                             <div className="min-w-0">
                               <div className="text-xs font-black text-white truncate">{vp.title}</div>
                               <div className="flex items-center gap-1 flex-wrap mt-0.5">
-                                <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-black uppercase ${vp.gender === 'male' ? 'bg-amber-500/25 text-amber-200' : 'bg-pink-500/25 text-pink-200'}`}>
+                                <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black uppercase ${vp.gender === 'male' ? 'bg-amber-500/25 text-amber-200' : 'bg-pink-500/25 text-pink-200'}`}>
                                   {vp.gender === 'male' ? 'Nam' : 'Nữ'}
                                 </span>
-                                <span className="px-1.5 py-0.2 rounded bg-white/10 text-slate-200 text-[8.5px] font-bold">
+                                <span className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 text-[8.5px] font-bold">
                                   {vp.badge}
                                 </span>
                               </div>
@@ -1470,6 +1703,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                           {selected && <Check className="h-4 w-4 text-emerald-300 shrink-0" />}
                         </div>
                         <p className="text-[10px] text-slate-300/90 leading-snug mt-2">{vp.desc}</p>
+                        <PersonaStudioDnaBadge persona={vp} />
                         <ProsodyMeters meters={vp.meters} accentColor={vp.gender === 'male' ? 'bg-amber-400' : 'bg-emerald-400'} />
                       </div>
                     );
@@ -1793,6 +2027,346 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   breathPauseMs={settings.viBreathPauseMs ?? activeViPersona.breathPauseMs ?? 215}
                   expressive={true}
                 />
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 4: MIXER PRO • 7-STAGE BROADCAST MASTERING CONSOLE         */}
+          {/* ============================================================== */}
+          {studioLang === 'mixer' && (
+            <div data-studio-mixer-console="true" className="space-y-5 animate-fadeIn">
+              {/* Live 24-Band Spectrum Analyzer + Signal Chain Banner */}
+              <div className="rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950/60 to-slate-950 border border-cyan-400/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
+                      <Headphones className="h-4 w-4 text-cyan-300" />
+                      <span>Bàn Mastering Phòng Thu 7 Tầng (Real-Time Web Audio DSP)</span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-300 mt-0.5">
+                      Chỉnh trực tiếp EQ, khử chói âm gió /s/, nén phát thanh &amp; không gian phòng thu — áp dụng tức thì cả khi giọng đang đọc!
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => playEnglishPreview(activeEnPersona.signatureLine)}
+                      className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-400 text-cyan-200 hover:text-slate-950 border border-cyan-400/45 text-[10.5px] font-black cursor-pointer transition"
+                    >
+                      ▶ Thử Anh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => playChinesePreview(activeZhPersona.signatureLine, { ...settings, zhEngine: 'cloud_hd' }, 'natural')}
+                      className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-400 text-rose-200 hover:text-slate-950 border border-rose-400/45 text-[10.5px] font-black cursor-pointer transition"
+                    >
+                      ▶ Thử Trung
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => playVietnamesePreview(activeViPersona.signatureLine, null, 'natural')}
+                      className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[10.5px] font-black cursor-pointer transition"
+                    >
+                      ▶ Thử Việt
+                    </button>
+                  </div>
+                </div>
+
+                <LiveStudioSpectrumMeter isSpeaking={isSpeaking} compact={false} />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {masteringInfo.chainTags.map((tag) => (
+                      <span key={tag} className="px-2 py-0.5 rounded-lg bg-slate-900 border border-cyan-400/25 text-[9.5px] font-mono-code font-bold text-cyan-200">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="text-[10px] font-bold text-amber-200">
+                    {masteringInfo.preset.micModel}
+                  </span>
+                </div>
+              </div>
+
+              {/* 1. 6 Broadcast Mastering Presets */}
+              <div className="space-y-2">
+                <label className="text-xs sm:text-sm font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  1. Chọn Cấu Hình Phòng Thu Chuyên Nghiệp (1 Chạm):
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {Object.values(STUDIO_MASTERING_PRESETS).map((pr) => {
+                    const selected = !settings.studioBypass && (settings.studioPreset || 'podcast_warm') === pr.id;
+                    return (
+                      <button
+                        key={pr.id}
+                        type="button"
+                        onClick={() => applyMasteringPreset(pr.id, true)}
+                        className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer space-y-1.5 ${
+                          selected
+                            ? 'bg-gradient-to-br from-amber-500/20 via-indigo-950/75 to-cyan-500/15 border-amber-400 text-white shadow-lg'
+                            : 'bg-slate-900/80 border-white/10 text-slate-300 hover:border-cyan-400/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-black text-white flex items-center gap-1.5">
+                            <span className="text-base">{pr.icon}</span>
+                            <span>{pr.title}</span>
+                          </span>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[8.5px] font-black ${selected ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-300'}`}>
+                            {pr.badge}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300/90 leading-snug">{pr.desc}</p>
+                        <div className="text-[9px] font-mono-code text-cyan-300/90 pt-1 border-t border-white/10">
+                          {pr.micModel}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Precision 6-Fader Mastering EQ & Dynamics Rack */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-4 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-cyan-300 uppercase flex items-center gap-1.5">
+                    <Sliders className="h-3.5 w-3.5" />
+                    <span>2. Bàn EQ 3 Dải Phòng Thu (160Hz • 3.1kHz • 9.8kHz):</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ trầm ấm ngực (Bass 160 Hz)</span>
+                      <span className="font-mono-code font-black text-amber-200">
+                        {Number(settings.studioBassDb ?? 2.5) >= 0 ? '+' : ''}{Number(settings.studioBassDb ?? 2.5).toFixed(1)} dB
+                      </span>
+                    </div>
+                    <input
+                      type="range" min="-6" max="6" step="0.5"
+                      value={settings.studioBassDb ?? 2.5}
+                      onChange={(e) => applyPatch({ studioBassDb: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ sắc nét phụ âm (Presence 3.1 kHz)</span>
+                      <span className="font-mono-code font-black text-cyan-200">
+                        {Number(settings.studioPresenceDb ?? 2.4) >= 0 ? '+' : ''}{Number(settings.studioPresenceDb ?? 2.4).toFixed(1)} dB
+                      </span>
+                    </div>
+                    <input
+                      type="range" min="-4" max="6" step="0.5"
+                      value={settings.studioPresenceDb ?? 2.4}
+                      onChange={(e) => applyPatch({ studioPresenceDb: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Độ sáng thoáng micro (Air 9.8 kHz)</span>
+                      <span className="font-mono-code font-black text-pink-200">
+                        {Number(settings.studioAirDb ?? 1.4) >= 0 ? '+' : ''}{Number(settings.studioAirDb ?? 1.4).toFixed(1)} dB
+                      </span>
+                    </div>
+                    <input
+                      type="range" min="-4" max="5" step="0.5"
+                      value={settings.studioAirDb ?? 1.4}
+                      onChange={(e) => applyPatch({ studioAirDb: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-pink-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-900/85 border border-white/10 space-y-3">
+                  <div className="text-[11px] font-black text-emerald-300 uppercase flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>3. Khử Chói, Nén Phát Thanh &amp; Không Gian Phòng Thu:</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Khử chói âm gió /s/ /sh/ (De-Esser 7.2 kHz)</span>
+                      <span className="font-mono-code font-black text-rose-200">{Math.round((settings.studioDeEsser ?? 0.45) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.studioDeEsser ?? 0.45}
+                      onChange={(e) => applyPatch({ studioDeEsser: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-rose-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Nén động lực đều tiếng (Broadcast Comp)</span>
+                      <span className="font-mono-code font-black text-emerald-200">{Math.round((settings.studioCompression ?? 0.65) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="1" step="0.05"
+                      value={settings.studioCompression ?? 0.65}
+                      onChange={(e) => applyPatch({ studioCompression: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span className="font-bold">Không gian phòng thu tiêu âm (Velvet Room)</span>
+                      <span className="font-mono-code font-black text-indigo-200">{Math.round((settings.studioRoomAmbience ?? 0.08) * 100)}%</span>
+                    </div>
+                    <input
+                      type="range" min="0" max="0.35" step="0.01"
+                      value={settings.studioRoomAmbience ?? 0.08}
+                      onChange={(e) => applyPatch({ studioRoomAmbience: parseFloat(e.target.value), studioBypass: false })}
+                      className="w-full accent-indigo-400 cursor-pointer h-2 bg-slate-800 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyPatch({ studioClarityBoost: !(settings.studioClarityBoost !== false) })}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10px] cursor-pointer ${
+                        settings.studioClarityBoost !== false
+                          ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-100 font-bold'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <span>Lọc ù 75Hz + Limiter</span>
+                      <span className="px-1.5 py-0.5 rounded bg-black/40 text-[8.5px] font-black">
+                        {settings.studioClarityBoost !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyPatch({ syncGlobalSpeech: !(settings.syncGlobalSpeech !== false) })}
+                      className={`p-2 rounded-xl border flex items-center justify-between text-[10px] cursor-pointer ${
+                        settings.syncGlobalSpeech !== false
+                          ? 'bg-cyan-500/20 border-cyan-400/55 text-cyan-100 font-bold'
+                          : 'bg-slate-950/70 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      <span>Đồng bộ 3 ngôn ngữ</span>
+                      <span className="px-1.5 py-0.5 rounded bg-black/40 text-[8.5px] font-black">
+                        {settings.syncGlobalSpeech !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Studio Multi-Speaker Broadcast Audition Deck */}
+              <div className="p-4 rounded-2xl bg-slate-900/85 border border-indigo-400/35 space-y-2.5">
+                <div className="text-xs font-black text-indigo-200 uppercase flex items-center gap-1.5">
+                  <Radio className="h-4 w-4 text-pink-400" />
+                  <span>4. Đài Thử Giọng Đa Diễn Viên (Kiểm Chứng Mastering Thực Tế):</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {STUDIO_AUDITION_SCRIPTS.map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => {
+                        speakSpeakerSequence(
+                          sc.turns.map((t) => ({
+                            ...t,
+                            options: {
+                              ...t.options,
+                              mode: settings.mode,
+                              zhEngine: settings.zhEngine === 'browser' ? 'browser' : 'cloud_hd',
+                              rate: t.options.lang === 'en' ? settings.rate : t.options.lang === 'zh' ? settings.zhRate : settings.viRate
+                            }
+                          }))
+                        );
+                      }}
+                      className="p-3 rounded-xl bg-slate-950/85 hover:bg-slate-800/90 border border-white/10 hover:border-cyan-400/50 text-left transition cursor-pointer flex items-start gap-2.5"
+                    >
+                      <span className="text-xl shrink-0">{sc.icon}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11.5px] font-black text-white truncate">{sc.title}</div>
+                        <div className="text-[10px] text-slate-400 leading-snug mt-0.5">{sc.desc}</div>
+                      </div>
+                      <Play className="h-3.5 w-3.5 text-cyan-300 fill-current shrink-0 mt-1" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. Custom Saved Studio Profiles (up to 6 personal presets) */}
+              <div className="p-4 rounded-2xl bg-slate-900/85 border border-amber-400/30 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black text-amber-200 uppercase flex items-center gap-1.5">
+                    <Save className="h-4 w-4 text-amber-300" />
+                    <span>5. Kho Hồ Sơ Phòng Thu Riêng ({customProfiles.length}/6):</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400">Lưu trọn bộ giọng Anh + Trung + Việt + Mixer</span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    maxLength={36}
+                    value={profileNameInput}
+                    onChange={(e) => setProfileNameInput(e.target.value)}
+                    placeholder="VD: IELTS Anh-Anh, HSK 4 Rõ Âm, Kể Truyện Đêm..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = profileNameInput.trim();
+                      if (!clean) {
+                        addToast?.('⚠️ Hãy đặt tên cho hồ sơ phòng thu trước khi lưu.', 'warning');
+                        return;
+                      }
+                      const updated = saveCustomStudioProfile(clean, settings);
+                      setCustomProfiles(updated);
+                      setProfileNameInput('');
+                      addToast?.(`💾 Đã lưu hồ sơ phòng thu "${clean}"!`, 'success');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-black cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Lưu Hồ Sơ Hiện Tại</span>
+                  </button>
+                </div>
+
+                {customProfiles.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {customProfiles.map((prof) => {
+                      const pr = STUDIO_MASTERING_PRESETS[prof.preset] || STUDIO_MASTERING_PRESETS.podcast_warm;
+                      return (
+                        <div
+                          key={prof.id}
+                          className="p-2.5 rounded-xl bg-slate-950/90 border border-white/10 flex items-center justify-between gap-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const loaded = saveVoiceSettings(prof.settings);
+                              setSettings(loaded);
+                              addToast?.(`🎚️ Đã nạp hồ sơ phòng thu "${prof.name}"!`, 'success');
+                            }}
+                            className="min-w-0 flex-1 text-left cursor-pointer group"
+                          >
+                            <div className="text-[11px] font-black text-white group-hover:text-amber-300 truncate">
+                              {pr.icon} {prof.name}
+                            </div>
+                            <div className="text-[9.5px] text-slate-400 truncate">
+                              {pr.shortTitle} • {prof.settings?.rate || 0.92}x
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCustomProfiles(deleteCustomStudioProfile(prof.id))}
+                            className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white cursor-pointer shrink-0 transition"
+                            title="Xóa hồ sơ này"
+                            aria-label={`Xóa hồ sơ ${prof.name}`}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

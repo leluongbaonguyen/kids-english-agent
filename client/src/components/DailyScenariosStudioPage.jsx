@@ -44,7 +44,8 @@ import {
   resolveCharacterVoice,
   resolveUserDialogueVoice,
   getUserDialogueVoicePref,
-  cycleUserDialogueVoicePref
+  cycleUserDialogueVoicePref,
+  VOICE_SHOWCASE_SAMPLES
 } from '../services/dialogueVoiceCastingEngine.js';
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
@@ -497,6 +498,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   });
   const [showGrammarBox, setShowGrammarBox] = useState(false);
   const [showVisualExample, setShowVisualExample] = useState(false);
+  const [showVoiceLab, setShowVoiceLab] = useState(false);
+  const [testingVoiceId, setTestingVoiceId] = useState(null);
   const [focusedSpeaker, setFocusedSpeaker] = useState(null);
   const [speedIdx, setSpeedIdx] = useState(1);
   const [userVoicePref, setUserVoicePref] = useState(() => getUserDialogueVoicePref());
@@ -658,6 +661,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       setShowFullHistory(false);
       setShowVisualExample(false);
       setShowGrammarBox(false);
+      setShowVoiceLab(false);
+      setTestingVoiceId(null);
       setAutoAdvancePaused(false);
       clearAutoAdvanceTimer();
       stopThreadPlayback();
@@ -787,6 +792,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setSpokenResult(null);
     setMicErrorMsg('');
     setDictSearchResult(null);
+    setShowVoiceLab(false);
+    setTestingVoiceId(null);
     setAutoAdvancePaused(false);
     const nextTokens = activeScenario.turns[bounded]?.tokens || [];
     setSelectedToken(pickBestDefaultToken(nextTokens));
@@ -822,14 +829,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     playThreadAbortRef.current = false;
     setIsPlayingThread(true);
     try {
+      const rateMult = SPEED_LIST[speedIdx]?.rate || 1.0;
       for (const entry of entries) {
         if (playThreadAbortRef.current) break;
         const voiceOpts = entry.voice?.speechOptions || { bilingual: false };
-        await speakChineseWord(entry.text, '', { ...voiceOpts, slow: speedIdx === 0 });
+        if (entry.demoId) setTestingVoiceId(entry.demoId);
+        await speakChineseWord(entry.text, '', { ...voiceOpts, slow: speedIdx === 0, speedMultiplier: rateMult });
         if (playThreadAbortRef.current) break;
         await new Promise((r) => setTimeout(r, 340));
       }
     } finally {
+      setTestingVoiceId(null);
       if (!playThreadAbortRef.current) {
         setIsPlayingThread(false);
       }
@@ -853,14 +863,28 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   useEffect(() => {
     if (viewMode === 'player' && autoAudio && currentTurn?.zh) {
       const castOpts = activeSpeakerVoice?.speechOptions || { bilingual: false };
-      speakChineseWord(currentTurn.zh, '', { ...castOpts, slow: speedIdx === 0 });
+      const rateMult = SPEED_LIST[speedIdx]?.rate || 1.0;
+      speakChineseWord(currentTurn.zh, '', { ...castOpts, slow: speedIdx === 0, speedMultiplier: rateMult });
     }
   }, [viewMode, autoAudio, currentTurn?.zh, activeSpeakerVoice, speedIdx]);
 
   const speakZh = (text, voiceProfile = null) => {
     if (!text) return;
     const castOpts = voiceProfile?.speechOptions || { bilingual: false };
-    speakChineseWord(String(text), '', { ...castOpts, slow: speedIdx === 0 });
+    const rateMult = SPEED_LIST[speedIdx]?.rate || 1.0;
+    speakChineseWord(String(text), '', { ...castOpts, slow: speedIdx === 0, speedMultiplier: rateMult });
+  };
+
+  const handleAuditionShowcaseVoice = async (sample) => {
+    if (!sample) return;
+    stopThreadPlayback();
+    setTestingVoiceId(sample.id);
+    try {
+      const rateMult = SPEED_LIST[speedIdx]?.rate || 1.0;
+      await speakChineseWord(sample.sampleZh, '', { ...sample.speechOptions, slow: speedIdx === 0, speedMultiplier: rateMult });
+    } finally {
+      setTestingVoiceId((cur) => (cur === sample.id ? null : cur));
+    }
   };
 
   const handleToggleFavorite = async () => {
@@ -1506,6 +1530,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       setShowGrammarBox((v) => !v);
                       setShowFullHistory(false);
                       setShowVisualExample(false);
+                      setShowVoiceLab(false);
                     }}
                     className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
                       showGrammarBox
@@ -1514,6 +1539,25 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     }`}
                   >
                     📐 Ngữ pháp
+                  </button>
+
+                  <button
+                    type="button"
+                    data-scenario-voice-lab-btn="true"
+                    onClick={() => {
+                      setShowVoiceLab((v) => !v);
+                      setShowFullHistory(false);
+                      setShowVisualExample(false);
+                      setShowGrammarBox(false);
+                    }}
+                    className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
+                      showVoiceLab
+                        ? 'bg-amber-400 text-slate-950 border-amber-200'
+                        : 'bg-slate-950/80 border-amber-400/45 text-amber-200 hover:bg-slate-900'
+                    }`}
+                    title="Nghe thử đối chiếu 6 giọng thật Nam Già • Nam Trẻ • Mẹ • Nữ Trẻ • Thiếu Nhi • Giáo Viên"
+                  >
+                    🎙️ Thử 6 Giọng
                   </button>
 
                   {castRoster.length > 0 && (
@@ -1625,7 +1669,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                           <span className="font-black text-amber-200">
                             Trang {hIdx + 1} • {ht.speaker}: <span className="text-white font-bold">{ht.zh}</span>
                           </span>
-                          <button type="button" onClick={() => speakZh(ht.zh)} className="text-cyan-300 cursor-pointer shrink-0">
+                          <button type="button" onClick={() => speakZh(ht.zh, castVoicesByName[ht.speaker] || resolveCharacterVoice(ht.speaker, ht.speakerRole))} className="text-cyan-300 cursor-pointer shrink-0">
                             <Volume2 className="w-3 h-3" />
                           </button>
                         </div>
@@ -1717,6 +1761,74 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       🌏 {currentTurn.cultureTip}
                     </div>
                   )}
+                </div>
+              )}
+
+              {showVoiceLab && (
+                <div
+                  data-scenario-voice-lab-panel="true"
+                  className="relative z-10 rounded-2xl border border-amber-400/50 bg-slate-950/95 p-2.5 space-y-2 animate-fadeIn shadow-xl"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-[11px] font-black text-amber-200">
+                      🎙️ Studio Đối Chiếu 6 Giọng Thật (Nam Già • Nam Trẻ • Mẹ • Nữ Trẻ • Thiếu Nhi • HSK)
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePlayConversationThread(
+                            VOICE_SHOWCASE_SAMPLES.map((s) => ({
+                              text: s.sampleZh,
+                              voice: { speechOptions: s.speechOptions },
+                              demoId: s.id
+                            }))
+                          )
+                        }
+                        className="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-[10.5px] font-black cursor-pointer hover:brightness-110 transition"
+                      >
+                        {isPlayingThread ? '⏹ Dừng' : '▶️ Nghe cả 6 giọng'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopThreadPlayback();
+                          setShowVoiceLab(false);
+                        }}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {VOICE_SHOWCASE_SAMPLES.map((s) => {
+                      const active = testingVoiceId === s.id;
+                      const st = s.archetype.dsp.semitones;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleAuditionShowcaseVoice(s)}
+                          className={`text-left px-2 py-1.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-1.5 ${
+                            active
+                              ? 'bg-amber-400/20 border-amber-300 ring-1 ring-amber-300/70'
+                              : 'bg-slate-900/90 border-white/10 hover:border-cyan-400/50'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-black text-white truncate">
+                              {s.icon} {s.label}
+                            </div>
+                            <div className="text-[9.5px] text-slate-400 truncate">
+                              {s.sub} • {st >= 0 ? `+${st}` : st}st
+                            </div>
+                          </div>
+                          <Volume2 className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-amber-300 animate-pulse' : 'text-cyan-300'}`} />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

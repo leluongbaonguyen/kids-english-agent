@@ -704,6 +704,9 @@ export default {
         workersAiConfigured: hasAi,
         cloudTtsConfigured: hasAi,
         cloudTtsVoicesCount: 12,
+        cloudTtsZhVoicesCount: 10,
+        cloudTtsViVoicesCount: 6,
+        studioMasteringDsp: true,
         cloudTtsModels: ['@cf/deepgram/aura-2-en', '@cf/deepgram/aura-1'],
         primaryModel: cfg.aiPrimaryModel || '@cf/qwen/qwen3-30b-a3b-fp8',
         fallbackModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
@@ -2185,8 +2188,8 @@ export default {
       const pwdBlockTts = passwordChangeBlockedResponse(actor);
       if (pwdBlockTts) return pwdBlockTts;
 
-      if (!env.AI || typeof env.AI.run !== 'function') {
-        return jsonResponse({ ok: false, error: 'Workers AI TTS không khả dụng trong môi trường này.' }, 503, reqHeaders);
+      if (!env.AI && !env.AZURE_SPEECH_KEY && !env.FPT_AI_API_KEY) {
+        // zh_cloud works even without env.AI, so allow entry and validate per-provider below
       }
 
       const ALLOWED_TTS_VOICES = {
@@ -2208,7 +2211,18 @@ export default {
         hn_bao_an: { provider: 'vi_cloud', fptVoice: 'thuminh', azureVoice: 'vi-VN-HoaiMyNeural' },
         hue_thao_vy: { provider: 'vi_cloud', fptVoice: 'myan', azureVoice: 'vi-VN-HoaiMyNeural' },
         sg_hoang_nam: { provider: 'vi_cloud', fptVoice: 'giahuy', azureVoice: 'vi-VN-NamMinhNeural' },
-        sg_ngoc_mai: { provider: 'vi_cloud', fptVoice: 'linhsan', azureVoice: 'vi-VN-HoaiMyNeural' }
+        sg_ngoc_mai: { provider: 'vi_cloud', fptVoice: 'linhsan', azureVoice: 'vi-VN-HoaiMyNeural' },
+        // Multi-Speaker Cloud Mandarin TTS (Azure Neural if configured, else real Mandarin MP3 + client WSOLA Vocal-Tract DSP!)
+        zh_cn_yunjian: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-YunjianNeural' },
+        zh_cn_yunxi: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-YunxiNeural' },
+        zh_cn_yunyang: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-YunyangNeural' },
+        zh_cn_yunxia: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-YunxiaNeural' },
+        zh_cn_xiaoxiao: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-XiaoxiaoNeural' },
+        zh_cn_xiaoyi: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-XiaoyiNeural' },
+        zh_cn_xiaochen: { provider: 'zh_cloud', lang: 'zh-CN', azureVoice: 'zh-CN-XiaochenNeural' },
+        zh_tw_hsiaochen: { provider: 'zh_cloud', lang: 'zh-TW', azureVoice: 'zh-TW-HsiaoChenNeural' },
+        zh_tw_yunjhe: { provider: 'zh_cloud', lang: 'zh-TW', azureVoice: 'zh-TW-YunJheNeural' },
+        zh_hk_hiugaai: { provider: 'zh_cloud', lang: 'zh-HK', azureVoice: 'zh-HK-HiuGaaiNeural' }
       };
 
       const escapeXml = (str) => String(str || '')
@@ -2235,6 +2249,7 @@ export default {
         }
 
         const isViCloud = spec.provider === 'vi_cloud';
+        const isZhCloud = spec.provider === 'zh_cloud';
         const hasFpt = Boolean(env.FPT_AI_API_KEY);
         const hasAzure = Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION);
         if (isViCloud && !hasFpt && !hasAzure) {
@@ -2244,16 +2259,21 @@ export default {
             code: 'VI_CLOUD_NOT_CONFIGURED'
           }, 501, reqHeaders);
         }
-        if (!isViCloud && (!env.AI || typeof env.AI.run !== 'function')) {
+        if (!isViCloud && !isZhCloud && (!env.AI || typeof env.AI.run !== 'function')) {
           return jsonResponse({ ok: false, error: 'Workers AI TTS không khả dụng trong môi trường này.' }, 503, reqHeaders);
         }
 
+        const zhNativeActor = Boolean(isZhCloud && hasAzure);
         const modelTag = isViCloud
           ? (hasFpt ? 'fpt-ai-tts-v5' : 'azure-speech-neural')
-          : spec.model;
+          : isZhCloud
+            ? (hasAzure ? 'azure-speech-zh-neural' : 'cloud-mandarin-mp3')
+            : spec.model;
         const speakerTag = isViCloud
           ? (hasFpt ? spec.fptVoice : spec.azureVoice)
-          : spec.speaker;
+          : isZhCloud
+            ? (hasAzure ? spec.azureVoice : spec.lang)
+            : spec.speaker;
 
         // SHA-256 keyed edge cache (checked ONLY AFTER JWT auth above succeeds)
         const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${modelTag}|${speakerTag}|${safeText}`));
@@ -2274,7 +2294,8 @@ export default {
                 'Cache-Control': 'private, max-age=3600',
                 'X-TTS-Cache': 'HIT',
                 'X-TTS-Model': modelTag,
-                'X-TTS-Speaker': speakerTag
+                'X-TTS-Speaker': speakerTag,
+                'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
               }
             });
           }
@@ -2283,7 +2304,71 @@ export default {
         let audioBytes = null;
         let contentType = 'audio/mpeg';
 
-        if (isViCloud) {
+        if (isZhCloud) {
+          if (hasAzure) {
+            const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
+            const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${escapeXml(spec.lang)}"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
+            const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+              method: 'POST',
+              headers: {
+                'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
+                'Content-Type': 'application/ssml+xml',
+                'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+                'User-Agent': 'kids-english-agent'
+              },
+              body: ssml
+            });
+            if (azRes.ok) {
+              audioBytes = await azRes.arrayBuffer();
+              contentType = 'audio/mpeg';
+            }
+          }
+          if (!audioBytes) {
+            // Split long Mandarin text cleanly into <=155-char chunks at punctuation & concatenate real MP3 frames
+            const splitZhChunks = (str, maxLen = 155) => {
+              const parts = [];
+              let cur = '';
+              const clauses = String(str).match(/[^，。！？；,.!?;]+[，。！？；,.!?;]?/g) || [str];
+              for (const cl of clauses) {
+                if ((cur + cl).length <= maxLen) {
+                  cur += cl;
+                } else {
+                  if (cur) parts.push(cur.trim());
+                  cur = cl.length > maxLen ? cl.slice(0, maxLen) : cl;
+                }
+              }
+              if (cur.trim()) parts.push(cur.trim());
+              return parts.slice(0, 4);
+            };
+            const chunks = splitZhChunks(safeText, 155);
+            const bufs = [];
+            for (const ch of chunks) {
+              const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(spec.lang)}&q=${encodeURIComponent(ch)}`;
+              const gRes = await fetch(gUrl, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                  Referer: 'https://translate.google.com/'
+                }
+              });
+              if (!gRes.ok) {
+                return jsonResponse({ ok: false, error: `Cloud Mandarin TTS phản hồi HTTP ${gRes.status}` }, 502, reqHeaders);
+              }
+              const arr = new Uint8Array(await gRes.arrayBuffer());
+              if (arr.byteLength >= 64) bufs.push(arr);
+            }
+            if (bufs.length > 0) {
+              const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
+              const merged = new Uint8Array(totalLen);
+              let off = 0;
+              for (const b of bufs) {
+                merged.set(b, off);
+                off += b.byteLength;
+              }
+              audioBytes = merged.buffer;
+              contentType = 'audio/mpeg';
+            }
+          }
+        } else if (isViCloud) {
           if (hasFpt) {
             const fptRes = await fetch('https://api.fpt.ai/hmi/tts/v5', {
               method: 'POST',
@@ -2381,7 +2466,8 @@ export default {
             'Cache-Control': 'private, max-age=3600',
             'X-TTS-Cache': 'MISS',
             'X-TTS-Model': modelTag,
-            'X-TTS-Speaker': speakerTag
+            'X-TTS-Speaker': speakerTag,
+            'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
           }
         });
       } catch (err) {

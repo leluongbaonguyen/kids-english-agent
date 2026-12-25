@@ -690,10 +690,53 @@ app.use('/api/v1/tts-model/Xenova/mms-tts-vie/resolve/main', async (req, res) =>
 });
 
 // Authenticated Cloud Neural TTS stub (local Express uses browser Web Speech API; Worker uses Deepgram Aura-2)
-app.post('/api/v1/tts/speak', (req, res) => {
-  const text = String(req.body?.text || '').trim();
+const ALLOWED_ZH_CLOUD_VOICES = {
+  zh_cn_yunjian: 'zh-CN',
+  zh_cn_yunxi: 'zh-CN',
+  zh_cn_yunyang: 'zh-CN',
+  zh_cn_yunxia: 'zh-CN',
+  zh_cn_xiaoxiao: 'zh-CN',
+  zh_cn_xiaoyi: 'zh-CN',
+  zh_cn_xiaochen: 'zh-CN',
+  zh_tw_hsiaochen: 'zh-TW',
+  zh_tw_yunjhe: 'zh-TW'
+};
+
+app.post('/api/v1/tts/speak', async (req, res) => {
+  const text = String(req.body?.text || '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 420);
+  const voiceId = String(req.body?.voiceId || '').trim();
   if (!text) return sendV1Error(res, 'INVALID_INPUT', 'Thiếu nội dung văn bản cần đọc.', 400);
-  return sendV1Error(res, 'CLOUD_TTS_UNAVAILABLE', 'Cloud Neural TTS chỉ chạy trên Cloudflare Workers AI. Trình duyệt sẽ tự dùng giọng Web Speech API.', 501);
+  if (ALLOWED_ZH_CLOUD_VOICES[voiceId]) {
+    const lang = ALLOWED_ZH_CLOUD_VOICES[voiceId];
+    try {
+      const clauses = text.match(/[^，。！？；,.!?;]+[，。！？；,.!?;]?/g) || [text];
+      const chunks = [];
+      let cur = '';
+      for (const cl of clauses) {
+        if ((cur + cl).length <= 155) cur += cl;
+        else { if (cur) chunks.push(cur.trim()); cur = cl.slice(0, 155); }
+      }
+      if (cur.trim()) chunks.push(cur.trim());
+      const bufs = [];
+      for (const ch of chunks.slice(0, 4)) {
+        const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(ch)}`;
+        const gRes = await fetch(gUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://translate.google.com/' }
+        });
+        if (!gRes.ok) throw new Error(`HTTP ${gRes.status}`);
+        bufs.push(Buffer.from(await gRes.arrayBuffer()));
+      }
+      const merged = Buffer.concat(bufs);
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('X-TTS-Model', 'cloud-mandarin-mp3');
+      res.setHeader('X-TTS-Speaker', lang);
+      res.setHeader('X-TTS-Native-Actor', 'false');
+      return res.status(200).send(merged);
+    } catch (err) {
+      return sendV1Error(res, 'ZH_TTS_FAILED', `Không thể tổng hợp giọng Trung đám mây: ${err.message}`, 502);
+    }
+  }
+  return sendV1Error(res, 'CLOUD_TTS_UNAVAILABLE', 'Cloud Neural TTS tiếng Anh chỉ chạy trên Cloudflare Workers AI. Trình duyệt sẽ tự dùng giọng Web Speech API.', 501);
 });
 
 // Lightweight analytics ingestion endpoint (parity with Worker)

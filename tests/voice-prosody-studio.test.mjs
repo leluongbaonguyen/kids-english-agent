@@ -22,8 +22,18 @@ import {
   normalizePhoneticText,
   analyzePhoneticAndToneHints,
   buildProsodyPlan,
-  getAllowedCloudTtsVoice
+  getAllowedCloudTtsVoice,
+  getAllowedChineseCloudTtsVoice,
+  getPersonaStudioDna,
+  STUDIO_AUDITION_SCRIPTS
 } from '../client/src/services/voiceProsodyEngine.js';
+import {
+  STUDIO_MASTERING_PRESETS,
+  DEFAULT_STUDIO_MASTERING,
+  clampMasteringConfig,
+  computePersonaEqOffset,
+  getStudioMasteringSummary
+} from '../client/src/services/studioAudioMastering.js';
 
 import {
   getNativeHumanAudioUrl,
@@ -386,4 +396,92 @@ test('Vietnamese TTS is wired end-to-end across bilingual helpers, roadmap, dict
 
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
   assert.ok(!htmlSrc.includes('Noto+Sans+SC'), 'index.html must not load 488KB 404-rule Noto Sans SC webfont CSS on boot');
+});
+
+test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8 ZH Cloud mappings, live spectrum & Mixer Pro UI', () => {
+  // 1. All 6 Broadcast Mastering Presets valid & clamped safely
+  const presets = Object.values(STUDIO_MASTERING_PRESETS);
+  assert.equal(presets.length, 6);
+  for (const pr of presets) {
+    assert.ok(pr.id && pr.title && pr.shortTitle && pr.micModel && pr.params, `Incomplete preset ${pr.id}`);
+    const clamped = clampMasteringConfig({ studioPreset: pr.id, ...pr.params });
+    assert.equal(clamped.studioPreset, pr.id);
+    assert.ok(clamped.studioBassDb >= -6 && clamped.studioBassDb <= 6);
+    assert.ok(clamped.studioPresenceDb >= -4 && clamped.studioPresenceDb <= 6);
+    assert.ok(clamped.studioAirDb >= -4 && clamped.studioAirDb <= 5);
+    assert.ok(clamped.studioDeEsser >= 0 && clamped.studioDeEsser <= 1);
+    assert.ok(clamped.studioCompression >= 0 && clamped.studioCompression <= 1);
+    assert.ok(clamped.studioRoomAmbience >= 0 && clamped.studioRoomAmbience <= 0.35);
+  }
+  assert.equal(DEFAULT_STUDIO_MASTERING.studioPreset, 'podcast_warm');
+  assert.equal(DEFAULT_VOICE_SETTINGS.studioPreset, 'podcast_warm');
+
+  // Extreme out-of-range values clamp safely (protecting ears & avoiding distortion)
+  const extreme = clampMasteringConfig({
+    studioPreset: 'invalid_key',
+    studioBassDb: 99,
+    studioPresenceDb: -99,
+    studioRoomAmbience: 5,
+    studioDeEsser: -2
+  });
+  assert.equal(extreme.studioPreset, 'podcast_warm');
+  assert.equal(extreme.studioBassDb, 6);
+  assert.equal(extreme.studioPresenceDb, -4);
+  assert.equal(extreme.studioRoomAmbience, 0.35);
+  assert.equal(extreme.studioDeEsser, 0);
+
+  // Active vs Bypass summaries
+  const activeSummary = getStudioMasteringSummary({ studioPreset: 'bbc_broadcast', studioBypass: false });
+  assert.equal(activeSummary.active, true);
+  assert.ok(activeSummary.chainTags.includes('HPF 75Hz') && activeSummary.chainTags.includes('Limiter -1dB'));
+  const bypassSummary = getStudioMasteringSummary({ studioPreset: 'bbc_broadcast', studioBypass: true });
+  assert.equal(bypassSummary.active, false);
+  assert.ok(bypassSummary.chainTags.some((t) => t.includes('Bypass')));
+
+  // Persona EQ acoustic compensation differentiates baritone vs bright soprano
+  const zeusEq = computePersonaEqOffset(ENGLISH_VOICE_PERSONAS.en_us_zeus);
+  const lunaEq = computePersonaEqOffset(ENGLISH_VOICE_PERSONAS.en_us_luna);
+  assert.ok(zeusEq.bass > lunaEq.bass, 'Deep baritone Zeus should receive richer low-end warmth compensation than bright Luna');
+  assert.ok(lunaEq.deEss > zeusEq.deEss, 'Bright soprano Luna should receive stronger de-esser compensation');
+
+  // 2. All 27 personas produce valid Studio Acoustic DNA
+  const all27 = [
+    ...Object.values(ENGLISH_VOICE_PERSONAS),
+    ...Object.values(CHINESE_VOICE_PERSONAS),
+    ...Object.values(VIETNAMESE_VOICE_PERSONAS)
+  ];
+  assert.equal(all27.length, 27);
+  for (const p of all27) {
+    const dna = getPersonaStudioDna(p);
+    assert.ok(dna && dna.vocalRegister && dna.f0RangeHz && dna.micCharacter && STUDIO_MASTERING_PRESETS[dna.recommendedPreset], `Missing DNA for ${p.id}`);
+  }
+
+  // 3. All 8 Chinese personas map to verified Worker ALLOWED_TTS_VOICES IDs (including zh_hk_hiugaai)
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  for (const zh of Object.values(CHINESE_VOICE_PERSONAS)) {
+    const mapped = getAllowedChineseCloudTtsVoice(zh.id);
+    assert.ok(mapped && mapped.voiceId, `Missing Chinese Cloud mapping for ${zh.id}`);
+    assert.ok(workerSrc.includes(`${mapped.voiceId}: { provider: 'zh_cloud'`), `Worker missing zh_cloud entry for ${mapped.voiceId}`);
+  }
+
+  // 4. Multi-speaker audition scripts cover EN, ZH & VI
+  assert.equal(STUDIO_AUDITION_SCRIPTS.length, 4);
+  for (const sc of STUDIO_AUDITION_SCRIPTS) {
+    assert.ok(sc.id && sc.title && Array.isArray(sc.turns) && sc.turns.length === 2);
+  }
+
+  // 5. NativeVoiceStudioModal & speech engines are wired end-to-end with zero invalid Tailwind classes
+  const studioSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/NativeVoiceStudioModal.jsx'), 'utf8');
+  assert.ok(studioSrc.includes('data-studio-pro-modal="true"'));
+  assert.ok(studioSrc.includes('data-studio-mastering-strip="true"'));
+  assert.ok(studioSrc.includes('data-studio-mixer-console="true"'));
+  assert.ok(studioSrc.includes('data-studio-spectrum-meter="true"'));
+  assert.ok(studioSrc.includes('PersonaStudioDnaBadge') && studioSrc.includes('handleDownloadLastSample') && studioSrc.includes('saveCustomStudioProfile'));
+  assert.ok(!studioSrc.includes('py-0.2'), 'Invalid Tailwind class py-0.2 must not appear in NativeVoiceStudioModal');
+
+  const dspSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/characterAudioDspEngine.js'), 'utf8');
+  assert.ok(dspSrc.includes('connectBufferSourceToStudioRack'), 'Chinese WSOLA DSP must route through 7-Stage Studio Mastering Rack');
+
+  const viteSrc = fs.readFileSync(path.join(ROOT, 'client/vite.config.js'), 'utf8');
+  assert.ok(viteSrc.includes('studioAudioMastering') && viteSrc.includes('characterAudioDspEngine'), 'Studio DSP engines must be isolated inside speech-engine chunk');
 });

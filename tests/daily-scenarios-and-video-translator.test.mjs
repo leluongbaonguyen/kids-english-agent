@@ -59,10 +59,12 @@ import {
 import { getZeroLossPerfSnapshot } from '../client/src/services/zeroLossPerfEngine.js';
 import {
   CHARACTER_VOICE_ARCHETYPES,
+  VOICE_SHOWCASE_SAMPLES,
   resolveCharacterVoice,
   buildScenarioCastVoices,
   resolveUserDialogueVoice
 } from '../client/src/services/dialogueVoiceCastingEngine.js';
+import { wsolaTimeStretchMono } from '../client/src/services/characterAudioDspEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -604,6 +606,97 @@ test('Character Voice Casting Engine gives distinct voices per character & contr
   );
   assert.ok(
     liveSrc.includes('data-live-partner-voice="true"') &&
-      liveSrc.includes('data-live-user-voice-btn="true"')
+      liveSrc.includes('data-live-user-voice-btn="true"') &&
+      liveSrc.includes('data-live-voice-lab-btn="true"')
+  );
+  assert.ok(studioSrc.includes('data-scenario-voice-lab-btn="true"') && studioSrc.includes('data-scenario-voice-lab-panel="true"'));
+});
+
+test('Real Acoustic WSOLA Vocal-Tract Formant DSP & Cloud Mandarin TTS produce dramatic Male/Female/Elder/Young/Child separation', () => {
+  // 1. Verify WSOLA pure-JS time-stretch math at 24kHz & 48kHz (shortening for deep male, lengthening for child)
+  for (const sr of [24000, 48000]) {
+    const len = sr; // 1.0s synthetic voiced speech (220Hz + 440Hz harmonics)
+    const wave = new Float32Array(len);
+    for (let i = 0; i < len; i += 1) {
+      wave[i] = 0.55 * Math.sin((2 * Math.PI * 220 * i) / sr) + 0.25 * Math.sin((2 * Math.PI * 440 * i) / sr);
+    }
+
+    // Deep male compensation ratio ~0.758, child compensation ratio ~1.20
+    for (const ratio of [0.76, 1.22]) {
+      const out = wsolaTimeStretchMono(wave, sr, ratio);
+      const expected = Math.round(len * ratio);
+      assert.ok(
+        Math.abs(out.length - expected) <= Math.round(sr * 0.04),
+        `WSOLA output length (${out.length}) must track target (${expected}) at ${sr}Hz ratio=${ratio}`
+      );
+      let peak = 0;
+      let rmsAcc = 0;
+      for (let i = 0; i < out.length; i += 1) {
+        const v = out[i];
+        assert.ok(Number.isFinite(v), 'WSOLA must never produce NaN/Infinity');
+        const av = Math.abs(v);
+        if (av > peak) peak = av;
+        rmsAcc += v * v;
+      }
+      const rms = Math.sqrt(rmsAcc / out.length);
+      assert.ok(peak <= 0.99, `WSOLA peak (${peak}) must stay clipped-safe <= 0.99`);
+      assert.ok(rms > 0.25, `WSOLA signal energy RMS (${rms}) must be preserved`);
+    }
+  }
+
+  // 2. Verify unmistakable acoustic semitone hierarchy across ALL gender & age archetypes!
+  const master = resolveCharacterVoice('陈师傅', 'Sư phụ giao hàng');
+  const prof = resolveCharacterVoice('张教授', 'Giáo sư');
+  const adultMale = resolveCharacterVoice('张先生', 'Khách đặt đơn');
+  const youngMale = resolveCharacterVoice('阿杰', 'Tài xế mới');
+  const mother = resolveCharacterVoice('妈妈', 'Mẹ');
+  const broadcastFemale = resolveCharacterVoice('李老师', 'Giáo viên');
+  const sweetFemale = resolveCharacterVoice('小琳', 'Pha chế trà sữa');
+  const bubblyFemale = resolveCharacterVoice('明月', 'Nữ sinh');
+  const kid = resolveCharacterVoice('安安', 'Bé An An');
+
+  assert.ok(master.dsp.semitones <= -6.5, `Elder master male must be deep bass <= -6.5st, got ${master.dsp.semitones}`);
+  assert.ok(prof.dsp.semitones <= -5.8, `Professor male must be deep <= -5.8st, got ${prof.dsp.semitones}`);
+  assert.ok(adultMale.dsp.semitones <= -4.8 && adultMale.dsp.semitones > master.dsp.semitones);
+  assert.ok(youngMale.dsp.semitones <= -3.5 && youngMale.dsp.semitones > adultMale.dsp.semitones);
+  assert.ok(mother.dsp.semitones >= -2.2 && mother.dsp.semitones <= -1.2, `Mother must sit warmly between male & young female, got ${mother.dsp.semitones}`);
+  assert.ok(broadcastFemale.dsp.semitones >= 0 && broadcastFemale.dsp.semitones < sweetFemale.dsp.semitones);
+  assert.ok(sweetFemale.dsp.semitones >= 1.5 && bubblyFemale.dsp.semitones > sweetFemale.dsp.semitones);
+  assert.ok(kid.dsp.semitones >= 4.0, `Child voice must be bright >= +4.0st, got ${kid.dsp.semitones}`);
+
+  // Full span from Elder Male to Child exceeds 11 semitones (nearly a full octave!)
+  assert.ok(kid.dsp.semitones - master.dsp.semitones >= 11.0);
+  // Male vs Female average separation exceeds 5 semitones
+  assert.ok(sweetFemale.dsp.semitones - youngMale.dsp.semitones >= 5.0);
+
+  // 3. Anti-collision DSP semitone separation across multi-male Scenario #1 cast
+  const all = generateAll1000DailyScenarios();
+  const cast1 = buildScenarioCastVoices(all[0].turns);
+  const castList = Object.values(cast1);
+  for (let i = 0; i < castList.length; i += 1) {
+    assert.ok(castList[i].speechOptions?.cloudVoiceId?.startsWith('zh_'), 'Every cast member must map to a Cloud Mandarin voiceId');
+    assert.ok(Number.isFinite(castList[i].speechOptions?.dsp?.semitones), 'Every cast member must carry numeric DSP semitones');
+    for (let j = i + 1; j < castList.length; j += 1) {
+      const gap = Math.abs(castList[i].speechOptions.dsp.semitones - castList[j].speechOptions.dsp.semitones);
+      assert.ok(gap >= 1.0, `DSP semitone separation between ${castList[i].speakerName} & ${castList[j].speakerName} must be >= 1.0st, got ${gap}`);
+    }
+  }
+
+  // 4. 6-Voice Instant Showcase presets cover the complete Male/Female/Elder/Young/Child spectrum
+  assert.equal(VOICE_SHOWCASE_SAMPLES.length, 6);
+  const showcaseSemitones = VOICE_SHOWCASE_SAMPLES.map((s) => s.archetype.dsp.semitones);
+  assert.ok(Math.min(...showcaseSemitones) <= -6.5 && Math.max(...showcaseSemitones) >= 4.0);
+
+  // 5. Verify Worker, Express server & Client TTS wiring for Cloud Mandarin + WSOLA DSP
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+  const ttsSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
+  assert.ok(workerSrc.includes('zh_cn_yunjian') && workerSrc.includes('zh_cn_yunxia') && workerSrc.includes('X-TTS-Native-Actor'));
+  assert.ok(serverSrc.includes('zh_cn_yunjian') && serverSrc.includes('zh_tw_hsiaochen') && serverSrc.includes('X-TTS-Native-Actor'));
+  assert.ok(
+    ttsSrc.includes('playCharacterAudioBuffer') &&
+      ttsSrc.includes('stopCharacterDspPlayback') &&
+      ttsSrc.includes('tryPlayChineseCharacterCloudTts') &&
+      ttsSrc.includes('zh_cloud_dsp')
   );
 });
