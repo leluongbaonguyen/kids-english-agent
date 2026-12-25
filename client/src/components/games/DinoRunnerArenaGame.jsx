@@ -21,6 +21,8 @@ import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import MistakeNotebookProModal from '../MistakeNotebookProModal.jsx';
 import FoldableSection from '../FoldableSection.jsx';
 import { GameTopBar } from './GameStudioHud.jsx';
+import { realtimeGameService } from '../../services/realtimeGameService.js';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import { DinoBossController } from '../../services/dinoBossEngine.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
@@ -287,6 +289,10 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const engineRef = useRef(createInitialEngine(dinoSave));
   const runStatusRef = useRef(runStatus);
+  const coStudyRoom = useCoStudyRoom();
+  const coStudyRoomRef = useRef(coStudyRoom);
+  coStudyRoomRef.current = coStudyRoom;
+  const lastOnlineSyncRef = useRef(0);
   runStatusRef.current = runStatus;
   const sessionSeenRef = useRef(sessionSeenIds);
   sessionSeenRef.current = sessionSeenIds;
@@ -392,6 +398,24 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           bestLoop: Math.max(p.bestLoop || 1, loopNow),
           totalObstaclesDodged: includeRecords ? (p.totalObstaclesDodged || 0) + eng.dodgedCount : p.totalObstaclesDodged || 0
         }));
+      }
+
+      if (coStudyRoomRef.current?.isInRoom) {
+        coStudyRoomRef.current.publishCoPlayTelemetry(
+          {
+            kind: 'game',
+            gameId: 'dino_runner',
+            activityTitle: '🦖 Khủng Long Siêu Cute Pro',
+            dist: distM,
+            score: sc,
+            level: levelConfigRef.current.level,
+            combo: eng.combo,
+            streak: eng.combo,
+            bossHp: eng.activeBoss?.active ? eng.activeBoss.hp : null,
+            status: eng.isDead ? 'crashed' : 'active'
+          },
+          { force: true }
+        );
       }
     },
     [commitSave]
@@ -1108,6 +1132,23 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           boxWidth: box.w,
           boxHeight: box.h,
           adaptiveDprCap: adaptiveDprRef.current
+        });
+      }
+
+      // Zero-rerender imperative live race telemetry to Online Room peers & spectators (~1.3Hz)
+      if (coStudyRoomRef.current?.isInRoom && !eng.isDead && now - lastOnlineSyncRef.current >= 750) {
+        lastOnlineSyncRef.current = now;
+        realtimeGameService.sendCoPlayTelemetry({
+          kind: 'game',
+          gameId: 'dino_runner',
+          activityTitle: '🦖 Khủng Long Siêu Cute Pro',
+          dist: Math.floor(eng.dist),
+          score: Math.floor(eng.score),
+          level: levelConfigRef.current.level,
+          combo: eng.combo,
+          streak: eng.combo,
+          bossHp: eng.activeBoss?.active ? eng.activeBoss.hp : null,
+          status: 'active'
         });
       }
 

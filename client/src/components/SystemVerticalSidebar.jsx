@@ -142,6 +142,7 @@ function SystemVerticalSidebarInner({
   currentUser,
   currentActor,
   canUseDailyPlanner = false,
+  canAccessSystemOps = false,
   isAdminPreview = false,
   onExitStudentPreview,
   sessionLockEnabled = true,
@@ -351,6 +352,7 @@ function SystemVerticalSidebarInner({
         iconColor: 'text-emerald-300',
         label: 'Kho Sao Lưu Cloud Vault',
         desc: 'Đồng bộ đa thiết bị & khôi phục',
+        systemOpsOnly: true,
         run: () => onOpenVault?.()
       },
       {
@@ -359,6 +361,7 @@ function SystemVerticalSidebarInner({
         iconColor: 'text-emerald-300',
         label: 'Tối Ưu RAM & Eco Sleep',
         desc: `Đang ngủ ${ecoSnap?.sleepingCount || 0} mục • Tiết kiệm ${ecoSnap?.estSavedMB || 0}MB`,
+        systemOpsOnly: true,
         run: () => {
           reclaimInactiveRouteCachesNow(activeTab);
           onOpenEcoSleep?.();
@@ -372,6 +375,7 @@ function SystemVerticalSidebarInner({
         desc: updateState.hasUpdate ? 'Đã có bản mới sẵn sàng cài đặt' : `Phiên bản hiện tại ${APP_VERSION}`,
         badge: updateState.hasUpdate ? 'Mới!' : null,
         badgeTone: 'emerald',
+        systemOpsOnly: true,
         run: () => window.dispatchEvent(new CustomEvent('kids-open-app-update'))
       },
       {
@@ -381,6 +385,7 @@ function SystemVerticalSidebarInner({
         label: 'Giữ Phiên & Bảo Mật',
         desc: sessionLockEnabled ? 'Đang bật chống văng trang' : 'Đang mở tự do chuyển trang',
         badge: sessionLockEnabled ? 'BẬT' : 'TẮT',
+        systemOpsOnly: true,
         run: () => onOpenSessionGuard?.()
       },
       {
@@ -389,6 +394,7 @@ function SystemVerticalSidebarInner({
         iconColor: 'text-amber-300',
         label: isChildLocked ? 'Mở Khóa Trẻ Em' : 'Khóa Trẻ Em An Toàn',
         desc: 'Khóa giao diện tập trung bài học',
+        systemOpsOnly: true,
         run: () => handleToggleChildLock()
       },
       {
@@ -405,6 +411,7 @@ function SystemVerticalSidebarInner({
         iconColor: 'text-pink-300',
         label: 'Trang Giới Thiệu 3D',
         desc: 'Xem tổng quan Học Viện Song Ngữ',
+        systemOpsOnly: true,
         run: () => onSelectTab?.('intro')
       }
     ],
@@ -454,14 +461,15 @@ function SystemVerticalSidebarInner({
   }, [toolItems, normalizedQuery]);
 
   const filteredSystemItems = useMemo(() => {
-    if (!normalizedQuery) return systemItems;
-    return systemItems.filter(
+    const scoped = systemItems.filter((item) => !item.systemOpsOnly || canAccessSystemOps);
+    if (!normalizedQuery) return scoped;
+    return scoped.filter(
       (item) =>
         normalizeSearchText(item.label).includes(normalizedQuery) ||
         normalizeSearchText(item.desc).includes(normalizedQuery) ||
         normalizeSearchText('hệ thống cài đặt đồng bộ').includes(normalizedQuery)
     );
-  }, [systemItems, normalizedQuery]);
+  }, [systemItems, normalizedQuery, canAccessSystemOps]);
 
   const totalVisibleFunctions = useMemo(
     () =>

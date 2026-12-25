@@ -49,6 +49,7 @@ import {
   getAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
+import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 
 const AUTO_AUDIO_KEY = 'kids_arena_auto_audio_v1';
 
@@ -159,6 +160,7 @@ export default function SuperExerciseRunner({
     }
   });
   const [copiedSentence, setCopiedSentence] = useState(false);
+  const coStudyRoom = useCoStudyRoom();
   const questionStartRef = useRef(Date.now());
   const singleTimerRef = useRef(null);
 
@@ -525,6 +527,24 @@ export default function SuperExerciseRunner({
         } catch {}
       }
 
+      if (coStudyRoom?.isInRoom) {
+        try {
+          coStudyRoom.publishExerciseAnswer({
+            activityTitle: title,
+            qIndex: idx,
+            qTotal: total,
+            isCorrect,
+            chosenLabel: entry.chosenLabel,
+            prompt: current.prompt || current.term || current.sentence || '',
+            streak: nextStreak,
+            correct: nextCorrect,
+            solved: nextSolved,
+            score: nextCorrect * 100 + nextBestStreak * 25,
+            finished: Boolean(idx + 1 >= total || (maxHearts > 0 && nextHearts <= 0))
+          });
+        } catch {}
+      }
+
       setFeedback({
         isCorrect,
         elapsedSec,
@@ -556,7 +576,7 @@ export default function SuperExerciseRunner({
         );
       }
     },
-    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx, autoAudio, englishAudioPlan.preText]
+    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx, autoAudio, englishAudioPlan.preText, coStudyRoom, title, idx, total]
   );
 
   // Optional countdown timer for Speed / Reflex / Gameshow modes
@@ -753,6 +773,27 @@ export default function SuperExerciseRunner({
     history,
     finalizeSession
   ]);
+
+  // Broadcast active question to online Co-Study room & spectators whenever question advances
+  useEffect(() => {
+    if (!coStudyRoom?.isInRoom || singleQuestionMode || finished || !current) return;
+    coStudyRoom.publishCoPlayTelemetry(
+      {
+        kind: 'exercise',
+        activityTitle: title,
+        qIndex: idx,
+        qTotal: total,
+        correct: correctCount,
+        solved: solvedCount,
+        streak,
+        score: correctCount * 100 + bestStreak * 25,
+        currentPrompt: current.prompt || current.term || current.sentence || '',
+        status: 'active'
+      },
+      { force: true }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx, finished, coStudyRoom?.isInRoom, singleQuestionMode]);
 
   if (!exercises.length) {
     return (
@@ -1054,6 +1095,54 @@ export default function SuperExerciseRunner({
           }}
         />
       )}
+      {/* Live Online Co-Study Teammates Strip (visible whenever inside an active Online Room) */}
+      {coStudyRoom?.isInRoom && !singleQuestionMode && (
+        <div
+          data-coplay-exercise-strip="true"
+          className="mb-2.5 rounded-2xl border border-emerald-400/35 bg-slate-950/85 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-black whitespace-nowrap">
+              🌐 {coStudyRoom.roomState?.roomCode} • {coStudyRoom.peerCount} Online
+            </span>
+            {(coStudyRoom.livePlayers || []).slice(0, 4).map((p) => {
+              const tel = p.telemetry || {};
+              return (
+                <span
+                  key={p.id}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border font-bold whitespace-nowrap ${
+                    p.isSelf
+                      ? 'bg-cyan-500/20 border-cyan-300/50 text-cyan-100'
+                      : 'bg-white/10 border-white/15 text-slate-100'
+                  }`}
+                >
+                  <span>{p.avatar || '🐼'}</span>
+                  <span className="max-w-[72px] truncate">{p.name}</span>
+                  <span className="text-amber-300">
+                    {p.coPlayMode === 'spectating'
+                      ? '👁️'
+                      : `${tel.correct || 0}/${tel.solved || 0}`}
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {['🔥', '👏', '🎉'].map((emo) => (
+              <button
+                key={emo}
+                type="button"
+                onClick={() => coStudyRoom.sendCoPlayCheer(emo, 'Làm bài siêu giỏi!')}
+                className="px-1.5 py-0.5 rounded-lg bg-white/10 hover:bg-amber-400/30 text-xs cursor-pointer"
+                title="Gửi cổ vũ trực tuyến"
+              >
+                {emo}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Top Runner Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-white/10">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">

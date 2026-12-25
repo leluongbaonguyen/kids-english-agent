@@ -4,6 +4,7 @@ import { scrollToTop } from '../utils/scrollHelper.js';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { broadcastBulkFold, setGlobalCompactFold } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { isCurrentUserSystemOpsAllowed } from '../services/accountSessionEngine.js';
 
 export const ROUTE_MAP = {
   'intro': { slug: 'gioi-thieu', group: 'Học Viện Việt Nam', groupIcon: '🇻🇳', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
@@ -111,30 +112,34 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
             <ChevronDown className={`h-3 w-3 transition-transform ${guideOpen ? 'rotate-180' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setGlobalCompactFold(true);
-              broadcastBulkFold('*', true);
-            }}
-            className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
-            title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
-          >
-            <ChevronsDownUp className="h-3 w-3 shrink-0" />
-            <span>Thu Gọn</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setGlobalCompactFold(false);
-              broadcastBulkFold('*', false);
-            }}
-            className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-cyan-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
-            title="Mở rộng đầy đủ mọi mục trên trang này"
-          >
-            <ChevronsUpDown className="h-3 w-3 shrink-0" />
-            <span>Mở Rộng</span>
-          </button>
+          {isCurrentUserSystemOpsAllowed() && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalCompactFold(true);
+                  broadcastBulkFold('*', true);
+                }}
+                className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
+              >
+                <ChevronsDownUp className="h-3 w-3 shrink-0" />
+                <span>Thu Gọn</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalCompactFold(false);
+                  broadcastBulkFold('*', false);
+                }}
+                className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-cyan-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                title="Mở rộng đầy đủ mọi mục trên trang này"
+              >
+                <ChevronsUpDown className="h-3 w-3 shrink-0" />
+                <span>Mở Rộng</span>
+              </button>
+            </>
+          )}
         </div>
       </nav>
 

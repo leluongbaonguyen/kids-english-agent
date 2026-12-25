@@ -218,21 +218,42 @@ export const CuteCursorPickerModal = memo(function CuteCursorPickerModal({
                 </div>
               </div>
 
-              {/* Interactive Live Test Sandbox */}
-              <div className="rounded-xl bg-slate-950/90 border border-pink-400/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-slate-200">
-                  <MousePointer2 className="w-4 h-4 text-pink-300 shrink-0" />
-                  <span>
-                    Rê chuột &amp; bấm thử: <strong className="text-pink-200">{activeCursor.particles.join(' ')}</strong>
-                  </span>
+              {/* Interactive Live Test Sandbox — Test Hover, Click, Double-Click, Hold-Charge, Drag & Scroll! */}
+              <div
+                data-cursor-sandbox="true"
+                className="rounded-xl bg-slate-950/90 border border-pink-400/30 px-3.5 py-2.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-slate-200">
+                    <MousePointer2 className="w-4 h-4 text-pink-300 shrink-0" />
+                    <span>
+                      Hiệu ứng 4 trạng thái: <strong className="text-pink-200">{activeCursor.particles.join(' ')}</strong>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setTestClicks((c) => c + 1)}
+                      className="px-3 py-1 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white text-[11px] font-black shadow cursor-pointer hover:brightness-110 active:scale-95 transition"
+                    >
+                      ✨ Nhấn / Đúp / Giữ ({testClicks})
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setTestClicks((c) => c + 1)}
-                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white text-xs font-black shadow cursor-pointer hover:brightness-110 active:scale-95 transition"
-                >
-                  ✨ Bấm Thử Hiệu Ứng ({testClicks})
-                </button>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-bold text-slate-300">
+                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
+                    🌟 <strong className="text-pink-200">Rơ chuột:</strong> Vòng quỹ đạo + 2 sao xoay
+                  </div>
+                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
+                    💥 <strong className="text-cyan-200">Nhấn / Đúp:</strong> Sóng xung kích + Siêu nổ
+                  </div>
+                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
+                    ⚡ <strong className="text-amber-200">Nhấn giữ:</strong> Vòng tụ năng lượng 100%
+                  </div>
+                  <div className="rounded-lg bg-white/[0.04] border border-white/10 px-2 py-1">
+                    ☄️ <strong className="text-emerald-200">Kéo &amp; Cuộn:</strong> Vệt sao chổi + Sóng ▲▼
+                  </div>
+                </div>
               </div>
             </div>
           )}

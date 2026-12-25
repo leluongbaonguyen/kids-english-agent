@@ -2,6 +2,7 @@ import React, { useState, useEffect, useId } from 'react';
 import { ArrowLeft, BookOpen, X, Shield, Sparkles, Bot, Maximize2, Minimize2 } from 'lucide-react';
 import { setAiLiveContext, clearAiLiveContext, openAiCopilot, inferGameIdFromText } from '../../services/aiCoachHub.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
+import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import GameLevel100Bar from './GameLevel100Bar.jsx';
 
 /**
@@ -27,6 +28,7 @@ export function GameTopBar({
 }) {
   const [showRules, setShowRules] = useState(false);
   const { isFullscreen, toggleFullscreen } = useActiveGameFullscreen();
+  const coStudyRoom = useCoStudyRoom();
   const resolvedGameId = gameId || inferGameIdFromText(title, badge);
 
   useEffect(() => {
@@ -99,6 +101,17 @@ export function GameTopBar({
                 {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                 <span>{isFullscreen ? 'Thu Nhỏ' : 'Full Màn'}</span>
               </button>
+              {coStudyRoom?.isInRoom && (
+                <span
+                  data-game-topbar-online="true"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-emerald-300/55 bg-emerald-500/20 text-[10px] font-black text-emerald-100 whitespace-nowrap"
+                  title={`Phòng trực tuyến ${coStudyRoom.roomState?.roomCode || ''} (${coStudyRoom.peerCount} người)`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="font-mono">{coStudyRoom.roomState?.roomCode}</span>
+                  <span>• {coStudyRoom.peerCount}P</span>
+                </span>
+              )}
               {level100 && (
                 <GameLevel100Bar
                   gameId={level100.gameId}

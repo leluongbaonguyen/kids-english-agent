@@ -143,6 +143,7 @@ export const Header = memo(function Header({
   onOpenLongman,
   onOpenUserProfile,
   canUseDailyPlanner = false,
+  canAccessSystemOps = false,
   sidebarDesktopMode = 'hidden',
   isMobileSidebarOpen = false,
   onToggleVerticalSidebar,
@@ -216,7 +217,9 @@ export const Header = memo(function Header({
     const unsubEco = subscribeLifecycle(setEcoSnap);
     const unsubUpdate = subscribeAppUpdate(setUpdateState);
     const openLauncher = () => setIsLauncherOpen(true);
-    const openUpdate = () => setIsUpdateModalOpen(true);
+    const openUpdate = () => {
+      if (canAccessSystemOps) setIsUpdateModalOpen(true);
+    };
     const openVoiceStudio = (e) => {
       const requestedTab = e?.detail?.langTab || null;
       setVoiceStudioTab(requestedTab);
@@ -242,7 +245,7 @@ export const Header = memo(function Header({
       window.removeEventListener('kids-open-voice-studio', openVoiceStudio);
       window.removeEventListener('keydown', onEsc);
     };
-  }, []);
+  }, [canAccessSystemOps]);
 
   const navigateSafe = (tabId, reason) => {
     if (isChildLocked && tabId !== activeTab) {
@@ -386,36 +389,38 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle */}
-            <button
-              type="button"
-              data-header-autopilot-btn="true"
-              aria-pressed={Boolean(autopilotCfg.masterEnabled)}
-              onClick={() => {
-                const next = toggleMasterAutopilot();
-                setAutopilotCfg(next);
-                addToast?.(
-                  next.masterEnabled
-                    ? '⚡ Đã bật Tự Động Hóa Toàn Hệ Thống (Tự đọc, Tự chuyển câu/trang, Tự bật Mic đối thoại, Tự chống lag)!'
-                    : '⏸️ Đã chuyển sang chế độ điều khiển thủ công.',
-                  'info'
-                );
-              }}
-              className={`inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                autopilotCfg.masterEnabled
-                  ? 'bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border-emerald-300/70 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
-                  : 'bg-slate-900/90 border-white/15 text-slate-400 hover:text-white'
-              }`}
-              title={
-                autopilotCfg.masterEnabled
-                  ? 'Chế độ Automatic Toàn Hệ Thống ĐANG BẬT (giảm tối đa thao tác) — Bấm để tạm tắt'
-                  : 'Bấm để bật Tự Động Toàn Hệ Thống (tự đọc, tự chuyển trang/câu, tự bật mic)'
-              }
-              aria-label="Bật tắt chế độ tự động toàn hệ thống"
-            >
-              <Zap className={`h-3.5 w-3.5 shrink-0 ${autopilotCfg.masterEnabled ? 'text-emerald-300 fill-emerald-300' : 'text-slate-400'}`} />
-              <span className="hidden lg:inline">{autopilotCfg.masterEnabled ? 'Auto' : 'Thủ công'}</span>
-            </button>
+            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle (Admin & Minh Anh ONLY) */}
+            {canAccessSystemOps && (
+              <button
+                type="button"
+                data-header-autopilot-btn="true"
+                aria-pressed={Boolean(autopilotCfg.masterEnabled)}
+                onClick={() => {
+                  const next = toggleMasterAutopilot();
+                  setAutopilotCfg(next);
+                  addToast?.(
+                    next.masterEnabled
+                      ? '⚡ Đã bật Tự Động Hóa Toàn Hệ Thống (Tự đọc, Tự chuyển câu/trang, Tự bật Mic đối thoại, Tự chống lag)!'
+                      : '⏸️ Đã chuyển sang chế độ điều khiển thủ công.',
+                    'info'
+                  );
+                }}
+                className={`inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                  autopilotCfg.masterEnabled
+                    ? 'bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border-emerald-300/70 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
+                    : 'bg-slate-900/90 border-white/15 text-slate-400 hover:text-white'
+                }`}
+                title={
+                  autopilotCfg.masterEnabled
+                    ? 'Chế độ Automatic Toàn Hệ Thống ĐANG BẬT (giảm tối đa thao tác) — Bấm để tạm tắt'
+                    : 'Bấm để bật Tự Động Toàn Hệ Thống (tự đọc, tự chuyển trang/câu, tự bật mic)'
+                }
+                aria-label="Bật tắt chế độ tự động toàn hệ thống"
+              >
+                <Zap className={`h-3.5 w-3.5 shrink-0 ${autopilotCfg.masterEnabled ? 'text-emerald-300 fill-emerald-300' : 'text-slate-400'}`} />
+                <span className="hidden lg:inline">{autopilotCfg.masterEnabled ? 'Auto' : 'Thủ công'}</span>
+              </button>
+            )}
 
             {/* 4. Collapsible Popover: "Tiện Ích" (Nested group behavior without literal folder chrome!) */}
             <div className="relative">
@@ -438,8 +443,8 @@ export const Header = memo(function Header({
                 <SlidersHorizontal className={`h-3.5 w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-amber-300' : 'text-cyan-300'}`} />
                 <span className="hidden sm:inline">Tiện Ích</span>
                 <ChevronDown className={`h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
-                {(updateState.hasUpdate || isChildLocked || aiReminderCount > 0) && (
-                  <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${isChildLocked ? 'bg-amber-400' : updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                {((canAccessSystemOps && (updateState.hasUpdate || isChildLocked)) || aiReminderCount > 0) && (
+                  <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${canAccessSystemOps && isChildLocked ? 'bg-amber-400' : canAccessSystemOps && updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                 )}
               </button>
 
@@ -453,7 +458,7 @@ export const Header = memo(function Header({
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                       <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                        <span>Tiện Ích Nhanh (6 Mục)</span>
+                        <span>{canAccessSystemOps ? 'Tiện Ích Nhanh (6 Mục)' : 'Tiện Ích Học Tập'}</span>
                       </span>
                       <span className="text-[10px] font-bold text-slate-400">
                         {activeRateDisplay.toFixed(1)}x • {activeVolDisplay}%
@@ -511,176 +516,201 @@ export const Header = memo(function Header({
                         </div>
                       </button>
 
-                      <button
-                        type="button"
-                        data-system-fold-toggle="true"
-                        aria-pressed={compactFold}
-                        onClick={() => {
-                          const next = toggleGlobalCompactFold();
-                          setCompactFold(Boolean(next?.globalCompact));
-                          setIsToolsFolderOpen(false);
-                        }}
-                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
-                          compactFold
-                            ? 'bg-amber-500/25 border-amber-300/65 text-amber-100'
-                            : 'bg-slate-900/90 hover:bg-cyan-500/20 border-cyan-300/30 text-white'
-                        }`}
-                      >
-                        {compactFold ? (
-                          <ChevronsUpDown className="h-4 w-4 text-amber-300 shrink-0" />
-                        ) : (
-                          <ChevronsDownUp className="h-4 w-4 text-cyan-300 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-black text-white truncate">{compactFold ? 'Mở Đủ Mục' : 'Thu Gọn Hết'}</div>
-                          <div className="text-[9.5px] text-slate-300 truncate">Toàn trang</div>
-                        </div>
-                      </button>
+                      {canAccessSystemOps && (
+                        <>
+                          <button
+                            type="button"
+                            data-system-fold-toggle="true"
+                            aria-pressed={compactFold}
+                            onClick={() => {
+                              const next = toggleGlobalCompactFold();
+                              setCompactFold(Boolean(next?.globalCompact));
+                              setIsToolsFolderOpen(false);
+                            }}
+                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                              compactFold
+                                ? 'bg-amber-500/25 border-amber-300/65 text-amber-100'
+                                : 'bg-slate-900/90 hover:bg-cyan-500/20 border-cyan-300/30 text-white'
+                            }`}
+                          >
+                            {compactFold ? (
+                              <ChevronsUpDown className="h-4 w-4 text-amber-300 shrink-0" />
+                            ) : (
+                              <ChevronsDownUp className="h-4 w-4 text-cyan-300 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-black text-white truncate">{compactFold ? 'Mở Đủ Mục' : 'Thu Gọn Hết'}</div>
+                              <div className="text-[9.5px] text-slate-300 truncate">Toàn trang</div>
+                            </div>
+                          </button>
 
-                      <button
-                        type="button"
-                        aria-label="Cập nhật phiên bản mới nhất"
-                        onClick={() => {
-                          setIsToolsFolderOpen(false);
-                          setIsUpdateModalOpen(true);
-                        }}
-                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
-                          updateState.hasUpdate
-                            ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
-                            : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
-                        }`}
-                      >
-                        <DownloadCloud className="h-4 w-4 text-emerald-300 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-black text-white truncate">{updateState.hasUpdate ? 'Có Bản Mới!' : 'Cập Nhật'}</div>
-                          <div className="text-[9.5px] text-slate-300 truncate">Đồng bộ App</div>
-                        </div>
-                      </button>
+                          <button
+                            type="button"
+                            aria-label="Cập nhật phiên bản mới nhất"
+                            onClick={() => {
+                              setIsToolsFolderOpen(false);
+                              setIsUpdateModalOpen(true);
+                            }}
+                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                              updateState.hasUpdate
+                                ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
+                                : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
+                            }`}
+                          >
+                            <DownloadCloud className="h-4 w-4 text-emerald-300 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-black text-white truncate">{updateState.hasUpdate ? 'Có Bản Mới!' : 'Cập Nhật'}</div>
+                              <div className="text-[9.5px] text-slate-300 truncate">Đồng bộ App</div>
+                            </div>
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsToolsFolderOpen(false);
-                          if (isChildLocked) {
-                            requestUnlock(null, 'Phụ huynh bấm mở khóa từ Thư Mục Tiện Ích');
-                          } else {
-                            activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
-                          }
-                        }}
-                        className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
-                          isChildLocked
-                            ? 'bg-amber-400 text-slate-950 border-amber-200'
-                            : 'bg-slate-900/90 hover:bg-amber-500/20 border-amber-300/35 text-white'
-                        }`}
-                      >
-                        {isChildLocked ? (
-                          <Lock className="h-4 w-4 shrink-0" />
-                        ) : (
-                          <ShieldCheck className="h-4 w-4 text-amber-300 shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <div className={`text-[11px] font-black truncate ${isChildLocked ? 'text-slate-950' : 'text-white'}`}>
-                            {isChildLocked ? 'Đang Khóa' : 'Khóa Bé'}
-                          </div>
-                          <div className={`text-[9.5px] truncate ${isChildLocked ? 'text-slate-800' : 'text-slate-300'}`}>
-                            Bảo vệ phiên
-                          </div>
-                        </div>
-                      </button>
-                    </div>
-
-                    {/* System-Wide Autopilot Control Matrix (Strictly Even 2x4 = 8 Full-System Pillars) */}
-                    <div
-                      data-header-autopilot-panel="true"
-                      className="rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-2.5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-black text-emerald-200 flex items-center gap-1.5">
-                          <Zap className="h-3.5 w-3.5 text-emerald-300" />
-                          <span>Tự Động Toàn Hệ Thống (8/8)</span>
-                        </span>
-                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => {
-                              setAutopilotCfg(enableAllAutopilot());
-                              addToast?.('⚡ Đã bật Tự Động 8/8 cho toàn bộ hệ thống!', 'success');
+                              setIsToolsFolderOpen(false);
+                              if (isChildLocked) {
+                                requestUnlock(null, 'Phụ huynh bấm mở khóa từ Thư Mục Tiện Ích');
+                              } else {
+                                activateLock({ title: currentRoute.title || 'Bài học hiện tại', tab: activeTab });
+                              }
                             }}
-                            className="px-2 py-0.5 rounded-lg text-[9.5px] font-black cursor-pointer border bg-cyan-500/20 border-cyan-400/50 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 transition"
-                            title="Bật toàn bộ 8 tính năng tự động"
-                          >
-                            Bật Hết
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAutopilotCfg(toggleMasterAutopilot())}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer border ${
-                              autopilotCfg.masterEnabled
-                                ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-                                : 'bg-slate-800 text-slate-300 border-white/15'
+                            className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                              isChildLocked
+                                ? 'bg-amber-400 text-slate-950 border-amber-200'
+                                : 'bg-slate-900/90 hover:bg-amber-500/20 border-amber-300/35 text-white'
                             }`}
                           >
-                            {autopilotCfg.masterEnabled ? 'BẬT' : 'TẮT'}
+                            {isChildLocked ? (
+                              <Lock className="h-4 w-4 shrink-0" />
+                            ) : (
+                              <ShieldCheck className="h-4 w-4 text-amber-300 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <div className={`text-[11px] font-black truncate ${isChildLocked ? 'text-slate-950' : 'text-white'}`}>
+                                {isChildLocked ? 'Đang Khóa' : 'Khóa Bé'}
+                              </div>
+                              <div className={`text-[9.5px] truncate ${isChildLocked ? 'text-slate-800' : 'text-slate-300'}`}>
+                                Bảo vệ phiên
+                              </div>
+                            </div>
                           </button>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {AUTOPILOT_FEATURES_CATALOG.map((item) => {
-                          const active = Boolean(autopilotCfg.masterEnabled && autopilotCfg[item.key]);
-                          return (
+                        </>
+                      )}
+                      {!canAccessSystemOps && (
+                        <button
+                          type="button"
+                          data-header-cursor-picker-btn="true"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            openCuteCursorPicker();
+                          }}
+                          className="p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left flex items-center gap-2 cursor-pointer transition"
+                        >
+                          <MousePointer2 className="h-4 w-4 text-pink-300 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-black text-white truncate">30 Con Trỏ</div>
+                            <div className="text-[9.5px] text-pink-200 truncate">Vector Cute HD</div>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* System-Wide Autopilot Control Matrix (Admin & Minh Anh ONLY) */}
+                    {canAccessSystemOps && (
+                      <div
+                        data-header-autopilot-panel="true"
+                        className="rounded-2xl bg-slate-950/85 border border-emerald-400/35 p-2.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-black text-emerald-200 flex items-center gap-1.5">
+                            <Zap className="h-3.5 w-3.5 text-emerald-300" />
+                            <span>Tự Động Toàn Hệ Thống (8/8)</span>
+                          </span>
+                          <div className="flex items-center gap-1">
                             <button
-                              key={item.key}
                               type="button"
-                              title={item.desc}
-                              onClick={() =>
-                                setAutopilotCfg(
-                                  updateAutopilotConfig({
-                                    masterEnabled: true,
-                                    [item.key]: !autopilotCfg[item.key]
-                                  })
-                                )
-                              }
-                              className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-left transition cursor-pointer truncate ${
-                                active
-                                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
-                                  : 'bg-slate-900 border-white/10 text-slate-400'
+                              onClick={() => {
+                                setAutopilotCfg(enableAllAutopilot());
+                                addToast?.('⚡ Đã bật Tự Động 8/8 cho toàn bộ hệ thống!', 'success');
+                              }}
+                              className="px-2 py-0.5 rounded-lg text-[9.5px] font-black cursor-pointer border bg-cyan-500/20 border-cyan-400/50 text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 transition"
+                              title="Bật toàn bộ 8 tính năng tự động"
+                            >
+                              Bật Hết
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAutopilotCfg(toggleMasterAutopilot())}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer border ${
+                                autopilotCfg.masterEnabled
+                                  ? 'bg-emerald-400 text-slate-950 border-emerald-200'
+                                  : 'bg-slate-800 text-slate-300 border-white/15'
                               }`}
                             >
-                              {item.icon} {item.label}
+                              {autopilotCfg.masterEnabled ? 'BẬT' : 'TẮT'}
                             </button>
-                          );
-                        })}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {AUTOPILOT_FEATURES_CATALOG.map((item) => {
+                            const active = Boolean(autopilotCfg.masterEnabled && autopilotCfg[item.key]);
+                            return (
+                              <button
+                                key={item.key}
+                                type="button"
+                                title={item.desc}
+                                onClick={() =>
+                                  setAutopilotCfg(
+                                    updateAutopilotConfig({
+                                      masterEnabled: true,
+                                      [item.key]: !autopilotCfg[item.key]
+                                    })
+                                  )
+                                }
+                                className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-left transition cursor-pointer truncate ${
+                                  active
+                                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                                    : 'bg-slate-900 border-white/10 text-slate-400'
+                                }`}
+                              >
+                                {item.icon} {item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        data-header-cursor-picker-btn="true"
-                        onClick={() => {
-                          setIsToolsFolderOpen(false);
-                          openCuteCursorPicker();
-                        }}
-                        className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
-                      >
-                        <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-                        <span className="truncate">30 Con Trỏ Cute</span>
-                      </button>
+                    {canAccessSystemOps && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          data-header-cursor-picker-btn="true"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            openCuteCursorPicker();
+                          }}
+                          className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-pink-500/30 via-purple-500/28 to-amber-500/25 border border-pink-300/50 text-white text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                        >
+                          <MousePointer2 className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+                          <span className="truncate">30 Con Trỏ Cute</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        data-header-autosleep-btn="true"
-                        onClick={() => {
-                          setIsToolsFolderOpen(false);
-                          onOpenEcoSleep?.();
-                        }}
-                        className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/28 via-teal-500/25 to-cyan-500/25 border border-emerald-300/50 text-emerald-100 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
-                        title="Cài đặt Tự Động Ngủ Đông 4 tầng (Chức năng, Layout, Dữ liệu, Đóng trang)"
-                      >
-                        <Moon className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                        <span className="truncate">Ngủ Đông ({ecoSnap.sleepingCount || 0})</span>
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          data-header-autosleep-btn="true"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            onOpenEcoSleep?.();
+                          }}
+                          className="py-2 px-2.5 rounded-2xl bg-gradient-to-r from-emerald-500/28 via-teal-500/25 to-cyan-500/25 border border-emerald-300/50 text-emerald-100 text-[10.5px] font-black flex items-center justify-center gap-1 cursor-pointer hover:brightness-110 transition truncate"
+                          title="Cài đặt Tự Động Ngủ Đông 4 tầng (Chức năng, Layout, Dữ liệu, Đóng trang)"
+                        >
+                          <Moon className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                          <span className="truncate">Ngủ Đông ({ecoSnap.sleepingCount || 0})</span>
+                        </button>
+                      </div>
+                    )}
 
                     <button
                       type="button"
@@ -793,6 +823,7 @@ export const Header = memo(function Header({
             ecoSnap={ecoSnap}
             isMinhAnh={isMinhAnh}
             canUseDailyPlanner={canUseDailyPlanner}
+            canAccessSystemOps={canAccessSystemOps}
             onSwitchActor={(actor) => {
               if (isChildLocked) {
                 requestUnlock(() => onSwitchActor?.(actor), 'Xác thực để đổi chế độ');
@@ -811,7 +842,7 @@ export const Header = memo(function Header({
             coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
           />
         )}
-        {isUpdateModalOpen && (
+        {canAccessSystemOps && isUpdateModalOpen && (
           <AppUpdateModal
             isOpen={isUpdateModalOpen}
             onClose={() => setIsUpdateModalOpen(false)}

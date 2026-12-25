@@ -318,7 +318,10 @@ class RealtimeGameEngine {
         id: pid,
         name: p.name || 'Bạn Học',
         avatar: p.avatar || '🐼',
-        role: p.role || 'guest'
+        role: p.role || 'guest',
+        coPlayMode: p.coPlayMode === 'spectating' ? 'spectating' : 'playing',
+        watchTargetId: p.watchTargetId || null,
+        telemetry: p.telemetry || null
       };
       nextMap.set(pid, normalized);
       if (!prevIds.has(pid)) newestJoined = normalized;
@@ -825,6 +828,103 @@ class RealtimeGameEngine {
     this.send({
       type: 'QUIZ_NEXT_QUESTION',
       questionIdx
+    });
+  }
+
+  // ── Universal Online Co-Play / Co-Watch (Spectator) / Co-Study Protocol (ALL Games & Exercises) ──
+  startCoPlaySession(sessionPayload = {}) {
+    const session = {
+      sessionId: sessionPayload.sessionId || `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: sessionPayload.kind === 'exercise' ? 'exercise' : 'game',
+      gameId: sessionPayload.gameId || null,
+      mode: sessionPayload.mode || null,
+      tier: Number(sessionPayload.tier) || 1,
+      stage: sessionPayload.stage || null,
+      langFilter: sessionPayload.langFilter || 'both',
+      paceId: sessionPayload.paceId || 'chill',
+      questionCount: Number(sessionPayload.questionCount) || 10,
+      seed: Number(sessionPayload.seed) || Date.now(),
+      title: sessionPayload.title || 'Phòng Chơi Trực Tuyến',
+      subtitle: sessionPayload.subtitle || '',
+      bucketId: sessionPayload.bucketId || null,
+      registerFilter: sessionPayload.registerFilter || null,
+      exercises: Array.isArray(sessionPayload.exercises) ? sessionPayload.exercises.slice(0, 20) : null,
+      hostId: this.myInfo.id,
+      hostName: this.myInfo.name,
+      hostAvatar: this.myInfo.avatar,
+      startedAt: Date.now()
+    };
+    this.send({
+      type: 'COPLAY_SESSION_START',
+      session
+    });
+    return session;
+  }
+
+  endCoPlaySession() {
+    this.send({
+      type: 'COPLAY_SESSION_END',
+      senderName: this.myInfo.name
+    });
+  }
+
+  sendCoPlayTelemetry(telemetry = {}, { force = false } = {}) {
+    const now = Date.now();
+    if (!force && this._lastCoPlayTelAt && now - this._lastCoPlayTelAt < 450) {
+      return false;
+    }
+    this._lastCoPlayTelAt = now;
+    this.send({
+      type: 'COPLAY_TELEMETRY',
+      telemetry: {
+        clientId: this.myInfo.id,
+        name: this.myInfo.name,
+        avatar: this.myInfo.avatar,
+        ...telemetry,
+        updatedAt: now
+      }
+    });
+    return true;
+  }
+
+  sendCoPlaySpectateMode(mode = 'playing', watchTargetId = null) {
+    const safeMode = mode === 'spectating' ? 'spectating' : 'playing';
+    this.send({
+      type: 'COPLAY_SPECTATE_MODE',
+      mode: safeMode,
+      watchTargetId: watchTargetId || null,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
+  sendCoPlayExerciseAnswer(answerPayload = {}) {
+    this.send({
+      type: 'COPLAY_EXERCISE_ANSWER',
+      answer: {
+        clientId: this.myInfo.id,
+        name: this.myInfo.name,
+        avatar: this.myInfo.avatar,
+        ...answerPayload,
+        updatedAt: Date.now()
+      }
+    });
+  }
+
+  sendCoPlayCheer({ emoji = '🔥', text = '', targetClientId = null } = {}) {
+    this.send({
+      type: 'COPLAY_CHEER',
+      emoji,
+      text,
+      targetClientId,
+      senderName: this.myInfo.name,
+      senderAvatar: this.myInfo.avatar
+    });
+  }
+
+  requestCoPlaySnapshot() {
+    this.send({
+      type: 'COPLAY_REQUEST_SNAPSHOT'
     });
   }
 

@@ -77,6 +77,7 @@ import {
   clearWorkingSetKeys,
   checkInAccountAttendance,
   isMinhAnhPlannerAccount,
+  canAccessSystemOperations,
   isCurrentUserMinhAnhPlanner
 } from './services/accountSessionEngine.js';
 
@@ -1201,6 +1202,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
   const canUseDailyPlanner = Boolean(isAuthenticated && isMinhAnhPlannerAccount(currentUser));
+  const canAccessSystemOps = Boolean(isAuthenticated && canAccessSystemOperations(currentUser));
   isAdminWorkspaceRef.current = Boolean(isAdmin && !studentPreviewMode && !isChildLocked);
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
@@ -1316,7 +1318,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         role={currentUser?.role || 'student'}
         isAdminView={false}
       />
-      <AutoSleepStatusPill onOpenEcoModal={() => setEcoModalOpen(true)} />
+      {canAccessSystemOps && <AutoSleepStatusPill onOpenEcoModal={() => setEcoModalOpen(true)} />}
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
@@ -1329,8 +1331,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
-      {/* Real-time Ultra Smart Error Alert Banner (Hidden in Child Lock Focus Mode) */}
-      {!isChildLocked && (
+      {/* Real-time Ultra Smart Error Alert Banner (Admin & Minh Anh only, hidden on other student/parent accounts) */}
+      {!isChildLocked && canAccessSystemOps && (
         <SmartErrorAlertBanner
           activeError={activeSystemError}
           onClose={() => setActiveSystemError(null)}
@@ -1361,6 +1363,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             currentUser={currentUser}
             currentActor={currentActor}
             canUseDailyPlanner={canUseDailyPlanner}
+            canAccessSystemOps={canAccessSystemOps}
             isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
             onExitStudentPreview={() => setStudentPreviewMode(false)}
             sessionLockEnabled={sessionLockEnabled}
@@ -1404,6 +1407,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                     onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
                     onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
                     canUseDailyPlanner={canUseDailyPlanner}
+                    canAccessSystemOps={canAccessSystemOps}
                     sidebarDesktopMode={sidebarDesktopMode}
                     isMobileSidebarOpen={mobileSidebarOpen}
                     onToggleVerticalSidebar={handleToggleVerticalSidebar}
@@ -1588,9 +1592,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   onOpenVault={() => setVaultModalOpen(true)}
                   onOpenEcoSleep={() => setEcoModalOpen(true)}
                   canUseDailyPlanner={canUseDailyPlanner}
+                  canAccessSystemOps={canAccessSystemOps}
                 />
               )}
-              {vaultModalOpen && (
+              {canAccessSystemOps && vaultModalOpen && (
                 <UserVaultStatusModal
                   isOpen={vaultModalOpen}
                   onClose={() => setVaultModalOpen(false)}
@@ -1607,7 +1612,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   addToast={addToast}
                 />
               )}
-              {ecoModalOpen && (
+              {canAccessSystemOps && ecoModalOpen && (
                 <EcoSleepControlModal
                   isOpen={ecoModalOpen}
                   onClose={() => setEcoModalOpen(false)}

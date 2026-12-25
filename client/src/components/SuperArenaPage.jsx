@@ -49,6 +49,7 @@ import {
   subscribeGameLevelUpdates
 } from '../services/gameLevelSystem.js';
 import { getCloudSyncStatus, syncCloudVaultNow } from '../services/userStateVault.js';
+import { isCurrentUserSystemOpsAllowed } from '../services/accountSessionEngine.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig, refreshLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import { adminApi } from '../services/adminApi.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
@@ -57,6 +58,8 @@ import SuperExerciseRunner from './SuperExerciseRunner.jsx';
 import SuperArenaLeaderboard from './SuperArenaLeaderboard.jsx';
 import Campaign300MapPanel from './Campaign300MapPanel.jsx';
 import MistakeNotebookProModal from './MistakeNotebookProModal.jsx';
+import OnlineCoPlayDock from './OnlineCoPlayDock.jsx';
+import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import {
   GameBannerArt,
   ExerciseModeBannerArt,
@@ -165,7 +168,9 @@ export default function SuperArenaPage() {
   );
   const [arenaPolicy, setArenaPolicy] = useState(() => getLiveSystemSnapshot()?.arenaConfig || null);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const canAccessSystemOps = useMemo(() => Boolean(isAdminUser || isCurrentUserSystemOpsAllowed()), [isAdminUser]);
   const activeMotif = useActiveLayoutMotif();
+  const coStudyRoom = useCoStudyRoom();
   const gameStageRef = useRef(null);
   const gameFullscreen = useGameFullscreen(gameStageRef, { active: Boolean(activeGame) });
 
@@ -610,8 +615,24 @@ export default function SuperArenaPage() {
   );
 
   const handleGameStateUpdated = useCallback((res) => {
-    setArenaState(res?.state || getSuperArenaState());
-  }, []);
+    const nextState = res?.state || getSuperArenaState();
+    setArenaState(nextState);
+    if (coStudyRoom?.isInRoom && activeGame) {
+      const gMeta = BRAIN_GAMES.find((g) => g.id === activeGame);
+      coStudyRoom.publishCoPlayTelemetry(
+        {
+          kind: 'game',
+          gameId: activeGame,
+          activityTitle: `${gMeta?.emoji || '🎮'} ${gMeta?.name || activeGame}`,
+          score: Number(res?.xpGain ? (nextState.xp || 0) : (nextState.xp || 0)),
+          level: games100Map[activeGame]?.currentLevel || safeGameTier,
+          streak: Number(nextState.bestStreak || 0),
+          status: 'active'
+        },
+        { force: true }
+      );
+    }
+  }, [coStudyRoom, activeGame, games100Map, safeGameTier]);
 
   const totalUniqueBankCount = EXERCISE_MODES.length * BANK_TARGET_PER_MODE;
   const grandTotalBankCount = totalUniqueBankCount + ACADEMIC_2000_TOTAL + 3000 + 3000; // 18k + 2k academic + 3k monopoly + 3k dino = 26,000+
@@ -757,6 +778,104 @@ export default function SuperArenaPage() {
   const activeGameMeta = activeGame ? BRAIN_GAMES.find((g) => g.id === activeGame) : null;
   const isFocusSession = Boolean(activeGame || activeRunner);
 
+  const currentCoPlayActivity = useMemo(() => {
+    if (activeGame) {
+      return {
+        kind: 'game',
+        gameId: activeGame,
+        tier: safeGameTier,
+        langFilter,
+        title: `${activeGameMeta?.emoji || '🎮'} ${activeGameMeta?.name || activeGame}`,
+        subtitle: `Cùng đua điểm & xem trực tiếp • Cấp ${safeGameTier}`
+      };
+    }
+    const runnerSnap = activeRunner;
+    if (runnerSnap) {
+      return {
+        kind: 'exercise',
+        mode: runnerSnap.mode,
+        tier: runnerSnap.tier || safeGameTier,
+        stage: runnerSnap.stage || null,
+        langFilter,
+        paceId,
+        questionCount: runnerSnap.exercises?.length || questionCount,
+        title: runnerSnap.title || '📝 Làm Bài Tập Trực Tuyến',
+        subtitle: runnerSnap.subtitle || 'Cùng giải chung bộ câu hỏi & xem tiến độ trực tiếp!',
+        exercises: Array.isArray(runnerSnap.exercises) ? runnerSnap.exercises.slice(0, 15) : null
+      };
+    }
+    return null;
+  }, [activeGame, activeGameMeta, activeRunner, safeGameTier, langFilter, paceId, questionCount]);
+
+  const handleJoinSharedSession = useCallback(
+    (session) => {
+      if (!session || typeof session !== 'object') return;
+      playClickSound();
+      if (session.kind === 'game' && session.gameId) {
+        if (session.tier) {
+          setSelectedTier(Math.min(highestTier, Math.max(1, Number(session.tier) || 1)));
+        }
+        setSubTab('games');
+        setActiveRunner(null);
+        setActiveGame(session.gameId);
+        setBannerMsg(`🌐 Đã đồng bộ vào game trực tuyến cùng phòng: ${session.title}`);
+        setTimeout(() => setBannerMsg(''), 4000);
+        return;
+      }
+      if (session.kind === 'exercise') {
+        const syncedTier = Math.min(highestTier, Math.max(1, Number(session.tier) || 1));
+        const syncedLang = session.langFilter || langFilter;
+        const syncedCount = Math.min(20, Math.max(5, Number(session.questionCount) || 10));
+        const syncedExercises =
+          Array.isArray(session.exercises) && session.exercises.length > 0
+            ? session.exercises
+            : getNextUniqueExerciseBatch({
+                mode: session.mode && EXERCISE_MODES.some((m) => m.id === session.mode) ? session.mode : 'mixed',
+                langFilter: syncedLang,
+                tier: syncedTier,
+                count: syncedCount,
+                seenIds: [],
+                sessionSalt: Number(session.seed) || 20260101,
+                sourceBucket: 'coplay_sync'
+              });
+        const syncedPace = PACE_OPTIONS.find((p) => p.id === session.paceId) || PACE_OPTIONS[0];
+        setActiveGame(null);
+        setActiveRunner({
+          key: `coplay_ex_${session.sessionId || Date.now()}`,
+          mode: session.mode || 'mixed',
+          gameId: null,
+          tier: syncedTier,
+          stage: session.stage || null,
+          maxHearts: 0,
+          secondsPerQuestion: syncedPace.secs,
+          title: `🌐 ${session.title || 'Làm Bài Cùng Phòng Online'}`,
+          subtitle: session.subtitle || 'Đang đồng bộ cùng bộ đề trực tuyến với cả phòng!',
+          exercises: syncedExercises,
+          replayFn: null
+        });
+        setBannerMsg(`🌐 Đã vào cùng bộ bài tập trực tuyến: ${session.title}`);
+        setTimeout(() => setBannerMsg(''), 4000);
+      }
+    },
+    [highestTier, langFilter]
+  );
+
+  // Publish game start automatically when entering any of the 8 games inside an active online room
+  useEffect(() => {
+    if (!coStudyRoom?.isInRoom || !activeGame) return;
+    const gMeta = BRAIN_GAMES.find((g) => g.id === activeGame);
+    coStudyRoom.publishCoPlayTelemetry(
+      {
+        kind: 'game',
+        gameId: activeGame,
+        activityTitle: `${gMeta?.emoji || '🎮'} ${gMeta?.name || activeGame}`,
+        level: games100Map[activeGame]?.currentLevel || safeGameTier,
+        status: 'active'
+      },
+      { force: true }
+    );
+  }, [activeGame, coStudyRoom?.isInRoom]);
+
   return (
     <div className={`arena-shell w-full mx-auto ${isFocusSession ? 'space-y-2.5 pb-6 sm:pb-8' : 'space-y-4 sm:space-y-5 pb-10 sm:pb-12'} text-white`}>
       {/* Studio Tactical Command Deck Header — slim 1-row bar while inside a game or active stage so boards & quizzes fit 1 viewport */}
@@ -781,9 +900,11 @@ export default function SuperArenaPage() {
                   <span className="text-amber-300">⚡ {(arenaState.xp || 0).toLocaleString()}</span>
                   <span className="text-yellow-300">⭐ {(arenaState.starsEarned || 0).toLocaleString()}</span>
                   <span className="text-amber-200 hidden sm:inline">🪙 {(arenaState.coins || 0).toLocaleString()}</span>
-                  <span className="hidden md:inline text-[10px] text-cyan-300">
-                    {syncBadge?.connected ? '☁️ Sync' : '💾 Local'}
-                  </span>
+                  {canAccessSystemOps && (
+                    <span className="hidden md:inline text-[10px] text-cyan-300">
+                      {syncBadge?.connected ? '☁️ Sync' : '💾 Local'}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -802,13 +923,15 @@ export default function SuperArenaPage() {
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleManualSync}
-                  className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10.5px] font-black text-cyan-100 cursor-pointer"
-                >
-                  ☁️ Sync
-                </button>
+                {canAccessSystemOps && (
+                  <button
+                    type="button"
+                    onClick={handleManualSync}
+                    className="px-2.5 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10.5px] font-black text-cyan-100 cursor-pointer"
+                  >
+                    ☁️ Sync
+                  </button>
+                )}
               </div>
             </div>
             {bannerMsg && (
@@ -856,9 +979,11 @@ export default function SuperArenaPage() {
                       <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 whitespace-nowrap">
                         🎮 {BRAIN_GAMES.length} Siêu Game 3D
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">
-                        {syncBadge?.connected ? '☁️ Sync <1s' : '💾 Auto-Sync'}
-                      </span>
+                      {canAccessSystemOps && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">
+                          {syncBadge?.connected ? '☁️ Sync <1s' : '💾 Auto-Sync'}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 pl-1 pr-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-[10px] font-black text-amber-100 whitespace-nowrap">
                         <ThemeMascotArt motifId={activeMotif.id} size={18} showGlow={false} />
                         <span>{activeMotif.mascotName}</span>
@@ -1044,14 +1169,16 @@ export default function SuperArenaPage() {
                       <span>📓</span>
                       <span>Sổ Lỗi Pro ({wrongBook.length})</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleManualSync}
-                      className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-cyan-500/35 to-cyan-700/45 border border-cyan-300/45 text-[11px] font-black text-cyan-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <span>☁️</span>
-                      <span>Đồng Bộ</span>
-                    </button>
+                    {canAccessSystemOps && (
+                      <button
+                        type="button"
+                        onClick={handleManualSync}
+                        className="w-full arena-tactile-btn min-h-[36px] px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-cyan-500/35 to-cyan-700/45 border border-cyan-300/45 text-[11px] font-black text-cyan-100 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <span>☁️</span>
+                        <span>Đồng Bộ</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1165,6 +1292,14 @@ export default function SuperArenaPage() {
             </div>
           </div>
         )}
+
+        {/* UNIVERSAL REAL-TIME ONLINE MULTIPLAYER DOCK (Co-Play, Co-Watch Spectator & Co-Study across ALL 8 Games & ALL Exercises!) */}
+        <OnlineCoPlayDock
+          contextKind={activeGame ? 'game' : activeRunner ? 'exercise' : 'hub'}
+          currentActivity={currentCoPlayActivity}
+          onJoinSharedSession={handleJoinSharedSession}
+          compact={isFocusSession}
+        />
 
         {/* PRO AI ADAPTIVE TACTICAL COMMAND DECK (Compact 1-Strip + Expandable 6-Skill Cognitive Matrix) */}
         {!isFocusSession && (

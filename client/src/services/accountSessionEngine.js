@@ -222,6 +222,33 @@ export function isCurrentUserMinhAnhPlanner() {
 }
 
 /**
+ * Fail-closed gate for ALL system-operations UI controls
+ * (Auto-Sleep, Autopilot, Cloud Vault, Session Guard, App Update, RAM Reclaim, Manual Sync, Child Lock).
+ * Visible ONLY on Admin accounts and the Nguyễn Ngọc Minh Anh account.
+ * Hidden on ALL other student accounts and ALL parent accounts.
+ */
+export function canAccessSystemOperations(userObj = null) {
+  if (!userObj || typeof userObj !== 'object') return false;
+  const role = String(userObj.role || '').trim().toLowerCase();
+  if (role === 'admin') return true;
+  if (role === 'parent') return false;
+  return isMinhAnhPlannerAccount(userObj);
+}
+
+export function isCurrentUserSystemOpsAllowed() {
+  if (!hasWindow()) return false;
+  try {
+    if (window.localStorage.getItem('kids_authenticated') !== 'true') return false;
+    const rawUser = window.localStorage.getItem('v5_user_info');
+    if (!rawUser) return false;
+    const userObj = JSON.parse(rawUser);
+    return canAccessSystemOperations(userObj);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolve a stable, collision-free canonical Account ID for any actor / user object.
  */
 export function resolveAccountId(actorId = '', userObj = null) {

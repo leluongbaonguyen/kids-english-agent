@@ -55,6 +55,7 @@ import FunnyExampleCard from './FunnyExampleCard.jsx';
 import PaginationControl from './PaginationControl.jsx';
 import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
 import { PageLocationBar } from './PageLocationBar.jsx';
+import OnlineCoPlayDock from './OnlineCoPlayDock.jsx';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
 import { speakWord, speakEnglishInstant, prefetchEnglishAudio, isSpeechActiveNow, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import {
@@ -3576,16 +3577,40 @@ export function KidsEnglishDashboard({
         {/* VIEW: SIÊU TRÒ CHƠI LẬT THẺ TRÍ NHỚ (STANDALONE TAB)                     */}
         {/* ========================================================================= */}
         {activeTab === 'memory_game' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <MemoryMatchGame
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : setActiveTab}
+          <div className="w-full space-y-3">
+            <OnlineCoPlayDock
+              contextKind="game"
+              currentActivity={{
+                kind: 'game',
+                gameId: 'memory_game',
+                title: '🃏 Đấu Trường Lật Thẻ Anh 3D Trực Tuyến',
+                subtitle: 'Cùng lật thẻ trí nhớ & xem trực tiếp điểm số!'
+              }}
+              compact
             />
-          </Suspense>
+            <Suspense fallback={TabSuspenseFallback}>
+              <MemoryMatchGame
+                addToast={addToast}
+                onNavigateTab={isChildLocked ? undefined : setActiveTab}
+              />
+            </Suspense>
+          </div>
         )}
 
         {(activeTab === 'quiz' || activeTab === 'games') && (
           <div className="w-full flex flex-col items-center">
+            <div className="w-full max-w-4xl mb-3">
+              <OnlineCoPlayDock
+                contextKind={gameSubTab === 'memory' ? 'game' : 'exercise'}
+                currentActivity={{
+                  kind: gameSubTab === 'memory' ? 'game' : 'exercise',
+                  gameId: gameSubTab === 'memory' ? 'memory_game' : 'quiz_arena',
+                  title: gameSubTab === 'memory' ? '🃏 Lật Thẻ Anh 3D Trực Tuyến' : '🎮 Đấu Trường 100 Bài Trắc Nghiệm Trực Tuyến',
+                  subtitle: 'Nhiều người cùng chơi, cùng xem & cổ vũ trực tiếp!'
+                }}
+                compact
+              />
+            </div>
             {/* Game Center Sub-Navigation Tabs */}
             <div className="child-lock-hide flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-4 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 max-w-2xl w-full mx-auto shadow-xl">
               <button

@@ -14,11 +14,41 @@ function extractRoomCodeFromUrl() {
   }
 }
 
+function resolveDefaultProfile() {
+  if (typeof window === 'undefined') return { name: 'Bé Yêu', avatar: '🐼' };
+  try {
+    const rawUser = window.localStorage.getItem('v5_user_info');
+    const user = rawUser ? JSON.parse(rawUser) : null;
+    const savedName = window.localStorage.getItem('kids_coop_player_name') || window.localStorage.getItem('kids_player_name') || '';
+    const savedAvatar = window.localStorage.getItem('kids_coop_player_avatar') || window.localStorage.getItem('kids_player_avatar') || '';
+    const displayName =
+      savedName ||
+      user?.displayName ||
+      user?.display_name ||
+      user?.name ||
+      user?.username ||
+      'Bé Yêu';
+    const avatar = savedAvatar || (user?.role === 'admin' ? '👑' : user?.role === 'parent' ? '🌟' : '🐼');
+    return { name: String(displayName).slice(0, 28), avatar: String(avatar).slice(0, 8) };
+  } catch {
+    return { name: 'Bé Yêu', avatar: '🐼' };
+  }
+}
+
 export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   const [roomState, setRoomState] = useState(() => realtimeGameService.getState());
   const [chatMessages, setChatMessages] = useState([]);
   const [floatingEmote, setFloatingEmote] = useState(null);
   const [pendingInviteRoom, setPendingInviteRoom] = useState(() => extractRoomCodeFromUrl());
+
+  // Universal Online Co-Play / Co-Watch (Spectator) / Co-Study State
+  const [coPlaySession, setCoPlaySession] = useState(null);
+  const [pendingCoPlayLaunch, setPendingCoPlayLaunch] = useState(null);
+  const [coPlayTelemetryMap, setCoPlayTelemetryMap] = useState({});
+  const [myCoPlayMode, setMyCoPlayMode] = useState('playing'); // 'playing' | 'spectating'
+  const [watchTargetId, setWatchTargetId] = useState(null);
+  const [coPlayFeed, setCoPlayFeed] = useState([]);
+
   const onNavigateRef = useRef(onNavigateTab);
   const addToastRef = useRef(addToast);
   const emoteTimerRef = useRef(null);
@@ -45,19 +75,64 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     ]);
   }, []);
 
+  const appendFeed = useCallback((entry) => {
+    if (!entry || !entry.text) return;
+    setCoPlayFeed((prev) => [
+      ...prev.slice(-14),
+      {
+        id: entry.id || `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        at: entry.at || Date.now(),
+        emoji: entry.emoji || '✨',
+        kind: entry.kind || 'info',
+        text: entry.text
+      }
+    ]);
+  }, []);
+
+  const triggerFloatingEmote = useCallback((emoji, senderName) => {
+    setFloatingEmote({
+      id: Date.now(),
+      emoji,
+      senderName: senderName || 'Bạn học'
+    });
+    if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+    emoteTimerRef.current = setTimeout(() => {
+      setFloatingEmote((curr) => (curr && Date.now() - curr.id >= 2400 ? null : curr));
+    }, 2600);
+  }, []);
+
   useEffect(() => {
     const unsubStatus = realtimeGameService.onStatusChange((nextState) => {
       setRoomState(nextState);
+      if (Array.isArray(nextState.peers)) {
+        setCoPlayTelemetryMap((prev) => {
+          const activeIds = new Set([nextState.myInfo?.id, ...nextState.peers.map((p) => p.id)].filter(Boolean));
+          const next = {};
+          let changed = false;
+          for (const [k, v] of Object.entries(prev)) {
+            if (activeIds.has(k)) {
+              next[k] = v;
+            } else {
+              changed = true;
+            }
+          }
+          for (const p of nextState.peers) {
+            if (p.telemetry && (!next[p.id] || (p.telemetry.updatedAt || 0) > (next[p.id]?.updatedAt || 0))) {
+              next[p.id] = { ...p.telemetry, coPlayMode: p.coPlayMode || p.telemetry.coPlayMode || 'playing' };
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
       if (nextState.joinedPeer) {
-        appendChat({
-          kind: 'system',
-          text: `🎉 ${nextState.joinedPeer.avatar || '🐼'} ${nextState.joinedPeer.name || 'Bạn học'} đã vào phòng ${nextState.roomCode} (${nextState.peerCount || 2} người chơi)!`
-        });
+        const msgText = `🎉 ${nextState.joinedPeer.avatar || '🐼'} ${nextState.joinedPeer.name || 'Bạn học'} đã vào phòng ${nextState.roomCode} (${nextState.peerCount || 2} người)!`;
+        appendChat({ kind: 'system', text: msgText });
+        appendFeed({ kind: 'join', emoji: '🎉', text: msgText });
       } else if (nextState.isNewConnection && nextState.opponentInfo) {
-        appendChat({
-          kind: 'system',
-          text: `🎉 ${nextState.opponentInfo.name || 'Bạn học'} đã vào phòng ${nextState.roomCode}!`
-        });
+        const msgText = `🎉 ${nextState.opponentInfo.name || 'Bạn học'} đã vào phòng ${nextState.roomCode}!`;
+        appendChat({ kind: 'system', text: msgText });
+        appendFeed({ kind: 'join', emoji: '🎉', text: msgText });
       }
     });
 
@@ -79,15 +154,7 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
           text: `${msg.chatItem.emoji || ''} ${msg.chatItem.text || ''}`.trim()
         });
       } else if (msg.type === 'EMOTE') {
-        setFloatingEmote({
-          id: Date.now(),
-          emoji: msg.emoji,
-          senderName: msg.senderName || 'Bạn học'
-        });
-        if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
-        emoteTimerRef.current = setTimeout(() => {
-          setFloatingEmote((curr) => (curr && Date.now() - curr.id >= 2400 ? null : curr));
-        }, 2600);
+        triggerFloatingEmote(msg.emoji, msg.senderName || 'Bạn học');
       } else if (msg.type === 'ACTIVITY_NAVIGATE' && msg.tabId) {
         addToastRef.current?.(
           `🚀 ${msg.senderName || 'Chủ phòng'} đã chuyển sang ${msg.extra?.label || 'hoạt động mới'}!`,
@@ -96,6 +163,92 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
         if (onNavigateRef.current) {
           onNavigateRef.current(msg.tabId, msg.activityId, msg.extra);
         }
+      } else if (msg.type === 'COPLAY_ROOM_SNAPSHOT') {
+        if (msg.activeActivity) {
+          setCoPlaySession(msg.activeActivity);
+          setPendingCoPlayLaunch((cur) => cur || msg.activeActivity);
+        }
+        if (msg.telemetry && typeof msg.telemetry === 'object') {
+          setCoPlayTelemetryMap((prev) => ({ ...prev, ...msg.telemetry }));
+        }
+        if (Array.isArray(msg.feed) && msg.feed.length > 0) {
+          setCoPlayFeed(msg.feed.slice(-14));
+        }
+      } else if (msg.type === 'COPLAY_SESSION_START' && msg.session) {
+        setCoPlaySession(msg.session);
+        setPendingCoPlayLaunch(msg.session);
+        const label = `${msg.session.hostAvatar || '🎮'} ${msg.session.hostName || 'Chủ phòng'} mời cùng chơi/học: ${msg.session.title}`;
+        appendFeed({ kind: 'session', emoji: msg.session.kind === 'game' ? '🎮' : '📝', text: label });
+        addToastRef.current?.(`🌐 ${label}`, 'info');
+      } else if (msg.type === 'COPLAY_SESSION_END') {
+        setCoPlaySession(null);
+        setPendingCoPlayLaunch(null);
+      } else if (msg.type === 'COPLAY_TELEMETRY' && msg.telemetry?.clientId) {
+        const t = msg.telemetry;
+        setCoPlayTelemetryMap((prev) => ({
+          ...prev,
+          [t.clientId]: { ...(prev[t.clientId] || {}), ...t }
+        }));
+      } else if (msg.type === 'COPLAY_SPECTATE_MODE') {
+        const cid = msg._senderId;
+        const nextMode = msg.mode === 'spectating' ? 'spectating' : 'playing';
+        if (cid) {
+          setCoPlayTelemetryMap((prev) => ({
+            ...prev,
+            [cid]: {
+              ...(prev[cid] || {}),
+              clientId: cid,
+              name: msg.senderName || prev[cid]?.name || 'Bạn học',
+              avatar: msg.senderAvatar || prev[cid]?.avatar || '🐼',
+              coPlayMode: nextMode,
+              watchTargetId: msg.watchTargetId || null,
+              updatedAt: Date.now()
+            }
+          }));
+        }
+        appendFeed({
+          kind: 'mode',
+          emoji: nextMode === 'spectating' ? '👁️' : '🎮',
+          text: `${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'} chuyển sang ${nextMode === 'spectating' ? 'Xem trực tiếp' : 'Cùng chơi'}`
+        });
+      } else if (msg.type === 'COPLAY_EXERCISE_ANSWER' && msg.answer?.clientId) {
+        const a = msg.answer;
+        setCoPlayTelemetryMap((prev) => ({
+          ...prev,
+          [a.clientId]: {
+            ...(prev[a.clientId] || {}),
+            clientId: a.clientId,
+            name: a.name || prev[a.clientId]?.name || 'Bạn học',
+            avatar: a.avatar || prev[a.clientId]?.avatar || '🐼',
+            kind: 'exercise',
+            coPlayMode: 'playing',
+            activityTitle: a.activityTitle || prev[a.clientId]?.activityTitle || 'Cùng Làm Bài',
+            qIndex: Number(a.qIndex) || 0,
+            qTotal: Number(a.qTotal) || 0,
+            correct: Number(a.correct) || 0,
+            solved: Number(a.solved) || 0,
+            streak: Number(a.streak) || 0,
+            score: Number(a.score) || 0,
+            currentPrompt: a.prompt || '',
+            lastChoice: a.chosenLabel || '',
+            lastCorrect: Boolean(a.isCorrect),
+            status: a.finished ? 'finished' : 'active',
+            updatedAt: a.updatedAt || Date.now()
+          }
+        }));
+        appendFeed({
+          kind: 'answer',
+          emoji: a.isCorrect ? '✅' : '💡',
+          text: `${a.avatar || '🐼'} ${a.name || 'Bạn học'} ${a.isCorrect ? 'đúng' : 'vừa trả lời'} câu ${(Number(a.qIndex) || 0) + 1}/${Math.max(1, Number(a.qTotal) || 1)}${Number(a.streak) >= 3 ? ` (🔥×${a.streak})` : ''}`
+        });
+      } else if (msg.type === 'COPLAY_CHEER') {
+        const emo = msg.emoji || '🔥';
+        triggerFloatingEmote(emo, msg.senderName || 'Bạn học');
+        appendFeed({
+          kind: 'cheer',
+          emoji: emo,
+          text: `${msg.senderAvatar || '🐼'} ${msg.senderName || 'Bạn học'} cổ vũ: ${emo} ${msg.text || ''}`.trim()
+        });
       }
     });
 
@@ -103,27 +256,45 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
       unsubStatus();
       unsubMsg();
     };
-  }, [appendChat]);
+  }, [appendChat, appendFeed, triggerFloatingEmote]);
 
-  const createRoom = useCallback((profile, customCode = null) => {
+  const createRoom = useCallback((profile = null, customCode = null) => {
     setChatMessages([]);
-    const code = realtimeGameService.createRoom(customCode, profile);
+    setCoPlayFeed([]);
+    setCoPlaySession(null);
+    setPendingCoPlayLaunch(null);
+    setCoPlayTelemetryMap({});
+    setMyCoPlayMode('playing');
+    setWatchTargetId(null);
+    const resolved = { ...resolveDefaultProfile(), ...(profile || {}) };
+    const code = realtimeGameService.createRoom(customCode, resolved);
     appendChat({
       kind: 'system',
-      text: `✨ Đã tạo phòng ${code}. Gửi mã hoặc link mời cho bạn ở máy khác!`
+      text: `✨ Đã tạo phòng trực tuyến ${code}. Gửi mã hoặc link mời để nhiều người cùng chơi, cùng xem & cùng làm bài!`
     });
+    appendFeed({ kind: 'system', emoji: '🌐', text: `Phòng Online ${code} đã mở (tối đa 12 người)!` });
     return code;
-  }, [appendChat]);
+  }, [appendChat, appendFeed]);
 
-  const joinRoom = useCallback((code, profile) => {
+  const joinRoom = useCallback((code, profile = null, opts = {}) => {
     const clean = String(code || '').toUpperCase().trim();
     if (!clean) return null;
     setChatMessages([]);
+    setCoPlayFeed([]);
     setPendingInviteRoom(null);
-    realtimeGameService.joinRoom(clean, profile);
+    const resolved = { ...resolveDefaultProfile(), ...(profile || {}) };
+    const startMode = opts?.spectate ? 'spectating' : 'playing';
+    setMyCoPlayMode(startMode);
+    setWatchTargetId(null);
+    realtimeGameService.joinRoom(clean, resolved);
+    if (startMode === 'spectating') {
+      setTimeout(() => {
+        realtimeGameService.sendCoPlaySpectateMode('spectating', null);
+      }, 450);
+    }
     appendChat({
       kind: 'system',
-      text: `🔗 Đang kết nối vào phòng ${clean}...`
+      text: `🔗 Đang kết nối phòng ${clean} (${startMode === 'spectating' ? '👁️ Chế độ Xem trực tiếp' : '🎮 Cùng chơi trực tuyến'})...`
     });
     return clean;
   }, [appendChat]);
@@ -131,6 +302,12 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
   const leaveRoom = useCallback(() => {
     realtimeGameService.disconnect();
     setChatMessages([]);
+    setCoPlayFeed([]);
+    setCoPlaySession(null);
+    setPendingCoPlayLaunch(null);
+    setCoPlayTelemetryMap({});
+    setMyCoPlayMode('playing');
+    setWatchTargetId(null);
     setFloatingEmote(null);
   }, []);
 
@@ -161,34 +338,152 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
 
   const sendEmote = useCallback((emoji) => {
     realtimeGameService.sendEmote(emoji);
-    setFloatingEmote({
-      id: Date.now(),
+    triggerFloatingEmote(emoji, 'Bạn');
+  }, [triggerFloatingEmote]);
+
+  const sendCoPlayCheer = useCallback((emoji = '🔥', text = '', targetClientId = null) => {
+    const st = realtimeGameService.getState();
+    realtimeGameService.sendCoPlayCheer({ emoji, text, targetClientId });
+    triggerFloatingEmote(emoji, st.myInfo?.name || 'Bạn');
+    appendFeed({
+      kind: 'cheer',
       emoji,
-      senderName: 'Bạn'
+      text: `${st.myInfo?.avatar || '👧'} ${st.myInfo?.name || 'Bạn'} cổ vũ: ${emoji} ${text || ''}`.trim()
     });
-    if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
-    emoteTimerRef.current = setTimeout(() => {
-      setFloatingEmote((curr) => (curr && Date.now() - curr.id >= 2400 ? null : curr));
-    }, 2600);
+  }, [triggerFloatingEmote, appendFeed]);
+
+  const startCoPlaySession = useCallback((sessionPayload) => {
+    const session = realtimeGameService.startCoPlaySession(sessionPayload);
+    setCoPlaySession(session);
+    setPendingCoPlayLaunch(null);
+    appendFeed({
+      kind: 'session',
+      emoji: session.kind === 'game' ? '🚀' : '📝',
+      text: `Bạn vừa mở phiên trực tuyến cho cả phòng: ${session.title}`
+    });
+    return session;
+  }, [appendFeed]);
+
+  const endCoPlaySession = useCallback(() => {
+    realtimeGameService.endCoPlaySession();
+    setCoPlaySession(null);
+    setPendingCoPlayLaunch(null);
   }, []);
 
+  const publishCoPlayTelemetry = useCallback((telemetry, opts = {}) => {
+    const st = realtimeGameService.getState();
+    if (!st.roomCode) return;
+    const sent = realtimeGameService.sendCoPlayTelemetry(telemetry, opts);
+    if (sent || opts.force) {
+      const myId = st.myInfo?.id;
+      if (myId) {
+        setCoPlayTelemetryMap((prev) => ({
+          ...prev,
+          [myId]: {
+            ...(prev[myId] || {}),
+            clientId: myId,
+            name: st.myInfo?.name || 'Mình',
+            avatar: st.myInfo?.avatar || '👧',
+            coPlayMode: myCoPlayMode,
+            ...telemetry,
+            updatedAt: Date.now()
+          }
+        }));
+      }
+    }
+  }, [myCoPlayMode]);
+
+  const publishExerciseAnswer = useCallback((answerPayload) => {
+    const st = realtimeGameService.getState();
+    if (!st.roomCode) return;
+    realtimeGameService.sendCoPlayExerciseAnswer(answerPayload);
+    const myId = st.myInfo?.id;
+    if (myId) {
+      setCoPlayTelemetryMap((prev) => ({
+        ...prev,
+        [myId]: {
+          ...(prev[myId] || {}),
+          clientId: myId,
+          name: st.myInfo?.name || 'Mình',
+          avatar: st.myInfo?.avatar || '👧',
+          kind: 'exercise',
+          coPlayMode: 'playing',
+          activityTitle: answerPayload.activityTitle || prev[myId]?.activityTitle || 'Cùng Làm Bài',
+          qIndex: Number(answerPayload.qIndex) || 0,
+          qTotal: Number(answerPayload.qTotal) || 0,
+          correct: Number(answerPayload.correct) || 0,
+          solved: Number(answerPayload.solved) || 0,
+          streak: Number(answerPayload.streak) || 0,
+          score: Number(answerPayload.score) || 0,
+          currentPrompt: answerPayload.prompt || '',
+          lastChoice: answerPayload.chosenLabel || '',
+          lastCorrect: Boolean(answerPayload.isCorrect),
+          status: answerPayload.finished ? 'finished' : 'active',
+          updatedAt: Date.now()
+        }
+      }));
+    }
+  }, []);
+
+  const toggleCoPlayMode = useCallback((nextMode, targetId = null) => {
+    const safeMode = nextMode === 'spectating' ? 'spectating' : 'playing';
+    setMyCoPlayMode(safeMode);
+    if (safeMode === 'spectating') {
+      const fallbackTarget = targetId || realtimeGameService.getState().peers?.[0]?.id || null;
+      setWatchTargetId(fallbackTarget);
+      realtimeGameService.sendCoPlaySpectateMode('spectating', fallbackTarget);
+    } else {
+      setWatchTargetId(null);
+      realtimeGameService.sendCoPlaySpectateMode('playing', null);
+    }
+  }, []);
+
+  const clearPendingCoPlayLaunch = useCallback(() => setPendingCoPlayLaunch(null), []);
+
   const navigateTogether = useCallback((tabId, activityId = null, extra = {}) => {
-    if (roomState.status === 'connected') {
+    if (roomState.status === 'connected' || roomState.roomCode) {
       realtimeGameService.sendActivityNavigate(activityId, tabId, extra);
     }
     if (onNavigateRef.current) {
       onNavigateRef.current(tabId, activityId, extra);
     }
-  }, [roomState.status]);
+  }, [roomState.status, roomState.roomCode]);
 
   const clearPendingInvite = useCallback(() => setPendingInviteRoom(null), []);
   const setPlayerInfo = useCallback((info) => realtimeGameService.setPlayerInfo(info), []);
 
+  // Combined live roster with telemetry sorted by live score/distance
+  const livePlayers = useMemo(() => {
+    const base = roomState.players || [];
+    return base
+      .map((p) => {
+        const tel = coPlayTelemetryMap[p.id] || p.telemetry || null;
+        const mode = p.isSelf ? myCoPlayMode : (tel?.coPlayMode || p.coPlayMode || 'playing');
+        return {
+          ...p,
+          coPlayMode: mode,
+          telemetry: tel
+        };
+      })
+      .sort((a, b) => {
+        if (a.coPlayMode !== b.coPlayMode) return a.coPlayMode === 'playing' ? -1 : 1;
+        const scoreDiff = (Number(b.telemetry?.score) || 0) - (Number(a.telemetry?.score) || 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        const distDiff = (Number(b.telemetry?.dist) || 0) - (Number(a.telemetry?.dist) || 0);
+        if (distDiff !== 0) return distDiff;
+        return (Number(b.telemetry?.correct) || 0) - (Number(a.telemetry?.correct) || 0);
+      });
+  }, [roomState.players, coPlayTelemetryMap, myCoPlayMode]);
+
+  const isInRoom = Boolean(roomState.roomCode && roomState.status !== 'idle');
+
   const value = useMemo(() => ({
     roomState,
     players: roomState.players || [],
+    livePlayers,
     peers: roomState.peers || [],
     peerCount: roomState.peerCount || 1,
+    isInRoom,
     isConnected: roomState.status === 'connected',
     isWaiting: roomState.status === 'waiting',
     isConnecting: roomState.status === 'connecting',
@@ -203,9 +498,26 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     sendQuickChat,
     sendEmote,
     navigateTogether,
-    setPlayerInfo
+    setPlayerInfo,
+    // Universal Co-Play / Co-Watch / Co-Study API
+    coPlaySession,
+    pendingCoPlayLaunch,
+    clearPendingCoPlayLaunch,
+    coPlayTelemetryMap,
+    myCoPlayMode,
+    watchTargetId,
+    setWatchTargetId,
+    coPlayFeed,
+    startCoPlaySession,
+    endCoPlaySession,
+    publishCoPlayTelemetry,
+    publishExerciseAnswer,
+    toggleCoPlayMode,
+    sendCoPlayCheer
   }), [
     roomState,
+    livePlayers,
+    isInRoom,
     chatMessages,
     floatingEmote,
     pendingInviteRoom,
@@ -217,7 +529,20 @@ export function CoStudyRoomProvider({ children, onNavigateTab, addToast }) {
     sendQuickChat,
     sendEmote,
     navigateTogether,
-    setPlayerInfo
+    setPlayerInfo,
+    coPlaySession,
+    pendingCoPlayLaunch,
+    clearPendingCoPlayLaunch,
+    coPlayTelemetryMap,
+    myCoPlayMode,
+    watchTargetId,
+    coPlayFeed,
+    startCoPlaySession,
+    endCoPlaySession,
+    publishCoPlayTelemetry,
+    publishExerciseAnswer,
+    toggleCoPlayMode,
+    sendCoPlayCheer
   ]);
 
   return (

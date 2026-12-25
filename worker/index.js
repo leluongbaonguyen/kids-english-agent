@@ -402,13 +402,20 @@ async function getCoalescedArenaLeaderboard(getAdminStub, sortBy = 'xp', current
 }
 
 /**
- * CoStudyRoomDO — Cloudflare Durable Object (WebSocket Hibernation API, V20.0 Hardened)
- * Relays real-time Co-Study & Multiplayer Game messages between 2–12 devices with bounded payload & peer limits.
+ * CoStudyRoomDO — Cloudflare Durable Object (WebSocket Hibernation API, V21.0 Universal Online Multiplayer)
+ * Relays real-time Co-Play, Co-Watch (Spectator) & Co-Study sessions across ALL games & exercises for 2–12 devices.
  */
 const MAX_ROOM_PEERS = 12;
-const MAX_WS_MESSAGE_BYTES = 32768;
+const MAX_WS_MESSAGE_BYTES = 65536;
 
 export class CoStudyRoomDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this._activeActivity = null;
+    this._playerTelemetry = new Map();
+    this._recentFeed = [];
+  }
+
   _collectPeers() {
     const out = [];
     const seen = new Set();
@@ -418,17 +425,52 @@ export class CoStudyRoomDO extends DurableObject {
         const cid = String(meta.clientId || '').trim();
         if (!cid || seen.has(cid)) continue;
         seen.add(cid);
+        const liveTel = this._playerTelemetry.get(cid) || null;
         out.push({
           id: cid,
           clientId: cid,
           role: meta.role || 'guest',
           name: meta.name || (meta.role === 'host' ? 'Chủ Phòng' : 'Bạn Học'),
           avatar: meta.avatar || '🐼',
-          joinedAt: Number(meta.joinedAt) || Date.now()
+          coPlayMode: meta.coPlayMode === 'spectating' ? 'spectating' : 'playing',
+          watchTargetId: meta.watchTargetId || null,
+          joinedAt: Number(meta.joinedAt) || Date.now(),
+          telemetry: liveTel
         });
       } catch {}
     }
     return out;
+  }
+
+  _pushFeed(entry) {
+    if (!entry || !entry.text) return;
+    this._recentFeed.push({
+      id: `f-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      at: Date.now(),
+      ...entry
+    });
+    if (this._recentFeed.length > 18) {
+      this._recentFeed = this._recentFeed.slice(-18);
+    }
+  }
+
+  _buildSnapshotPayload(roomCode = '') {
+    const peers = this._collectPeers();
+    const activeIds = new Set(peers.map((p) => p.clientId));
+    for (const k of this._playerTelemetry.keys()) {
+      if (!activeIds.has(k)) this._playerTelemetry.delete(k);
+    }
+    return {
+      type: 'COPLAY_ROOM_SNAPSHOT',
+      roomCode,
+      peerCount: peers.length,
+      peers,
+      activeActivity: this._activeActivity,
+      telemetry: Object.fromEntries(this._playerTelemetry.entries()),
+      feed: this._recentFeed.slice(-12),
+      serverTime: Date.now(),
+      _msgId: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    };
   }
 
   _broadcastRoster(roomCode = '') {
@@ -438,6 +480,13 @@ export class CoStudyRoomDO extends DurableObject {
       roomCode,
       peerCount: peers.length,
       peers,
+      activeActivity: this._activeActivity ? {
+        sessionId: this._activeActivity.sessionId,
+        kind: this._activeActivity.kind,
+        gameId: this._activeActivity.gameId || null,
+        title: this._activeActivity.title || '',
+        hostName: this._activeActivity.hostName || ''
+      } : null,
       serverTime: Date.now(),
       _msgId: `roster-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
     });
@@ -453,7 +502,21 @@ export class CoStudyRoomDO extends DurableObject {
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
       if (request.method === 'GET') {
         const peers = this._collectPeers();
-        return Response.json({ ok: true, peerCount: peers.length, maxPeers: MAX_ROOM_PEERS, peers });
+        return Response.json({
+          ok: true,
+          peerCount: peers.length,
+          maxPeers: MAX_ROOM_PEERS,
+          peers,
+          activeActivity: this._activeActivity
+            ? {
+                sessionId: this._activeActivity.sessionId,
+                kind: this._activeActivity.kind,
+                gameId: this._activeActivity.gameId || null,
+                title: this._activeActivity.title || '',
+                hostName: this._activeActivity.hostName || ''
+              }
+            : null
+        });
       }
       return new Response('Expected WebSocket upgrade', { status: 426 });
     }
@@ -465,6 +528,7 @@ export class CoStudyRoomDO extends DurableObject {
     const name = (url.searchParams.get('name') || (role === 'host' ? 'Chủ Phòng' : 'Bạn Học')).slice(0, 32);
     const avatar = (url.searchParams.get('avatar') || '🐼').slice(0, 12);
     const roomCode = (url.searchParams.get('room') || '').slice(0, 32);
+    const coPlayMode = url.searchParams.get('mode') === 'spectating' ? 'spectating' : 'playing';
 
     // Replace stale socket from the same clientId on quick reconnect so slots never leak
     for (const sock of activePeers) {
@@ -484,10 +548,24 @@ export class CoStudyRoomDO extends DurableObject {
     const [client, server] = Object.values(pair);
 
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ role, clientId, name, avatar, roomCode, joinedAt: Date.now() });
+    server.serializeAttachment({
+      role,
+      clientId,
+      name,
+      avatar,
+      roomCode,
+      coPlayMode,
+      watchTargetId: null,
+      joinedAt: Date.now()
+    });
 
-    // Immediately broadcast full 2–6+ player roster to EVERYONE (including the new joiner!)
+    // Immediately broadcast full 2–12 player roster to EVERYONE (including the new joiner!)
     this._broadcastRoster(roomCode);
+
+    // Immediately send live session & telemetry snapshot to the new joiner so late joiners can Co-Play or Spectate in 1 click!
+    try {
+      server.send(JSON.stringify(this._buildSnapshotPayload(roomCode)));
+    } catch {}
 
     return new Response(null, {
       status: 101,
@@ -511,9 +589,11 @@ export class CoStudyRoomDO extends DurableObject {
       parsed = null;
     }
 
+    const prevMeta = ws.deserializeAttachment() || {};
+    const senderCid = String(prevMeta.clientId || parsed?._senderId || '').trim();
+
     // Keep server-side attachment synchronized whenever a player announces or updates profile
     if (parsed && (parsed.type === 'HOST_WELCOME' || parsed.type === 'GUEST_HELLO' || parsed.type === 'PLAYER_INFO_UPDATE' || parsed.type === 'REQUEST_ROSTER')) {
-      const prevMeta = ws.deserializeAttachment() || {};
       const nextInfo = parsed.playerInfo || {};
       const nextMeta = {
         ...prevMeta,
@@ -523,6 +603,137 @@ export class CoStudyRoomDO extends DurableObject {
       try { ws.serializeAttachment(nextMeta); } catch {}
       this._broadcastRoster(nextMeta.roomCode || '');
       if (parsed.type === 'REQUEST_ROSTER') return;
+    }
+
+    // Universal Online Co-Play / Co-Watch / Co-Study Protocol
+    if (parsed && parsed.type === 'COPLAY_REQUEST_SNAPSHOT') {
+      try {
+        ws.send(JSON.stringify(this._buildSnapshotPayload(prevMeta.roomCode || '')));
+      } catch {}
+      return;
+    }
+
+    if (parsed && parsed.type === 'COPLAY_SESSION_START' && parsed.session) {
+      const s = parsed.session;
+      this._activeActivity = {
+        sessionId: String(s.sessionId || `sess_${Date.now()}`).slice(0, 64),
+        kind: s.kind === 'exercise' ? 'exercise' : 'game',
+        gameId: s.gameId ? String(s.gameId).slice(0, 40) : null,
+        mode: s.mode ? String(s.mode).slice(0, 40) : null,
+        tier: Number(s.tier) || 1,
+        stage: s.stage ? Number(s.stage) : null,
+        langFilter: String(s.langFilter || 'both').slice(0, 12),
+        paceId: String(s.paceId || 'chill').slice(0, 16),
+        questionCount: Math.min(25, Math.max(1, Number(s.questionCount) || 10)),
+        seed: Number(s.seed) || Date.now(),
+        title: String(s.title || 'Phòng Chơi Trực Tuyến').slice(0, 140),
+        subtitle: String(s.subtitle || '').slice(0, 180),
+        bucketId: s.bucketId ? String(s.bucketId).slice(0, 48) : null,
+        registerFilter: s.registerFilter ? String(s.registerFilter).slice(0, 24) : null,
+        exercises: Array.isArray(s.exercises) ? s.exercises.slice(0, 20) : null,
+        hostId: senderCid || String(s.hostId || ''),
+        hostName: String(s.hostName || prevMeta.name || 'Chủ Phòng').slice(0, 32),
+        hostAvatar: String(s.hostAvatar || prevMeta.avatar || '🐼').slice(0, 12),
+        startedAt: Date.now()
+      };
+      this._pushFeed({
+        kind: 'session',
+        emoji: this._activeActivity.kind === 'game' ? '🎮' : '📝',
+        text: `${this._activeActivity.hostAvatar} ${this._activeActivity.hostName} mở trực tuyến: ${this._activeActivity.title}`
+      });
+      this._broadcastRoster(prevMeta.roomCode || '');
+    } else if (parsed && parsed.type === 'COPLAY_SESSION_END') {
+      this._activeActivity = null;
+      this._broadcastRoster(prevMeta.roomCode || '');
+    } else if (parsed && parsed.type === 'COPLAY_SPECTATE_MODE') {
+      const nextMode = parsed.mode === 'spectating' ? 'spectating' : 'playing';
+      const watchTargetId = parsed.watchTargetId ? String(parsed.watchTargetId).slice(0, 64) : null;
+      const nextMeta = { ...prevMeta, coPlayMode: nextMode, watchTargetId };
+      try { ws.serializeAttachment(nextMeta); } catch {}
+      if (senderCid) {
+        const curTel = this._playerTelemetry.get(senderCid) || {};
+        this._playerTelemetry.set(senderCid, {
+          ...curTel,
+          clientId: senderCid,
+          name: nextMeta.name || 'Bạn Học',
+          avatar: nextMeta.avatar || '🐼',
+          coPlayMode: nextMode,
+          watchTargetId,
+          updatedAt: Date.now()
+        });
+      }
+      this._pushFeed({
+        kind: 'mode',
+        emoji: nextMode === 'spectating' ? '👁️' : '🎮',
+        text: `${nextMeta.avatar || '🐼'} ${nextMeta.name || 'Bạn học'} chuyển sang ${nextMode === 'spectating' ? 'Chế độ Xem trực tiếp' : 'Cùng chơi trực tiếp'}`
+      });
+      this._broadcastRoster(nextMeta.roomCode || '');
+    } else if (parsed && parsed.type === 'COPLAY_TELEMETRY' && senderCid) {
+      const t = parsed.telemetry || {};
+      this._playerTelemetry.set(senderCid, {
+        clientId: senderCid,
+        name: String(t.name || prevMeta.name || 'Bạn Học').slice(0, 32),
+        avatar: String(t.avatar || prevMeta.avatar || '🐼').slice(0, 12),
+        coPlayMode: prevMeta.coPlayMode === 'spectating' ? 'spectating' : 'playing',
+        kind: t.kind === 'exercise' ? 'exercise' : 'game',
+        gameId: t.gameId ? String(t.gameId).slice(0, 40) : null,
+        activityTitle: String(t.activityTitle || '').slice(0, 120),
+        score: Number(t.score) || 0,
+        dist: Number(t.dist) || 0,
+        level: Number(t.level) || 1,
+        floor: Number(t.floor) || 0,
+        wealth: Number(t.wealth) || 0,
+        hp: t.hp != null ? Number(t.hp) : null,
+        bossHp: t.bossHp != null ? Number(t.bossHp) : null,
+        streak: Number(t.streak) || 0,
+        combo: Number(t.combo) || 0,
+        qIndex: Number(t.qIndex) || 0,
+        qTotal: Number(t.qTotal) || 0,
+        correct: Number(t.correct) || 0,
+        solved: Number(t.solved) || 0,
+        currentPrompt: String(t.currentPrompt || '').slice(0, 140),
+        lastChoice: String(t.lastChoice || '').slice(0, 100),
+        lastCorrect: typeof t.lastCorrect === 'boolean' ? t.lastCorrect : null,
+        status: String(t.status || 'active').slice(0, 24),
+        updatedAt: Date.now()
+      });
+    } else if (parsed && parsed.type === 'COPLAY_EXERCISE_ANSWER' && senderCid) {
+      const a = parsed.answer || {};
+      const curTel = this._playerTelemetry.get(senderCid) || {};
+      const mergedTel = {
+        ...curTel,
+        clientId: senderCid,
+        name: String(a.name || prevMeta.name || 'Bạn Học').slice(0, 32),
+        avatar: String(a.avatar || prevMeta.avatar || '🐼').slice(0, 12),
+        coPlayMode: 'playing',
+        kind: 'exercise',
+        activityTitle: String(a.activityTitle || curTel.activityTitle || 'Làm Bài Cùng Nhau').slice(0, 120),
+        qIndex: Number(a.qIndex) || 0,
+        qTotal: Number(a.qTotal) || 0,
+        correct: Number(a.correct) || 0,
+        solved: Number(a.solved) || 0,
+        streak: Number(a.streak) || 0,
+        score: Number(a.score) || 0,
+        currentPrompt: String(a.prompt || '').slice(0, 140),
+        lastChoice: String(a.chosenLabel || '').slice(0, 100),
+        lastCorrect: Boolean(a.isCorrect),
+        status: a.finished ? 'finished' : 'active',
+        updatedAt: Date.now()
+      };
+      this._playerTelemetry.set(senderCid, mergedTel);
+      this._pushFeed({
+        kind: 'answer',
+        emoji: a.isCorrect ? '✅' : '💡',
+        text: `${mergedTel.avatar} ${mergedTel.name} ${a.isCorrect ? 'trả lời ĐÚNG' : 'vừa thử sức'} câu ${mergedTel.qIndex + 1}/${Math.max(1, mergedTel.qTotal)}${mergedTel.streak >= 3 ? ` (🔥×${mergedTel.streak})` : ''}`
+      });
+    } else if (parsed && parsed.type === 'COPLAY_CHEER') {
+      const emo = String(parsed.emoji || '🎉').slice(0, 8);
+      const txt = String(parsed.text || '').slice(0, 90);
+      this._pushFeed({
+        kind: 'cheer',
+        emoji: emo,
+        text: `${prevMeta.avatar || '🐼'} ${prevMeta.name || 'Bạn học'} cổ vũ: ${emo} ${txt}`.trim()
+      });
     }
 
     const peers = this.ctx.getWebSockets();
@@ -536,7 +747,14 @@ export class CoStudyRoomDO extends DurableObject {
 
   async webSocketClose(ws) {
     const meta = ws.deserializeAttachment() || {};
+    if (meta.clientId) {
+      this._playerTelemetry.delete(meta.clientId);
+    }
     const remainingPeers = this._collectPeers().filter((p) => p.clientId !== meta.clientId);
+    if (remainingPeers.length === 0) {
+      this._activeActivity = null;
+      this._recentFeed = [];
+    }
     const notice = JSON.stringify({
       type: 'RELAY_PEER_LEFT',
       clientId: meta.clientId || null,

@@ -38,7 +38,8 @@ export default function GlobalCommandPalette({
   onOpenUserProfile,
   onOpenVault,
   onOpenEcoSleep,
-  canUseDailyPlanner = false
+  canUseDailyPlanner = false,
+  canAccessSystemOps = false
 }) {
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -172,6 +173,7 @@ export default function GlobalCommandPalette({
       title: 'Trung Tâm Sao Lưu & Vault Trạng Thái',
       subtitle: 'Kiểm tra bộ nhớ IndexedDB, xuất/nhập bản sao lưu an toàn',
       badge: 'Vault',
+      systemOpsOnly: true,
       run: () => onOpenVault?.()
     },
     {
@@ -181,6 +183,7 @@ export default function GlobalCommandPalette({
       title: 'Quản Lý Hiệu Năng & Eco Sleep',
       subtitle: 'Tối ưu FPS, pin và đồ họa 3D cho thiết bị hiện tại',
       badge: 'Hiệu năng',
+      systemOpsOnly: true,
       run: () => onOpenEcoSleep?.()
     }
   ], [onOpenLongman, onOpenUserProfile, onOpenVault, onOpenEcoSleep]);
@@ -209,12 +212,13 @@ export default function GlobalCommandPalette({
     }));
 
     const actItems = quickActions.filter((a) => {
+      if (a.systemOpsOnly && !canAccessSystemOps) return false;
       if (!clean) return true;
       return normalizeQuery(a.title).includes(clean) || normalizeQuery(a.subtitle).includes(clean);
     });
 
     return [...vocabMatches, ...modItems, ...actItems];
-  }, [query, vocabMatches, quickActions, canUseDailyPlanner, liveSnap]);
+  }, [query, vocabMatches, quickActions, canUseDailyPlanner, canAccessSystemOps, liveSnap]);
 
   useEffect(() => {
     setSelectedIdx(0);

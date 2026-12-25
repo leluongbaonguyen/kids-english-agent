@@ -92,6 +92,7 @@ export function AppLauncherDrawer({
   ecoSnap,
   isMinhAnh,
   canUseDailyPlanner = false,
+  canAccessSystemOps = false,
   onSwitchActor,
   onLogout,
   isCoStudyConnected,
@@ -300,7 +301,7 @@ export function AppLauncherDrawer({
                 <span className="truncate">Nhạc Chill</span>
               </button>
 
-              {onOpenAppUpdate && (
+              {canAccessSystemOps && onOpenAppUpdate && (
                 <button
                   type="button"
                   onClick={() => {
@@ -318,17 +319,19 @@ export function AppLauncherDrawer({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  reclaimInactiveRouteCachesNow(activeTab);
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-emerald-400/35 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                title="Xả bộ nhớ tạm các trang không mở để máy nhẹ mượt tức thì"
-              >
-                <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                <span className="truncate">Xả RAM ({ecoSnap?.estSavedMB || 0}MB)</span>
-              </button>
+              {canAccessSystemOps && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    reclaimInactiveRouteCachesNow(activeTab);
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-emerald-400/35 text-emerald-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  title="Xả bộ nhớ tạm các trang không mở để máy nhẹ mượt tức thì"
+                >
+                  <Zap className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                  <span className="truncate">Xả RAM ({ecoSnap?.estSavedMB || 0}MB)</span>
+                </button>
+              )}
 
               {onOpenLongman && (
                 <>
@@ -361,23 +364,25 @@ export function AppLauncherDrawer({
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onToggleChildLock?.();
-                }}
-                className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                  isChildLocked
-                    ? 'bg-amber-400 text-slate-950 border-amber-200'
-                    : 'bg-slate-900 border-amber-400/30 text-amber-200 hover:text-white'
-                }`}
-              >
-                <Lock className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Khóa Trẻ Em'}</span>
-              </button>
+              {canAccessSystemOps && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onToggleChildLock?.();
+                  }}
+                  className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    isChildLocked
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-slate-900 border-amber-400/30 text-amber-200 hover:text-white'
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{isChildLocked ? 'Mở Khóa Bé' : 'Khóa Trẻ Em'}</span>
+                </button>
+              )}
 
-              {onOpenEcoSleep && (
+              {canAccessSystemOps && onOpenEcoSleep && (
                 <button
                   type="button"
                   onClick={() => {
@@ -391,7 +396,7 @@ export function AppLauncherDrawer({
                 </button>
               )}
 
-              {onOpenVault && (
+              {canAccessSystemOps && onOpenVault && (
                 <button
                   type="button"
                   onClick={() => {
@@ -405,7 +410,7 @@ export function AppLauncherDrawer({
                 </button>
               )}
 
-              {onOpenSessionGuard && (
+              {canAccessSystemOps && onOpenSessionGuard && (
                 <button
                   type="button"
                   onClick={() => {
@@ -419,19 +424,21 @@ export function AppLauncherDrawer({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onSelectTab('intro', 'Bé muốn xem trang Giới Thiệu');
-                }}
-                className="p-2 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Giới Thiệu</span>
-              </button>
+              {canAccessSystemOps && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSelectTab('intro', 'Bé muốn xem trang Giới Thiệu');
+                  }}
+                  className="p-2 rounded-xl bg-slate-900 border border-pink-400/30 text-pink-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Giới Thiệu</span>
+                </button>
+              )}
 
-              {!isMinhAnh && (
+              {canAccessSystemOps && !isMinhAnh && (
                 <button
                   type="button"
                   onClick={() => {
