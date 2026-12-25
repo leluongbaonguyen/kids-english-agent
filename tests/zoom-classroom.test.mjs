@@ -36,10 +36,12 @@ test('Zoom RBAC: strictly allows ONLY teacher, admin, and Nguyễn Ngọc Minh A
   }
 });
 
-test('Zoom room code normalization prefixes ZOOM- and strips unsafe chars', () => {
+test('Zoom room code normalization prefixes ZOOM-, extracts URLs, and strips unsafe chars', () => {
   assert.equal(normalizeZoomRoomCode('ab12'), 'ZOOM-AB12');
   assert.equal(normalizeZoomRoomCode('zoom-class_9'), 'ZOOM-CLASS_9');
   assert.equal(normalizeZoomRoomCode('  zoom_88  '), 'ZOOM-88');
+  assert.equal(normalizeZoomRoomCode('https://kids-english-agent.leluongbaonguyen.workers.dev/?zoom=ZOOM-0WDZ'), 'ZOOM-0WDZ');
+  assert.equal(normalizeZoomRoomCode('https://example.com/#/zoom/0wdz'), 'ZOOM-0WDZ');
   assert.equal(normalizeZoomRoomCode('a'), '');
   assert.equal(normalizeZoomRoomCode('!@'), '');
 });
@@ -66,6 +68,11 @@ test('Backend enforces Zoom host RBAC on REST, DO SQLite, and WebSocket relay', 
   assert.match(adminDO, /createZoomClassroom\(/);
   assert.match(adminDO, /saveZoomTeacherNotes\(/);
   assert.match(adminDO, /canHostZoomClassroom\(user\)/);
+  assert.match(adminDO, /_broadcastZoomClassEvent\(/);
+  assert.match(adminDO, /inviteZoomClassroom\(/);
+  assert.match(adminDO, /ZOOM_PASSCODE_REQUIRED/);
+  assert.match(worker, /subPath === 'invite'/);
+  assert.match(worker, /_ensureZoomHydrated\(/);
 });
 
 test('Frontend Zoom Studio supports Full/Mini-PiP/Pill, Whiteboard templates, and fail-closed Teacher Notes', () => {
@@ -109,4 +116,16 @@ test('Frontend Zoom Studio supports Full/Mini-PiP/Pill, Whiteboard templates, an
   assert.match(header, /data-header-zoom-btn="true"/);
   assert.match(sidebar, /tool_zoom_classroom/);
   assert.match(admin, /data-admin-header-zoom-btn="true"/);
+
+  // Instant Invite, Global Live Banner, Passcode Modal & Community Chat Zoom routing
+  const chat = readText('client/src/components/CommunityChatModal.jsx');
+  const vault = readText('client/src/services/userStateVault.js');
+  assert.match(studio, /data-zoom-global-live-banner="true"/);
+  assert.match(studio, /data-zoom-host-invite-btn="true"/);
+  assert.match(studio, /data-zoom-invite-modal="true"/);
+  assert.match(studio, /data-zoom-passcode-modal="true"/);
+  assert.match(vault, /kids-zoom-class-event/);
+  assert.match(chat, /openGlobalZoomClassroom/);
+  assert.match(chat, /Giáo Viên/);
+  assert.match(ctx, /kids_pending_zoom_join/);
 });

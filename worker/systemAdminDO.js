@@ -1146,6 +1146,42 @@ export class SystemAdminDO extends DurableObject {
     } catch {}
   }
 
+  _broadcastZoomClassEvent(action, room = null, extra = {}) {
+    if (typeof this.ctx.getWebSockets !== 'function') return 0;
+    let sent = 0;
+    try {
+      const payload = JSON.stringify({
+        type: 'zoom_class_event',
+        action: String(action || 'updated'),
+        room: room ? {
+          roomCode: room.roomCode,
+          title: room.title,
+          subject: room.subject,
+          hostUserId: room.hostUserId,
+          hostName: room.hostName,
+          hostRole: room.hostRole,
+          hostAvatar: room.hostAvatar,
+          status: room.status,
+          locked: Boolean(room.locked),
+          hasPasscode: Boolean(room.hasPasscode),
+          allowStudentDraw: Boolean(room.allowStudentDraw),
+          participantCount: Math.max(0, Number(room.participantCount) || 1),
+          startedAt: room.startedAt,
+          updatedAt: room.updatedAt
+        } : null,
+        ...extra,
+        serverTime: Date.now()
+      });
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(payload);
+          sent += 1;
+        } catch {}
+      }
+    } catch {}
+    return sent;
+  }
+
   _recordAudit(action, entityType, entityId, summary, actor = 'Super Admin') {
     const sql = this.ctx.storage.sql;
     sql.exec(
@@ -6665,10 +6701,126 @@ export class SystemAdminDO extends DurableObject {
 
     this._recordAudit('ZOOM.OPEN', 'ZOOM_ROOM', roomCode, `${hostName} (${hostRole}) mở phòng Zoom "${title}"`, hostName);
     const created = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).one();
+    const formatted = this._formatZoomRoomRow(created, true);
+    const publicFormatted = this._formatZoomRoomRow(created, false);
+
+    // Immediately alert ALL online users across the entire system in 0ms!
+    if (payload.announceToSystem !== false) {
+      this._broadcastZoomClassEvent('opened', publicFormatted, {
+        message: `${hostAvatar} ${hostName} vừa mở lớp Zoom "${title}" (${roomCode})!`
+      });
+    }
+    // Optionally post a clickable Zoom Invite Card directly into Community Chat
+    if (payload.postToChat === true) {
+      try {
+        this._postZoomChatInviteInternal(user, formatted, payload.inviteMessage || '');
+      } catch {}
+    }
+
     return {
       ok: true,
-      room: this._formatZoomRoomRow(created, true)
+      room: formatted
     };
+  }
+
+  _postZoomChatInviteInternal(user, roomObj, customMessage = '', channel = 'general') {
+    const validChannels = new Set(['general', 'study_qa', 'parents', 'multiplayer']);
+    const safeChannel = validChannels.has(String(channel)) ? String(channel) : 'general';
+    const hostName = String(user?.displayName || user?.display_name || user?.username || roomObj?.hostName || 'Giáo Viên').slice(0, 64);
+    const hostRole = String(user?.role || roomObj?.hostRole || 'teacher').toLowerCase();
+    const hostAvatar = hostRole === 'admin' ? '🛡️' : hostRole === 'teacher' ? '👩‍🏫' : '🦄';
+    const text = String(
+      customMessage ||
+      `🎥 LỚP HỌC ZOOM ĐANG MỞ: "${roomObj.title}" — Mã phòng: ${roomObj.roomCode}${roomObj.hasPasscode ? ' (có mật khẩu từ GV)' : ' (mở tự do)'}. Cả lớp bấm "Vào Học Zoom Ngay" để học cùng nhé!`
+    ).replace(/<[^>]*>/g, '').trim().slice(0, 480);
+
+    const sql = this.ctx.storage.sql;
+    const msgId = randomId('chat');
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT INTO community_chat_messages
+        (id, channel, user_id, username, display_name, role, avatar, text, sticker, reply_to_id, reply_preview, room_invite_code, is_admin_broadcast, pinned, deleted, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', '', ?, ?, 0, 0, ?)`,
+      msgId,
+      safeChannel,
+      String(user?.id || roomObj?.hostUserId || 'host'),
+      String(user?.username || 'host').slice(0, 48),
+      hostName,
+      hostRole,
+      hostAvatar,
+      text,
+      roomObj.roomCode,
+      hostRole === 'admin' ? 1 : 0,
+      now
+    );
+
+    const chatMsg = {
+      id: msgId,
+      channel: safeChannel,
+      userId: String(user?.id || roomObj?.hostUserId || 'host'),
+      displayName: hostName,
+      role: hostRole,
+      avatar: hostAvatar,
+      text,
+      roomInviteCode: roomObj.roomCode,
+      isAdminBroadcast: hostRole === 'admin',
+      pinned: false,
+      createdAt: now
+    };
+    if (typeof this.ctx.getWebSockets === 'function') {
+      const frame = JSON.stringify({ type: 'community_chat_event', action: 'new_message', channel: safeChannel, message: chatMsg });
+      for (const ws of this.ctx.getWebSockets()) {
+        try { ws.send(frame); } catch {}
+      }
+    }
+    return chatMsg;
+  }
+
+  inviteZoomClassroom(user, rawRoomCode, payload = {}) {
+    if (!canHostZoomClassroom(user)) {
+      return { ok: false, status: 403, code: 'ZOOM_HOST_FORBIDDEN', error: 'Chỉ Giáo viên, Admin và Nguyễn Ngọc Minh Anh mới được phát lời mời lớp Zoom.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    const row = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).toArray()[0];
+    if (!row || row.status !== 'live') {
+      return { ok: false, status: 404, code: 'ZOOM_ROOM_NOT_LIVE', error: `Phòng ${roomCode} không còn hoạt động.` };
+    }
+    const now = new Date().toISOString();
+    sql.exec('UPDATE zoom_classrooms SET updated_at = ? WHERE room_code = ?', now, roomCode);
+    const updatedRow = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).one();
+    const publicRoom = this._formatZoomRoomRow(updatedRow, false);
+    const customMessage = String(payload.message || '').trim().slice(0, 360);
+    const notifiedClients = this._broadcastZoomClassEvent('invite', publicRoom, {
+      message: customMessage || `${publicRoom.hostAvatar} ${publicRoom.hostName} đang mời cả lớp vào phòng Zoom "${publicRoom.title}" (${roomCode})!`,
+      inviteNonce: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    });
+    let chatMessage = null;
+    if (payload.postToChat !== false) {
+      chatMessage = this._postZoomChatInviteInternal(user, publicRoom, customMessage, payload.channel || 'general');
+    }
+    return { ok: true, room: this._formatZoomRoomRow(updatedRow, true), notifiedClients, chatMessage };
+  }
+
+  syncZoomParticipantCount(rawRoomCode, count = 1) {
+    const sql = this.ctx.storage.sql;
+    const roomCode = normalizeZoomRoomCode(rawRoomCode);
+    if (!roomCode) return { ok: false };
+    const safeCount = Math.max(0, Math.min(50, Number(count) || 0));
+    const now = new Date().toISOString();
+    try {
+      sql.exec(
+        'UPDATE zoom_classrooms SET participant_count = ?, updated_at = ? WHERE room_code = ?',
+        safeCount, now, roomCode
+      );
+      const row = sql.exec("SELECT * FROM zoom_classrooms WHERE room_code = ? AND status = 'live' LIMIT 1", roomCode).toArray()[0];
+      if (row) {
+        this._broadcastZoomClassEvent('updated', this._formatZoomRoomRow(row, false));
+      }
+      return { ok: true, roomCode, participantCount: safeCount };
+    } catch {
+      return { ok: false };
+    }
   }
 
   getZoomJoinInfo(user, rawRoomCode, passcodeAttempt = '') {
@@ -6693,7 +6845,16 @@ export class SystemAdminDO extends DurableObject {
     }
     const storedPass = String(row.passcode || '').trim();
     if (!isHost && storedPass && String(passcodeAttempt || '').trim() !== storedPass) {
-      return { ok: false, status: 403, code: 'ZOOM_PASSCODE_REQUIRED', error: 'Vui lòng nhập đúng mật khẩu phòng Zoom do Giáo viên cung cấp.' };
+      return {
+        ok: false,
+        status: 403,
+        code: 'ZOOM_PASSCODE_REQUIRED',
+        requiresPasscode: true,
+        roomCode,
+        roomTitle: row.title,
+        hostName: row.host_name,
+        error: 'Phòng học này có mật khẩu bảo vệ. Vui lòng nhập đúng mật khẩu do Giáo viên cung cấp!'
+      };
     }
     return {
       ok: true,
@@ -6727,7 +6888,9 @@ export class SystemAdminDO extends DurableObject {
       nextTitle, nextDraw, nextMic, nextCam, nextLocked, nextSummary, nextAgenda, nextCount, now, roomCode
     );
     const updated = sql.exec('SELECT * FROM zoom_classrooms WHERE room_code = ? LIMIT 1', roomCode).one();
-    return { ok: true, room: this._formatZoomRoomRow(updated, true) };
+    const formatted = this._formatZoomRoomRow(updated, true);
+    this._broadcastZoomClassEvent('updated', this._formatZoomRoomRow(updated, false));
+    return { ok: true, room: formatted };
   }
 
   endZoomClassroom(user, rawRoomCode) {
@@ -6745,6 +6908,7 @@ export class SystemAdminDO extends DurableObject {
     );
     const actorName = String(user.displayName || user.username || 'Host').slice(0, 64);
     this._recordAudit('ZOOM.END', 'ZOOM_ROOM', roomCode, `${actorName} đã kết thúc phòng Zoom "${row.title}"`, actorName);
+    this._broadcastZoomClassEvent('ended', { roomCode, status: 'ended', title: row.title });
     return { ok: true, roomCode, endedAt: now };
   }
 

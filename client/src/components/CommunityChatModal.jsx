@@ -13,6 +13,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
+import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { apiRequest } from '../services/apiClient.js';
 import { adminApi } from '../services/adminApi.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
@@ -48,6 +49,13 @@ function RoleBadge({ role }) {
     return (
       <span className="px-1.5 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-[9.5px] font-black whitespace-nowrap">
         👑 Admin
+      </span>
+    );
+  }
+  if (r === 'teacher') {
+    return (
+      <span className="px-1.5 py-0.5 rounded-full bg-emerald-400/25 border border-emerald-300/60 text-emerald-200 text-[9.5px] font-black whitespace-nowrap">
+        👩‍🏫 Giáo Viên
       </span>
     );
   }
@@ -325,16 +333,22 @@ export default function CommunityChatModal({
                 <span className="truncate">
                   📌 <strong>{pm.displayName}:</strong> {pm.text}
                 </span>
-                {pm.roomInviteCode && onJoinGameRoom && (
+                {pm.roomInviteCode && (
                   <button
                     type="button"
                     onClick={() => {
-                      onJoinGameRoom(pm.roomInviteCode);
+                      if (String(pm.roomInviteCode).toUpperCase().startsWith('ZOOM-')) {
+                        openGlobalZoomClassroom({ joinCode: pm.roomInviteCode });
+                      } else {
+                        onJoinGameRoom?.(pm.roomInviteCode);
+                      }
                       onClose?.();
                     }}
-                    className="px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 text-[10px] font-black shrink-0 cursor-pointer"
+                    className={`px-2 py-0.5 rounded-lg text-slate-950 text-[10px] font-black shrink-0 cursor-pointer ${
+                      String(pm.roomInviteCode).toUpperCase().startsWith('ZOOM-') ? 'bg-cyan-400' : 'bg-emerald-400'
+                    }`}
                   >
-                    Vào {pm.roomInviteCode}
+                    {String(pm.roomInviteCode).toUpperCase().startsWith('ZOOM-') ? `🎥 Vào ${pm.roomInviteCode}` : `Vào ${pm.roomInviteCode}`}
                   </button>
                 )}
               </div>
@@ -391,29 +405,46 @@ export default function CommunityChatModal({
                       {m.text}
                     </div>
 
-                    {m.roomInviteCode && (
-                      <div className="mt-1 p-2.5 rounded-xl bg-slate-950/75 border border-emerald-400/50 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-[10px] font-bold text-emerald-200 uppercase">Phòng Chơi 2–6 Người</div>
-                            <div className="text-xs font-black font-mono-code text-white">{m.roomInviteCode}</div>
+                    {m.roomInviteCode && (() => {
+                      const isZoomInvite = String(m.roomInviteCode).toUpperCase().startsWith('ZOOM-');
+                      return (
+                        <div className={`mt-1 p-2.5 rounded-xl bg-slate-950/80 border flex items-center justify-between gap-2 ${
+                          isZoomInvite ? 'border-cyan-400/60' : 'border-emerald-400/50'
+                        }`}>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isZoomInvite ? (
+                              <span className="text-lg shrink-0">🎥</span>
+                            ) : (
+                              <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <div className={`text-[10px] font-bold uppercase ${isZoomInvite ? 'text-cyan-200' : 'text-emerald-200'}`}>
+                                {isZoomInvite ? 'Lớp Học Zoom Trực Tuyến' : 'Phòng Chơi 2–6 Người'}
+                              </div>
+                              <div className="text-xs font-black font-mono-code text-white">{m.roomInviteCode}</div>
+                            </div>
                           </div>
-                        </div>
-                        {onJoinGameRoom && (
                           <button
                             type="button"
                             onClick={() => {
-                              onJoinGameRoom(m.roomInviteCode);
+                              if (isZoomInvite) {
+                                openGlobalZoomClassroom({ joinCode: m.roomInviteCode });
+                              } else {
+                                onJoinGameRoom?.(m.roomInviteCode);
+                              }
                               onClose?.();
                             }}
-                            className="arena-tactile-btn px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                            className={`arena-tactile-btn px-3 py-1.5 rounded-xl text-slate-950 text-[11px] font-black cursor-pointer whitespace-nowrap ${
+                              isZoomInvite
+                                ? 'bg-gradient-to-r from-cyan-400 to-sky-400'
+                                : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+                            }`}
                           >
-                            🚀 Vào Chơi Ngay
+                            {isZoomInvite ? '🎥 Vào Học Zoom Ngay' : '🚀 Vào Chơi Ngay'}
                           </button>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex items-center justify-end gap-1.5 pt-0.5 text-[10px]">
                       <button

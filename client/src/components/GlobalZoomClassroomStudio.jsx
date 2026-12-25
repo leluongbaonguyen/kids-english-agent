@@ -40,7 +40,9 @@ import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
 import {
   ZOOM_SUBJECT_CATALOG,
   formatZoomDuration,
-  normalizeZoomCodeClient
+  normalizeZoomCodeClient,
+  buildZoomInviteUrl,
+  buildZoomZaloInviteText
 } from '../services/zoomClassroomService.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import ZoomWhiteboardCanvas from './ZoomWhiteboardCanvas.jsx';
@@ -173,6 +175,14 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
     refreshActiveRooms,
     isInClass,
     connectionStatus,
+    connectionError,
+    liveInviteAlert,
+    dismissLiveInviteAlert,
+    dismissedInviteKey,
+    passcodePrompt,
+    clearPasscodePrompt,
+    inviteClassEverywhere,
+    forceSyncPeers,
     roomInfo,
     zoomState,
     peers,
@@ -219,6 +229,8 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
   const [hostCustomCode, setHostCustomCode] = useState('');
   const [hostPasscode, setHostPasscode] = useState('');
   const [hostAllowDraw, setHostAllowDraw] = useState(false);
+  const [hostAnnounceAll, setHostAnnounceAll] = useState(true);
+  const [hostPostToChat, setHostPostToChat] = useState(true);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinPassInput, setJoinPassInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -231,6 +243,11 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
   const [pollOptions, setPollOptions] = useState(['A', 'B', 'C', 'D']);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteCustomMsg, setInviteCustomMsg] = useState('');
+  const [isInviting, setIsInviting] = useState(false);
+  const [passPromptInput, setPassPromptInput] = useState('');
+  const [bannerDismissedRoom, setBannerDismissedRoom] = useState('');
 
   // Draggable Mini PiP position
   const [pipPos, setPipPos] = useState({ x: null, y: null });
@@ -344,7 +361,9 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
         subject: hostSubject,
         roomCode: hostCustomCode.trim(),
         passcode: hostPasscode.trim(),
-        allowStudentDraw: hostAllowDraw
+        allowStudentDraw: hostAllowDraw,
+        announceToSystem: hostAnnounceAll,
+        postToChat: hostPostToChat
       });
     } finally {
       setIsSubmitting(false);
@@ -399,9 +418,190 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
     setPollQuestion('');
   };
 
+  const handleCopyInviteLink = async () => {
+    const link = buildZoomInviteUrl(roomInfo?.roomCode || '');
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      addToast?.(`🔗 Đã sao chép link vào thẳng lớp: ${link}`, 'success', 4000);
+    } catch {
+      addToast?.(`Link vào lớp: ${link}`, 'info', 4500);
+    }
+  };
+
+  const handleCopyZaloInvite = async () => {
+    if (!roomInfo?.roomCode) return;
+    const text = buildZoomZaloInviteText({ ...roomInfo, title: zoomState.title || roomInfo.title });
+    try {
+      await navigator.clipboard.writeText(text);
+      addToast?.('💬 Đã sao chép lời mời đầy đủ để dán Zalo / Messenger!', 'success', 4000);
+    } catch {
+      addToast?.('⚠️ Không tự sao chép được, hãy copy trực tiếp link ở trên.', 'info');
+    }
+  };
+
+  const handleBroadcastInvite = async (postToChat = true) => {
+    if (!canHost || !roomInfo?.roomCode || isInviting) return;
+    setIsInviting(true);
+    try {
+      await inviteClassEverywhere({ message: inviteCustomMsg.trim(), postToChat, channel: 'general' });
+      setInviteCustomMsg('');
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
+  const handlePasscodeSubmit = async (e) => {
+    e.preventDefault();
+    if (!passcodePrompt?.roomCode) return;
+    await joinZoomClass(passcodePrompt.roomCode, passPromptInput.trim());
+    setPassPromptInput('');
+  };
+
   const currentTabMeta = ROUTE_MAP[activeAppTab] || ROUTE_MAP.home;
 
-  if (typeof document === 'undefined' || viewMode === 'closed') return null;
+  if (typeof document === 'undefined') return null;
+
+  // Shared Passcode Prompt Overlay (works from ANY mode: banner, lobby, chat, deep-link)
+  const passcodeOverlay = passcodePrompt ? createPortal(
+    <div
+      data-zoom-passcode-modal="true"
+      className="fixed inset-0 z-[999960] bg-slate-950/85 flex items-center justify-center p-4"
+    >
+      <form
+        onSubmit={handlePasscodeSubmit}
+        className="w-full max-w-sm rounded-3xl border-2 border-amber-400/60 bg-slate-900 p-5 text-white shadow-2xl space-y-3.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="h-5 w-5 text-amber-300" />
+            <h3 className="text-sm font-black text-amber-200">Nhập Mật Khẩu Lớp Zoom</h3>
+          </div>
+          <button
+            type="button"
+            onClick={() => { clearPasscodePrompt(); setPassPromptInput(''); }}
+            className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-rose-600 inline-flex items-center justify-center cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="p-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs space-y-0.5">
+          <div className="font-black text-white truncate">{passcodePrompt.roomTitle}</div>
+          <div className="text-[11px] text-slate-400">
+            Mã lớp: <span className="font-mono-code text-cyan-300">{passcodePrompt.roomCode}</span> • {passcodePrompt.hostName}
+          </div>
+        </div>
+        {passcodePrompt.error && (
+          <div className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-[11px] font-bold text-rose-200">
+            {passcodePrompt.error}
+          </div>
+        )}
+        <input
+          autoFocus
+          type="password"
+          required
+          value={passPromptInput}
+          onChange={(e) => setPassPromptInput(e.target.value)}
+          placeholder="Nhập mật khẩu do Giáo viên cung cấp..."
+          className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-amber-400/45 text-sm text-white focus:outline-none focus:border-amber-300"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => { clearPasscodePrompt(); setPassPromptInput(''); }}
+            className="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 cursor-pointer"
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            className="py-2 rounded-xl bg-gradient-to-r from-amber-400 to-cyan-400 text-slate-950 text-xs font-black cursor-pointer"
+          >
+            Vào Lớp Ngay
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body
+  ) : null;
+
+  // Global Floating Live Zoom Alert Banner (visible on EVERY tab when a Zoom class is open & user isn't inside!)
+  const bannerRoom = liveInviteAlert?.room || (activeRooms.length > 0 ? activeRooms[0] : null);
+  const showGlobalLiveBanner =
+    viewMode === 'closed' &&
+    !isInClass &&
+    bannerRoom &&
+    bannerRoom.status !== 'ended' &&
+    !bannerRoom.locked &&
+    (liveInviteAlert ? liveInviteAlert.key !== dismissedInviteKey : bannerDismissedRoom !== bannerRoom.roomCode);
+
+  if (viewMode === 'closed') {
+    return (
+      <>
+        {passcodeOverlay}
+        {showGlobalLiveBanner && createPortal(
+          <div
+            data-zoom-global-live-banner="true"
+            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[400px] z-[999860] rounded-2xl border-2 border-cyan-300/80 bg-[#0b132b]/98 p-3.5 shadow-[0_18px_48px_rgba(6,182,212,0.35)] text-white flex flex-col gap-2.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-500 flex items-center justify-center text-xl shrink-0 shadow">
+                  {bannerRoom.hostAvatar || '🎥'}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black uppercase">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      LIVE ZOOM
+                    </span>
+                    <span className="text-[10px] font-mono-code font-black text-cyan-300">{bannerRoom.roomCode}</span>
+                    {bannerRoom.hasPasscode && <Lock className="h-3 w-3 text-amber-300" />}
+                  </div>
+                  <div className="text-xs font-black text-white truncate mt-0.5">
+                    {bannerRoom.title || 'Lớp Học Zoom Song Ngữ'}
+                  </div>
+                  <div className="text-[10.5px] text-slate-300 truncate">
+                    {bannerRoom.hostName || 'Giáo viên'} • 👥 {Math.max(1, bannerRoom.participantCount || 1)} người đang trong lớp
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (liveInviteAlert) dismissLiveInviteAlert();
+                  else setBannerDismissedRoom(bannerRoom.roomCode);
+                }}
+                className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="Ẩn thông báo Zoom"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-zoom-banner-join-btn="true"
+                onClick={() => joinZoomClass(bannerRoom.roomCode, '')}
+                className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-105 text-slate-950 text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shadow"
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span>Vào Học Zoom Ngay</span>
+              </button>
+              <button
+                type="button"
+                onClick={openZoomLobby}
+                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-[11px] font-bold text-slate-200 cursor-pointer shrink-0"
+              >
+                Xem DS ({activeRooms.length})
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+      </>
+    );
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 1. ULTRA-COMPACT PILL MODE (Draggable floating capsule while studying)
@@ -598,6 +798,7 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
         data-zoom-studio="lobby"
         className="fixed inset-0 z-[999920] bg-slate-950/90 flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
       >
+        {passcodeOverlay}
         <div className="w-full max-w-4xl rounded-3xl border border-cyan-400/40 bg-[#0d1226] shadow-2xl overflow-hidden text-white flex flex-col max-h-[92dvh]">
           {/* Header */}
           <div className="px-4 sm:px-6 py-4 border-b border-white/10 bg-slate-900/95 flex items-center justify-between gap-3">
@@ -707,6 +908,24 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
                     />
                     <span>Cho phép học viên cùng vẽ lên Bảng Trắng ngay từ đầu</span>
                   </label>
+                  <label className="flex items-center gap-2 text-xs text-cyan-200 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hostAnnounceAll}
+                      onChange={(e) => setHostAnnounceAll(e.target.checked)}
+                      className="h-4 w-4 rounded accent-cyan-400"
+                    />
+                    <span>Bật popup mời 0 giây trên màn hình toàn bộ tài khoản online</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-amber-200 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hostPostToChat}
+                      onChange={(e) => setHostPostToChat(e.target.checked)}
+                      className="h-4 w-4 rounded accent-amber-400"
+                    />
+                    <span>Tự đăng thẻ mời bấm vào ngay lên Kênh Chat Chung</span>
+                  </label>
 
                   <button
                     type="submit"
@@ -746,13 +965,13 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
                   </div>
 
                   <label className="block space-y-1 text-xs">
-                    <span className="font-bold text-slate-300">Mã lớp Zoom</span>
+                    <span className="font-bold text-slate-300">Mã lớp Zoom hoặc Link mời</span>
                     <input
                       type="text"
                       required
                       value={joinCodeInput}
-                      onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                      placeholder="Ví dụ: ZOOM-AB12"
+                      onChange={(e) => setJoinCodeInput(e.target.value)}
+                      placeholder="Dán mã ZOOM-0WDZ hoặc link mời..."
                       className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-cyan-200 font-mono-code text-sm tracking-wider focus:outline-none focus:border-cyan-400"
                     />
                   </label>
@@ -888,6 +1107,109 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
       )}
 
       {/* Confirm End Class Dialog (Host only) */}
+      {passcodeOverlay}
+      {inviteModalOpen && canHost && (
+        <div
+          data-zoom-invite-modal="true"
+          className="fixed inset-0 z-[999945] bg-slate-950/85 flex items-center justify-center p-4"
+        >
+          <div className="max-w-md w-full rounded-3xl border-2 border-cyan-400/60 bg-[#0d142c] p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">📨</span>
+                <h3 className="text-sm sm:text-base font-black text-cyan-200">Mời Học Viên Vào Lớp Zoom</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInviteModalOpen(false)}
+                className="h-8 w-8 rounded-xl bg-slate-800 hover:bg-rose-600 inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Room Status Readiness */}
+            <div className="p-3 rounded-2xl bg-slate-950 border border-white/10 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400 font-bold">Mã phòng vào nhanh:</span>
+                <button
+                  type="button"
+                  onClick={handleCopyRoomCode}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 font-mono-code font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{roomInfo?.roomCode}</span>
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                <span className={zoomState.locked ? 'text-rose-300 font-black' : 'text-emerald-300 font-black'}>
+                  {zoomState.locked ? '🔒 Phòng đang bị KHÓA (HV không vào được!)' : '🟢 Phòng đang MỞ tự do'}
+                </span>
+                <span className="text-slate-300 font-semibold">
+                  {roomInfo?.passcode ? `🔑 Mật khẩu: ${roomInfo.passcode}` : '🔓 Không yêu cầu mật khẩu'}
+                </span>
+              </div>
+              {zoomState.locked && (
+                <button
+                  type="button"
+                  onClick={toggleLockRoom}
+                  className="w-full py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black cursor-pointer"
+                >
+                  🔓 Mở Khóa Phòng Ngay Để Học Viên Vào
+                </button>
+              )}
+            </div>
+
+            {/* Direct Link */}
+            <div className="space-y-1.5 text-xs">
+              <div className="font-bold text-slate-300">Link vào thẳng lớp học (gửi là vào luôn):</div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  readOnly
+                  value={buildZoomInviteUrl(roomInfo?.roomCode || '')}
+                  className="flex-1 px-2.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-[11px] text-cyan-200 font-mono-code"
+                />
+                <button
+                  type="button"
+                  onClick={handleCopyInviteLink}
+                  className="px-3 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[11px] cursor-pointer shrink-0"
+                >
+                  Copy Link
+                </button>
+              </div>
+            </div>
+
+            {/* Live Push Message to Entire System & Community Chat */}
+            <div className="space-y-2 text-xs">
+              <input
+                type="text"
+                value={inviteCustomMsg}
+                onChange={(e) => setInviteCustomMsg(e.target.value)}
+                placeholder="Lời nhắn mời tùy chọn (VD: Cả lớp vào ôn phát âm ngay nhé!)..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                type="button"
+                disabled={isInviting}
+                onClick={() => handleBroadcastInvite(true)}
+                className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-105 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-60"
+              >
+                <Send className="h-4 w-4" />
+                <span>{isInviting ? 'Đang phát lời mời...' : '📢 Phát Popup Toàn Hệ Thống + Kênh Chat Chung'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyZaloInvite}
+                className="w-full py-2 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-200 font-black text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                <span>Sao Chép Lời Mời Đầy Đủ (Gửi Zalo / Messenger)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmEndOpen && (
         <div className="fixed inset-0 z-[999940] bg-slate-950/85 flex items-center justify-center p-4">
           <div className="max-w-sm w-full rounded-3xl border border-rose-400/50 bg-slate-900 p-5 text-center space-y-4 shadow-2xl">
@@ -973,6 +1295,19 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
           {canHost && (
             <button
               type="button"
+              data-zoom-host-invite-btn="true"
+              onClick={() => setInviteModalOpen(true)}
+              className="h-8 px-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-105 text-slate-950 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shadow"
+              title="Mời học viên vào lớp (Copy link, phát popup toàn hệ thống, gửi Chat Chung & Zalo)"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>Mời lớp</span>
+            </button>
+          )}
+
+          {canHost && (
+            <button
+              type="button"
               onClick={() => inviteClassToCurrentTab(activeAppTab, currentTabMeta.title || 'Bài học')}
               className="h-8 px-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-100 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
               title="Mời cả lớp cùng mở trang bài học bạn đang xem"
@@ -1004,6 +1339,21 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
           </button>
         </div>
       </header>
+
+      {/* WebSocket Connection Warning / Retry Banner */}
+      {connectionError && (
+        <div className="shrink-0 px-4 py-1.5 bg-rose-600/95 text-white text-xs font-black flex flex-wrap items-center justify-between gap-2">
+          <span>⚠️ {connectionError}</span>
+          <button
+            type="button"
+            onClick={forceSyncPeers}
+            className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-black cursor-pointer inline-flex items-center gap-1"
+          >
+            <RefreshCw className="h-3 w-3" />
+            <span>Thử kết nối lại</span>
+          </button>
+        </div>
+      )}
 
       {/* Follow Teacher Navigation Banner for Students */}
       {navFollowBanner && (
@@ -1055,6 +1405,43 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
                     />
                   </div>
                 ))}
+
+                {/* Instant Invite Card shown right below host camera when waiting for students (`Lớp (1)`) */}
+                {allDisplayPeers.length === 1 && canHost && (
+                  <div className="min-w-[220px] xl:min-w-0 p-3 rounded-2xl border border-dashed border-cyan-400/50 bg-cyan-950/20 space-y-2 text-center shrink-0">
+                    <div className="text-[11px] font-black text-cyan-200">
+                      📡 Đang chờ học viên vào lớp...
+                    </div>
+                    <div className="text-[10.5px] text-slate-300">
+                      Mã: <strong className="font-mono-code text-white">{roomInfo?.roomCode}</strong>
+                      {zoomState.locked ? ' • 🔒 Đang khóa!' : ' • 🟢 Mở tự do'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteLink}
+                        className="py-1.5 px-2 rounded-xl bg-cyan-400 text-slate-950 text-[10px] font-black cursor-pointer"
+                      >
+                        🔗 Copy Link
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isInviting}
+                        onClick={() => handleBroadcastInvite(true)}
+                        className="py-1.5 px-2 rounded-xl bg-emerald-400 text-slate-950 text-[10px] font-black cursor-pointer disabled:opacity-60"
+                      >
+                        📢 Mời Cả Web
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyZaloInvite}
+                      className="w-full py-1.5 px-2 rounded-xl bg-slate-900 border border-white/15 text-amber-200 text-[10px] font-bold cursor-pointer"
+                    >
+                      💬 Copy lời mời gửi Zalo
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1225,6 +1612,17 @@ export const GlobalZoomClassroomStudio = memo(function GlobalZoomClassroomStudio
                   </div>
                 )}
 
+                <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-slate-300">
+                  <span>Thành viên trực tuyến ({allDisplayPeers.length}/12)</span>
+                  <button
+                    type="button"
+                    onClick={forceSyncPeers}
+                    className="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-white/15 text-cyan-200 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>Làm mới</span>
+                  </button>
+                </div>
                 <div className="space-y-1.5">
                   {allDisplayPeers.map((p) => (
                     <div key={p.clientId} className="p-2.5 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-between gap-2 text-xs">

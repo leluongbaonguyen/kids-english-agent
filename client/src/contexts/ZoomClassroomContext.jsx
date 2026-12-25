@@ -94,7 +94,11 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
   const [roomsLoading, setRoomsLoading] = useState(false);
 
   // Connected Zoom Session State
-  const [connectionStatus, setConnectionStatus] = useState('idle'); // 'idle' | 'connecting' | 'connected' | 'reconnecting'
+  const [connectionStatus, setConnectionStatus] = useState('idle'); // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
+  const [connectionError, setConnectionError] = useState('');
+  const [liveInviteAlert, setLiveInviteAlert] = useState(null);
+  const [dismissedInviteKey, setDismissedInviteKey] = useState('');
+  const [passcodePrompt, setPasscodePrompt] = useState(null); // { roomCode, roomTitle, hostName, error }
   const [roomInfo, setRoomInfo] = useState(null);
   const [zoomState, setZoomState] = useState({
     title: '',
@@ -220,20 +224,61 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     }
   }, [isAuthenticated, canHost]);
 
-  // Light discovery poll when signed in so Header/Sidebar shows active live class count
+  // Live discovery poll when signed in so Header/Sidebar & Global Invite Banner always see live classes promptly
   useEffect(() => {
     if (!isAuthenticated) {
       setActiveRooms([]);
+      setLiveInviteAlert(null);
       return undefined;
     }
     refreshActiveRooms(true);
     const id = setInterval(() => {
-      if (typeof document !== 'undefined' && !document.hidden) {
+      if (typeof document !== 'undefined' && !document.hidden && !roomInfoRef.current?.roomCode) {
         refreshActiveRooms(true);
       }
-    }, 45000);
+    }, 12000);
     return () => clearInterval(id);
   }, [isAuthenticated, refreshActiveRooms]);
+
+  // 0-second Real-Time Global Zoom Class Events (pushed via SystemAdminDO WebSocket to ALL online users!)
+  useEffect(() => {
+    const onZoomGlobalEvent = (e) => {
+      const msg = e?.detail || {};
+      const action = String(msg.action || '');
+      const room = msg.room || null;
+      if (action === 'ended' && room?.roomCode) {
+        setActiveRooms((prev) => prev.filter((r) => r.roomCode !== room.roomCode));
+        setLiveInviteAlert((prev) => (prev?.room?.roomCode === room.roomCode ? null : prev));
+        return;
+      }
+      if (room?.roomCode && (action === 'opened' || action === 'updated' || action === 'invite')) {
+        setActiveRooms((prev) => {
+          const filtered = prev.filter((r) => r.roomCode !== room.roomCode);
+          return [room, ...filtered].slice(0, 24);
+        });
+        const currentlyInThisRoom = roomInfoRef.current?.roomCode === room.roomCode;
+        if (!currentlyInThisRoom && (action === 'opened' || action === 'invite')) {
+          const alertKey = `${room.roomCode}:${msg.inviteNonce || action}:${room.startedAt || ''}`;
+          setLiveInviteAlert({
+            key: alertKey,
+            room,
+            message: msg.message || `${room.hostAvatar || '👩‍🏫'} ${room.hostName || 'Giáo viên'} vừa mở lớp Zoom "${room.title}" (${room.roomCode})!`,
+            at: Date.now()
+          });
+          if (action === 'invite') {
+            setDismissedInviteKey('');
+          }
+          addToast?.(
+            `🎥 ${room.hostName || 'Giáo viên'} đang mở lớp Zoom "${room.title}" (${room.roomCode})!`,
+            'info',
+            5000
+          );
+        }
+      }
+    };
+    window.addEventListener('kids-zoom-class-event', onZoomGlobalEvent);
+    return () => window.removeEventListener('kids-zoom-class-event', onZoomGlobalEvent);
+  }, [addToast]);
 
   // Reset side tab cleanly if user role switches to student/parent
   useEffect(() => {
@@ -590,6 +635,7 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
 
     ws.onopen = () => {
       setConnectionStatus('connected');
+      setConnectionError('');
       sendWs({ type: 'ZOOM_REQUEST_SNAPSHOT' });
       sendWs({ type: 'ZOOM_MEDIA_STATE', mediaState: { ...mediaStateRef.current, currentTab: activeAppTab } });
       pingTimerRef.current = setInterval(() => {
@@ -608,13 +654,21 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     };
 
     ws.onerror = () => {
-      // onclose handles reconnect cleanly
+      setConnectionError('Kết nối phòng Zoom gặp trục trặc mạng. Vui lòng bấm "Thử kết nối lại" nếu chưa thấy thành viên.');
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (pingTimerRef.current) { clearInterval(pingTimerRef.current); pingTimerRef.current = null; }
       if (manualLeaveRef.current) return;
+      const fatalCodes = new Set([1008, 4001, 4003]);
+      if (fatalCodes.has(ev?.code)) {
+        setConnectionStatus('error');
+        setConnectionError(ev?.reason || 'Phòng Zoom từ chối kết nối (có thể đã bị khóa hoặc hết phiên đăng nhập).');
+        addToast?.(`🔒 ${ev?.reason || 'Không thể giữ kết nối phòng Zoom.'}`, 'error', 5000);
+        return;
+      }
       setConnectionStatus('reconnecting');
+      setConnectionError('Đang tự động kết nối lại phòng Zoom...');
       reconnectTimerRef.current = setTimeout(() => {
         if (!manualLeaveRef.current && roomInfoRef.current?.roomCode) {
           connectZoomWebSocket(roomInfoRef.current, { intent: isHostRef.current ? 'host' : 'join', passcode });
@@ -662,13 +716,19 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
       addToast?.('🔒 Chỉ Giáo viên, Admin và Tài khoản Nguyễn Ngọc Minh Anh mới có quyền mở phòng Zoom học bài!', 'error', 5000);
       return { ok: false, code: 'ZOOM_HOST_FORBIDDEN' };
     }
-    const res = await zoomApi.createRoom(payload);
+    const res = await zoomApi.createRoom({
+      ...payload,
+      announceToSystem: payload.announceToSystem !== false,
+      postToChat: payload.postToChat !== false
+    });
     if (!res?.ok || !res.room) {
       addToast?.(`⚠️ ${res?.error || 'Không thể mở phòng Zoom.'}`, 'error', 4500);
       return res;
     }
     const createdRoom = res.room;
     setRoomInfo(createdRoom);
+    setConnectionError('');
+    setLiveInviteAlert(null);
     setZoomState((prev) => ({
       ...prev,
       title: createdRoom.title,
@@ -684,12 +744,12 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     setWhiteboard(EMPTY_WHITEBOARD);
     setChatMessages([]);
     setActivePoll(null);
-    setActiveSideTab('teacher_notes');
+    setActiveSideTab('participants');
     setViewMode('full');
     connectZoomWebSocket(createdRoom, { intent: 'host', passcode: payload.passcode || '' });
     loadTeacherNotesForRoom(createdRoom);
     refreshActiveRooms(true);
-    addToast?.(`🎥 Đã mở phòng Zoom "${createdRoom.title}" (${createdRoom.roomCode})!`, 'success', 4500);
+    addToast?.(`🎥 Đã mở phòng Zoom "${createdRoom.title}" (${createdRoom.roomCode}) & đã phát thông báo mời cả hệ thống!`, 'success', 5000);
     return { ok: true, room: createdRoom };
   }, [addToast, canHost, connectZoomWebSocket, loadTeacherNotesForRoom, refreshActiveRooms]);
 
@@ -697,14 +757,26 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
   const joinZoomClass = useCallback(async (rawRoomCode, passcode = '') => {
     const code = normalizeZoomCodeClient(rawRoomCode);
     if (!code) {
-      addToast?.('⚠️ Vui lòng nhập mã phòng Zoom hợp lệ (ví dụ: ZOOM-AB12).', 'error');
+      addToast?.('⚠️ Vui lòng nhập mã phòng Zoom hợp lệ (ví dụ: ZOOM-AB12 hoặc link mời).', 'error');
       return { ok: false, error: 'Mã phòng không hợp lệ' };
     }
     const res = await zoomApi.getJoinInfo(code, passcode);
     if (!res?.ok || !res.room) {
-      addToast?.(`🔒 ${res?.error || 'Không thể vào phòng Zoom này.'}`, 'error', 4500);
+      if (res?.code === 'ZOOM_PASSCODE_REQUIRED' || res?.requiresPasscode) {
+        setPasscodePrompt({
+          roomCode: code,
+          roomTitle: res?.roomTitle || `Lớp Zoom ${code}`,
+          hostName: res?.hostName || 'Giáo viên',
+          error: passcode ? 'Mật khẩu chưa chính xác. Vui lòng thử lại!' : ''
+        });
+        return res;
+      }
+      addToast?.(`🔒 ${res?.error || 'Không thể vào phòng Zoom này.'}`, 'error', 5000);
       return res;
     }
+    setPasscodePrompt(null);
+    setLiveInviteAlert(null);
+    setConnectionError('');
     const joinedRoom = res.room;
     setRoomInfo(joinedRoom);
     setZoomState((prev) => ({
@@ -719,7 +791,7 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
       sharedSummary: joinedRoom.sharedSummary || '',
       startedAt: Date.parse(joinedRoom.startedAt) || Date.now()
     }));
-    setActiveSideTab(canHost ? 'teacher_notes' : 'summary');
+    setActiveSideTab(canHost ? 'teacher_notes' : 'chat');
     setViewMode('full');
     connectZoomWebSocket(joinedRoom, { intent: canHost ? 'host' : 'join', passcode });
     if (canHost) {
@@ -728,6 +800,33 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     addToast?.(`🎓 Đã vào lớp Zoom "${joinedRoom.title}" (${joinedRoom.roomCode})!`, 'success', 3800);
     return { ok: true, room: joinedRoom };
   }, [addToast, canHost, connectZoomWebSocket, loadTeacherNotesForRoom]);
+
+  // Broadcast live Zoom Invite popup + Chat Card to EVERY online user
+  const inviteClassEverywhere = useCallback(async ({ message = '', postToChat = true, channel = 'general' } = {}) => {
+    if (!canHost || !roomInfo?.roomCode) return { ok: false };
+    const res = await zoomApi.inviteRoom(roomInfo.roomCode, { message, postToChat, channel });
+    if (res?.ok) {
+      addToast?.(
+        `📢 Đã phát lời mời vào lớp ${roomInfo.roomCode} tới ${res.notifiedClients || 0} thiết bị online${postToChat ? ' & đăng thẻ vào Kênh Chat Chung' : ''}!`,
+        'success',
+        4500
+      );
+    } else {
+      addToast?.(`⚠️ ${res?.error || 'Không gửi được lời mời.'}`, 'error', 4000);
+    }
+    return res;
+  }, [addToast, canHost, roomInfo]);
+
+  const forceSyncPeers = useCallback(() => {
+    if (!roomInfoRef.current?.roomCode) return;
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+      connectZoomWebSocket(roomInfoRef.current, { intent: isHostRef.current ? 'host' : 'join' });
+      addToast?.('🔄 Đang kết nối lại phòng Zoom để đồng bộ danh sách lớp...', 'info', 2500);
+      return;
+    }
+    sendWs({ type: 'ZOOM_REQUEST_SNAPSHOT' });
+    addToast?.('🔄 Đã làm mới danh sách thành viên trong lớp!', 'success', 2000);
+  }, [addToast, connectZoomWebSocket, sendWs]);
 
   const leaveZoomClass = useCallback(() => {
     manualLeaveRef.current = true;
@@ -1100,6 +1199,37 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     addToast?.(`🧭 Đã chuyển sang "${navFollowBanner.label}" — Zoom đã tự thu nhỏ nổi góc màn hình!`, 'success', 3800);
   }, [addToast, navFollowBanner, onNavigateTab]);
 
+  // Auto-detect URL Deep-Link ?zoom=ZOOM-XXXX or #/zoom/ZOOM-XXXX (persists across login!)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const sp = new URLSearchParams(window.location.search || '');
+      const hashStr = window.location.hash || '';
+      const qCode = sp.get('zoom') || '';
+      const hashMatch = hashStr.match(/^#\/?zoom\/([A-Za-z0-9_-]+)/i);
+      const pendingFromUrl = qCode || (hashMatch ? hashMatch[1] : '');
+      if (pendingFromUrl) {
+        const cleanCode = normalizeZoomCodeClient(pendingFromUrl);
+        if (cleanCode) {
+          window.sessionStorage.setItem('kids_pending_zoom_join', cleanCode);
+          if (qCode) {
+            sp.delete('zoom');
+            const qs = sp.toString();
+            window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${hashStr}`);
+          }
+        }
+      }
+      if (!isAuthenticated) return;
+      const pending = window.sessionStorage.getItem('kids_pending_zoom_join') || '';
+      if (pending && !roomInfoRef.current?.roomCode) {
+        window.sessionStorage.removeItem('kids_pending_zoom_join');
+        setTimeout(() => {
+          joinZoomClass(pending, '');
+        }, 450);
+      }
+    } catch {}
+  }, [isAuthenticated, joinZoomClass]);
+
   // Listen to global OPEN_ZOOM_CLASSROOM_EVENT from anywhere in the app (Header, Sidebar, Admin, Chat)
   useEffect(() => {
     const onOpenZoom = (e) => {
@@ -1160,6 +1290,17 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     refreshActiveRooms,
     isInClass,
     connectionStatus,
+    connectionError,
+    liveInviteAlert,
+    dismissLiveInviteAlert: () => {
+      if (liveInviteAlert?.key) setDismissedInviteKey(liveInviteAlert.key);
+      setLiveInviteAlert(null);
+    },
+    dismissedInviteKey,
+    passcodePrompt,
+    clearPasscodePrompt: () => setPasscodePrompt(null),
+    inviteClassEverywhere,
+    forceSyncPeers,
     roomInfo,
     zoomState,
     peers,
@@ -1219,6 +1360,8 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
   }), [
     canHost, currentUser, activeAppTab, viewMode, stageMode, activeSideTab,
     activeRooms, roomsLoading, refreshActiveRooms, isInClass, connectionStatus,
+    connectionError, liveInviteAlert, dismissedInviteKey, passcodePrompt,
+    inviteClassEverywhere, forceSyncPeers,
     roomInfo, zoomState, peers, whiteboard, chatMessages, activePoll, reactions,
     navFollowBanner, followTeacherTab, mediaState, localStream, screenStream,
     remoteStreams, teacherNotes, teacherNotesSaving, teacherNotesHistory,

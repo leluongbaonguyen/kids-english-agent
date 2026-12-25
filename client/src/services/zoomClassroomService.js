@@ -68,13 +68,38 @@ export function openGlobalZoomClassroom(detail = {}) {
 }
 
 export function normalizeZoomCodeClient(raw = '') {
-  const clean = String(raw || '')
+  let str = String(raw || '').trim();
+  if (!str) return '';
+  const queryMatch = str.match(/[?&#]zoom=([A-Za-z0-9_-]+)/i);
+  if (queryMatch && queryMatch[1]) {
+    str = queryMatch[1];
+  } else {
+    const hashMatch = str.match(/#\/?zoom\/([A-Za-z0-9_-]+)/i);
+    if (hashMatch && hashMatch[1]) str = hashMatch[1];
+  }
+  const clean = str
     .trim()
     .toUpperCase()
+    .replace(/\s+/g, '-')
     .replace(/[^A-Z0-9_-]/g, '')
     .slice(0, 28);
   if (!clean || clean.length < 3) return '';
   return clean.startsWith('ZOOM-') ? clean : `ZOOM-${clean.replace(/^ZOOM_?/, '')}`;
+}
+
+export function buildZoomInviteUrl(roomCode = '') {
+  const code = normalizeZoomCodeClient(roomCode);
+  if (!code || typeof window === 'undefined') return '';
+  return `${window.location.origin}/?zoom=${encodeURIComponent(code)}`;
+}
+
+export function buildZoomZaloInviteText(roomObj = {}) {
+  const code = normalizeZoomCodeClient(roomObj.roomCode || '');
+  const link = buildZoomInviteUrl(code);
+  const title = roomObj.title || 'Lớp Học Zoom Song Ngữ Trực Tuyến';
+  const host = roomObj.hostName || 'Giáo viên';
+  const passLine = roomObj.passcode ? `\n🔑 Mật khẩu phòng: ${roomObj.passcode}` : '\n🔓 Phòng mở tự do (không cần mật khẩu)';
+  return `🎥 MỜI VÀO LỚP HỌC ZOOM TRỰC TUYẾN\n📘 Buổi học: ${title}\n👩‍🏫 Giáo viên: ${host}\n🆔 Mã phòng: ${code}${passLine}\n👉 Bấm link vào học ngay: ${link}`;
 }
 
 export function formatZoomDuration(ms = 0) {
@@ -110,6 +135,10 @@ async function zoomFetch(path, options = {}) {
       ok: false,
       status: res.status,
       code: data?.code || 'HTTP_ERROR',
+      requiresPasscode: Boolean(data?.requiresPasscode),
+      roomCode: data?.roomCode || '',
+      roomTitle: data?.roomTitle || '',
+      hostName: data?.hostName || '',
       error: data?.error || `Yêu cầu thất bại (HTTP ${res.status})`
     };
   }
@@ -122,6 +151,9 @@ export const zoomApi = {
   },
   createRoom(payload) {
     return zoomFetch('/api/v1/zoom/rooms', { method: 'POST', body: payload });
+  },
+  inviteRoom(roomCode, payload = {}) {
+    return zoomFetch(`/api/v1/zoom/rooms/${encodeURIComponent(roomCode)}/invite`, { method: 'POST', body: payload });
   },
   getJoinInfo(roomCode, passcode = '') {
     const q = passcode ? `?passcode=${encodeURIComponent(passcode)}` : '';

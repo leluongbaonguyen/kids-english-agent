@@ -366,12 +366,23 @@ export function canHostZoomClassroom(userObj) {
 }
 
 /**
- * Normalizes a Zoom classroom room code (e.g. "ZOOM-AB12").
+ * Normalizes a Zoom classroom room code (accepts "0wdz", "ZOOM 0WDZ", "zoom-0wdz", or full URLs containing ?zoom=ZOOM-0WDZ).
  */
 export function normalizeZoomRoomCode(raw = '') {
-  const clean = String(raw || '')
+  let str = String(raw || '').trim();
+  if (!str) return '';
+  // Extract ?zoom=... or #/zoom/... if user pasted a full invite link
+  const queryMatch = str.match(/[?&#]zoom=([A-Za-z0-9_-]+)/i);
+  if (queryMatch && queryMatch[1]) {
+    str = queryMatch[1];
+  } else {
+    const hashMatch = str.match(/#\/?zoom\/([A-Za-z0-9_-]+)/i);
+    if (hashMatch && hashMatch[1]) str = hashMatch[1];
+  }
+  const clean = str
     .trim()
     .toUpperCase()
+    .replace(/\s+/g, '-')
     .replace(/[^A-Z0-9_-]/g, '')
     .slice(0, 28);
   if (!clean || clean.length < 3) return '';

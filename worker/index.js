@@ -442,6 +442,39 @@ export class CoStudyRoomDO extends DurableObject {
     this._zoomChat = [];
     this._zoomPoll = null;
     this._zoomTeacherNotes = null;
+    this._zoomHydrated = false;
+  }
+
+  async _ensureZoomHydrated() {
+    if (this._zoomHydrated) return;
+    this._zoomHydrated = true;
+    try {
+      const saved = await this.ctx.storage.get('zoom_persisted_state');
+      if (saved && typeof saved === 'object') {
+        if (saved.zoomState) this._zoomState = { ...this._zoomState, ...saved.zoomState };
+        if (saved.whiteboard?.pages?.length) this._zoomWhiteboard = saved.whiteboard;
+        if (Array.isArray(saved.chat)) this._zoomChat = saved.chat.slice(-60);
+      }
+    } catch {}
+  }
+
+  _persistZoomStateSoon() {
+    try {
+      this.ctx.storage.put('zoom_persisted_state', {
+        zoomState: this._zoomState,
+        whiteboard: this._zoomWhiteboard,
+        chat: this._zoomChat.slice(-40)
+      }).catch(() => {});
+    } catch {}
+  }
+
+  _syncZoomRoomCountToAdmin(roomCode, count) {
+    if (!roomCode || !this.env?.SYSTEM_ADMIN) return;
+    try {
+      this.env.SYSTEM_ADMIN.getByName('primary-production-system')
+        .syncZoomParticipantCount(roomCode, count)
+        .catch(() => {});
+    } catch {}
   }
 
   _collectPeers() {
@@ -599,6 +632,7 @@ export class CoStudyRoomDO extends DurableObject {
     const coPlayMode = url.searchParams.get('mode') === 'spectating' ? 'spectating' : 'playing';
 
     if (isZoomChannel) {
+      await this._ensureZoomHydrated();
       this._zoomState.isZoomRoom = true;
       const qTitle = (url.searchParams.get('title') || '').trim().slice(0, 120);
       const qSubject = (url.searchParams.get('subject') || '').trim().slice(0, 32);
@@ -611,6 +645,7 @@ export class CoStudyRoomDO extends DurableObject {
           this._zoomState.hostName = name;
           this._zoomState.startedAt = Date.now();
         }
+        this._persistZoomStateSoon();
       }
       if (!verifiedZoomHost && this._zoomState.locked) {
         return new Response('Zoom room is locked by host', { status: 403 });
@@ -657,6 +692,8 @@ export class CoStudyRoomDO extends DurableObject {
     // Immediately send live snapshot to the new joiner
     try {
       if (isZoomChannel) {
+        const livePeers = this._collectPeers();
+        this._syncZoomRoomCountToAdmin(roomCode, livePeers.length);
         server.send(JSON.stringify(this._buildZoomSnapshotPayload(roomCode, verifiedZoomHost)));
         this._broadcastZoomFrame({
           type: 'ZOOM_PEER_JOINED',
@@ -669,7 +706,7 @@ export class CoStudyRoomDO extends DurableObject {
             isZoomHost: verifiedZoomHost,
             mediaState: { micOn: false, camOn: false, screenSharing: false, handRaised: false, speaking: false }
           },
-          peers: this._collectPeers(),
+          peers: livePeers,
           serverTime: Date.now()
         }, { excludeWs: server });
       } else {
@@ -1034,6 +1071,10 @@ export class CoStudyRoomDO extends DurableObject {
           this._zoomChat = [];
           this._zoomPoll = null;
           this._zoomTeacherNotes = null;
+          this._zoomState.locked = false;
+          this.ctx.storage.delete('zoom_persisted_state').catch(() => {});
+        } else {
+          this._persistZoomStateSoon();
         }
         return;
       }
@@ -1277,6 +1318,9 @@ export class CoStudyRoomDO extends DurableObject {
       if (meta.isZoomChannel) {
         this._zoomPoll = null;
       }
+    }
+    if (meta.isZoomChannel && meta.roomCode) {
+      this._syncZoomRoomCountToAdmin(meta.roomCode, remainingPeers.length);
     }
     const notice = JSON.stringify({
       type: meta.isZoomChannel ? 'ZOOM_PEER_LEFT' : 'RELAY_PEER_LEFT',
@@ -4028,6 +4072,12 @@ export default {
       if (subPath === 'join' && method === 'GET') {
         const passcode = url.searchParams.get('passcode') || '';
         const res = await getAdminStub().getZoomJoinInfo(user, rawCode.value, passcode);
+        return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+      }
+
+      if (subPath === 'invite' && method === 'POST') {
+        const body = await safeReadBody(request, 8192);
+        const res = await getAdminStub().inviteZoomClassroom(user, rawCode.value, body);
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
       }
 
