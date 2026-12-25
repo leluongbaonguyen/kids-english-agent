@@ -190,6 +190,15 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     }
   }, [pendingInviteRoom, isConnected, isConnecting, clearPendingInvite, addToast]);
 
+  // Save profile updates (declared before effects that depend on it to avoid TDZ in minified builds)
+  const handleSaveProfile = useCallback((nextName, nextAvatar) => {
+    try {
+      localStorage.setItem('kids_coop_player_name', nextName);
+      localStorage.setItem('kids_coop_player_avatar', nextAvatar);
+    } catch {}
+    setPlayerInfo?.({ name: nextName, avatar: nextAvatar });
+  }, [setPlayerInfo]);
+
   // Allow 1-click joining directly from Community Chat invite cards!
   useEffect(() => {
     const onChatRoomJoin = (ev) => {
@@ -204,15 +213,6 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     window.addEventListener('kids-join-costudy-room', onChatRoomJoin);
     return () => window.removeEventListener('kids-join-costudy-room', onChatRoomJoin);
   }, [playerName, playerAvatar, handleSaveProfile, joinRoom, addToast]);
-
-  // Save profile updates
-  const handleSaveProfile = useCallback((nextName, nextAvatar) => {
-    try {
-      localStorage.setItem('kids_coop_player_name', nextName);
-      localStorage.setItem('kids_coop_player_avatar', nextAvatar);
-    } catch {}
-    setPlayerInfo?.({ name: nextName, avatar: nextAvatar });
-  }, [setPlayerInfo]);
 
   // Study vocabulary list
   const studyWords = useMemo(() => {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -375,4 +376,182 @@ test('Layout single-header invariant & EN/ZH Super Arena question semantics, ant
       assert.equal(q.bankTotal, 2000);
     }
   }
+});
+
+test('Zero Temporal Dead Zone (TDZ) bugs across client components and hooks (prevents minified ReferenceError crashes)', async () => {
+  const require = createRequire(import.meta.url);
+  const babelParser = require('@babel/parser');
+
+  async function walkJsFiles(dir, out = []) {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walkJsFiles(full, out);
+      else if (/\.(jsx|js)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  }
+
+  function collectPatternNames(node, out = []) {
+    if (!node) return out;
+    if (node.type === 'Identifier') out.push(node.name);
+    else if (node.type === 'ArrayPattern') node.elements.forEach((e) => collectPatternNames(e, out));
+    else if (node.type === 'ObjectPattern') node.properties.forEach((p) => collectPatternNames(p.type === 'RestElement' ? p.argument : p.value, out));
+    else if (node.type === 'AssignmentPattern') collectPatternNames(node.left, out);
+    else if (node.type === 'RestElement') collectPatternNames(node.argument, out);
+    return out;
+  }
+
+  function collectBlockLexicalNames(stmts) {
+    const names = new Set();
+    if (!Array.isArray(stmts)) return names;
+    for (const s of stmts) {
+      if (s.type === 'VariableDeclaration' && (s.kind === 'const' || s.kind === 'let')) {
+        for (const d of s.declarations) collectPatternNames(d.id).forEach((n) => names.add(n));
+      } else if (s.type === 'ExportNamedDeclaration' && s.declaration?.type === 'VariableDeclaration' && (s.declaration.kind === 'const' || s.declaration.kind === 'let')) {
+        for (const d of s.declaration.declarations) collectPatternNames(d.id).forEach((n) => names.add(n));
+      } else if (s.type === 'ClassDeclaration' && s.id) {
+        names.add(s.id.name);
+      }
+    }
+    return names;
+  }
+
+  function findSyncRefsScoped(node, shadowed, refs = []) {
+    if (!node || typeof node !== 'object') return refs;
+    if (Array.isArray(node)) {
+      for (const item of node) findSyncRefsScoped(item, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') {
+      return refs;
+    }
+    if (node.type === 'BlockStatement') {
+      const innerShadow = new Set(shadowed);
+      for (const n of collectBlockLexicalNames(node.body)) innerShadow.add(n);
+      for (const st of node.body) findSyncRefsScoped(st, innerShadow, refs);
+      return refs;
+    }
+    if (node.type === 'ForStatement' || node.type === 'ForOfStatement' || node.type === 'ForInStatement') {
+      const innerShadow = new Set(shadowed);
+      const init = node.init || node.left;
+      if (init?.type === 'VariableDeclaration' && (init.kind === 'const' || init.kind === 'let')) {
+        for (const d of init.declarations) collectPatternNames(d.id).forEach((n) => innerShadow.add(n));
+      }
+      for (const k of ['init', 'left', 'right', 'test', 'update', 'body']) {
+        if (node[k]) findSyncRefsScoped(node[k], innerShadow, refs);
+      }
+      return refs;
+    }
+    if (node.type === 'CatchClause') {
+      const innerShadow = new Set(shadowed);
+      if (node.param) collectPatternNames(node.param).forEach((n) => innerShadow.add(n));
+      findSyncRefsScoped(node.body, innerShadow, refs);
+      return refs;
+    }
+    if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') {
+      findSyncRefsScoped(node.superClass, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'Identifier') {
+      if (!shadowed.has(node.name)) refs.push({ name: node.name, line: node.loc?.start?.line });
+      return refs;
+    }
+    if (node.type === 'MemberExpression' || node.type === 'OptionalMemberExpression') {
+      findSyncRefsScoped(node.object, shadowed, refs);
+      if (node.computed) findSyncRefsScoped(node.property, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'ObjectProperty') {
+      if (node.computed) findSyncRefsScoped(node.key, shadowed, refs);
+      findSyncRefsScoped(node.value, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'VariableDeclarator') {
+      findSyncRefsScoped(node.init, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'JSXOpeningElement') {
+      if (node.name?.type === 'JSXIdentifier' && /^[A-Z]/.test(node.name.name) && !shadowed.has(node.name.name)) {
+        refs.push({ name: node.name.name, line: node.name.loc?.start?.line });
+      }
+      findSyncRefsScoped(node.attributes, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'JSXAttribute') {
+      findSyncRefsScoped(node.value, shadowed, refs);
+      return refs;
+    }
+    if (node.type === 'ImportDeclaration' || node.type === 'ExportSpecifier' || node.type === 'BreakStatement' || node.type === 'ContinueStatement') {
+      return refs;
+    }
+    if (node.type === 'LabeledStatement') {
+      findSyncRefsScoped(node.body, shadowed, refs);
+      return refs;
+    }
+    for (const key of Object.keys(node)) {
+      if (['loc', 'start', 'end', 'extra', 'comments', 'leadingComments', 'trailingComments', 'type'].includes(key)) continue;
+      findSyncRefsScoped(node[key], shadowed, refs);
+    }
+    return refs;
+  }
+
+  const hits = [];
+  function checkBlock(stmts, relFile) {
+    if (!Array.isArray(stmts)) return;
+    const lexicalDecls = new Map();
+    stmts.forEach((stmt, idx) => {
+      const addDecl = (decl) => {
+        for (const name of collectPatternNames(decl.id)) {
+          lexicalDecls.set(name, { stmtIdx: idx, line: decl.loc?.start?.line });
+        }
+      };
+      if (stmt.type === 'VariableDeclaration' && (stmt.kind === 'const' || stmt.kind === 'let')) {
+        stmt.declarations.forEach(addDecl);
+      } else if (stmt.type === 'ExportNamedDeclaration' && stmt.declaration?.type === 'VariableDeclaration' && (stmt.declaration.kind === 'const' || stmt.declaration.kind === 'let')) {
+        stmt.declaration.declarations.forEach(addDecl);
+      } else if (stmt.type === 'ClassDeclaration' && stmt.id) {
+        lexicalDecls.set(stmt.id.name, { stmtIdx: idx, line: stmt.loc?.start?.line });
+      }
+    });
+    stmts.forEach((stmt, idx) => {
+      if (stmt.type === 'VariableDeclaration' && (stmt.kind === 'const' || stmt.kind === 'let')) {
+        for (const decl of stmt.declarations) {
+          const ownNames = new Set(collectPatternNames(decl.id));
+          for (const r of findSyncRefsScoped(decl.init, new Set())) {
+            if (ownNames.has(r.name)) {
+              hits.push(`${relFile}:${r.line} self-TDZ '${r.name}' in its own initializer`);
+            }
+          }
+        }
+      }
+      for (const r of findSyncRefsScoped(stmt, new Set())) {
+        const decl = lexicalDecls.get(r.name);
+        if (decl && decl.stmtIdx > idx) {
+          hits.push(`${relFile}:${r.line} uses '${r.name}' synchronously before declaration at line ${decl.line}`);
+        }
+      }
+    });
+  }
+
+  function traverse(node, relFile) {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach((n) => traverse(n, relFile));
+      return;
+    }
+    if (node.type === 'Program' || node.type === 'BlockStatement') checkBlock(node.body, relFile);
+    for (const key of Object.keys(node)) {
+      if (['loc', 'start', 'end', 'extra', 'comments', 'type'].includes(key)) continue;
+      traverse(node[key], relFile);
+    }
+  }
+
+  const files = await walkJsFiles(path.join(rootDir, 'client/src'));
+  for (const full of files) {
+    const rel = path.relative(rootDir, full);
+    const ast = babelParser.parse(await readFile(full, 'utf8'), { sourceType: 'module', plugins: ['jsx'] });
+    traverse(ast.program, rel);
+  }
+  assert.deepEqual(hits, [], `Detected TDZ bugs:\n${hits.join('\n')}`);
 });
