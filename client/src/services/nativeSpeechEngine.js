@@ -68,6 +68,7 @@ import {
   STUDIO_MASTERING_PRESETS,
   DEFAULT_STUDIO_MASTERING,
   clampMasteringConfig,
+  isStudioMasteringTransparent,
   applyStudioMasteringParams,
   connectAudioElementToStudioRack,
   connectBufferSourceToStudioRack,
@@ -126,7 +127,7 @@ export {
 };
 
 export const STORAGE_KEY = 'kids_native_voice_settings_v1';
-const VOICE_SCHEMA_VERSION = 3;
+const VOICE_SCHEMA_VERSION = 4;
 
 export const DEFAULT_VOICE_SETTINGS = {
   voiceEngineSchemaVersion: VOICE_SCHEMA_VERSION,
@@ -135,8 +136,8 @@ export const DEFAULT_VOICE_SETTINGS = {
   gender: 'female',
   enPersona: 'en_us_thalia',
   enMode: 'natural',
-  rate: 0.92,
-  pitch: 1.03,
+  rate: 1.0,
+  pitch: 1.0,
   enWarmth: 0.65,
   enBreathPauseMs: 165,
   enSmartPitch: true,
@@ -152,19 +153,19 @@ export const DEFAULT_VOICE_SETTINGS = {
   // Chinese Studio settings
   zhRegion: 'zh-CN',
   zhPersona: 'xiaoxiao',
-  zhRate: 0.9,
-  zhPitch: 1.03,
+  zhRate: 0.95,
+  zhPitch: 1.02,
   zhVolume: 1.0,
   zhMode: 'natural',
-  zhEngine: 'auto', // 'auto' (Browser Neural -> Cloud Mandarin HD + DSP) | 'cloud_hd' | 'browser'
+  zhEngine: 'auto', // 'auto' (Clean native browser voice first -> Clean Cloud MP3 only if none) | 'cloud_hd' | 'browser'
   zhBreathPauseMs: 155,
   zhSmartPitch: true,
   zhVoiceURI: '',
   // Vietnamese Studio settings (default: Anh Minh Đức — natural 6-tone-safe pitch, NO distortion!)
   viRegion: 'vi-HN',
   viPersona: 'hn_minh_duc',
-  viRate: 0.96,
-  viPitch: 0.98,
+  viRate: 1.0,
+  viPitch: 0.99,
   viVolume: 1.0,
   viWarmth: 0.85,
   viMode: 'natural',
@@ -172,7 +173,7 @@ export const DEFAULT_VOICE_SETTINGS = {
   viBreathPauseMs: 175,
   viSmartPitch: true,
   viVoiceURI: '',
-  // 7-Stage Broadcast Studio Mastering DSP Rack (Podcast Warm default — crystal-clear, silky, zero distortion!)
+  // Transparent Pure-Studio default (0 dB flat, 0% reverb, zero distortion; optional gentle EQ in Mixer Pro)
   ...DEFAULT_STUDIO_MASTERING
 };
 
@@ -308,13 +309,20 @@ function migrateLoadedSettings(rawObj) {
   if ((rawObj?.voiceEngineSchemaVersion || 1) < 2) {
     if (merged.mode === 'hybrid') merged.mode = 'cloud_neural';
   }
-  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < 3) {
     if (typeof merged.viPitch === 'number' && (merged.viPitch < 0.94 || merged.viPitch > 1.08)) {
-      merged.viPitch = 0.98;
+      merged.viPitch = 0.99;
     }
     if (typeof merged.viBreathPauseMs === 'number' && merged.viBreathPauseMs > 205) {
       merged.viBreathPauseMs = 175;
     }
+  }
+  // v4 migration: reset over-processed v3 mastering defaults (heavy EQ/reverb/compression) to crystal-clear pure_raw
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+    Object.assign(merged, DEFAULT_STUDIO_MASTERING);
+    if (merged.rate === 0.92) merged.rate = 1.0;
+    if (merged.viRate === 0.96) merged.viRate = 1.0;
+    merged.zhEngine = 'auto';
     merged.voiceEngineSchemaVersion = VOICE_SCHEMA_VERSION;
   }
   // Always keep Vietnamese pitch inside safe natural range so tones are never distorted
@@ -1155,9 +1163,10 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
       audio.webkitPreservesPitch = true;
     } catch {}
 
-    // Route same-origin blob: audio through our 7-Stage Studio Mastering Web Audio Rack!
+    // Route same-origin blob: audio through Studio Mastering Rack ONLY when user enabled EQ/Dynamics;
+    // when pure_raw (default) or studioBypass, play straight through native hardware <audio> for 100% pure studio fidelity!
     let routedToStudioRack = false;
-    if (typeof url === 'string' && url.startsWith('blob:')) {
+    if (typeof url === 'string' && url.startsWith('blob:') && !isStudioMasteringTransparent(getVoiceSettings())) {
       const ctx = unlockAudioOutputForGesture();
       if (ctx) {
         activePlaybackPersona = persona;
@@ -1640,34 +1649,26 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     return true;
   };
 
-  // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, VI Cloud, or ZH Cloud Mandarin HD + WSOLA Vocal-Tract DSP)
+  // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, VI Cloud, or clean ZH Cloud when requested/needed)
   if (enCfg && enCfg.engineMode === 'cloud_neural' && enCfg.cloudSpec) {
     const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken);
     if (cloudOk || myToken !== playbackToken) return cloudOk;
   }
   const zhEnginePref = zhCfg ? (options.zhEngine || settings.zhEngine || 'auto') : 'browser';
+  const isDialogueCharacterCast = Boolean(options.useCharacterVoice || options.dsp || options.cloudVoiceId);
+  // In 'auto' mode, ALWAYS prefer clean native browser Chinese voices (zero WSOLA pitch distortion!);
+  // only fall back to clean Cloud Mandarin MP3 (0 semitones) if browser has no Chinese voice or user chose 'cloud_hd'.
   const shouldUseZhCloud =
     isChinese &&
-    (Boolean(options.useCharacterVoice || options.dsp || options.cloudVoiceId) ||
+    (isDialogueCharacterCast ||
       (zhEnginePref === 'cloud_hd' && zhCfg.zhRegion !== 'zh-HK') ||
-      (zhEnginePref === 'auto' && zhCfg.zhRegion !== 'zh-HK' && (!zhCfg.voice || !zhCfg.voiceMeta.isNeural)));
+      (zhEnginePref === 'auto' && zhCfg.zhRegion !== 'zh-HK' && !zhCfg.voice));
   if (shouldUseZhCloud) {
-    const zhPersonaDsp = options.dsp || (
-      zhCfg.personaObj.gender === 'male'
-        ? {
-            semitones: zhCfg.personaObj.id === 'yunjian' ? -4.2 : -2.6,
-            lowGainDb: zhCfg.personaObj.id === 'yunjian' ? 4.0 : 2.6,
-            midGainDb: 1.4,
-            highGainDb: -0.6
-          }
-        : {
-            semitones: zhCfg.personaObj.id === 'xiaoyi' ? 1.8 : zhCfg.personaObj.id === 'xiaochen' ? -0.6 : 0.0,
-            lowGainDb: zhCfg.personaObj.id === 'xiaochen' ? 1.8 : 0.4,
-            midGainDb: 1.6,
-            highGainDb: zhCfg.personaObj.id === 'xiaoyi' ? 2.0 : 1.0
-          }
-    );
-    const zhCloudOk = await tryPlayChineseCharacterCloudTts(cleanText, zhCfg, { ...options, dsp: zhPersonaDsp }, myToken);
+    // Keep normal Chinese speech 100% natural (0 semitones, 0 artificial pitch-warble!) unless explicitly cast in dialogue
+    const zhCloudOpts = isDialogueCharacterCast
+      ? options
+      : { ...options, dsp: { semitones: 0, lowGainDb: 0, midGainDb: 0, highGainDb: 0 } };
+    const zhCloudOk = await tryPlayChineseCharacterCloudTts(cleanText, zhCfg, zhCloudOpts, myToken);
     if (zhCloudOk || myToken !== playbackToken) return zhCloudOk;
   }
   const viEnginePref = viCfg ? (options.viEngine || settings.viEngine || 'auto') : 'auto';

@@ -15,7 +15,7 @@
  * across 100% of browsers (Chrome, Edge, Safari, Windows PWA, Android & iPhone)!
  */
 
-import { connectBufferSourceToStudioRack } from './studioAudioMastering.js';
+import { connectBufferSourceToStudioRack, isStudioMasteringTransparent } from './studioAudioMastering.js';
 
 let sharedAudioCtx = null;
 let activeDspStopFn = null;
@@ -249,7 +249,8 @@ export async function playCharacterAudioBuffer(
   midPeak.connect(highShelf);
   highShelf.connect(compressor);
   compressor.connect(gainNode);
-  const routedToMasterRack = studioSettings
+  // Avoid double-processing when Studio Mastering is in clean pure_raw/bypass mode!
+  const routedToMasterRack = studioSettings && !isStudioMasteringTransparent(studioSettings)
     ? connectBufferSourceToStudioRack(ctx, gainNode, studioSettings, persona, 1.0)
     : false;
   if (!routedToMasterRack) {

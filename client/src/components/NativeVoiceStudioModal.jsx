@@ -732,7 +732,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
               Chất Âm:
             </span>
             {Object.values(STUDIO_MASTERING_PRESETS).map((pr) => {
-              const selected = !settings.studioBypass && (settings.studioPreset || 'podcast_warm') === pr.id;
+              const selected = !settings.studioBypass && (settings.studioPreset || 'pure_raw') === pr.id;
               return (
                 <button
                   key={pr.id}
@@ -2058,7 +2058,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                     </button>
                     <button
                       type="button"
-                      onClick={() => playChinesePreview(activeZhPersona.signatureLine, { ...settings, zhEngine: 'cloud_hd' }, 'natural')}
+                      onClick={() => playChinesePreview(activeZhPersona.signatureLine, null, 'natural')}
                       className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-400 text-rose-200 hover:text-slate-950 border border-rose-400/45 text-[10.5px] font-black cursor-pointer transition"
                     >
                       ▶ Thử Trung
@@ -2097,7 +2097,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {Object.values(STUDIO_MASTERING_PRESETS).map((pr) => {
-                    const selected = !settings.studioBypass && (settings.studioPreset || 'podcast_warm') === pr.id;
+                    const selected = !settings.studioBypass && (settings.studioPreset || 'pure_raw') === pr.id;
                     return (
                       <button
                         key={pr.id}
@@ -2271,7 +2271,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                             options: {
                               ...t.options,
                               mode: settings.mode,
-                              zhEngine: settings.zhEngine === 'browser' ? 'browser' : 'cloud_hd',
+                              zhEngine: settings.zhEngine || 'auto',
                               rate: t.options.lang === 'en' ? settings.rate : t.options.lang === 'zh' ? settings.zhRate : settings.viRate
                             }
                           }))

@@ -31,6 +31,7 @@ import {
   STUDIO_MASTERING_PRESETS,
   DEFAULT_STUDIO_MASTERING,
   clampMasteringConfig,
+  isStudioMasteringTransparent,
   computePersonaEqOffset,
   getStudioMasteringSummary
 } from '../client/src/services/studioAudioMastering.js';
@@ -413,8 +414,21 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
     assert.ok(clamped.studioCompression >= 0 && clamped.studioCompression <= 1);
     assert.ok(clamped.studioRoomAmbience >= 0 && clamped.studioRoomAmbience <= 0.35);
   }
-  assert.equal(DEFAULT_STUDIO_MASTERING.studioPreset, 'podcast_warm');
-  assert.equal(DEFAULT_VOICE_SETTINGS.studioPreset, 'podcast_warm');
+  assert.equal(DEFAULT_STUDIO_MASTERING.studioPreset, 'pure_raw');
+  assert.equal(DEFAULT_VOICE_SETTINGS.studioPreset, 'pure_raw');
+  assert.equal(isStudioMasteringTransparent(DEFAULT_VOICE_SETTINGS), true, 'Default studio audio must be 100% transparent straight-wire with zero reverb or harsh EQ');
+  assert.equal(DEFAULT_STUDIO_MASTERING.studioRoomAmbience, 0);
+
+  // Every optional preset must stay musical & gentle (never harsh > 2dB EQ or loud bathroom reverb!)
+  for (const pr of presets) {
+    assert.ok(Math.abs(pr.params.studioBassDb) <= 2.0, `${pr.id} bass too heavy: ${pr.params.studioBassDb}`);
+    assert.ok(Math.abs(pr.params.studioPresenceDb) <= 2.0, `${pr.id} presence too harsh: ${pr.params.studioPresenceDb}`);
+    assert.ok(pr.params.studioRoomAmbience <= 0.08, `${pr.id} room reverb too loud: ${pr.params.studioRoomAmbience}`);
+  }
+
+  // ConvolverNode must strictly disable auto-normalization so quiet impulse never turns into metallic noise
+  const masteringSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/studioAudioMastering.js'), 'utf8');
+  assert.ok(masteringSrc.includes('convolver.normalize = false'), 'ConvolverNode must set normalize = false to prevent metallic white-noise reverb');
 
   // Extreme out-of-range values clamp safely (protecting ears & avoiding distortion)
   const extreme = clampMasteringConfig({
@@ -424,7 +438,7 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
     studioRoomAmbience: 5,
     studioDeEsser: -2
   });
-  assert.equal(extreme.studioPreset, 'podcast_warm');
+  assert.equal(extreme.studioPreset, 'pure_raw');
   assert.equal(extreme.studioBassDb, 6);
   assert.equal(extreme.studioPresenceDb, -4);
   assert.equal(extreme.studioRoomAmbience, 0.35);
@@ -433,10 +447,10 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
   // Active vs Bypass summaries
   const activeSummary = getStudioMasteringSummary({ studioPreset: 'bbc_broadcast', studioBypass: false });
   assert.equal(activeSummary.active, true);
-  assert.ok(activeSummary.chainTags.includes('HPF 75Hz') && activeSummary.chainTags.includes('Limiter -1dB'));
+  assert.ok(activeSummary.chainTags.includes('HPF 65Hz'));
   const bypassSummary = getStudioMasteringSummary({ studioPreset: 'bbc_broadcast', studioBypass: true });
   assert.equal(bypassSummary.active, false);
-  assert.ok(bypassSummary.chainTags.some((t) => t.includes('Bypass')));
+  assert.ok(bypassSummary.chainTags.some((t) => t.includes('Thuần Gốc')));
 
   // Persona EQ acoustic compensation differentiates baritone vs bright soprano
   const zeusEq = computePersonaEqOffset(ENGLISH_VOICE_PERSONAS.en_us_zeus);
