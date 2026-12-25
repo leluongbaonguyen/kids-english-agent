@@ -48,12 +48,15 @@ import {
 } from '../worker/scenarioSpeechEngine.js';
 import {
   DEFAULT_AUTOPILOT_CONFIG,
+  AUTOPILOT_FEATURES_CATALOG,
   getAutopilotConfig,
   updateAutopilotConfig,
   toggleMasterAutopilot,
+  enableAllAutopilot,
   isAutopilotFeatureActive,
   getAutopilotSummary
 } from '../client/src/services/systemAutopilotEngine.js';
+import { getZeroLossPerfSnapshot } from '../client/src/services/zeroLossPerfEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -407,24 +410,47 @@ test('Live Human <-> Machine Topic Dialogue Engine covers all 20 themes naturall
   const toks = tokenizeLiveChinese(sample);
   assert.equal(toks.map((t) => t.zh).join(''), sample);
 
-  // System-Wide Autopilot Engine invariants (defaults ON, clean toggle & feature gates)
+  // System-Wide Autopilot Engine V28 invariants (8/8 full-system pillars default ON)
   assert.equal(DEFAULT_AUTOPILOT_CONFIG.masterEnabled, true);
+  assert.equal(AUTOPILOT_FEATURES_CATALOG.length, 8, 'Must expose exact 8 even (2x4) system autopilot pillars');
   const initCfg = getAutopilotConfig();
   assert.equal(initCfg.masterEnabled, true);
   assert.equal(isAutopilotFeatureActive('autoSpeak'), true);
   assert.equal(isAutopilotFeatureActive('autoAdvance'), true);
   assert.equal(isAutopilotFeatureActive('autoMicDialogue'), true);
-  assert.equal(getAutopilotSummary(initCfg).activeCount, 5);
+  assert.equal(isAutopilotFeatureActive('autoVocabPlay'), true);
+  assert.equal(isAutopilotFeatureActive('autoWriteDemo'), true);
+  assert.equal(isAutopilotFeatureActive('autoVideoFlow'), true);
+  assert.equal(isAutopilotFeatureActive('autoSmartResume'), true);
+  assert.equal(isAutopilotFeatureActive('autoMaintainSmooth'), true);
+  assert.equal(getAutopilotSummary(initCfg).activeCount, 8);
 
   const offCfg = toggleMasterAutopilot();
   assert.equal(offCfg.masterEnabled, false);
   assert.equal(isAutopilotFeatureActive('autoAdvance'), false);
   assert.equal(getAutopilotSummary(offCfg).activeCount, 0);
 
-  const restored = updateAutopilotConfig({ masterEnabled: true, autoSpeak: true, autoAdvance: true });
+  const restored = enableAllAutopilot();
   assert.equal(restored.masterEnabled, true);
+  assert.equal(getAutopilotSummary(restored).activeCount, 8);
 
-  // Verify frontend & backend wiring invariants
+  // Zero-Loss 60 FPS GPU Turbo invariants (preserves 100% of effects!)
+  const zlSnap = getZeroLossPerfSnapshot();
+  assert.equal(zlSnap.preservesAllEffects, true);
+  const zlCss = fs.readFileSync(path.join(ROOT, 'client/src/styles/zeroLossGpuPerf.css'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'client/src/App.jsx'), 'utf8');
+  const indexCss = fs.readFileSync(path.join(ROOT, 'client/src/index.css'), 'utf8');
+  assert.ok(indexCss.includes('@import "./styles/zeroLossGpuPerf.css";'));
+  assert.ok(appSrc.includes('installZeroLossPerfEngine'));
+  assert.ok(
+    zlCss.includes('.kawaii-static-backdrop') &&
+      zlCss.includes('translate3d(0, 0, 0)') &&
+      zlCss.includes('content-visibility: auto') &&
+      zlCss.includes('data-page-hidden="true"') &&
+      zlCss.includes('data-fast-scrolling="true"')
+  );
+
+  // Verify full-system Auto wiring across ALL core learning modules
   const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
   const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
   const headerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Header.jsx'), 'utf8');
@@ -432,9 +458,23 @@ test('Live Human <-> Machine Topic Dialogue Engine covers all 20 themes naturall
   const runnerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/SuperExerciseRunner.jsx'), 'utf8');
   assert.ok(workerSrc.includes("'/api/v1/scenarios/ai-roleplay'"));
   assert.ok(serverSrc.includes("'/api/v1/scenarios/ai-roleplay'"));
-  assert.ok(headerSrc.includes('data-header-autopilot-btn="true"') && headerSrc.includes('data-header-autopilot-panel="true"'));
+  assert.ok(headerSrc.includes('data-header-autopilot-btn="true"') && headerSrc.includes('data-header-autopilot-panel="true"') && headerSrc.includes('AUTOPILOT_FEATURES_CATALOG'));
   assert.ok(liveSrc.includes('data-live-topic-dialogue="true"') && liveSrc.includes('data-live-handsfree-toggle="true"'));
   assert.ok(runnerSrc.includes('subscribeAutopilot') && runnerSrc.includes('exerciseAdvanceCorrectMs'));
+  for (const modFile of [
+    'HomeHubPage.jsx',
+    'LessonRunnerModal.jsx',
+    'HskExamSuite.jsx',
+    'Hsk30DailyReviewPanel.jsx',
+    'FullSystemVocabularyView.jsx',
+    'ChineseDictionaryPage.jsx',
+    'VideoTranscriptStudioPage.jsx',
+    'ChineseWritingStudio.jsx',
+    'DailyScenariosStudioPage.jsx'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, 'client/src/components', modFile), 'utf8');
+    assert.ok(src.includes('systemAutopilotEngine'), `${modFile} must be wired to systemAutopilotEngine`);
+  }
 });
 
 test('Whisper Speech Scoring Engine evaluates Chinese/homophone/digit pronunciation accurately & wires vertical scroll sliders', async () => {

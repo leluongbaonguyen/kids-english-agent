@@ -55,6 +55,7 @@ import {
   stopSpeaking,
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
+import { isAutopilotFeatureActive, saveAutopilotResume } from '../services/systemAutopilotEngine.js';
 import {
   VIDEO_DOCS_STORAGE_KEY,
   MAX_STORAGE_BYTES,
@@ -833,6 +834,35 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
       handleFetchYouTubeMeta('auto', `https://www.youtube.com/watch?v=${doc.youtubeId}`, { preserveCuratedMeta: true });
     }
   }, [doc.youtubeId, handleFetchYouTubeMeta]);
+
+  const lastAutoFetchedUrlRef = useRef('');
+  // Full-System Autopilot (`autoVideoFlow`): paste any valid YouTube or MP4 URL -> auto-extract & translate!
+  useEffect(() => {
+    if (!isAutopilotFeatureActive('autoVideoFlow')) return undefined;
+    const raw = String(ytInput || '').trim();
+    if (!raw || raw === lastAutoFetchedUrlRef.current || loadingMeta) return undefined;
+    const ytId = extractYouTubeId(raw);
+    const directUrl = extractDirectMediaUrl(raw);
+    if (!ytId && !directUrl) return undefined;
+    if (ytId && ytId === doc.youtubeId && doc.lines?.length > 0) return undefined;
+    if (directUrl && directUrl === doc.directMediaUrl) return undefined;
+    const t = setTimeout(() => {
+      lastAutoFetchedUrlRef.current = raw;
+      handleFetchYouTubeMeta('auto', raw);
+    }, 650);
+    return () => clearTimeout(t);
+  }, [ytInput, loadingMeta, doc.youtubeId, doc.directMediaUrl, doc.lines?.length, handleFetchYouTubeMeta]);
+
+  useEffect(() => {
+    if (doc?.title && (doc.youtubeId || doc.directMediaUrl || doc.lines?.length > 0)) {
+      saveAutopilotResume('video_composer', {
+        tab: 'video_composer',
+        title: `Dịch Video • ${doc.title}`,
+        subtitle: `${doc.lines?.length || 0} dòng phụ đề song ngữ`,
+        icon: '🎬'
+      });
+    }
+  }, [doc?.id, doc?.title, doc?.lines?.length]);
 
   const handleTranslateAllLines = async (forceOverwrite = false) => {
     const targets = doc.lines.filter((l) => l.text.trim().length > 0 && (forceOverwrite || !l.translation.trim()));

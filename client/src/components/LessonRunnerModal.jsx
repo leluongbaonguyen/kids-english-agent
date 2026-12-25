@@ -29,6 +29,12 @@ import CopyVocabButton from './CopyVocabButton.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot,
+  isAutopilotFeatureActive,
+  saveAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const DEFAULT_LESSON_WORDS = [
   { id: 'w1', word: 'Cat', meaning: 'Con mèo', type: 'Danh từ', ipa: '/kæt/', image: '🐱', example: 'This cute cat loves sleeping on the sofa.', exampleVi: 'Chú mèo dễ thương này thích ngủ trên ghế sofa.', hint: 'Động vật kêu meo meo' },
@@ -161,12 +167,33 @@ export default function LessonRunnerModal({
 
   const currentWord = lessonWords[currentStepIndex % lessonWords.length] || lessonWords[0];
   const stepAdvanceTimerRef = useRef(null);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+
+  useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
 
   useEffect(() => {
     return () => {
       if (stepAdvanceTimerRef.current) clearTimeout(stepAdvanceTimerRef.current);
     };
   }, []);
+
+  // Auto-save lesson progress & auto-speak target word whenever step opens
+  useEffect(() => {
+    if (!isOpen || !topicObj || !currentWord?.word) return;
+    saveAutopilotResume('lesson', {
+      tab: 'detailed_path',
+      title: `${levelId} • ${topicObj.name || topicObj.title} (Bước ${currentStepIndex + 1}/11)`,
+      subtitle: `Đang học từ "${currentWord.word}" (${currentWord.meaning})`,
+      icon: '📖'
+    });
+    if (autopilotCfg.masterEnabled && autopilotCfg.autoSpeak && currentStepIndex < 10) {
+      const t = setTimeout(() => {
+        speakWord(currentWord.word, { rate: 0.94 });
+      }, 280);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [isOpen, topicObj, levelId, currentStepIndex, currentWord?.word, currentWord?.meaning, autopilotCfg.masterEnabled, autopilotCfg.autoSpeak]);
 
   // Tự động truy cập mạng tìm bài tập & từ vựng mới
   const handleFetchOnlineVocab = async () => {
@@ -337,6 +364,32 @@ export default function LessonRunnerModal({
     }
   }, [currentStepIndex, currentWord?.id, currentWord?.word]);
 
+  // Full-System Autopilot: smooth auto-advance right after answering/speaking/matching!
+  const isStepCompleted =
+    (currentStepIndex === 3 && quizAnswered && quizSelected === currentWord?.word) ||
+    (currentStepIndex === 4 && speechScore === 'excellent') ||
+    (currentStepIndex === 6 && sentenceFeedback === 'correct') ||
+    (currentStepIndex === 7 && chatReplied) ||
+    (currentStepIndex === 9 && balloonPicked === currentWord?.word);
+
+  useEffect(() => {
+    if (!isOpen || !topicObj || !isStepCompleted || currentStepIndex >= 10) return undefined;
+    if (!isAutopilotFeatureActive('autoAdvance')) return undefined;
+    setIsAutoAdvancing(true);
+    stepAdvanceTimerRef.current = setTimeout(() => {
+      setIsAutoAdvancing(false);
+      setCurrentStepIndex((prev) => (prev < 10 ? prev + 1 : prev));
+      setEarnedXp((prev) => prev + 5);
+      setEarnedStars((prev) => prev + 1);
+    }, autopilotCfg.lessonAdvanceMs || 1450);
+    return () => {
+      if (stepAdvanceTimerRef.current) {
+        clearTimeout(stepAdvanceTimerRef.current);
+        stepAdvanceTimerRef.current = null;
+      }
+    };
+  }, [isOpen, topicObj, isStepCompleted, currentStepIndex, autopilotCfg.lessonAdvanceMs]);
+
   if (!isOpen || !topicObj) return null;
 
   // Canvas drawing handlers for Phonics tracing
@@ -448,6 +501,11 @@ export default function LessonRunnerModal({
 
   // Next step transition
   const handleNextStep = () => {
+    if (stepAdvanceTimerRef.current) {
+      clearTimeout(stepAdvanceTimerRef.current);
+      stepAdvanceTimerRef.current = null;
+    }
+    setIsAutoAdvancing(false);
     if (currentStepIndex < 10) {
       setCurrentStepIndex((prev) => prev + 1);
       setEarnedXp((prev) => prev + 5);

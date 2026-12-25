@@ -71,6 +71,12 @@ import {
   subscribeLiveSystemConfig,
   applyChineseOverrides
 } from '../services/liveSystemConfig.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot,
+  isAutopilotFeatureActive,
+  saveAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
@@ -444,7 +450,11 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const [toneGuideTab, setToneGuideTab] = useState('tones'); // 'tones' | 'rules'
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedEntry, setSelectedEntry] = useState(null);
+  const [isDictAutoPlay, setIsDictAutoPlay] = useState(false);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
   const [showZhVoiceStudio, setShowZhVoiceStudio] = useState(false);
+
+  useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
   const [highlightedCharIdx, setHighlightedCharIdx] = useState(-1);
 
   const [recentSearches, setRecentSearches] = useState(() => {
@@ -692,12 +702,41 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     return filteredEntries.findIndex((e) => e.id === selectedEntry.id);
   }, [selectedEntry, filteredEntries]);
 
-  const handleStepModal = (delta) => {
+  const handleStepModal = useCallback((delta) => {
     if (filteredEntries.length === 0) return;
     const base = selectedIdxInFiltered >= 0 ? selectedIdxInFiltered : 0;
     const nextIdx = (base + delta + filteredEntries.length) % filteredEntries.length;
     setSelectedEntry(filteredEntries[nextIdx]);
-  };
+  }, [filteredEntries, selectedIdxInFiltered]);
+
+  // Full-System Autopilot: auto-speak Hanzi when opening word detail + save Smart Resume
+  useEffect(() => {
+    if (!selectedEntry) return;
+    const cleanZh = String(selectedEntry.hanzi || '').split('/')[0].trim();
+    saveAutopilotResume('chinese_dict', {
+      tab: 'chinese_dict',
+      title: `HSK ${selectedEntry.hsk} • ${selectedEntry.hanzi} (${selectedEntry.pinyin})`,
+      subtitle: selectedEntry.meaning || 'Từ điển Hoa Ngữ HSK 1–9',
+      icon: '🀄'
+    });
+    if (cleanZh && isAutopilotFeatureActive('autoSpeak')) {
+      speakChineseWord(cleanZh, selectedEntry.meaning || '', { bilingual: Boolean(isDictAutoPlay) });
+    }
+  }, [selectedEntry?.id, isDictAutoPlay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Full-System Autopilot: Hands-Free Auto-Play Dictionary Slideshow
+  useEffect(() => {
+    if (!isDictAutoPlay || filteredEntries.length === 0) return undefined;
+    if (!selectedEntry) {
+      setSelectedEntry(filteredEntries[0]);
+    }
+    const secs = Math.max(2, Number(autopilotCfg.vocabSlideSeconds) || 4);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      handleStepModal(1);
+    }, secs * 1000);
+    return () => clearInterval(timer);
+  }, [isDictAutoPlay, filteredEntries, selectedEntry, autopilotCfg.vocabSlideSeconds, handleStepModal]);
 
   useEffect(() => {
     return () => stopSpeaking();
@@ -982,6 +1021,25 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/15 border border-emerald-300/40 text-emerald-200 text-[10.5px] font-black font-mono-code">
                 ⭐ {masteredIds.size} thuộc
               </span>
+              <button
+                type="button"
+                data-zh-dict-autoplay="true"
+                onClick={() => {
+                  const next = !isDictAutoPlay;
+                  setIsDictAutoPlay(next);
+                  if (next && filteredEntries.length > 0 && !selectedEntry) {
+                    setSelectedEntry(filteredEntries[0]);
+                  }
+                  if (!next) stopSpeaking();
+                }}
+                className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
+                  isDictAutoPlay
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-200 animate-pulse'
+                    : 'bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border-cyan-400/45 text-cyan-200'
+                }`}
+              >
+                {isDictAutoPlay ? '⏸️ Dừng Tự Học' : '⚡ Học Tự Động (Auto-Play)'}
+              </button>
             </div>
             <p className="text-[11px] sm:text-xs text-pink-100/80 mt-0.5 hidden sm:block">
               Sticker 3D chuẩn nghĩa • Chữ Hán &amp; Pinyin tô màu 5 thanh điệu • Sóng thanh điệu • Hán–Việt &amp; giọng Bắc Kinh.

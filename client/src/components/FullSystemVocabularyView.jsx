@@ -40,6 +40,12 @@ import { speakWord, speakBilingualWord, speakVietnamese, stopSpeaking } from '..
 import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot,
+  isAutopilotFeatureActive,
+  saveAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
@@ -675,6 +681,26 @@ export default function FullSystemVocabularyView({
 
   const activeSpotlightRef = useRef(activeSpotlight);
   activeSpotlightRef.current = activeSpotlight;
+
+  // Full-System Autopilot: auto-speak Spotlight card & save Smart Resume automatically
+  useEffect(() => {
+    if (!activeSpotlight?.word) return;
+    saveAutopilotResume('flashcards', {
+      tab: 'flashcards',
+      title: `Từ Vựng Anh 3D • ${activeSpotlight.word}`,
+      subtitle: activeSpotlight.meaning || 'Kho từ vựng 3D tương tác',
+      icon: '🌟'
+    });
+    if (!isAutoPlay && isAutopilotFeatureActive('autoSpeak')) {
+      playAudio(activeSpotlight.word, false);
+    }
+  }, [activeSpotlight?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    return subscribeAutopilot((cfg) => {
+      if (cfg.vocabSlideSeconds) setAutoPlaySeconds(cfg.vocabSlideSeconds);
+    });
+  }, []);
 
   // Autoplay Slideshow Effect (side effects outside setState updater — safe under StrictMode)
   useEffect(() => {

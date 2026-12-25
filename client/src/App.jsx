@@ -55,8 +55,9 @@ import {
   notifyActiveRouteChange,
   reclaimInactiveRouteCachesNow
 } from './services/resourceLifecycleManager.js';
-import { isAutopilotFeatureActive } from './services/systemAutopilotEngine.js';
+import { isAutopilotFeatureActive, saveAutopilotResume } from './services/systemAutopilotEngine.js';
 import { installDevicePerformanceEngine } from './services/devicePerformanceEngine.js';
+import { installZeroLossPerfEngine, triggerZeroLossIdleSweep } from './services/zeroLossPerfEngine.js';
 import { installGlobalAntiLagSync } from './services/systemAntiLagOptimizer.js';
 import {
   getLiveSystemSnapshot,
@@ -408,6 +409,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     let isUnmounted = false;
     let cleanup = () => { };
     const cleanupPerf = installDevicePerformanceEngine();
+    const cleanupZeroLoss = installZeroLossPerfEngine({
+      getActiveTab: () => activeTabRef.current
+    });
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
     const cleanupAntiLag = installGlobalAntiLagSync({
@@ -466,6 +470,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       isUnmounted = true;
       cleanup();
       cleanupPerf();
+      cleanupZeroLoss();
       cleanupEco();
       cleanupLive();
       cleanupAntiLag();
@@ -812,6 +817,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       } catch { }
       const routeTitle = ROUTE_MAP[activeTab]?.title || activeTab;
       recordUserAction('navigate', `Mở trang: ${routeTitle}`, { tab: activeTab });
+      if (activeTab !== 'home') {
+        saveAutopilotResume(activeTab, {
+          tab: activeTab,
+          title: routeTitle,
+          subtitle: ROUTE_MAP[activeTab]?.path || 'Tiếp tục ngay không cần tìm lại',
+          icon: ROUTE_MAP[activeTab]?.icon || '⚡'
+        });
+      }
+      if (isAutopilotFeatureActive('autoMaintainSmooth')) {
+        triggerZeroLossIdleSweep('route_change');
+      }
       snapshotAllLocalStorageToVault();
     }
     // Keep secret admin login slug intact only on admin_login; hide raw #/slug paths everywhere else!

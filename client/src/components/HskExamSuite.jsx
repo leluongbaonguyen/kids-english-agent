@@ -45,6 +45,12 @@ import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx'
 import { stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
+import {
+  getAutopilotConfig,
+  subscribeAutopilot,
+  isAutopilotFeatureActive,
+  saveAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const STORAGE_RESULTS_KEY = 'kids_hsk_exam_results_v1';
 const LEGACY_EXAMS_PER_PAGE = 18;
@@ -76,7 +82,10 @@ const LegacyExamCard = memo(function LegacyExamCard({ exam, bestResult, onStartE
   const passed = bestResult && bestResult.score >= exam.passScore;
 
   return (
-    <div className="rounded-3xl border border-slate-800 bg-slate-900/95 p-4 flex flex-col justify-between gap-3 hover:border-amber-400/70 transition-colors shadow-lg">
+    <div
+      data-exam-card="true"
+      className="rounded-3xl border border-slate-800 bg-slate-900/95 p-4 flex flex-col justify-between gap-3 hover:border-amber-400/70 transition-colors shadow-lg"
+    >
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span
@@ -406,6 +415,43 @@ export default function HskExamSuite({
 
   const handleSubmitExamRef = useRef(handleSubmitExam);
   handleSubmitExamRef.current = handleSubmitExam;
+  const examAutoAdvanceTimerRef = useRef(null);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+
+  useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
+
+  useEffect(() => {
+    return () => {
+      if (examAutoAdvanceTimerRef.current) clearTimeout(examAutoAdvanceTimerRef.current);
+    };
+  }, []);
+
+  // Full-System Autopilot: auto-play listening question audio & save exam smart-resume
+  useEffect(() => {
+    if (!activeExam || submitted) return undefined;
+    const q = activeExam.questions?.[currentQIdx];
+    if (!q) return undefined;
+    saveAutopilotResume('hsk_exam', {
+      tab: 'chinese_dict',
+      title: `${activeExam.title} (Câu ${currentQIdx + 1}/${activeExam.questions.length})`,
+      subtitle: `HSK ${activeExam.level} • ${examMode === 'exam' ? 'Thi CBT' : 'Luyện tập'}`,
+      icon: '📝'
+    });
+    if (
+      autopilotCfg.masterEnabled &&
+      autopilotCfg.autoSpeak &&
+      q.skill === 'listening' &&
+      (q.audioText || q.transcriptZh || q.promptZh) &&
+      (audioPlays[currentQIdx] || 0) === 0
+    ) {
+      const t = setTimeout(() => {
+        playQuestionAudio(q);
+        setAudioPlays((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }));
+      }, 320);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [activeExam, submitted, currentQIdx, examMode, autopilotCfg.masterEnabled, autopilotCfg.autoSpeak]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Main countdown + elapsed timer
   useEffect(() => {
@@ -977,7 +1023,28 @@ export default function HskExamSuite({
                   question={currentQ}
                   qIdx={currentQIdx}
                   answer={answers[currentQIdx]}
-                  onChangeAnswer={(val) => setAnswers((prev) => ({ ...prev, [currentQIdx]: val }))}
+                  onChangeAnswer={(val) => {
+                    setAnswers((prev) => ({ ...prev, [currentQIdx]: val }));
+                    if (examAutoAdvanceTimerRef.current) {
+                      clearTimeout(examAutoAdvanceTimerRef.current);
+                      examAutoAdvanceTimerRef.current = null;
+                    }
+                    const isSingleChoice =
+                      Array.isArray(currentQ.options) &&
+                      currentQ.options.length >= 2 &&
+                      (typeof val === 'number' || (typeof val === 'string' && val.length <= 3));
+                    if (
+                      isSingleChoice &&
+                      !submitted &&
+                      currentQIdx < questions.length - 1 &&
+                      isAutopilotFeatureActive('autoAdvance')
+                    ) {
+                      examAutoAdvanceTimerRef.current = setTimeout(() => {
+                        stopSpeaking();
+                        setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
+                      }, autopilotCfg.examAdvanceMs || 1050);
+                    }
+                  }}
                   submitted={submitted}
                   examMode={examMode}
                   showPinyinHint={showPinyinHint && !strictLockPinyin}

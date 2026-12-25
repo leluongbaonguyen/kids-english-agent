@@ -31,6 +31,7 @@ import { speakChineseWord, speakChineseDetailed } from '../services/nativeSpeech
 import { openInChineseWritingStudio } from '../utils/hanziWritingCatalog.js';
 import { isCurrentUserMinhAnhPlanner } from '../services/accountSessionEngine.js';
 import { getUniversalHskAcademicExercises } from '../constants/universal2000ExerciseBank.js';
+import { getAutopilotConfig, subscribeAutopilot, isAutopilotFeatureActive } from '../services/systemAutopilotEngine.js';
 
 const STORAGE_LESSON_PROGRESS_KEY = 'kids_hsk30_progress_v1';
 
@@ -58,11 +59,30 @@ export default function Hsk30DailyReviewPanel({
   const [hskDrillIdx, setHskDrillIdx] = useState(0);
   const [hskDrillPicked, setHskDrillPicked] = useState(null);
   const [hskDrillScore, setHskDrillScore] = useState({ correct: 0, total: 0 });
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
   const hskAcademicPool = useMemo(
     () => getUniversalHskAcademicExercises(hskDrillFilter, 100, 2026),
     [hskDrillFilter]
   );
   const activeHskDrill = hskAcademicPool[hskDrillIdx % Math.max(1, hskAcademicPool.length)] || null;
+
+  useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
+
+  // Full-System Autopilot: auto-advance HSK academic drill smoothly after answering
+  useEffect(() => {
+    if (hskDrillPicked === null || !isAutopilotFeatureActive('autoAdvance')) return undefined;
+    const t = setTimeout(() => {
+      setHskDrillPicked(null);
+      setHskDrillIdx((i) => i + 1);
+    }, autopilotCfg.exerciseAdvanceCorrectMs || 1800);
+    return () => clearTimeout(t);
+  }, [hskDrillPicked, autopilotCfg.exerciseAdvanceCorrectMs]);
+
+  useEffect(() => {
+    if (hskDrillIdx > 0 && activeHskDrill?.prompt && isAutopilotFeatureActive('autoSpeak')) {
+      speakChineseWord(activeHskDrill.prompt, '', { bilingual: false });
+    }
+  }, [hskDrillIdx, activeHskDrill?.prompt]);
 
   const lessonProgressMap = useMemo(() => {
     try {

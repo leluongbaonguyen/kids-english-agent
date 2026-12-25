@@ -39,6 +39,12 @@ import { openAiCopilot } from '../services/aiCoachHub.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import {
+  getAutopilotConfig,
+  isAutopilotFeatureActive,
+  subscribeAutopilot,
+  getLatestAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const BILINGUAL_SPOTLIGHT_PAIRS = [
   {
@@ -182,6 +188,32 @@ export default function HomeHubPage({
   const [sysSnap, setSysSnap] = useState(getLiveSystemSnapshot);
   const [accountInfo, setAccountInfo] = useState(() => getCurrentAccountInfo());
   const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
+  const [latestResume, setLatestResume] = useState(() => getLatestAutopilotResume());
+  const [autopilotOn, setAutopilotOn] = useState(() => Boolean(getAutopilotConfig().masterEnabled));
+
+  useEffect(() => {
+    const unsubAuto = subscribeAutopilot((cfg) => {
+      setAutopilotOn(Boolean(cfg.masterEnabled));
+      setLatestResume(getLatestAutopilotResume());
+    });
+    return unsubAuto;
+  }, []);
+
+  // Full-System Autopilot: automatically claim completed daily quests & silent check-in bonus!
+  useEffect(() => {
+    if (!isAutopilotFeatureActive('autoMaintainSmooth')) return;
+    let totalAutoStars = 0;
+    const snap = getUnifiedProgressSnapshot();
+    const claimables = (snap.dailyQuests || []).filter((q) => q.completed && !q.claimed);
+    claimables.forEach((q) => {
+      const res = claimDailyQuestReward(q.id);
+      if (res?.ok) totalAutoStars += Number(res.rewardStars || 0);
+    });
+    if (totalAutoStars > 0) {
+      setLiveSnap(getUnifiedProgressSnapshot());
+      addToast?.(`⚡ Tự động nhận +${totalAutoStars} ⭐ thưởng nhiệm vụ hằng ngày đã hoàn thành!`, 'success');
+    }
+  }, [currentActor, addToast]);
 
   useEffect(() => {
     setLiveSnap(getUnifiedProgressSnapshot());
@@ -702,6 +734,36 @@ export default function HomeHubPage({
             </div>
           </div>
         </div>
+
+        {/* 1-Tap Full-System Smart Auto-Resume Strip */}
+        {autopilotOn && latestResume && latestResume.tab !== 'home' && (
+          <div
+            data-home-auto-resume="true"
+            className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-400/20 border border-emerald-300/50 text-emerald-200 text-[10px] font-black shrink-0">
+                ⚡ TỰ ĐỘNG NHỚ BÀI
+              </span>
+              <span className="text-xs font-black text-white truncate">
+                {latestResume.icon} {latestResume.title}
+              </span>
+              {latestResume.subtitle && (
+                <span className="hidden sm:inline text-[11px] text-slate-300 truncate">
+                  • {latestResume.subtitle}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.(latestResume.tab)}
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer shrink-0 shadow transition"
+            >
+              <span>Tiếp tục ngay</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* 2. NESTED 4-HUB DISCOVERY ARCHITECTURE (4 EVEN HUBS → CLICK DRILLS INTO 4 EVEN SUB-MODULES = 16 TOTAL!) */}

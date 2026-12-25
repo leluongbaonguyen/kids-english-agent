@@ -36,7 +36,8 @@ import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import {
   getAutopilotConfig,
-  subscribeAutopilot
+  subscribeAutopilot,
+  saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
@@ -668,6 +669,12 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
         try {
           localStorage.setItem(SMART_RESUME_STORAGE_KEY, JSON.stringify(snap));
         } catch {}
+        saveAutopilotResume('daily_scenarios', {
+          tab: 'daily_scenarios',
+          title: `${snap.titleZh} (Trang ${snap.stepIdx + 1}/20)`,
+          subtitle: snap.titleVi,
+          icon: '🎭'
+        });
       }
 
       const nextSaved = {};

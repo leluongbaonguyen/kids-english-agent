@@ -181,7 +181,7 @@ export default function ChineseWritingStudio({
 
   useEffect(() => {
     return subscribeAutopilot((cfg) => {
-      setAutoAdvance(Boolean(cfg.masterEnabled && cfg.autoAdvance));
+      setAutoAdvance(Boolean(cfg.masterEnabled && (cfg.autoAdvance || cfg.autoWriteDemo)));
     });
   }, []);
   const [showRulesPanel, setShowRulesPanel] = useState(() => initialSaved.showRulesPanel ?? false);
