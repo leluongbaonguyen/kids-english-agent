@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { speakWord, speakChineseWord, getVoiceSettings, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
+import {
+  speakWord,
+  speakEnglishInstant,
+  speakChineseWord,
+  prefetchEnglishAudio,
+  getExerciseEnglishAudioPlan,
+  cycleEnglishAccent,
+  getVoiceSettings,
+  subscribeVoiceSettings,
+  scheduleAfterSpeech,
+  ACCENT_PROFILES
+} from '../services/nativeSpeechEngine.js';
 import {
   playClickSound,
   playMatchSound,
@@ -135,13 +146,12 @@ export default function SuperExerciseRunner({
   const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
   const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
   const [waitingSpeechAdvance, setWaitingSpeechAdvance] = useState(false);
+  const [voiceAccent, setVoiceAccent] = useState(() => getVoiceSettings().accent || 'US');
   const [autoAudio, setAutoAudio] = useState(() => {
     try {
       const saved = localStorage.getItem(AUTO_AUDIO_KEY);
       if (saved === '0') return false;
-      if (saved === '1') return true;
-      const cfg = getAutopilotConfig();
-      return Boolean(cfg.masterEnabled && cfg.autoSpeak);
+      return true;
     } catch {
       return true;
     }
@@ -164,6 +174,8 @@ export default function SuperExerciseRunner({
   }, [petStage, petAccessory, petName]);
 
   const current = exercises[idx] || null;
+  const englishAudioPlan = useMemo(() => getExerciseEnglishAudioPlan(current), [current]);
+  const accentProfile = ACCENT_PROFILES[voiceAccent] || ACCENT_PROFILES.US;
   const total = exercises.length;
   const tierMeta = useMemo(() => ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0], [tier]);
   const theme = MODE_THEMES[current?.mode] || MODE_THEMES.mcq;
@@ -243,6 +255,12 @@ export default function SuperExerciseRunner({
   const activeCheer = cheerPool[(idx + streak + solvedCount) % cheerPool.length] || PET_MOOD_CHEERS.thinking[0];
 
   useEffect(() => {
+    return subscribeVoiceSettings((vs) => {
+      if (vs?.accent) setVoiceAccent(vs.accent);
+    });
+  }, []);
+
+  useEffect(() => {
     return subscribeAutopilot((cfg) => {
       setAutopilotCfg(cfg);
       if (cfg.masterEnabled && cfg.autoSpeak) setAutoAudio(true);
@@ -318,20 +336,61 @@ export default function SuperExerciseRunner({
     if (!silentClick) playClickSound();
     try {
       const vs = getVoiceSettings();
-      const baseRate = lang === 'zh' ? (vs.zhRate || 1.04) : (vs.rate || 1.05);
-      const rate = slow ? 0.72 : baseRate;
-      if (lang === 'zh') speakChineseWord(text, '', { rate, preserveIfSameSpeaking: silentClick });
-      else speakWord(text, { rate, preserveIfSameSpeaking: silentClick });
+      if (lang === 'zh') {
+        const rate = slow ? 0.72 : (vs.zhRate || 1.04);
+        speakChineseWord(text, '', { rate, preserveIfSameSpeaking: silentClick });
+      } else {
+        speakEnglishInstant(text, {
+          slow,
+          rate: slow ? 0.72 : undefined,
+          preserveIfSameSpeaking: silentClick
+        });
+      }
     } catch { }
   }, []);
 
+  const handleCycleEnglishAccent = useCallback(() => {
+    playClickSound();
+    const res = cycleEnglishAccent();
+    setVoiceAccent(res.accent);
+    if (current?.lang !== 'zh') {
+      const textToHear = englishAudioPlan.preText || current?.audioText || current?.term;
+      if (textToHear) {
+        speakEnglishInstant(textToHear, { accent: res.accent, enPersona: res.persona?.id });
+      }
+    }
+  }, [current, englishAudioPlan.preText]);
+
+  // Lookahead Prefetch: silently warm Studio Cloud Neural HD audio for current + next 3 English exercises (0ms hit!)
   useEffect(() => {
-    if (!autoAudio || finished || feedback || !current?.audioText) return;
-    const t = setTimeout(() => {
-      speakAudio(current.audioText, current.lang, false, true);
-    }, 180);
-    return () => clearTimeout(t);
-  }, [autoAudio, finished, feedback, current, speakAudio]);
+    if (finished || !Array.isArray(exercises) || exercises.length === 0) return;
+    const upcoming = [];
+    for (let offset = 0; offset <= 3; offset += 1) {
+      const item = exercises[idx + offset];
+      if (!item || item.lang === 'zh') continue;
+      const plan = getExerciseEnglishAudioPlan(item);
+      if (plan.preText) upcoming.push(plan.preText);
+      if (offset <= 1 && plan.postText && plan.postText !== plan.preText) {
+        upcoming.push(plan.postText);
+      }
+    }
+    if (upcoming.length > 0) {
+      prefetchEnglishAudio(upcoming, { limit: 6, concurrency: 2 });
+    }
+  }, [exercises, idx, finished, voiceAccent]);
+
+  // Instant 0ms Auto-Pronunciation on every question mount (ZERO artificial delay!)
+  useEffect(() => {
+    if (!autoAudio || finished || feedback || !current) return;
+    if (current.lang === 'zh') {
+      if (current.audioText) speakAudio(current.audioText, 'zh', false, true);
+      return;
+    }
+    const textToSpeak = englishAudioPlan.preText || current.audioText || current.term;
+    if (textToSpeak) {
+      speakAudio(textToSpeak, 'en', false, true);
+    }
+  }, [autoAudio, finished, feedback, current, englishAudioPlan.preText, speakAudio]);
 
   const toggleAutoAudio = () => {
     setAutoAudio((prev) => {
@@ -426,6 +485,18 @@ export default function SuperExerciseRunner({
         outOfHearts: maxHearts > 0 && nextHearts <= 0
       });
 
+      // Instant Post-Answer Native English Reinforcement (locks in exact authentic pronunciation!)
+      if (autoAudio && current.lang !== 'zh') {
+        const reinforceText = !isCorrect
+          ? (englishAudioPlan.preText || current.term || current.sentence)
+          : (current.mode === 'image_guess' || current.mode === 'write_hanzi' || current.mode === 'vi_to_build' || /_{2,}/.test(String(current.prompt || '')))
+            ? (current.term || englishAudioPlan.preText)
+            : '';
+        if (reinforceText) {
+          speakEnglishInstant(reinforceText, { preserveIfSameSpeaking: true });
+        }
+      }
+
       if (singleQuestionMode) {
         // STRICT FINISH-BEFORE-SWITCH: let active question/answer voice finish completely before returning to game!
         singleTimerRef.current = scheduleAfterSpeech(
@@ -437,7 +508,7 @@ export default function SuperExerciseRunner({
         );
       }
     },
-    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx]
+    [feedback, current, solvedCount, correctCount, streak, bestStreak, hearts, maxHearts, history, singleQuestionMode, finalizeSession, onAnswerResult, showAnswerFx, autoAudio, englishAudioPlan.preText]
   );
 
   // Optional countdown timer for Speed / Reflex / Gameshow modes
@@ -466,6 +537,12 @@ export default function SuperExerciseRunner({
         }
         return;
       }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        const replayText = current.lang === 'zh' ? current.audioText : (englishAudioPlan.preText || current.audioText || current.term);
+        if (replayText) speakAudio(replayText, current.lang, false);
+        return;
+      }
       if (!feedback && (current.interaction === 'choice' || current.interaction === 'image_choice')) {
         const num = Number(e.key);
         if (num >= 1 && num <= 4) {
@@ -479,7 +556,7 @@ export default function SuperExerciseRunner({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [finished, current, feedback, singleQuestionMode, idx, total, solvedCount, correctCount, bestStreak, history, eliminatedIds, commitAnswer, finalizeSession]);
+  }, [finished, current, feedback, singleQuestionMode, idx, total, solvedCount, correctCount, bestStreak, history, eliminatedIds, commitAnswer, finalizeSession, englishAudioPlan.preText, speakAudio]);
 
   const useFiftyFifty = () => {
     if (!current || feedback || lifelines.fifty <= 0 || eliminatedIds.length > 0) return;
@@ -532,8 +609,14 @@ export default function SuperExerciseRunner({
     if (feedback) return;
     playClickSound();
     const exists = pickedTiles.some((t) => t.id === tile.id);
-    if (exists) setPickedTiles((prev) => prev.filter((t) => t.id !== tile.id));
-    else setPickedTiles((prev) => [...prev, tile]);
+    if (exists) {
+      setPickedTiles((prev) => prev.filter((t) => t.id !== tile.id));
+    } else {
+      setPickedTiles((prev) => [...prev, tile]);
+      if (autoAudio && current?.lang !== 'zh' && current?.interaction === 'tile_order' && tile?.text) {
+        speakEnglishInstant(tile.text);
+      }
+    }
   };
 
   const handleRemovePickedAt = (pos) => {
@@ -983,23 +1066,34 @@ export default function SuperExerciseRunner({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {current.audioText && (
+            {(current.audioText || englishAudioPlan.preText) && (
               <>
                 <button
                   type="button"
-                  onClick={() => speakAudio(current.audioText, current.lang, false)}
+                  onClick={() => speakAudio(current.lang === 'zh' ? current.audioText : (englishAudioPlan.preText || current.audioText), current.lang, false)}
                   className="px-2.5 py-1.5 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/35 border border-cyan-400/40 text-xs font-bold text-cyan-100 cursor-pointer"
+                  title="Phát âm chuẩn bản xứ ngay lập tức (Phím R)"
                 >
                   🔊 Nghe {current.lang === 'zh' ? 'TQ' : 'Anh'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => speakAudio(current.audioText, current.lang, true)}
+                  onClick={() => speakAudio(current.lang === 'zh' ? current.audioText : (englishAudioPlan.slowText || current.audioText), current.lang, true)}
                   className="px-2 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-xs font-bold text-sky-100 cursor-pointer"
-                  title="Nghe phát âm chậm 0.7x"
+                  title="Nghe phát âm chậm 0.7x rõ từng âm tiết"
                 >
                   🐢 0.7x
                 </button>
+                {current.lang !== 'zh' && (
+                  <button
+                    type="button"
+                    onClick={handleCycleEnglishAccent}
+                    className="px-2 py-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/45 text-[11px] font-black text-indigo-100 cursor-pointer"
+                    title="Đổi nhanh giọng bản xứ Anh-Mỹ / Anh-Anh / Anh-Úc / Anh-Ireland & đọc lại ngay"
+                  >
+                    {accentProfile.flag} {voiceAccent}
+                  </button>
+                )}
               </>
             )}
 
@@ -1183,7 +1277,14 @@ export default function SuperExerciseRunner({
                   </span>
                 )}
               </div>
-              <div className="quiz-fit-prompt-xl font-black text-white">
+              <div
+                onClick={() => {
+                  const t = current.lang === 'zh' ? current.audioText : (englishAudioPlan.preText || current.audioText);
+                  if (t) speakAudio(t, current.lang, false);
+                }}
+                className="quiz-fit-prompt-xl font-black text-white cursor-pointer hover:text-cyan-200 transition-colors"
+                title="Chạm để nghe phát âm chuẩn ngay lập tức"
+              >
                 {current.prompt}
               </div>
               {current.promptSub && (

@@ -1124,7 +1124,7 @@ export default function SuperArenaPage() {
                     <div className="flex flex-col gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => (w.lang === 'zh' ? speakChineseWord(w.term, '', { rate: 0.9 }) : speakWord(w.term, { rate: 0.9 }))}
+                        onClick={() => (w.lang === 'zh' ? speakChineseWord(w.term, '') : speakWord(w.term, { lang: 'en', instant: true }))}
                         className="px-2 py-1 rounded-lg bg-cyan-500/25 text-cyan-100 font-bold cursor-pointer"
                       >
                         🔊

@@ -8,7 +8,7 @@ import {
   buildFlashMemoryRound,
   computeIqTitle
 } from '../../services/superArenaEngine.js';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, speakChineseWord, prefetchEnglishAudio } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import {
@@ -73,12 +73,18 @@ function FlashMemoryStage({ pairs, memorizeSecs = 6, safetyShield = false, onDon
   const [shieldBlockedMsg, setShieldBlockedMsg] = useState('');
   const [wrongFlashUid, setWrongFlashUid] = useState(null);
 
+  // Warm Studio Cloud Neural HD audio for all English Flash Memory pairs on mount!
+  useEffect(() => {
+    const enTerms = (pairs || []).filter((p) => p?.lang !== 'zh' && p?.term).map((p) => p.term);
+    if (enTerms.length > 0) prefetchEnglishAudio(enTerms, { limit: 8, concurrency: 2 });
+  }, [pairs]);
+
   const speakTerm = (p, e) => {
     if (e) e.stopPropagation();
     if (!p?.term) return;
     try {
-      if (p.lang === 'zh') speakChineseWord(p.term, '', { rate: 0.94 });
-      else speakWord(p.term, { rate: 0.94 });
+      if (p.lang === 'zh') speakChineseWord(p.term, '');
+      else speakEnglishInstant(p.term);
     } catch {}
   };
 

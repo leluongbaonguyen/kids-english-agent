@@ -60,6 +60,7 @@ import {
   playTurnAlertSound,
   speakWord,
   speakBilingualWord,
+  prefetchGameEnglishAudio,
   soundSettings,
   saveSoundSettings
 } from '../utils/gameAudio.js';
@@ -610,6 +611,8 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
     // Atomically reset all play states
     setCards(finalDeck);
+    // Warm Studio Cloud Neural HD audio for every card on the board so flips play at 0ms!
+    prefetchGameEnglishAudio(selectedVocabs.map((v) => v?.word).filter(Boolean), { limit: 12, concurrency: 2 });
     setFlippedIndices([]);
     setMatchedPairIds(new Set());
     setMismatchedIndices([]);
@@ -968,6 +971,12 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
     diffRef.current = difficultyKey;
     modeRef.current = gameMode;
     startNewGameRef.current = startNewGame;
+    if (Array.isArray(cards) && cards.length > 0) {
+      const words = Array.from(new Set(cards.map((c) => c?.vocab?.word).filter(Boolean)));
+      if (words.length > 0) {
+        prefetchGameEnglishAudio(words, { limit: 12, concurrency: 2 });
+      }
+    }
   }, [cards, difficultyKey, gameMode, startNewGame]);
 
   // WebRTC, Edge WS & BroadcastChannel Event Listeners (Subscribed ONCE, never reset mid-game!)

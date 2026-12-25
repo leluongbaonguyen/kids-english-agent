@@ -189,14 +189,16 @@ let currentBufferSource = null;
 let currentTtsAbort = null;
 let playbackToken = 0;
 let cloudTtsSessionDisabled = false;
+let cloudTtsCooldownUntil = 0;
 let viCloudTtsSessionDisabled = false;
 let zhCloudTtsSessionDisabled = false;
 let lastPlaybackSource = null;
 let lastSynthesizedAudioSample = null;
 let activePlaybackPersona = null;
 
-const MAX_CLOUD_CACHE = 40;
+const MAX_CLOUD_CACHE = 180;
 const cloudAudioCache = new Map(); // cacheKey -> { blobUrl, model, speaker }
+const inflightCloudFetches = new Map(); // cacheKey -> Promise<{ blobUrl, model, speaker, cached } | null>
 const MAX_ZH_CLOUD_CACHE = 48;
 const zhCloudBufferCache = new Map(); // cacheKey -> { arrayBuffer, isNativeActor, model, speaker }
 const ZH_PERSONA_CLOUD_MAP = {
@@ -1325,7 +1327,7 @@ function playPcmViaAudioContext(samples, sampleRate, rate, volume, myToken, pers
   });
 }
 
-function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = null) {
+function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = null, { preserveNativeCloudRate = false } = {}) {
   return new Promise((resolve) => {
     if (myToken !== playbackToken || typeof Audio === 'undefined') {
       resolve(false);
@@ -1333,7 +1335,10 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
     }
     const audio = new Audio();
     currentAudioElement = audio;
-    const targetRate = Math.max(0.4, Math.min(1.8, Number(rate) || 1.0));
+    const rawRate = Math.max(0.4, Math.min(1.8, Number(rate) || 1.0));
+    // Bit-exact Studio Cloud Neural MP3 clarity: Deepgram Aura-2 studio recordings are already at
+    // natural native cadence; avoid HTMLAudio granular pitch-stretching artifacts near 1.0x!
+    const targetRate = (preserveNativeCloudRate && rawRate >= 0.96 && rawRate <= 1.08) ? 1.0 : rawRate;
     try {
       audio.defaultPlaybackRate = targetRate;
       audio.playbackRate = targetRate;
@@ -1421,12 +1426,290 @@ function chunkTextForCloudTts(text, maxLen = 380) {
   return chunks.filter(Boolean);
 }
 
-async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken) {
+const VI_DIACRITIC_RE = /[ăâđêôơưằắẳẵặầấẩẫậềếểễệồốổỗộờớởỡợừứửữựảãạẻẽẹỉĩịỏõọủũụỷỹỵ]/i;
+
+/**
+ * Pure, authentic English TTS sanitizer for all games, quizzes, flashcards & exercises.
+ * Strips cloze blanks (`_____`), IPA transcriptions (`/ˈwɔːtə/`), emojis, UI tags (`[Học thuật]`),
+ * and parenthetical Vietnamese/POS glosses while preserving natural English contractions & intonation punctuation.
+ */
+export function sanitizeEnglishSpeechText(rawText) {
+  let s = String(rawText || '').trim();
+  if (!s) return '';
+  // Strip regional indicator flags & pictographic emojis
+  s = s.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, ' ');
+  s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, ' ');
+  // Strip bracketed Vietnamese/UI register labels like [Học thuật], [Giao tiếp], [C1]
+  s = s.replace(/\[[^\]]*(?:Học thuật|Giao tiếp|Cơ bản|Nâng cao|Gợi ý|Ngữ cảnh|Đáp án|A[0-2]|B[1-2]|C[1-2]|HSK\s*\d)[^\]]*\]/gi, ' ');
+  // Strip IPA phonetic transcriptions /ˈwɔː.tər/ (while preserving a/an and 24/7!)
+  s = s.replace(/\/[^/\n]*[ˈˌæɑɒɔəɛɜɪʊʌðθŋʃʒɹɾː][^/\n]*\//g, ' ');
+  s = s.replace(/(?:^|\s)\/[a-z.:\s-]{2,28}\/(?=\s|$|[.,!?;])/g, ' ');
+  // Strip parenthetical POS tags (n.), (v.), (adj.), (adv.) or Vietnamese glosses inside (...)
+  s = s.replace(/\((?:[^()]*)\)/g, (match) => {
+    const inner = match.slice(1, -1).trim();
+    if (!inner) return ' ';
+    if (VI_DIACRITIC_RE.test(inner)) return ' ';
+    if (/^(?:n|v|adj|adv|prep|conj|pron|interj|idiom|phrase|noun|verb|adjective|adverb|plural|singular|us|uk|au|ie|en|gb|br|am)\.?$/i.test(inner)) {
+      return ' ';
+    }
+    return match;
+  });
+  // Strip cloze blanks (___, _____) and bullet separators
+  s = s.replace(/_{2,}/g, ' ');
+  s = s.replace(/[•▪►▸→⇒←↔★☆✓✅❌💡📌🔊🐢🎯🧩🌐✍️⚡🖼️]/g, ' ');
+  // Normalize smart punctuation & dashes
+  s = s
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/^["'\s:;-]+|["'\s:;-]+$/g, '')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+/**
+ * Computes the optimal leak-safe, ultra-clean English pronunciation plan for any game/quiz exercise.
+ */
+export function getExerciseEnglishAudioPlan(exercise) {
+  if (!exercise || exercise.lang === 'zh') {
+    return { isEnglish: false, preText: '', postText: '', slowText: '', prefetchTexts: [] };
+  }
+  const cleanAudio = sanitizeEnglishSpeechText(exercise.audioText || '');
+  const cleanTerm = sanitizeEnglishSpeechText(exercise.term || exercise.word || exercise.expectedText || '');
+  const cleanSentence = sanitizeEnglishSpeechText(exercise.sentence || exercise.example || '');
+  const rawPrompt = String(exercise.prompt || '').trim();
+  const promptHasBlank = /_{2,}/.test(rawPrompt);
+  const promptHasVi = VI_DIACRITIC_RE.test(rawPrompt);
+  const cleanPrompt = (!promptHasBlank && !promptHasVi) ? sanitizeEnglishSpeechText(rawPrompt) : '';
+  const cleanAnswer = sanitizeEnglishSpeechText(exercise.answer || '');
+
+  const preText = cleanAudio || cleanPrompt || cleanTerm || cleanSentence || cleanAnswer;
+  // Post-answer reinforcement: pronounce full English sentence when preText was only a word (or target term when wrong/cloze)
+  const postText =
+    cleanSentence && cleanSentence.toLowerCase() !== preText.toLowerCase()
+      ? cleanSentence
+      : (cleanTerm || cleanSentence || preText);
+  const slowText = preText || cleanTerm || cleanSentence;
+
+  const seen = new Set();
+  const prefetchTexts = [];
+  for (const cand of [preText, cleanTerm, cleanSentence]) {
+    if (!cand) continue;
+    const key = cand.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      prefetchTexts.push(cand);
+    }
+  }
+  return { isEnglish: Boolean(preText), preText, postText, slowText, prefetchTexts };
+}
+
+export function getEnglishAudioCacheStats() {
+  return {
+    size: cloudAudioCache.size,
+    max: MAX_CLOUD_CACHE,
+    inflight: inflightCloudFetches.size
+  };
+}
+
+const ACCENT_CYCLE_ORDER = ['US', 'UK', 'AU', 'IE'];
+const ACCENT_FLAGSHIP_PERSONA = {
+  US: 'en_us_thalia',
+  UK: 'en_gb_pandora',
+  AU: 'en_au_theia',
+  IE: 'en_ie_angus'
+};
+
+export function cycleEnglishAccent() {
+  const cur = getVoiceSettings();
+  const idx = ACCENT_CYCLE_ORDER.indexOf(cur.accent || 'US');
+  const nextAccent = ACCENT_CYCLE_ORDER[(idx + 1) % ACCENT_CYCLE_ORDER.length];
+  const nextPersona = ACCENT_FLAGSHIP_PERSONA[nextAccent] || 'en_us_thalia';
+  const saved = saveVoiceSettings({
+    accent: nextAccent,
+    enPersona: nextPersona,
+    gender: ENGLISH_VOICE_PERSONAS[nextPersona]?.gender || 'female'
+  });
+  return {
+    accent: nextAccent,
+    profile: ACCENT_PROFILES[nextAccent],
+    persona: ENGLISH_VOICE_PERSONAS[nextPersona],
+    settings: saved
+  };
+}
+
+function storeCloudAudioCacheEntry(cacheKey, entry) {
+  if (cloudAudioCache.size >= MAX_CLOUD_CACHE && !cloudAudioCache.has(cacheKey)) {
+    const oldestKey = cloudAudioCache.keys().next().value;
+    const oldest = cloudAudioCache.get(oldestKey);
+    cloudAudioCache.delete(oldestKey);
+    if (oldest?.blobUrl) {
+      try { URL.revokeObjectURL(oldest.blobUrl); } catch {}
+    }
+  }
+  cloudAudioCache.delete(cacheKey);
+  cloudAudioCache.set(cacheKey, entry);
+}
+
+function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurrentAbort = false } = {}) {
+  if (cloudTtsSessionDisabled || !enCfg?.cloudSpec) return Promise.resolve(null);
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return Promise.resolve(null);
+  if (Date.now() < cloudTtsCooldownUntil) return Promise.resolve(null);
+
   let token = '';
   try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
-  if (!token) return false;
-  const cacheKey = `${enCfg.persona.id}|${cleanedChunk}`;
+  if (!token) return Promise.resolve(null);
 
+  const cacheKey = `${enCfg.persona.id}|${cleanedChunk}`;
+  const cached = cloudAudioCache.get(cacheKey);
+  if (cached) {
+    cloudAudioCache.delete(cacheKey);
+    cloudAudioCache.set(cacheKey, cached);
+    return Promise.resolve({ ...cached, cached: true });
+  }
+
+  const existing = inflightCloudFetches.get(cacheKey);
+  if (existing) return existing;
+
+  const controller = new AbortController();
+  if (bindCurrentAbort) currentTtsAbort = controller;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const reqPromise = (async () => {
+    try {
+      const res = await fetch('/api/v1/tts/speak', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ voiceId: enCfg.persona.id, text: cleanedChunk })
+      });
+      clearTimeout(timer);
+      if (currentTtsAbort === controller) currentTtsAbort = null;
+
+      if (res.status === 429) {
+        cloudTtsCooldownUntil = Date.now() + 8000;
+        return null;
+      }
+      if (res.status === 501 || res.status === 503 || res.status === 404) {
+        cloudTtsSessionDisabled = true;
+        return null;
+      }
+      if (!res.ok) return null;
+
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('audio/') && !ct.includes('application/octet-stream')) return null;
+
+      const blob = await res.blob();
+      if (!blob || blob.size < 64) return null;
+
+      const blobUrl = URL.createObjectURL(blob);
+      const entry = {
+        blobUrl,
+        model: enCfg.cloudSpec.model,
+        speaker: enCfg.cloudSpec.speaker
+      };
+      storeCloudAudioCacheEntry(cacheKey, entry);
+      return { ...entry, cached: res.headers.get('X-TTS-Cache') === 'HIT' };
+    } catch {
+      clearTimeout(timer);
+      if (currentTtsAbort === controller) currentTtsAbort = null;
+      return null;
+    } finally {
+      inflightCloudFetches.delete(cacheKey);
+    }
+  })();
+
+  inflightCloudFetches.set(cacheKey, reqPromise);
+  return reqPromise;
+}
+
+/**
+ * Lookahead Studio Cloud Neural HD Prefetcher for Games, Quizzes & Flashcards.
+ * Silently warms Deepgram Aura-2 MP3 audio blobs into RAM for upcoming questions so every
+ * card flip or next-question transition plays with 0ms perceived latency!
+ */
+export function prefetchEnglishAudio(texts = [], options = {}) {
+  const list = Array.isArray(texts) ? texts : [texts];
+  const limit = Math.max(1, Math.min(12, Number(options.limit) || 6));
+  const concurrency = Math.max(1, Math.min(3, Number(options.concurrency) || 2));
+
+  // Warm browser Web Speech voices eagerly too so fallback is also 0ms ready
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.getVoices(); } catch {}
+  }
+
+  const enCfg = getEnglishSpeechDefaults(options);
+  const uniqueChunks = [];
+  const seen = new Set();
+
+  for (const raw of list) {
+    const sanitized = sanitizeEnglishSpeechText(raw);
+    if (!sanitized) continue;
+    const chunks = chunkTextForCloudTts(sanitized, 380);
+    for (const c of chunks) {
+      const k = c.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        uniqueChunks.push(c);
+      }
+      if (uniqueChunks.length >= limit) break;
+    }
+    if (uniqueChunks.length >= limit) break;
+  }
+
+  if (
+    typeof window === 'undefined' ||
+    typeof fetch === 'undefined' ||
+    enCfg.engineMode !== 'cloud_neural' ||
+    !enCfg.cloudSpec ||
+    cloudTtsSessionDisabled ||
+    Date.now() < cloudTtsCooldownUntil
+  ) {
+    return { queued: 0, cachedHits: 0, totalRequested: uniqueChunks.length };
+  }
+
+  let token = '';
+  try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
+  if (!token) return { queued: 0, cachedHits: 0, totalRequested: uniqueChunks.length };
+
+  let cachedHits = 0;
+  const toFetch = [];
+  for (const chunk of uniqueChunks) {
+    const cacheKey = `${enCfg.persona.id}|${chunk}`;
+    if (cloudAudioCache.has(cacheKey)) {
+      cachedHits += 1;
+    } else if (!inflightCloudFetches.has(cacheKey)) {
+      toFetch.push(chunk);
+    }
+  }
+
+  if (toFetch.length > 0) {
+    let cursor = 0;
+    const runWorker = async () => {
+      while (cursor < toFetch.length) {
+        if (cloudTtsSessionDisabled || Date.now() < cloudTtsCooldownUntil) return;
+        const nextChunk = toFetch[cursor++];
+        try {
+          await fetchCloudNeuralEntry(nextChunk, enCfg, { timeoutMs: 6500, bindCurrentAbort: false });
+        } catch {}
+      }
+    };
+    const workers = Math.min(concurrency, toFetch.length);
+    for (let w = 0; w < workers; w += 1) {
+      runWorker();
+    }
+  }
+
+  return { queued: toFetch.length, cachedHits, totalRequested: uniqueChunks.length };
+}
+
+async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant = false, fastFallbackMs = null } = {}) {
+  const cacheKey = `${enCfg.persona.id}|${cleanedChunk}`;
   const cached = cloudAudioCache.get(cacheKey);
   if (cached) {
     cloudAudioCache.delete(cacheKey);
@@ -1441,79 +1724,62 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken) {
       cached: true
     });
     recordSynthesizedSample({ blobUrl: cached.blobUrl, ext: 'mp3', label: enCfg.persona.title, text: cleanedChunk });
-    return playAudioUrl(cached.blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona);
+    return playAudioUrl(cached.blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona, {
+      preserveNativeCloudRate: true
+    });
   }
 
-  const controller = new AbortController();
-  currentTtsAbort = controller;
-  const timer = setTimeout(() => controller.abort(), 6500);
+  // Start or join deduplicated fetch — NEVER abort background caching on fast interactive race!
+  const entryPromise = fetchCloudNeuralEntry(cleanedChunk, enCfg, {
+    timeoutMs: 6500,
+    bindCurrentAbort: !instant
+  });
 
-  try {
-    const res = await fetch('/api/v1/tts/speak', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ voiceId: enCfg.persona.id, text: cleanedChunk })
-    });
-    clearTimeout(timer);
-    if (currentTtsAbort === controller) currentTtsAbort = null;
-    if (myToken !== playbackToken) return false;
-
-    if (res.status === 501 || res.status === 503 || res.status === 404) {
-      cloudTtsSessionDisabled = true;
+  let entry = null;
+  if (instant) {
+    const deadlineMs = Number.isFinite(Number(fastFallbackMs))
+      ? Math.max(120, Number(fastFallbackMs))
+      : (cleanedChunk.length <= 28 ? 700 : 1050);
+    entry = await Promise.race([
+      entryPromise,
+      new Promise((resolve) => setTimeout(() => resolve('__FAST_TIMEOUT__'), deadlineMs))
+    ]);
+    if (entry === '__FAST_TIMEOUT__') {
+      // Cloud is cold/slow right now: let background fetch finish caching silently,
+      // and return false immediately so Native Neural Web Speech speaks with ZERO silence!
       return false;
     }
-    if (!res.ok) return false;
-
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('audio/') && !ct.includes('application/octet-stream')) return false;
-
-    const blob = await res.blob();
-    if (!blob || blob.size < 64 || myToken !== playbackToken) return false;
-
-    const blobUrl = URL.createObjectURL(blob);
-    if (cloudAudioCache.size >= MAX_CLOUD_CACHE) {
-      const oldestKey = cloudAudioCache.keys().next().value;
-      const oldest = cloudAudioCache.get(oldestKey);
-      cloudAudioCache.delete(oldestKey);
-      if (oldest?.blobUrl) {
-        try { URL.revokeObjectURL(oldest.blobUrl); } catch {}
-      }
-    }
-    cloudAudioCache.set(cacheKey, {
-      blobUrl,
-      model: enCfg.cloudSpec.model,
-      speaker: enCfg.cloudSpec.speaker
-    });
-    setLastPlaybackSource({
-      engine: 'cloud_neural',
-      label: `Studio Cloud HD • ${enCfg.persona.title}`,
-      speaker: enCfg.cloudSpec.speaker,
-      model: enCfg.cloudSpec.model,
-      accent: enCfg.accent,
-      studioDsp: true,
-      cached: res.headers.get('X-TTS-Cache') === 'HIT'
-    });
-    recordSynthesizedSample({ blobUrl, ext: 'mp3', label: enCfg.persona.title, text: cleanedChunk });
-    return playAudioUrl(blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona);
-  } catch {
-    clearTimeout(timer);
-    if (currentTtsAbort === controller) currentTtsAbort = null;
-    return false;
+  } else {
+    entry = await entryPromise;
   }
+
+  if (!entry || myToken !== playbackToken) return false;
+  setLastPlaybackSource({
+    engine: 'cloud_neural',
+    label: `Studio Cloud HD • ${enCfg.persona.title}`,
+    speaker: entry.speaker,
+    model: entry.model,
+    accent: enCfg.accent,
+    studioDsp: true,
+    cached: Boolean(entry.cached)
+  });
+  recordSynthesizedSample({ blobUrl: entry.blobUrl, ext: 'mp3', label: enCfg.persona.title, text: cleanedChunk });
+  return playAudioUrl(entry.blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona, {
+    preserveNativeCloudRate: true
+  });
 }
 
-async function tryPlayCloudNeuralTts(text, enCfg, myToken) {
+async function tryPlayCloudNeuralTts(text, enCfg, myToken, options = {}) {
   if (cloudTtsSessionDisabled || !enCfg.cloudSpec) return false;
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return false;
   const chunks = chunkTextForCloudTts(text, 380);
   if (chunks.length === 0) return false;
   for (let i = 0; i < chunks.length; i += 1) {
     if (myToken !== playbackToken) return false;
-    const ok = await tryPlayCloudNeuralChunk(chunks[i], enCfg, myToken);
+    const ok = await tryPlayCloudNeuralChunk(chunks[i], enCfg, myToken, {
+      instant: Boolean(options.instant),
+      fastFallbackMs: options.fastFallbackMs
+    });
     if (!ok) return false;
     if (i < chunks.length - 1 && myToken === playbackToken) {
       await new Promise((r) => setTimeout(r, Math.min(240, enCfg.breathPauseMs || 150)));
@@ -1831,7 +2097,7 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
 
   // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, VI Cloud, or clean ZH Cloud when requested/needed)
   if (enCfg && enCfg.engineMode === 'cloud_neural' && enCfg.cloudSpec) {
-    const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken);
+    const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken, options);
     if (cloudOk || myToken !== playbackToken) return cloudOk;
   }
   const zhEnginePref = zhCfg ? (options.zhEngine || settings.zhEngine || 'auto') : 'browser';
@@ -2063,12 +2329,26 @@ export async function speakWord(text, options = {}) {
   const settings = getVoiceSettings();
   const repeatTotal = options.repeat !== undefined ? options.repeat : (settings.repeatCount || 1);
   const repeatDelay = options.repeatDelayMs !== undefined ? options.repeatDelayMs : (settings.repeatDelayMs || 500);
-  const cleanText = String(text).trim();
+  const rawStr = String(text).trim();
+  const forceZh = options.lang && String(options.lang).toLowerCase().startsWith('zh');
+  const forceVi = options.lang && String(options.lang).toLowerCase().startsWith('vi');
+  const forceEn = options.lang && String(options.lang).toLowerCase().startsWith('en');
+  const looksEnglish = Boolean(forceEn || (!forceZh && !forceVi && !/[\u4E00-\u9FFF]/.test(rawStr) && !VI_DIACRITIC_RE.test(rawStr)));
+  const cleanText = looksEnglish ? sanitizeEnglishSpeechText(rawStr) : rawStr;
   if (!cleanText) return;
   if (options.preserveIfSameSpeaking && isSpeechActiveNow() && currentSpeakingState.word === cleanText) {
     await waitForSpeechToFinish({ settleMs: 120 });
     return;
   }
+
+  const effectiveOptions = looksEnglish
+    ? {
+        ...options,
+        lang: options.lang || 'en',
+        instant: options.instant !== undefined ? options.instant : true,
+        fastFallbackMs: options.fastFallbackMs !== undefined ? options.fastFallbackMs : (cleanText.length <= 95 ? 850 : 1800)
+      }
+    : options;
 
   stopSpeaking();
   unlockAudioOutputForGesture();
@@ -2080,7 +2360,7 @@ export async function speakWord(text, options = {}) {
     if (!(await waitPreSpeechDelay(myToken))) return;
     for (let i = 0; i < repeatTotal; i += 1) {
       if (myToken !== playbackToken) break;
-      await playSingleUtterance(cleanText, options, myToken);
+      await playSingleUtterance(cleanText, effectiveOptions, myToken);
       if (myToken !== playbackToken) break;
       if (i < repeatTotal - 1) await new Promise((r) => setTimeout(r, repeatDelay));
     }
@@ -2092,6 +2372,25 @@ export async function speakWord(text, options = {}) {
       if (options.onEnd) options.onEnd();
     }
   }
+}
+
+/**
+ * Zero-Latency Authentic Native English Pronunciation API for ALL Games, Quizzes & Flashcards:
+ * - Sanitizes cloze blanks, IPA slashes, emojis & Vietnamese/POS tags automatically.
+ * - Forces explicit `lang: 'en'` (never misroutes to Vietnamese/Chinese TTS).
+ * - 0ms Studio Cloud Neural HD hit from lookahead prefetch RAM cache, or fast-raced
+ *   interactive fallback to the best accent-matched Neural Web Speech voice while caching HD silently!
+ */
+export async function speakEnglishInstant(text, options = {}) {
+  const cleanEn = sanitizeEnglishSpeechText(text);
+  if (!cleanEn || typeof window === 'undefined') return;
+  return speakWord(cleanEn, {
+    ...options,
+    lang: 'en',
+    instant: true,
+    repeat: options.repeat !== undefined ? options.repeat : 1,
+    expressive: options.expressive !== undefined ? options.expressive : true
+  });
 }
 
 export async function speakBilingualWord(itemOrWord, options = {}) {
@@ -2112,7 +2411,10 @@ export async function speakBilingualWord(itemOrWord, options = {}) {
   try {
     if (!(await waitPreSpeechDelay(myToken))) return;
     if (enText && myToken === playbackToken) {
-      await playSingleUtterance(enText, { ...options, lang: 'en' }, myToken);
+      const cleanEn = sanitizeEnglishSpeechText(enText);
+      if (cleanEn) {
+        await playSingleUtterance(cleanEn, { ...options, lang: 'en', instant: options.instant !== false }, myToken);
+      }
     }
     if (shouldSpeakVi && myToken === playbackToken) {
       await new Promise((r) => setTimeout(r, options.bilingualGapMs ?? 350));
@@ -2404,6 +2706,20 @@ export async function speakSpeakerSequence(turns = [], { gapMs = 450, onStep, on
   }
 }
 
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  try { window.speechSynthesis.getVoices(); } catch {}
+if (typeof window !== 'undefined') {
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.getVoices(); } catch {}
+  }
+  const warmAudioOnFirstGesture = () => {
+    unlockAudioOutputForGesture();
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.getVoices(); } catch {}
+    }
+    window.removeEventListener('pointerdown', warmAudioOnFirstGesture, true);
+    window.removeEventListener('keydown', warmAudioOnFirstGesture, true);
+  };
+  try {
+    window.addEventListener('pointerdown', warmAudioOnFirstGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', warmAudioOnFirstGesture, { capture: true, passive: true });
+  } catch {}
 }

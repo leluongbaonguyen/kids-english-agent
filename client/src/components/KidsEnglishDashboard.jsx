@@ -56,7 +56,7 @@ import PaginationControl from './PaginationControl.jsx';
 import { DashboardTabSkeleton } from './LoadingSkeleton.jsx';
 import { PageLocationBar } from './PageLocationBar.jsx';
 import { ViewportModalPortal, ViewportFixedPortal } from './ViewportModalPortal.jsx';
-import { speakWord, isSpeechActiveNow, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
+import { speakWord, speakEnglishInstant, prefetchEnglishAudio, isSpeechActiveNow, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import {
   awardLearningStars,
   subscribeLearningProgress,
@@ -795,13 +795,17 @@ export function KidsEnglishDashboard({
     addToast?.('▶ Bắt đầu tiếp tục bài học dành cho Bé Minh Anh!', 'info');
   };
 
-  // Global AI Voice Speech Engine (Connects directly to NativeSpeechEngine with full speed & accent controls)
+  // Global AI Voice Speech Engine (0ms instant native English + smooth Vietnamese narration)
   const playWordAudio = useCallback((text, slow = false, rateOverride = null) => {
     if (!text) return;
-    const cleanWord = typeof text === 'string' ? text.trim().toLowerCase() : '';
+    const rawStr = String(text).trim();
+    if (!rawStr) return;
+    const cleanWord = rawStr.toLowerCase();
     setCurrentlySpeakingWord(cleanWord);
+    const hasViOrZh = /[ăâđêôơưằắẳẵặầấẩẫậềếểễệồốổỗộờớởỡợừứửữựảãạẻẽẹỉĩịỏõọủũụỷỹỵ\u4E00-\u9FFF]/i.test(rawStr);
+    const speakerFn = hasViOrZh ? speakWord : speakEnglishInstant;
 
-    speakWord(text, {
+    speakerFn(rawStr, {
       slow,
       rate: rateOverride ?? undefined,
       onStart: () => setCurrentlySpeakingWord(cleanWord),
@@ -2727,6 +2731,32 @@ export function KidsEnglishDashboard({
     }
   }, [activeTab]);
 
+  // Lookahead Prefetch + Instant 0ms English Pronunciation for Reflex Quiz!
+  useEffect(() => {
+    if ((activeTab !== 'quiz' && activeTab !== 'games') || !isQuizStarted || !quizPool.length) return;
+    const upcoming = [];
+    for (let offset = 0; offset <= 3; offset += 1) {
+      const card = quizPool[(quizIndex + offset) % quizPool.length];
+      if (card?.word) upcoming.push(card.word);
+    }
+    if (upcoming.length > 0) {
+      prefetchEnglishAudio(upcoming, { limit: 6, concurrency: 2 });
+    }
+  }, [activeTab, isQuizStarted, quizIndex, quizPool]);
+
+  useEffect(() => {
+    if ((activeTab !== 'quiz' && activeTab !== 'games') || !isQuizStarted || isQuizPaused || quizAnswered) return;
+    if (!currentQuizCard?.word) return;
+    // Speak immediately (0ms) in English when every Reflex Quiz card appears!
+    if (quizMode === 'word_to_meaning' || quizMode === 'audio_to_word') {
+      speakEnglishInstant(currentQuizCard.word, {
+        preserveIfSameSpeaking: true,
+        onStart: () => setCurrentlySpeakingWord(String(currentQuizCard.word).toLowerCase()),
+        onEnd: () => setCurrentlySpeakingWord(null)
+      });
+    }
+  }, [activeTab, isQuizStarted, isQuizPaused, quizAnswered, quizIndex, quizMode, currentQuizCard?.word]);
+
   // Game Control Handlers (Bắt Đầu / Tạm Dừng / Chơi Lại)
   const handleStartQuizGame = () => {
     setIsQuizStarted(true);
@@ -2734,8 +2764,10 @@ export function KidsEnglishDashboard({
     setQuizTimeLeft(15);
     setQuizAnswered(false);
     setSelectedQuizOption(null);
-    if (addToast) addToast('🚀 Trò chơi bắt đầu! Bé hãy chọn đáp án đúng trong 15 giây nhé!', 'success');
-    playWordAudio('Trò chơi 100 câu đố bắt đầu! Bé hãy chú ý lắng nghe và chọn đáp án chính xác nhé!');
+    if (addToast) addToast('🚀 Trò chơi bắt đầu! Bé hãy nghe phát âm tiếng Anh chuẩn và chọn đáp án đúng trong 15 giây nhé!', 'success');
+    if (currentQuizCard?.word) {
+      speakEnglishInstant(currentQuizCard.word);
+    }
   };
 
   const handlePauseResumeQuiz = () => {
@@ -2776,7 +2808,7 @@ export function KidsEnglishDashboard({
       setStreakCount(0);
       setShowSadOverlay(true);
       if (addToast) addToast(`⏰ Hết giờ rồi Minh Anh ơi! Đáp án đúng là: ${correctAnswer}`, 'warning');
-      playWordAudio(`Hết giờ rồi Minh Anh ơi! Bé thử lại câu tiếp theo nhé!`);
+      if (currentQuizCard?.word) speakEnglishInstant(currentQuizCard.word);
       return;
     }
 
@@ -2839,18 +2871,23 @@ export function KidsEnglishDashboard({
 
       const rewardRes = awardLearningStars(bonusStars + streakBonus, 'en_quiz', currentQuizCard?.word || '');
       setStars(rewardRes.stars);
-      playWordAudio(currentQuizCard.word);
+      if (currentQuizCard?.word) {
+        speakEnglishInstant(currentQuizCard.word, { preserveIfSameSpeaking: true });
+      }
     } else {
       setStreakCount(0);
       setShowSadOverlay(true);
-      if (addToast) addToast(`Bé hãy nghe gợi ý và thử lại nhé! Đáp án là: ${correctAnswer}`, 'info');
-      playWordAudio(`Không sao đâu Minh Anh ơi! Bé thử lại câu này nhé!`);
+      if (addToast) addToast(`Bé hãy nghe phát âm chuẩn và thử lại nhé! Đáp án là: ${correctAnswer}`, 'info');
+      if (currentQuizCard?.word) {
+        speakEnglishInstant(currentQuizCard.word);
+      }
     }
   };
 
   const handleNextQuiz = () => {
     if (autoNextTimerRef.current) {
-      clearTimeout(autoNextTimerRef.current);
+      if (typeof autoNextTimerRef.current === 'function') autoNextTimerRef.current();
+      else clearTimeout(autoNextTimerRef.current);
       autoNextTimerRef.current = null;
     }
     setQuizAnswered(false);
@@ -2859,16 +2896,17 @@ export function KidsEnglishDashboard({
     setQuizIndex((prev) => prev + 1);
   };
 
-  // Auto-advance to next exercise 1.4 seconds after answering
+  // Auto-advance to next exercise STRICTLY AFTER English speech finishes completely!
   useEffect(() => {
     if (isQuizStarted && !isQuizPaused && quizAnswered && (activeTab === 'quiz' || activeTab === 'games')) {
-      autoNextTimerRef.current = setTimeout(() => {
+      autoNextTimerRef.current = scheduleAfterSpeech(() => {
         handleNextQuiz();
-      }, 1400);
+      }, { minDelayMs: 1350, settleMs: 360 });
     }
     return () => {
       if (autoNextTimerRef.current) {
-        clearTimeout(autoNextTimerRef.current);
+        if (typeof autoNextTimerRef.current === 'function') autoNextTimerRef.current();
+        else clearTimeout(autoNextTimerRef.current);
         autoNextTimerRef.current = null;
       }
     };

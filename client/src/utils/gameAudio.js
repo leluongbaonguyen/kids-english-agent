@@ -2,8 +2,9 @@
 // Pure Web Audio API: 100% offline, zero-latency, cross-platform (Chrome, iOS Safari, Android, Edge, Firefox)
 
 import {
-  speakWord as nativeSpeakWord,
-  speakBilingualWord as nativeSpeakBilingualWord
+  speakEnglishInstant as nativeSpeakEnglishInstant,
+  speakBilingualWord as nativeSpeakBilingualWord,
+  prefetchEnglishAudio as nativePrefetchEnglishAudio
 } from '../services/nativeSpeechEngine.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
@@ -734,7 +735,7 @@ export function playUltimateFanfareSound() {
  */
 export function speakWord(text, { slow = false, rate = undefined, delayMs = 0, onEnd = null, onStart = null } = {}) {
   if (!soundSettings.voice) return;
-  return nativeSpeakWord(text, {
+  return nativeSpeakEnglishInstant(text, {
     slow: slow || soundSettings.slowMode,
     rate,
     delayMs,
@@ -749,8 +750,13 @@ export function speakBilingualWord(itemOrWord, { slow = false, rate = undefined,
     slow: slow || soundSettings.slowMode,
     rate,
     delayMs,
+    instant: true,
     onStart,
     onEnd
   });
+}
+
+export function prefetchGameEnglishAudio(texts = [], options = {}) {
+  return nativePrefetchEnglishAudio(texts, options);
 }
 

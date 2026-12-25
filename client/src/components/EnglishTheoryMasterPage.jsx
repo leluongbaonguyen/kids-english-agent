@@ -15,7 +15,8 @@ import {
 } from '../data/englishTheoryEncyclopedia.js';
 import { getUniversalTheoryQuizItems } from '../constants/universal2000ExerciseBank.js';
 import {
-  speakWord,
+  speakEnglishInstant,
+  prefetchEnglishAudio,
   speakVietnameseDetailed,
   speakSpeakerSequence,
   stopSpeaking
@@ -116,7 +117,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   const speakSample = useCallback((text) => {
     if (!text) return;
     setActiveLectureTopicId(null);
-    speakWord(text, { slow: slowSpeech, delayMs: 0 });
+    speakEnglishInstant(text, { slow: slowSpeech, delayMs: 0 });
   }, [slowSpeech]);
 
   const speakViTheory = useCallback((text) => {
@@ -240,6 +241,18 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
 
   const currentQuiz = activeQuizBank[quizIdx % Math.max(1, activeQuizBank.length)];
 
+  // Lookahead prefetch English Theory Quiz sentences so post-answer & tap-to-hear play at 0ms!
+  React.useEffect(() => {
+    if (subTab !== 'quiz' || !activeQuizBank.length) return;
+    const upcoming = [];
+    for (let offset = 0; offset <= 2; offset += 1) {
+      const q = activeQuizBank[(quizIdx + offset) % activeQuizBank.length];
+      if (q?.sentence) upcoming.push(q.sentence);
+      else if (q?.answer) upcoming.push(q.answer);
+    }
+    if (upcoming.length > 0) prefetchEnglishAudio(upcoming, { limit: 4, concurrency: 2 });
+  }, [subTab, quizIdx, activeQuizBank]);
+
   const handleSelectQuizOption = (opt) => {
     if (quizAnswer !== null || !currentQuiz) return;
     setQuizAnswer(opt);
@@ -254,6 +267,10 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       addToast?.('🎉 Chính xác tuyệt đối! +3 ⭐', 'success');
     } else {
       playMismatchSound();
+    }
+    const enReplay = currentQuiz.sentence || currentQuiz.answer;
+    if (enReplay) {
+      speakEnglishInstant(enReplay, { slow: slowSpeech });
     }
   };
 
@@ -983,9 +1000,22 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                 📐 {currentQuiz.patternName}{currentQuiz.formula ? ` • ${currentQuiz.formula}` : ''}
               </div>
             )}
-            <h3 className="text-base sm:text-xl font-black text-white leading-snug">
-              {currentQuiz.question}
-            </h3>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-base sm:text-xl font-black text-white leading-snug">
+                {currentQuiz.question}
+              </h3>
+              {(currentQuiz.sentence || currentQuiz.answer) && (
+                <button
+                  type="button"
+                  onClick={() => speakEnglishInstant(quizAnswer !== null ? (currentQuiz.sentence || currentQuiz.answer) : (currentQuiz.sentence || currentQuiz.question), { slow: slowSpeech })}
+                  className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black shrink-0 cursor-pointer inline-flex items-center gap-1"
+                  title="Nghe phát âm Tiếng Anh chuẩn ngay lập tức"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Nghe Anh</span>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-2.5">

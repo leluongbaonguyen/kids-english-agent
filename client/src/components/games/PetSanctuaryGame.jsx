@@ -20,7 +20,7 @@ import {
   interactArenaPet,
   setPetHabitat
 } from '../../services/superArenaStorage.js';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, speakChineseWord, getExerciseEnglishAudioPlan } from '../../services/nativeSpeechEngine.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import {
   playClickSound,
@@ -140,6 +140,12 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
     });
     if (batch?.[0]) {
       setQuickQuiz(batch[0]);
+      if (batch[0].lang === 'zh' && batch[0].audioText) {
+        speakChineseWord(batch[0].audioText, '');
+      } else {
+        const plan = getExerciseEnglishAudioPlan(batch[0]);
+        if (plan.preText) speakEnglishInstant(plan.preText);
+      }
     }
   };
 
@@ -292,7 +298,22 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
                 <span>⚡ ĐỐ NHANH CÙNG {pet.name.toUpperCase()} (Chuỗi {quickStreak})</span>
                 <button type="button" onClick={() => setQuickQuiz(null)} className="text-slate-400 hover:text-white cursor-pointer">✕</button>
               </div>
-              <div className="text-sm font-black text-white">{quickQuiz.prompt}</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-black text-white">{quickQuiz.prompt}</div>
+                {(quickQuiz.audioText || quickQuiz.term) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (quickQuiz.lang === 'zh') speakChineseWord(quickQuiz.audioText || quickQuiz.term, '');
+                      else speakEnglishInstant(getExerciseEnglishAudioPlan(quickQuiz).preText || quickQuiz.audioText || quickQuiz.term);
+                    }}
+                    className="p-1.5 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200 shrink-0 cursor-pointer"
+                    title="Nghe phát âm chuẩn ngay lập tức"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {(quickQuiz.options || []).slice(0, 4).map((opt, idx) => (
                   <button
@@ -310,13 +331,13 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
             <div className="relative z-10 rounded-2xl bg-slate-950/88 border border-pink-300/30 p-3 text-left text-xs space-y-1">
               <div className="font-bold text-cyan-200 flex items-center justify-between gap-2">
                 <span>🇬🇧 {line.en}</span>
-                <button type="button" onClick={() => speakWord(line.en, { rate: 0.95 })} className="p-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 cursor-pointer" title="Nghe Tiếng Anh">
+                <button type="button" onClick={() => speakEnglishInstant(line.en)} className="p-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 cursor-pointer" title="Nghe Tiếng Anh">
                   <Volume2 className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="font-bold text-rose-200 flex items-center justify-between gap-2">
                 <span>🇨🇳 {line.zh}</span>
-                <button type="button" onClick={() => speakChineseWord(line.zh.split('(')[0], '', { rate: 0.95 })} className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 cursor-pointer" title="Nghe Tiếng Trung">
+                <button type="button" onClick={() => speakChineseWord(line.zh.split('(')[0], '')} className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 cursor-pointer" title="Nghe Tiếng Trung">
                   <Volume2 className="w-3.5 h-3.5" />
                 </button>
               </div>

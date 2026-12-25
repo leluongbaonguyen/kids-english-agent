@@ -5,7 +5,7 @@ import {
   MONOPOLY_GRAND_DISTRICTS,
   REALM_SIZE
 } from '../../constants/monopolyGrand300Board.js';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import CountryMiniFlag from './CountryMiniFlag.jsx';
 
 const FILTER_OPTIONS = [
@@ -347,7 +347,7 @@ export default function MonopolyGrandAtlasView({
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10.5px]">
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); safeSpeak(speakWord, t.en); }}
+                          onClick={(e) => { e.stopPropagation(); safeSpeak(speakEnglishInstant, t.en); }}
                           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 font-bold cursor-pointer hover:bg-sky-500/35"
                         >
                           <Volume2 className="w-2.5 h-2.5" /> {t.en}

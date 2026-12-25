@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 
 import { OnlineVocabFetcher } from '../services/onlineVocabFetcher';
-import { speakWord, speakBilingualWord, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
+import {
+  speakEnglishInstant,
+  speakBilingualWord,
+  prefetchEnglishAudio,
+  scheduleAfterSpeech
+} from '../services/nativeSpeechEngine.js';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
@@ -181,7 +186,18 @@ export default function LessonRunnerModal({
     };
   }, []);
 
-  // Auto-save lesson progress & auto-speak target word whenever step opens
+  // Prefetch all English lesson words & examples when modal opens so every step plays at 0ms!
+  useEffect(() => {
+    if (!isOpen || !lessonWords.length) return;
+    const texts = [];
+    for (const w of lessonWords) {
+      if (w?.word) texts.push(w.word);
+      if (w?.example) texts.push(w.example);
+    }
+    if (texts.length > 0) prefetchEnglishAudio(texts, { limit: 10, concurrency: 2 });
+  }, [isOpen, lessonWords]);
+
+  // Auto-save lesson progress & 0ms instant English pronunciation whenever step opens
   useEffect(() => {
     if (!isOpen || !topicObj || !currentWord?.word) return;
     saveAutopilotResume('lesson', {
@@ -190,11 +206,8 @@ export default function LessonRunnerModal({
       subtitle: `Đang học từ "${currentWord.word}" (${currentWord.meaning})`,
       icon: '📖'
     });
-    if (autopilotCfg.masterEnabled && autopilotCfg.autoSpeak && currentStepIndex < 10) {
-      const t = setTimeout(() => {
-        speakWord(currentWord.word, { preserveIfSameSpeaking: true });
-      }, 280);
-      return () => clearTimeout(t);
+    if (currentStepIndex < 10 && (!autopilotCfg.masterEnabled || autopilotCfg.autoSpeak !== false)) {
+      speakEnglishInstant(currentWord.word, { preserveIfSameSpeaking: true });
     }
     return undefined;
   }, [isOpen, topicObj, levelId, currentStepIndex, currentWord?.word, currentWord?.meaning, autopilotCfg.masterEnabled, autopilotCfg.autoSpeak]);
@@ -216,7 +229,7 @@ export default function LessonRunnerModal({
 
   const playAudio = (text, slow = false, customRate = null) => {
     if (!text) return;
-    speakWord(text, {
+    speakEnglishInstant(text, {
       slow,
       rate: customRate ?? undefined
     });

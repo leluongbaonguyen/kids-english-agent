@@ -36,7 +36,14 @@ import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
 import FunnyExampleCard from './FunnyExampleCard.jsx';
 import { VocabGridSkeleton } from './LoadingSkeleton.jsx';
-import { speakWord, speakBilingualWord, speakVietnamese, stopSpeaking, isSpeechActiveNow } from '../services/nativeSpeechEngine.js';
+import {
+  speakEnglishInstant,
+  speakBilingualWord,
+  speakVietnamese,
+  prefetchEnglishAudio,
+  stopSpeaking,
+  isSpeechActiveNow
+} from '../services/nativeSpeechEngine.js';
 import { scrollToVocabCards } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
@@ -548,12 +555,12 @@ export default function FullSystemVocabularyView({
     return VOCAB_CATEGORIES.filter((c) => c.level === selectedLevel);
   }, [selectedLevel]);
 
-  // Audio Play function with 100% native speech engine
+  // Audio Play function with 0ms instant native English speech engine
   const playAudio = useCallback((text, slow = false) => {
     if (!text) return;
     const clean = text.toLowerCase();
     setSpeakingWord(clean);
-    speakWord(text, {
+    speakEnglishInstant(text, {
       slow,
       onStart: () => setSpeakingWord(clean),
       onEnd: () => setSpeakingWord(null)
@@ -682,7 +689,7 @@ export default function FullSystemVocabularyView({
   const activeSpotlightRef = useRef(activeSpotlight);
   activeSpotlightRef.current = activeSpotlight;
 
-  // Full-System Autopilot: auto-speak Spotlight card & save Smart Resume automatically
+  // Full-System Autopilot: lookahead prefetch + 0ms instant Spotlight English pronunciation
   useEffect(() => {
     if (!activeSpotlight?.word) return;
     saveAutopilotResume('flashcards', {
@@ -691,6 +698,15 @@ export default function FullSystemVocabularyView({
       subtitle: activeSpotlight.meaning || 'Kho từ vựng 3D tương tác',
       icon: '🌟'
     });
+    const curIdx = filteredList.findIndex((w) => w.id === activeSpotlight.id);
+    if (curIdx >= 0) {
+      const nextWords = [];
+      for (let off = 0; off <= 3; off += 1) {
+        const w = filteredList[(curIdx + off) % filteredList.length];
+        if (w?.word) nextWords.push(w.word);
+      }
+      if (nextWords.length > 0) prefetchEnglishAudio(nextWords, { limit: 6, concurrency: 2 });
+    }
     if (!isAutoPlay && isAutopilotFeatureActive('autoSpeak')) {
       playAudio(activeSpotlight.word, false);
     }

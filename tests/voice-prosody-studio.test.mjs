@@ -41,7 +41,13 @@ import {
   DEFAULT_VOICE_SETTINGS,
   isSpeechActiveNow,
   waitForSpeechToFinish,
-  scheduleAfterSpeech
+  scheduleAfterSpeech,
+  sanitizeEnglishSpeechText,
+  getExerciseEnglishAudioPlan,
+  prefetchEnglishAudio,
+  getEnglishAudioCacheStats,
+  cycleEnglishAccent,
+  speakEnglishInstant
 } from '../client/src/services/nativeSpeechEngine.js';
 import {
   encodeFloat32ToWavBlob,
@@ -579,4 +585,85 @@ test('Crisp bright voices & Strict Finish-Before-Switch Speech Barrier (never cu
       !/examAutoAdvanceTimerRef\.current = setTimeout\([\s\S]{0,120}stopSpeaking\(\)/.test(hskSrc),
     'HskExamSuite auto-advance must use scheduleAfterSpeech and never call stopSpeaking() to cut off listening audio'
   );
+});
+
+test('Instant Zero-Latency Authentic English Audio Engine & Full-System Game Wiring', () => {
+  // 1. Pure English speech sanitizer strips cloze blanks, IPA, emojis, UI tags & VN/POS glosses cleanly
+  assert.equal(sanitizeEnglishSpeechText('water /ˈwɔːtə/ (Danh từ)'), 'water');
+  assert.equal(sanitizeEnglishSpeechText('🇬🇧 Think like a genius! 🌟'), 'Think like a genius!');
+  assert.equal(sanitizeEnglishSpeechText('[Học thuật] Evidence supports this claim.'), 'Evidence supports this claim.');
+  assert.equal(sanitizeEnglishSpeechText('I drink ______ every morning.'), 'I drink every morning.');
+  assert.equal(sanitizeEnglishSpeechText("Don't give up (v.) — keep going!"), "Don't give up, keep going!");
+  assert.equal(sanitizeEnglishSpeechText('Use a/an umbrella 24/7.'), 'Use a/an umbrella 24/7.');
+
+  // 2. Exercise audio plan covers EN MCQ, Cloze, Reverse & isolates Chinese exercises cleanly
+  const mcqPlan = getExerciseEnglishAudioPlan({
+    lang: 'en',
+    mode: 'mcq',
+    term: 'water',
+    prompt: 'water',
+    audioText: 'water',
+    sentence: 'I drink fresh water every morning.'
+  });
+  assert.equal(mcqPlan.isEnglish, true);
+  assert.equal(mcqPlan.preText, 'water');
+  assert.equal(mcqPlan.postText, 'I drink fresh water every morning.');
+  assert.ok(mcqPlan.prefetchTexts.includes('water') && mcqPlan.prefetchTexts.includes('I drink fresh water every morning.'));
+
+  const clozePlan = getExerciseEnglishAudioPlan({
+    lang: 'en',
+    mode: 'mcq',
+    term: 'water',
+    prompt: 'I drink ______ every morning.',
+    audioText: 'I drink water every morning.',
+    sentence: 'I drink water every morning.'
+  });
+  assert.equal(clozePlan.preText, 'I drink water every morning.');
+  assert.ok(!clozePlan.preText.includes('___'));
+
+  const zhPlan = getExerciseEnglishAudioPlan({ lang: 'zh', term: '水', audioText: '水' });
+  assert.equal(zhPlan.isEnglish, false);
+  assert.equal(zhPlan.preText, '');
+
+  // 3. Expanded LRU RAM cache & Node-safe prefetch API + accent cycling
+  assert.equal(typeof speakEnglishInstant, 'function');
+  const cacheStats = getEnglishAudioCacheStats();
+  assert.ok(cacheStats.max >= 160, `Cloud LRU cache should hold >= 160 entries for lookahead prefetch, got ${cacheStats.max}`);
+  const pf = prefetchEnglishAudio(['water', 'water', 'apple /ˈæp.əl/']);
+  assert.equal(pf.totalRequested, 2, 'prefetchEnglishAudio should sanitize & deduplicate input texts');
+
+  const accents = [];
+  for (let i = 0; i < 4; i += 1) {
+    accents.push(cycleEnglishAccent().accent);
+  }
+  assert.deepEqual(accents, ['UK', 'AU', 'IE', 'US'], 'cycleEnglishAccent must cycle cleanly across all 4 native accents');
+
+  // 4. Full-system game & learning hub instant English wiring verification
+  const runnerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/SuperExerciseRunner.jsx'), 'utf8');
+  assert.ok(runnerSrc.includes('speakEnglishInstant') && runnerSrc.includes('prefetchEnglishAudio'), 'SuperExerciseRunner must wire speakEnglishInstant + lookahead prefetch');
+  assert.ok(runnerSrc.includes('cycleEnglishAccent'), 'SuperExerciseRunner must provide 1-click native accent switcher');
+  assert.ok(!/setTimeout\(\(\)\s*=>\s*\{\s*speakAudio\(/.test(runnerSrc), 'SuperExerciseRunner must NOT delay auto-speak with setTimeout');
+
+  const lessonSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LessonRunnerModal.jsx'), 'utf8');
+  assert.ok(lessonSrc.includes('speakEnglishInstant') && lessonSrc.includes('prefetchEnglishAudio'), 'LessonRunnerModal must prefetch & speak English instantly');
+  assert.ok(!/setTimeout\(\(\)\s*=>\s*\{\s*speakWord\(currentWord\.word/.test(lessonSrc), 'LessonRunnerModal must NOT delay auto-speak by 280ms');
+
+  for (const rel of [
+    'client/src/utils/gameAudio.js',
+    'client/src/components/MemoryMatchGame.jsx',
+    'client/src/components/KidsEnglishDashboard.jsx',
+    'client/src/components/CoStudyMultiplayerHub.jsx',
+    'client/src/components/EnglishTheoryMasterPage.jsx',
+    'client/src/components/FullSystemVocabularyView.jsx',
+    'client/src/components/games/SuperBrainShowGame.jsx',
+    'client/src/components/games/PetSanctuaryGame.jsx',
+    'client/src/components/games/MonopolyArenaGame.jsx',
+    'client/src/components/games/MonopolyGrandAtlasView.jsx'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(
+      src.includes('speakEnglishInstant') || src.includes('prefetchGameEnglishAudio') || src.includes('nativeSpeakEnglishInstant'),
+      `${rel} must be wired to the instant native English audio engine`
+    );
+  }
 });

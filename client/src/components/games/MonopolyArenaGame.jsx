@@ -59,7 +59,7 @@ import {
 } from '../../constants/monopolyWorld120Board.js';
 import MonopolyGrandAtlasView from './MonopolyGrandAtlasView.jsx';
 import CountryMiniFlag from './CountryMiniFlag.jsx';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
 import {
   playClickSound,
@@ -2808,7 +2808,7 @@ export default function MonopolyArenaGame({
                         <div className="flex flex-wrap items-center gap-1.5 text-[9.5px]">
                           <button
                             type="button"
-                            onClick={() => safeSfx(() => speakWord(inspectedTile.en))}
+                            onClick={() => safeSfx(() => speakEnglishInstant(inspectedTile.en))}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold cursor-pointer hover:bg-sky-500/35"
                           >
                             <Volume2 className="w-3 h-3" /> {inspectedTile.en}

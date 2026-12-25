@@ -27,7 +27,13 @@ import { realtimeGameService } from '../services/realtimeGameService.js';
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import { CHINESE_DICTIONARY_DATABASE } from '../constants/chineseDictionaryDatabase.js';
 import { getUniversalCoStudyQuizPool } from '../constants/universal2000ExerciseBank.js';
-import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import {
+  speakWord,
+  speakEnglishInstant,
+  speakChineseWord,
+  prefetchEnglishAudio,
+  scheduleAfterSpeech
+} from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import {
   playMatchSound,
@@ -237,6 +243,52 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
   }, [studyLang, studyLevel]);
 
   const activeWord = studyWords[studyIndex % Math.max(1, studyWords.length)] || studyWords[0];
+  const currentQuestion = quizQuestions[currentQIdx] || null;
+
+  // Lookahead prefetch English Co-Study Flashcards so card clicks speak at 0ms
+  useEffect(() => {
+    if (subView !== 'study' || studyLang !== 'en' || studyWords.length === 0) return;
+    const upcoming = [];
+    for (let offset = 0; offset <= 3; offset += 1) {
+      const w = studyWords[(studyIndex + offset) % studyWords.length];
+      if (w?.word) upcoming.push(w.word);
+    }
+    if (upcoming.length > 0) prefetchEnglishAudio(upcoming, { limit: 6, concurrency: 2 });
+  }, [subView, studyLang, studyIndex, studyWords]);
+
+  // Lookahead prefetch + 0ms instant English pronunciation for Speed Quiz Battle!
+  useEffect(() => {
+    if (subView !== 'quiz' || quizPhase !== 'playing' || quizQuestions.length === 0) return;
+    const upcoming = [];
+    for (let offset = 0; offset <= 3; offset += 1) {
+      const q = quizQuestions[currentQIdx + offset];
+      if (q && q.lang !== 'zh') {
+        const txt = q.audioText || q.prompt;
+        if (txt) upcoming.push(txt);
+      }
+    }
+    if (upcoming.length > 0) prefetchEnglishAudio(upcoming, { limit: 6, concurrency: 2 });
+  }, [subView, quizPhase, currentQIdx, quizQuestions]);
+
+  useEffect(() => {
+    if (subView !== 'quiz' || quizPhase !== 'playing' || !currentQuestion) return;
+    const textToSpeak = currentQuestion.audioText || currentQuestion.prompt;
+    if (!textToSpeak) return;
+    if (currentQuestion.lang === 'zh') {
+      speakChineseWord(textToSpeak, '', { preserveIfSameSpeaking: true });
+    } else {
+      speakEnglishInstant(textToSpeak, { preserveIfSameSpeaking: true });
+    }
+  }, [subView, quizPhase, currentQIdx, currentQuestion]);
+
+  // Auto-speak received Pop-Quiz immediately
+  useEffect(() => {
+    if (!popQuiz || !autoPlayRemoteAudio) return;
+    const txt = popQuiz.audioText || popQuiz.prompt;
+    if (!txt) return;
+    if (popQuiz.lang === 'zh') speakChineseWord(txt, '', { preserveIfSameSpeaking: true });
+    else speakEnglishInstant(txt, { preserveIfSameSpeaking: true });
+  }, [popQuiz, autoPlayRemoteAudio]);
 
   // Draw stroke helper on canvas
   const drawStrokeOnCanvas = useCallback((stroke) => {
@@ -281,7 +333,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
           if (msg.lang === 'zh') {
             speakChineseWord(msg.text, msg.pinyin || '', { delayMs: 0 });
           } else {
-            speakWord(msg.text, { delayMs: 0 });
+            speakEnglishInstant(msg.text);
           }
         }
       } else if (msg.type === 'CO_STUDY_POP_QUIZ' && msg.quizData) {
@@ -344,11 +396,11 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     return () => unsub();
   }, [autoPlayRemoteAudio, addToast, drawStrokeOnCanvas, clearCanvasLocal, quizQuestions.length]);
 
-  // Quiz countdown timer (pauses cleanly in solo mode once answered so questions never double-skip)
+  // Quiz countdown timer (STRICT Finish-Before-Switch in solo mode so English voice never cuts off!)
   useEffect(() => {
     if (quizPhase !== 'playing' || subView !== 'quiz') return;
     if (!isConnected && myQuizAnswer !== null) {
-      const t = setTimeout(() => {
+      const cancel = scheduleAfterSpeech(() => {
         const nextIdx = currentQIdx + 1;
         if (nextIdx >= quizQuestions.length) {
           setQuizPhase('finished');
@@ -360,8 +412,8 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
           setMyQuizAnswer(null);
           qStartTimeRef.current = Date.now();
         }
-      }, 1100);
-      return () => clearTimeout(t);
+      }, { minDelayMs: 1100, settleMs: 340 });
+      return () => cancel();
     }
     if (qTimeLeft <= 0) {
       // Host advances to next question automatically after brief pause
@@ -483,7 +535,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     if (isZh) {
       speakChineseWord(text, activeWord.pinyin || '', { delayMs: 0 });
     } else {
-      speakWord(text, { delayMs: 0 });
+      speakEnglishInstant(text);
     }
     if (isConnected) {
       realtimeGameService.sendCoStudyAudio({
@@ -632,8 +684,6 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
     setChatInput('');
   };
 
-  const currentQuestion = quizQuestions[currentQIdx];
-
   return (
     <div className="w-full mx-auto space-y-4 sm:space-y-5 relative">
       {/* Floating Emote Reaction (Portaled cleanly below Header) */}
@@ -661,6 +711,20 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
             </div>
             <div className="text-3xl sm:text-4xl font-black text-white">{popQuiz.prompt}</div>
             {popQuiz.subPrompt && <div className="text-sm font-mono-code text-cyan-300">{popQuiz.subPrompt}</div>}
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const txt = popQuiz.audioText || popQuiz.prompt;
+                  if (popQuiz.lang === 'zh') speakChineseWord(txt, '');
+                  else speakEnglishInstant(txt);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Nghe {popQuiz.lang === 'zh' ? 'TQ' : 'Anh chuẩn'}</span>
+              </button>
+            </div>
             <div className="grid grid-cols-1 gap-2.5 pt-2">
               {popQuiz.options.map((opt, idx) => {
                 const chosen = popQuizFeedback?.chosen === opt;
@@ -1435,12 +1499,45 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
                         </span>
                       )}
                     </div>
-                    <div className={`${currentQuestion.isUniversal2000 ? 'text-lg sm:text-2xl leading-snug' : 'text-2xl sm:text-4xl'} font-black text-white`}>
+                    <div
+                      onClick={() => {
+                        const txt = currentQuestion.audioText || currentQuestion.prompt;
+                        if (currentQuestion.lang === 'zh') speakChineseWord(txt, '');
+                        else speakEnglishInstant(txt);
+                      }}
+                      className={`${currentQuestion.isUniversal2000 ? 'text-lg sm:text-2xl leading-snug' : 'text-2xl sm:text-4xl'} font-black text-white cursor-pointer hover:text-cyan-200 transition-colors`}
+                      title="Chạm để nghe phát âm chuẩn ngay lập tức"
+                    >
                       {currentQuestion.prompt}
                     </div>
                     {currentQuestion.subPrompt && (
                       <div className="text-xs sm:text-sm font-mono-code text-cyan-300">{currentQuestion.subPrompt}</div>
                     )}
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const txt = currentQuestion.audioText || currentQuestion.prompt;
+                          if (currentQuestion.lang === 'zh') speakChineseWord(txt, '');
+                          else speakEnglishInstant(txt);
+                        }}
+                        className="px-3 py-1 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Nghe {currentQuestion.lang === 'zh' ? 'TQ' : 'Anh chuẩn'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const txt = currentQuestion.audioText || currentQuestion.prompt;
+                          if (currentQuestion.lang === 'zh') speakChineseWord(txt, '', { slow: true });
+                          else speakEnglishInstant(txt, { slow: true, rate: 0.72 });
+                        }}
+                        className="px-2.5 py-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 text-xs font-black cursor-pointer"
+                      >
+                        🐢 0.7x
+                      </button>
+                    </div>
                     {(myQuizAnswer !== null || qTimeLeft === 0) && currentQuestion.explain && (
                       <div className="mt-2 px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-xs text-cyan-100 text-left">
                         💡 <strong>Giải thích:</strong> {currentQuestion.explain}

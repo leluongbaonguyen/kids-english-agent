@@ -2173,7 +2173,7 @@ export default {
       if (method !== 'POST') {
         return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       }
-      const rl = checkRateLimit(request, 'tts-speak', 140, 5 * 60 * 1000);
+      const rl = checkRateLimit(request, 'tts-speak', 300, 5 * 60 * 1000);
       if (!rl.allowed) {
         return jsonResponse({ ok: false, error: 'Bạn đang phát âm AI quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
       }
