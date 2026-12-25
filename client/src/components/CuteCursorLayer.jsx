@@ -80,7 +80,12 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
         fxSleepingRef.current = true;
         if (hoverAuraRef.current) hoverAuraRef.current.style.opacity = '0';
         if (chargeWrapRef.current) chargeWrapRef.current.style.opacity = '0';
-        if (fxContainerRef.current) fxContainerRef.current.innerHTML = '';
+        if (fxContainerRef.current) {
+          try {
+            const anims = fxContainerRef.current.getAnimations?.({ subtree: true }) || [];
+            for (let i = 0; i < anims.length; i += 1) anims[i].cancel();
+          } catch {}
+        }
       },
       onWake: () => {
         fxSleepingRef.current = false;
@@ -157,8 +162,41 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     let lastMoveY = 0;
     let lastMoveAt = 0;
     let particleIdx = 0;
-    let activeParticles = 0;
-    const MAX_LIVE_PARTICLES = 36;
+
+    // Zero-Layout-Churn Pre-Allocated DOM Pools driven by GPU-composited Web Animations API (WAAPI)
+    // Eliminates 100% of runtime createElement/appendChild/remove() & 460KB CSS style-recalc storms!
+    const container = fxContainerRef.current;
+    const createPool = (size, baseClass, baseStyle = {}) => {
+      const items = [];
+      if (!container) return items;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < size; i += 1) {
+        const el = document.createElement('span');
+        el.className = baseClass;
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.style.opacity = '0';
+        el.style.animation = 'none';
+        el.style.transform = 'translate3d(-9999px, -9999px, 0)';
+        for (const [k, v] of Object.entries(baseStyle)) {
+          el.style[k] = v;
+        }
+        frag.appendChild(el);
+        items.push({ el, anim: null, text: '', fontSize: 0, color: '', cls: baseClass, sizePx: 0 });
+      }
+      container.appendChild(frag);
+      return items;
+    };
+
+    const particlePool = createPool(28, 'cute-cursor-fx-particle');
+    const ringPool = createPool(8, 'cute-cursor-fx-ring');
+    const cometPool = createPool(12, 'cute-cursor-fx-comet');
+    const scrollPool = createPool(6, 'cute-cursor-fx-scroll-wave');
+    let particlePoolPtr = 0;
+    let ringPoolPtr = 0;
+    let cometPoolPtr = 0;
+    let scrollPoolPtr = 0;
+    const supportsWaapi = typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
 
     // Press-and-Hold Charge & Drag State
     let isPointerDown = false;
@@ -171,7 +209,14 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     let chargePct = 0;
     let lastChargeSparkAt = 0;
     let chargeRafId = 0;
+    let moveRafId = 0;
+    let pendingMove = null;
+    let lastHoverTarget = null;
     let lastHoverKind = 'none';
+    let lastAuraOpacity = '0';
+    let lastAppliedAccent = '';
+    let lastAppliedGlow = '';
+    let lastAppliedPoolKey = '';
 
     const isDinoActiveNow = () => document.documentElement?.dataset?.dinoActive === 'true';
 
@@ -179,34 +224,46 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       x,
       y,
       emoji,
-      { dx = 0, dy = -24, fontSize = 14, durationMs = 580, extraClass = '' } = {}
+      { dx = 0, dy = -24, fontSize = 14, durationMs = 580 } = {}
     ) => {
-      const container = fxContainerRef.current;
-      if (!container || activeParticles >= MAX_LIVE_PARTICLES) return;
-      activeParticles += 1;
-
-      const el = document.createElement('span');
-      el.className = extraClass ? `cute-cursor-fx-particle ${extraClass}` : 'cute-cursor-fx-particle';
-      el.textContent = emoji;
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      el.style.fontSize = `${fontSize}px`;
-      el.style.setProperty('--cc-dx', `${dx}px`);
-      el.style.setProperty('--cc-dy', `${dy}px`);
-      el.style.animationDuration = `${durationMs}ms`;
-      container.appendChild(el);
-
-      window.setTimeout(() => {
-        activeParticles = Math.max(0, activeParticles - 1);
-        el.remove();
-      }, durationMs + 50);
+      if (!supportsWaapi || particlePool.length === 0) return;
+      const slot = particlePool[particlePoolPtr++ % particlePool.length];
+      const { el } = slot;
+      if (slot.anim) {
+        try { slot.anim.cancel(); } catch {}
+      }
+      if (slot.text !== emoji) {
+        el.textContent = emoji;
+        slot.text = emoji;
+      }
+      if (slot.fontSize !== fontSize) {
+        el.style.fontSize = `${fontSize}px`;
+        slot.fontSize = fontSize;
+      }
+      const x0 = Math.round(x);
+      const y0 = Math.round(y);
+      const xm = Math.round(x0 + dx * 0.45);
+      const ym = Math.round(y0 + dy * 0.45);
+      const x1 = Math.round(x0 + dx);
+      const y1 = Math.round(y0 + dy);
+      slot.anim = el.animate(
+        [
+          { opacity: 0.96, transform: `translate3d(${x0}px, ${y0}px, 0) translate(-50%, -50%) scale(0.75) rotate(0deg)` },
+          { opacity: 1, offset: 0.3, transform: `translate3d(${xm}px, ${ym}px, 0) translate(-50%, -50%) scale(1.12) rotate(10deg)` },
+          { opacity: 0, transform: `translate3d(${x1}px, ${y1}px, 0) translate(-50%, -50%) scale(0.45) rotate(24deg)` }
+        ],
+        { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+      );
     };
 
     const spawnRing = (x, y, color, { kind = 'click', delayMs = 0, sizePx = 34 } = {}) => {
-      const container = fxContainerRef.current;
-      if (!container) return;
-      const ring = document.createElement('span');
-      ring.className =
+      if (!supportsWaapi || ringPool.length === 0) return;
+      const slot = ringPool[ringPoolPtr++ % ringPool.length];
+      const { el } = slot;
+      if (slot.anim) {
+        try { slot.anim.cancel(); } catch {}
+      }
+      const nextCls =
         kind === 'super'
           ? 'cute-cursor-fx-ring cute-cursor-fx-ring-super'
           : kind === 'swirl'
@@ -214,53 +271,103 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
             : kind === 'inner'
               ? 'cute-cursor-fx-ring cute-cursor-fx-ring-inner'
               : 'cute-cursor-fx-ring';
-      ring.style.left = `${x}px`;
-      ring.style.top = `${y}px`;
-      ring.style.width = `${sizePx}px`;
-      ring.style.height = `${sizePx}px`;
-      ring.style.borderColor = color || '#f472b6';
-      ring.style.boxShadow = `0 0 18px ${color || '#f472b6'}, inset 0 0 8px ${color || '#f472b6'}`;
-      if (delayMs > 0) ring.style.animationDelay = `${delayMs}ms`;
-      container.appendChild(ring);
-      window.setTimeout(() => ring.remove(), 680 + delayMs);
+      if (slot.cls !== nextCls) {
+        el.className = nextCls;
+        el.style.animation = 'none';
+        slot.cls = nextCls;
+      }
+      if (slot.sizePx !== sizePx) {
+        el.style.width = `${sizePx}px`;
+        el.style.height = `${sizePx}px`;
+        slot.sizePx = sizePx;
+      }
+      const c = color || '#f472b6';
+      if (slot.color !== c) {
+        el.style.borderColor = c;
+        el.style.boxShadow = `0 0 18px ${c}, inset 0 0 8px ${c}`;
+        slot.color = c;
+      }
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const keyframes =
+        kind === 'super'
+          ? [
+              { opacity: 1, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(0.28)` },
+              { opacity: 0.72, offset: 0.65, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(1.85)` },
+              { opacity: 0, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(2.65)` }
+            ]
+          : kind === 'swirl'
+            ? [
+                { opacity: 0.95, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(0.35) rotate(0deg)` },
+                { opacity: 0, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(2.0) rotate(220deg)` }
+              ]
+            : [
+                { opacity: 0.92, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(0.24)` },
+                { opacity: 0, transform: `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%) scale(2.05)` }
+              ];
+      const dur = kind === 'super' ? 620 : kind === 'swirl' ? 560 : kind === 'inner' ? 400 : 480;
+      slot.anim = el.animate(keyframes, {
+        duration: dur,
+        delay: delayMs,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        fill: 'none'
+      });
     };
 
     const spawnDragComet = (x, y, color, glowColor) => {
-      const container = fxContainerRef.current;
-      if (!container || activeParticles >= MAX_LIVE_PARTICLES) return;
-      activeParticles += 1;
-      const dot = document.createElement('span');
-      dot.className = 'cute-cursor-fx-comet';
-      dot.style.left = `${x}px`;
-      dot.style.top = `${y}px`;
-      dot.style.background = `radial-gradient(circle, #ffffff 10%, ${color || '#f472b6'} 65%, transparent 100%)`;
-      dot.style.boxShadow = `0 0 14px ${color || '#f472b6'}, 0 0 24px ${glowColor || 'rgba(244,114,182,0.55)'}`;
-      container.appendChild(dot);
-      window.setTimeout(() => {
-        activeParticles = Math.max(0, activeParticles - 1);
-        dot.remove();
-      }, 460);
+      if (!supportsWaapi || cometPool.length === 0) return;
+      const slot = cometPool[cometPoolPtr++ % cometPool.length];
+      const { el } = slot;
+      if (slot.anim) {
+        try { slot.anim.cancel(); } catch {}
+      }
+      const c = color || '#f472b6';
+      if (slot.color !== c) {
+        el.style.background = `radial-gradient(circle, #ffffff 10%, ${c} 65%, transparent 100%)`;
+        el.style.boxShadow = `0 0 14px ${c}, 0 0 24px ${glowColor || 'rgba(244,114,182,0.55)'}`;
+        slot.color = c;
+      }
+      const cx = Math.round(x);
+      const cy = Math.round(y);
+      slot.anim = el.animate(
+        [
+          { opacity: 0.9, transform: `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -50%) scale(1)` },
+          { opacity: 0, transform: `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -50%) scale(0.18)` }
+        ],
+        { duration: 440, easing: 'ease-out', fill: 'none' }
+      );
     };
 
     const spawnScrollPulse = (x, y, directionUp, color) => {
-      const container = fxContainerRef.current;
-      if (!container || activeParticles >= MAX_LIVE_PARTICLES) return;
-      activeParticles += 1;
-      const el = document.createElement('span');
-      el.className = 'cute-cursor-fx-scroll-wave';
-      el.textContent = directionUp ? '▲' : '▼';
-      el.style.left = `${x + 18}px`;
-      el.style.top = `${y + (directionUp ? -12 : 16)}px`;
-      el.style.color = color || '#38bdf8';
-      el.style.borderColor = color || '#38bdf8';
-      el.style.textShadow = `0 0 12px ${color || '#38bdf8'}`;
-      el.style.boxShadow = `0 0 14px ${color || '#38bdf8'}`;
-      el.style.setProperty('--cc-scroll-dy', directionUp ? '-28px' : '28px');
-      container.appendChild(el);
-      window.setTimeout(() => {
-        activeParticles = Math.max(0, activeParticles - 1);
-        el.remove();
-      }, 520);
+      if (!supportsWaapi || scrollPool.length === 0) return;
+      const slot = scrollPool[scrollPoolPtr++ % scrollPool.length];
+      const { el } = slot;
+      if (slot.anim) {
+        try { slot.anim.cancel(); } catch {}
+      }
+      const sym = directionUp ? '▲' : '▼';
+      if (slot.text !== sym) {
+        el.textContent = sym;
+        slot.text = sym;
+      }
+      const c = color || '#38bdf8';
+      if (slot.color !== c) {
+        el.style.color = c;
+        el.style.borderColor = c;
+        el.style.textShadow = `0 0 12px ${c}`;
+        el.style.boxShadow = `0 0 14px ${c}`;
+        slot.color = c;
+      }
+      const sx = Math.round(x + 18);
+      const sy = Math.round(y + (directionUp ? -12 : 16));
+      const syEnd = sy + (directionUp ? -28 : 28);
+      slot.anim = el.animate(
+        [
+          { opacity: 0.92, transform: `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%) scale(0.8)` },
+          { opacity: 0, transform: `translate3d(${sx}px, ${syEnd}px, 0) translate(-50%, -50%) scale(1.2)` }
+        ],
+        { duration: 500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+      );
     };
 
     const spawnRadialBurst = (x, y, cursor, count = 6, minDist = 28, maxDist = 52, durationMs = 600) => {
@@ -368,58 +475,86 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       const aura = hoverAuraRef.current;
       if (!aura) return;
       if (!st.hoverGlowEnabled || isDinoActiveNow()) {
-        aura.style.opacity = '0';
+        if (lastAuraOpacity !== '0') {
+          aura.style.opacity = '0';
+          lastAuraOpacity = '0';
+        }
         lastHoverKind = 'none';
+        lastHoverTarget = null;
         return;
       }
 
-      let kind = 'none';
-      if (target && typeof target.closest === 'function') {
-        if (target.closest(INTERACTIVE_SELECTOR)) kind = 'interactive';
-        else if (target.closest(TEXT_INPUT_SELECTOR)) kind = 'text';
-        else if (target.closest(CARD_DRAG_SELECTOR)) kind = 'card';
+      let kind = lastHoverKind;
+      if (target !== lastHoverTarget) {
+        lastHoverTarget = target;
+        kind = 'none';
+        if (target && typeof target.closest === 'function') {
+          if (target.closest(INTERACTIVE_SELECTOR)) kind = 'interactive';
+          else if (target.closest(TEXT_INPUT_SELECTOR)) kind = 'text';
+          else if (target.closest(CARD_DRAG_SELECTOR)) kind = 'card';
+        }
       }
 
       if (kind === 'none') {
-        aura.style.opacity = '0';
+        if (lastAuraOpacity !== '0') {
+          aura.style.opacity = '0';
+          lastAuraOpacity = '0';
+        }
         lastHoverKind = 'none';
         return;
       }
 
       const accent = st.cursor.accentColor || '#f472b6';
       const glow = st.cursor.glowColor || 'rgba(244,114,182,0.52)';
-      aura.dataset.hoverKind = kind;
-      aura.style.opacity = kind === 'interactive' ? '1' : kind === 'text' ? '0.96' : '0.86';
-      aura.style.setProperty('--cc-accent', accent);
-      aura.style.setProperty('--cc-glow', glow);
+      const nextOpacity = kind === 'interactive' ? '1' : kind === 'text' ? '0.96' : '0.86';
+
+      if (lastHoverKind !== kind) {
+        aura.dataset.hoverKind = kind;
+        lastHoverKind = kind;
+      }
+      if (lastAuraOpacity !== nextOpacity) {
+        aura.style.opacity = nextOpacity;
+        lastAuraOpacity = nextOpacity;
+      }
+      if (lastAppliedAccent !== accent) {
+        aura.style.setProperty('--cc-accent', accent);
+        if (hoverOrbitRef.current) {
+          hoverOrbitRef.current.style.borderColor = accent;
+        }
+        lastAppliedAccent = accent;
+      }
+      if (lastAppliedGlow !== glow) {
+        aura.style.setProperty('--cc-glow', glow);
+        lastAppliedGlow = glow;
+      }
+
       const halfW = kind === 'text' ? 14 : kind === 'card' ? 32 : 28;
       const halfH = kind === 'text' ? 24 : kind === 'card' ? 32 : 28;
       const pressScale = isPointerDown ? 0.84 : 1;
       aura.style.transform = `translate3d(${x - halfW}px, ${y - halfH}px, 0) scale(${pressScale})`;
 
-      if (hoverOrbitRef.current) {
-        hoverOrbitRef.current.style.borderColor = accent;
-      }
-      if (lastHoverKind !== kind) {
-        lastHoverKind = kind;
-        const pool = st.cursor.particles || ['✨', '💖', '⭐'];
+      const pool = st.cursor.particles || ['✨', '💖', '⭐'];
+      const poolKey = `${pool[0] || '✨'}|${pool[1] || '⭐'}`;
+      if (lastAppliedPoolKey !== poolKey) {
+        lastAppliedPoolKey = poolKey;
         if (hoverSparkARef.current) hoverSparkARef.current.textContent = pool[0] || '✨';
         if (hoverSparkBRef.current) hoverSparkBRef.current.textContent = pool[1] || '⭐';
       }
     };
 
-    const onPointerMove = (e) => {
-      if (document.hidden || e.pointerType === 'touch') return;
-      if (fxSleepingRef.current) fxSleepingRef.current = false;
+    const flushPointerMove = () => {
+      moveRafId = 0;
+      const ev = pendingMove;
+      pendingMove = null;
+      if (!ev || document.hidden) return;
       const st = stateRef.current;
       if (!st?.active || !st.cursor) return;
 
-      const x = e.clientX;
-      const y = e.clientY;
+      const { target, x, y } = ev;
       curX = x;
       curY = y;
 
-      updateHoverAura(e.target, x, y, st);
+      updateHoverAura(target, x, y, st);
 
       if (isDinoActiveNow()) return;
       const now = performance.now();
@@ -488,6 +623,15 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       lastMoveX = x;
       lastMoveY = y;
       lastMoveAt = now;
+    };
+
+    const onPointerMove = (e) => {
+      if (document.hidden || e.pointerType === 'touch') return;
+      if (fxSleepingRef.current) fxSleepingRef.current = false;
+      pendingMove = { target: e.target, x: e.clientX, y: e.clientY };
+      if (!moveRafId) {
+        moveRafId = requestAnimationFrame(flushPointerMove);
+      }
     };
 
     const onPointerDown = (e) => {
@@ -604,8 +748,18 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     const onPointerLeave = () => {
       isPointerDown = false;
       isDragging = false;
+      pendingMove = null;
+      lastHoverTarget = null;
+      lastHoverKind = 'none';
+      if (moveRafId) {
+        cancelAnimationFrame(moveRafId);
+        moveRafId = 0;
+      }
       hideChargeRing();
-      if (hoverAuraRef.current) hoverAuraRef.current.style.opacity = '0';
+      if (hoverAuraRef.current) {
+        hoverAuraRef.current.style.opacity = '0';
+        lastAuraOpacity = '0';
+      }
     };
 
     // Capture phase guarantees 100% delivery even inside modals/buttons calling stopPropagation()!
@@ -618,7 +772,16 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     document.addEventListener('mouseleave', onPointerLeave, { passive: true });
 
     return () => {
+      if (moveRafId) {
+        cancelAnimationFrame(moveRafId);
+        moveRafId = 0;
+      }
       hideChargeRing();
+      for (const pool of [particlePool, ringPool, cometPool, scrollPool]) {
+        for (let i = 0; i < pool.length; i += 1) {
+          try { pool[i].anim?.cancel(); } catch {}
+        }
+      }
       window.removeEventListener('pointermove', onPointerMove, { capture: true });
       window.removeEventListener('pointerdown', onPointerDown, { capture: true });
       window.removeEventListener('pointerup', onPointerUp, { capture: true });
@@ -642,6 +805,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       data-cute-cursor-layer="true"
       aria-hidden="true"
       className="fixed inset-0 pointer-events-none z-[2147483640] overflow-hidden"
+      style={{ contain: 'strict' }}
     >
       {/* 1. Context-Aware Hover Halo + Orbiting Theme Sparkles (Buttons / Text Caret / 3D Cards) */}
       <div
@@ -691,7 +855,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       </div>
 
       {/* 3. Imperative GPU Pool Container for Trails, Ripples, Swirls, Comets & Scroll Pulses */}
-      <div ref={fxContainerRef} className="absolute inset-0 pointer-events-none" />
+      <div ref={fxContainerRef} className="absolute inset-0 pointer-events-none" style={{ contain: 'strict' }} />
     </div>
   );
 

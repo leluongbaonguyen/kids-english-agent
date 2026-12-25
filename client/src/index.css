@@ -79,9 +79,8 @@ body {
     overflow-x: clip;
   }
 
-  img,
-  svg {
-    shape-rendering: geometricPrecision;
+  img {
+    image-rendering: auto;
   }
 
   /* Flagship Keyboard Focus Ring (WAI-ARIA Accessible) */
@@ -2910,8 +2909,8 @@ html[data-system-fold="compact"] [data-fold-section] {
 }
 
 @keyframes cuteCursorChargePulse {
-  0%, 100% { filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7)); }
-  50% { filter: drop-shadow(0 0 14px rgba(244, 114, 182, 0.95)); }
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
 
 .cute-cursor-fx-particle {
@@ -2919,8 +2918,8 @@ html[data-system-fold="compact"] [data-fold-section] {
   pointer-events: none;
   user-select: none;
   line-height: 1;
-  will-change: transform, opacity;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+  contain: layout style;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
   animation: cuteCursorParticleFloat 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -2931,7 +2930,7 @@ html[data-system-fold="compact"] [data-fold-section] {
   border-radius: 9999px;
   border: 2.6px solid #f472b6;
   pointer-events: none;
-  will-change: transform, opacity;
+  contain: layout style;
   animation: cuteCursorClickRing 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -2952,7 +2951,7 @@ html[data-system-fold="compact"] [data-fold-section] {
   border-radius: 9999px;
   border: 2.8px dashed #f472b6;
   pointer-events: none;
-  will-change: transform, opacity;
+  contain: layout style;
   animation: cuteCursorSwirlRing 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -2962,7 +2961,7 @@ html[data-system-fold="compact"] [data-fold-section] {
   height: 12px;
   border-radius: 9999px;
   pointer-events: none;
-  will-change: transform, opacity;
+  contain: layout style;
   animation: cuteCursorCometFade 440ms ease-out forwards;
 }
 
@@ -2981,7 +2980,7 @@ html[data-system-fold="compact"] [data-fold-section] {
   justify-content: center;
   pointer-events: none;
   user-select: none;
-  will-change: transform, opacity;
+  contain: layout style;
   animation: cuteCursorScrollWave 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -2993,6 +2992,7 @@ html[data-system-fold="compact"] [data-fold-section] {
   height: 56px;
   border-radius: 9999px;
   pointer-events: none;
+  contain: layout style paint;
   will-change: transform, opacity;
   transition: opacity 140ms ease-out;
   background: radial-gradient(circle, var(--cc-glow, rgba(244,114,182,0.52)) 0%, transparent 72%);
@@ -3077,11 +3077,27 @@ html[data-system-fold="compact"] [data-fold-section] {
   width: 60px;
   height: 60px;
   pointer-events: none;
+  contain: layout style paint;
   will-change: transform, opacity;
   transition: opacity 110ms ease-out;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Pure GPU-composited AI Copilot Eye Blink (0% React re-render overhead!) */
+@keyframes aiOrbEyeBlink {
+  0%, 94%, 100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.18);
+  }
+}
+
+.ai-orb-eye-blink {
+  animation: aiOrbEyeBlink 4.2s ease-in-out infinite;
+  transform-origin: center center;
 }
 
 .cute-cursor-charge-wrap[data-charged="true"] {

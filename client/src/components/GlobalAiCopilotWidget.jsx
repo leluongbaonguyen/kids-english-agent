@@ -41,7 +41,6 @@ export default function GlobalAiCopilotWidget({
   const [activeNudge, setActiveNudge] = useState(null);
   const [urgentCount, setUrgentCount] = useState(0);
   const [hasLiveContext, setHasLiveContext] = useState(false);
-  const [isBlinking, setIsBlinking] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isOrbHidden, setIsOrbHidden] = useState(() => {
     try {
@@ -71,7 +70,6 @@ export default function GlobalAiCopilotWidget({
     storageKey: BUBBLE_STORAGE_KEY,
     margins: { left: 8, right: 8, top: 8, bottom: 8 }
   });
-  const blinkTimeoutRef = useRef(null);
   const nudgeTimerRef = useRef(null);
   const evalDebounceRef = useRef(null);
   const shownNudgeIdsRef = useRef(new Set());
@@ -190,30 +188,6 @@ export default function GlobalAiCopilotWidget({
       if (evalDebounceRef.current) clearTimeout(evalDebounceRef.current);
     };
   }, [activeTab, evaluateRemindersNow]);
-
-  // Mascot blinking micro-loop (every 3.8s, paused when hidden/open/eco/lite)
-  useEffect(() => {
-    if (isOpen) {
-      setIsBlinking(false);
-      return undefined;
-    }
-    const interval = setInterval(() => {
-      if (document.hidden || getEcoMode() === 'eco' || getEffectivePerfTier() === 'lite') return;
-      setIsBlinking(true);
-      if (blinkTimeoutRef.current) clearTimeout(blinkTimeoutRef.current);
-      blinkTimeoutRef.current = setTimeout(() => {
-        blinkTimeoutRef.current = null;
-        setIsBlinking(false);
-      }, 160);
-    }, 3800);
-    return () => {
-      clearInterval(interval);
-      if (blinkTimeoutRef.current) {
-        clearTimeout(blinkTimeoutRef.current);
-        blinkTimeoutRef.current = null;
-      }
-    };
-  }, [isOpen]);
 
   // Listen to cross-system prompt trigger
   useEffect(() => {
@@ -361,17 +335,12 @@ export default function GlobalAiCopilotWidget({
                       <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
                       <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
                     </>
-                  ) : isBlinking ? (
-                    <>
-                      <div className="w-1.5 h-0.5 rounded-full bg-cyan-300" />
-                      <div className="w-1.5 h-0.5 rounded-full bg-cyan-300" />
-                    </>
                   ) : (
                     <>
-                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400">
+                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400 ai-orb-eye-blink">
                         <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
                       </div>
-                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400">
+                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400 ai-orb-eye-blink">
                         <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
                       </div>
                     </>

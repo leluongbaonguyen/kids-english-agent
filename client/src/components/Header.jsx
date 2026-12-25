@@ -222,7 +222,18 @@ export const Header = memo(function Header({
   useEffect(() => {
     const unsub = subscribeVoiceSettings(setVoiceSettings);
     const unsubProg = subscribeLearningProgress(setProgressSnap);
-    const unsubEco = subscribeLifecycle(setEcoSnap);
+    const unsubEco = subscribeLifecycle((next) => {
+      setEcoSnap((prev) =>
+        prev &&
+        prev.ecoMode === next.ecoMode &&
+        prev.globalActivityState === next.globalActivityState &&
+        prev.sleepingCount === next.sleepingCount &&
+        prev.activeCount === next.activeCount &&
+        prev.estSavedMB === next.estSavedMB
+          ? prev
+          : next
+      );
+    });
     const unsubUpdate = subscribeAppUpdate(setUpdateState);
     const openLauncher = () => setIsLauncherOpen(true);
     const openUpdate = () => {

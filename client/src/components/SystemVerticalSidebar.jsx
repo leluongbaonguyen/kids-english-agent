@@ -190,9 +190,24 @@ function SystemVerticalSidebarInner({
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
 
   useEffect(() => {
-    const unsubLive = subscribeLiveSystemConfig(setLiveSnap);
+    const unsubLive = subscribeLiveSystemConfig((next) => {
+      setLiveSnap((prev) =>
+        prev && prev.revision === next.revision && prev.connected === next.connected ? prev : next
+      );
+    });
     const unsubProg = subscribeLearningProgress(setProgressSnap);
-    const unsubEco = subscribeLifecycle(setEcoSnap);
+    const unsubEco = subscribeLifecycle((next) => {
+      setEcoSnap((prev) =>
+        prev &&
+        prev.ecoMode === next.ecoMode &&
+        prev.globalActivityState === next.globalActivityState &&
+        prev.sleepingCount === next.sleepingCount &&
+        prev.activeCount === next.activeCount &&
+        prev.estSavedMB === next.estSavedMB
+          ? prev
+          : next
+      );
+    });
     const unsubUpd = subscribeAppUpdate(setUpdateState);
     const unsubNb = subscribeMistakeNotebook((nb) => {
       setMistakeActiveCount(computeNotebookAnalytics(nb).activeCount);

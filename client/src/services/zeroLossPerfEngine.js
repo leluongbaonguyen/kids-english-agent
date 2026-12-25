@@ -89,14 +89,23 @@ export function installZeroLossPerfEngine({ getActiveTab } = {}) {
   };
 
   let lastScrollSignal = 0;
-  const onFastScroll = () => {
+  let lastScrollY = window.scrollY || 0;
+  const onFastScroll = (ev) => {
     const now = performance.now();
-    if (now - lastScrollSignal < 40 && isFastScrolling) {
+    // Ignore tiny scroll jitter (<14px on window scroll) to avoid unnecessary root attribute churn
+    if (ev?.target === document || ev?.target === window) {
+      const curY = window.scrollY || 0;
+      if (!isFastScrolling && Math.abs(curY - lastScrollY) < 14) {
+        return;
+      }
+      lastScrollY = curY;
+    }
+    if (now - lastScrollSignal < 60 && isFastScrolling) {
       if (scrollResetTimer) window.clearTimeout(scrollResetTimer);
       scrollResetTimer = window.setTimeout(() => {
         isFastScrolling = false;
         root.removeAttribute('data-fast-scrolling');
-      }, 140);
+      }, 220);
       return;
     }
     lastScrollSignal = now;
@@ -108,7 +117,7 @@ export function installZeroLossPerfEngine({ getActiveTab } = {}) {
     scrollResetTimer = window.setTimeout(() => {
       isFastScrolling = false;
       root.removeAttribute('data-fast-scrolling');
-    }, 140);
+    }, 220);
   };
 
   const onReclaimRequest = () => {
@@ -142,8 +151,6 @@ export function installZeroLossPerfEngine({ getActiveTab } = {}) {
 
   document.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
   window.addEventListener('scroll', onFastScroll, { passive: true, capture: true });
-  window.addEventListener('wheel', onFastScroll, { passive: true });
-  window.addEventListener('touchmove', onFastScroll, { passive: true });
   window.addEventListener('kids-zeroloss-reclaim', onReclaimRequest);
 
   return () => {
@@ -153,8 +160,6 @@ export function installZeroLossPerfEngine({ getActiveTab } = {}) {
     root.removeAttribute('data-fast-scrolling');
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('scroll', onFastScroll, { capture: true });
-    window.removeEventListener('wheel', onFastScroll);
-    window.removeEventListener('touchmove', onFastScroll);
     window.removeEventListener('kids-zeroloss-reclaim', onReclaimRequest);
     try {
       longTaskObserver?.disconnect();

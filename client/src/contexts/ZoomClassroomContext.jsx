@@ -178,14 +178,22 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
 
   const refreshActiveRooms = useCallback(async (silent = false) => {
     if (!isAuthenticated) {
-      setActiveRooms([]);
+      setActiveRooms((prev) => (prev.length === 0 ? prev : []));
       return [];
     }
     if (!silent) setRoomsLoading(true);
     try {
       const res = await zoomApi.listActiveRooms();
       if (res?.ok && Array.isArray(res.rooms)) {
-        setActiveRooms(res.rooms);
+        const nextSig = res.rooms
+          .map((r) => `${r.roomCode}:${r.peerCount || 0}:${r.status || ''}:${r.updatedAt || ''}:${r.locked ? 1 : 0}`)
+          .join('|');
+        setActiveRooms((prev) => {
+          const prevSig = prev
+            .map((r) => `${r.roomCode}:${r.peerCount || 0}:${r.status || ''}:${r.updatedAt || ''}:${r.locked ? 1 : 0}`)
+            .join('|');
+          return prevSig === nextSig ? prev : res.rooms;
+        });
         return res.rooms;
       }
       return [];
@@ -236,7 +244,7 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
       if (typeof document !== 'undefined' && !document.hidden && !roomInfoRef.current?.roomCode) {
         refreshActiveRooms(true);
       }
-    }, 12000);
+    }, 30000);
     return () => clearInterval(id);
   }, [isAuthenticated, refreshActiveRooms]);
 

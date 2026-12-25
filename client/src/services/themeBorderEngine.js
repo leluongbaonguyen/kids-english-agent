@@ -123,3 +123,133 @@ export function applyBorderAnimConfigToDocument(configInput, isPreview = false) 
   }
   return cfg;
 }
+
+const VIEWPORT_BORDER_FRAME_SELECTOR = [
+  '.uni-ornate-frame',
+  '.studio-surface',
+  '.arena-panel',
+  '.arena-panel-accent',
+  '.arena-hero-flagship',
+  '.kawaii-hero-card',
+  '.campaign-studio-surface',
+  '[data-fold-section]',
+  '[data-quiz-runner="true"]',
+  '[data-hsk-question-card="true"]',
+  '[data-lesson-modal-card="true"]',
+  'main section[class*="rounded-3xl"]',
+  'main section[class*="rounded-[2"]',
+  '.tb-animated-frame',
+  '.theme-mascot-3d-medallion.has-live-ring'
+].join(', ');
+
+let borderGovernorInstalled = false;
+
+/**
+ * Viewport-Aware Animated Border Governor (Zero-Loss 60 FPS):
+ * Pauses off-screen animated border frames via `[data-tb-offscreen="true"]` using
+ * a single shared IntersectionObserver (rootMargin: 100px). Every visible frame keeps
+ * 100% of its live 360° Houdini border animation while off-screen frames cost 0% CPU/GPU!
+ */
+export function installThemeBorderViewportGovernor() {
+  if (
+    typeof window === 'undefined' ||
+    typeof document === 'undefined' ||
+    typeof IntersectionObserver !== 'function'
+  ) {
+    return () => {};
+  }
+  if (borderGovernorInstalled) return () => {};
+  borderGovernorInstalled = true;
+
+  const observed = new WeakSet();
+  let scanRafId = 0;
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i];
+        const el = entry.target;
+        if (entry.isIntersecting) {
+          if (el.hasAttribute('data-tb-offscreen')) {
+            el.removeAttribute('data-tb-offscreen');
+          }
+        } else if (el.getAttribute('data-tb-offscreen') !== 'true') {
+          el.setAttribute('data-tb-offscreen', 'true');
+        }
+      }
+    },
+    { root: null, rootMargin: '100px 0px', threshold: 0 }
+  );
+
+  const registerElement = (el) => {
+    if (!el || el.nodeType !== 1 || observed.has(el)) return;
+    observed.add(el);
+    io.observe(el);
+  };
+
+  const scanRoot = (root = document) => {
+    try {
+      if (root !== document && root.nodeType === 1 && root.matches?.(VIEWPORT_BORDER_FRAME_SELECTOR)) {
+        registerElement(root);
+      }
+      const list = root.querySelectorAll?.(VIEWPORT_BORDER_FRAME_SELECTOR);
+      if (list) {
+        for (let i = 0; i < list.length; i += 1) {
+          registerElement(list[i]);
+        }
+      }
+    } catch {}
+  };
+
+  const pendingRoots = new Set();
+  const flushScan = () => {
+    scanRafId = 0;
+    if (pendingRoots.size === 0) return;
+    const batch = Array.from(pendingRoots);
+    pendingRoots.clear();
+    for (let i = 0; i < batch.length; i += 1) {
+      if (batch[i]?.isConnected) scanRoot(batch[i]);
+    }
+  };
+
+  const scheduleScan = (node) => {
+    pendingRoots.add(node);
+    if (!scanRafId) {
+      scanRafId = window.requestAnimationFrame(flushScan);
+    }
+  };
+
+  scanRoot(document);
+
+  let mo = null;
+  if (typeof MutationObserver === 'function' && document.body) {
+    mo = new MutationObserver((mutations) => {
+      for (let i = 0; i < mutations.length; i += 1) {
+        const added = mutations[i].addedNodes;
+        if (!added || added.length === 0) continue;
+        for (let j = 0; j < added.length; j += 1) {
+          const n = added[j];
+          if (n && n.nodeType === 1) {
+            // Skip transient cursor FX overlay particles
+            if (n.classList?.contains('cute-cursor-fx-particle') || n.classList?.contains('cute-cursor-fx-ring') || n.classList?.contains('cute-cursor-fx-comet')) {
+              continue;
+            }
+            scheduleScan(n);
+          }
+        }
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  return () => {
+    borderGovernorInstalled = false;
+    if (scanRafId) {
+      window.cancelAnimationFrame(scanRafId);
+      scanRafId = 0;
+    }
+    pendingRoots.clear();
+    try { mo?.disconnect(); } catch {}
+    try { io.disconnect(); } catch {}
+  };
+}

@@ -230,3 +230,30 @@ test('Admin 1-Tap Anti-Lag Optimize invariants: route before 404, zero heavy boo
   assert.ok(adminSrc.includes('data-admin-header-antilag-btn="true"'), 'Admin header must expose 1-tap Tối Ưu Chống Lag button');
   assert.ok(panelSrc.includes('data-admin-antilag-metrics="8"'), 'AdminSystemOptimizerPanel must render symmetric 8-tile detailed report');
 });
+
+test('Zero-Loss 60 FPS regression guards: viewport border governor, zero universal scroll recalc, WAAPI cursor pool & lazy Zoom Studio', async () => {
+  const [borderCss, borderEng, cursorSrc, appSrc, zoomCtx, dashSrc, aiWidget] = await Promise.all([
+    read('client/src/styles/animatedThemeBorders.css'),
+    read('client/src/services/themeBorderEngine.js'),
+    read('client/src/components/CuteCursorLayer.jsx'),
+    read('client/src/App.jsx'),
+    read('client/src/contexts/ZoomClassroomContext.jsx'),
+    read('client/src/components/KidsEnglishDashboard.jsx'),
+    read('client/src/components/GlobalAiCopilotWidget.jsx')
+  ]);
+
+  assert.ok(borderCss.includes('[data-tb-offscreen="true"]::after'), 'animatedThemeBorders.css must pause off-screen border frames');
+  assert.ok(!borderCss.includes('html[data-fast-scrolling="true"] ::after'), 'animatedThemeBorders.css must NEVER use universal html[data-fast-scrolling] ::after selector');
+  const shimmerBlock = borderCss.slice(borderCss.indexOf('@keyframes tbRibbonShimmer'), borderCss.indexOf('/* ===', borderCss.indexOf('@keyframes tbRibbonShimmer')));
+  assert.ok(!shimmerBlock.includes('filter:'), 'tbRibbonShimmer must use compositor-only opacity without filter passes');
+  assert.ok(borderEng.includes('export function installThemeBorderViewportGovernor'), 'themeBorderEngine must export IntersectionObserver viewport governor');
+  assert.ok(appSrc.includes('installThemeBorderViewportGovernor'), 'App.jsx must install the viewport border governor');
+
+  assert.ok(cursorSrc.includes('const createPool =') && cursorSrc.includes('el.animate('), 'CuteCursorLayer must use pre-allocated WAAPI pool to avoid runtime DOM layout churn');
+  assert.ok(cursorSrc.includes('flushPointerMove') && cursorSrc.includes('lastHoverTarget'), 'CuteCursorLayer must RAF-coalesce pointermove and cache hover targets');
+
+  assert.ok(appSrc.includes("lazyWithRetry(() => import('./components/GlobalZoomClassroomStudio.jsx'))"), 'App.jsx must lazy-load GlobalZoomClassroomStudio out of boot bundle');
+  assert.ok(zoomCtx.includes('prevSig === nextSig ? prev : res.rooms'), 'ZoomClassroomContext must skip redundant activeRooms state updates when unchanged');
+  assert.ok(dashSrc.includes('lastVocabOverrideSigRef'), 'KidsEnglishDashboard must skip redundant vocabDatabase rebuilds on unrelated liveConfig updates');
+  assert.ok(!aiWidget.includes('setIsBlinking'), 'GlobalAiCopilotWidget must use pure CSS blinking instead of 3.8s React state intervals');
+});

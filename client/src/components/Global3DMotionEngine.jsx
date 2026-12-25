@@ -68,6 +68,9 @@ export function Global3DMotionEngine({ enabled = true }) {
     let isScrolling = false;
     let isSleeping = false;
     let scrollTimer = null;
+    let lastCheckedTarget = null;
+    let lastCheckedIcon = null;
+    let lastCheckedCard = null;
     const cardEligibilityCache = new WeakMap();
 
     const resetCard = (el) => {
@@ -95,8 +98,17 @@ export function Global3DMotionEngine({ enabled = true }) {
       const { target, clientX, clientY } = pendingEvent;
       const isUltra = getEffectivePerfTier() === 'ultra';
 
+      let iconEl = lastCheckedIcon;
+      let card = lastCheckedCard;
+      if (target !== lastCheckedTarget) {
+        lastCheckedTarget = target;
+        iconEl = target instanceof Element ? target.closest(ICON_4D_SELECTOR) : null;
+        card = target instanceof Element ? target.closest(TILT_SELECTOR) : null;
+        lastCheckedIcon = iconEl;
+        lastCheckedCard = card;
+      }
+
       // 1) V13.1 4D Hyper-Dimensional Icon Pointer Parallax (Direct compositor transform — zero inherited var recalc!)
-      const iconEl = target instanceof Element ? target.closest(ICON_4D_SELECTOR) : null;
       if (activeIcon && activeIcon !== iconEl) {
         resetIcon4D(activeIcon);
         activeIcon = null;
@@ -119,7 +131,6 @@ export function Global3DMotionEngine({ enabled = true }) {
       }
 
       // 2) System-wide 3D Card Tilt (Direct non-inherited transform -> prevents subtree style recalc!)
-      const card = target instanceof Element ? target.closest(TILT_SELECTOR) : null;
 
       if (activeCard && activeCard !== card) {
         resetCard(activeCard);

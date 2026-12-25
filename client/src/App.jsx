@@ -33,13 +33,13 @@ import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 import { applyLayoutMotifToDocument, resolveLayoutMotif } from './constants/layoutMotifsCatalog.js';
 import {
   applyBorderAnimConfigToDocument,
+  installThemeBorderViewportGovernor,
   sanitizeBorderAnimConfig
 } from './services/themeBorderEngine.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
-import { ZoomClassroomProvider } from './contexts/ZoomClassroomContext.jsx';
-import GlobalZoomClassroomStudio from './components/GlobalZoomClassroomStudio.jsx';
+import { ZoomClassroomProvider, useZoomClassroom } from './contexts/ZoomClassroomContext.jsx';
 import ChildLockFloatingBadge from './components/ChildLockFloatingBadge.jsx';
 import { AppShellSkeleton, DashboardTabSkeleton } from './components/LoadingSkeleton.jsx';
 import { SectionErrorBoundary, sanitizeCorruptedLocalState } from './components/SectionErrorBoundary.jsx';
@@ -125,6 +125,25 @@ const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboa
 const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPage.jsx'));
 const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3DStudio.jsx'));
 const CommunityChatModal = lazyWithRetry(() => import('./components/CommunityChatModal.jsx'));
+const GlobalZoomClassroomStudio = lazyWithRetry(() => import('./components/GlobalZoomClassroomStudio.jsx'));
+
+function LazyZoomClassroomHost({ addToast }) {
+  const zoom = useZoomClassroom();
+  const shouldMount = Boolean(
+    zoom &&
+    (zoom.viewMode !== 'closed' ||
+      zoom.isInClass ||
+      zoom.liveInviteAlert ||
+      zoom.passcodePrompt ||
+      zoom.navFollowBanner)
+  );
+  if (!shouldMount) return null;
+  return (
+    <Suspense fallback={null}>
+      <GlobalZoomClassroomStudio addToast={addToast} />
+    </Suspense>
+  );
+}
 
 const STORAGE_KEY_SESSION_GUARD = 'kids_session_lock_guard';
 const STORAGE_KEY_LAST_TAB = 'kids_last_active_tab';
@@ -517,6 +536,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const cleanupZeroLoss = installZeroLossPerfEngine({
       getActiveTab: () => activeTabRef.current
     });
+    const cleanupBorderGovernor = installThemeBorderViewportGovernor();
     const cleanupEco = installResourceLifecycleHooks();
     const cleanupLive = installLiveSystemSync();
     const cleanupAntiLag = installGlobalAntiLagSync({
@@ -577,6 +597,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       cleanup();
       cleanupPerf();
       cleanupZeroLoss();
+      cleanupBorderGovernor();
       cleanupEco();
       cleanupLive();
       cleanupAntiLag();
@@ -780,13 +801,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     handleLogoutRef.current = handleLogout;
   }, [handleLogout]);
 
-  const handleSafeLogout = () => {
+  const handleSafeLogout = useCallback(() => {
     if (isChildLocked) {
       requestUnlock(() => setGuardModal({ isOpen: true, mode: 'logout' }), 'Xác thực phụ huynh để đăng xuất');
       return;
     }
     setGuardModal({ isOpen: true, mode: 'logout' });
-  };
+  }, [isChildLocked, requestUnlock]);
 
   const handleSwitchActor = (actorId, userObj = null, tokenOverride = null) => {
     if (!userObj || !userObj.id) {
@@ -828,13 +849,16 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     addToast(`👤 Đã chuyển sang tài khoản ${swapped.meta?.displayName || actorId}!`, 'success');
   };
 
-  const handleSafeSwitchActor = (actorId, userObj = null, tokenOverride = null) => {
+  const handleSwitchActorRef = useRef(handleSwitchActor);
+  handleSwitchActorRef.current = handleSwitchActor;
+
+  const handleSafeSwitchActor = useCallback((actorId, userObj = null, tokenOverride = null) => {
     if (isChildLocked) {
-      requestUnlock(() => handleSwitchActor(actorId, userObj, tokenOverride), 'Xác thực phụ huynh để đổi tài khoản');
+      requestUnlock(() => handleSwitchActorRef.current(actorId, userObj, tokenOverride), 'Xác thực phụ huynh để đổi tài khoản');
       return;
     }
-    handleSwitchActor(actorId, userObj, tokenOverride);
-  };
+    handleSwitchActorRef.current(actorId, userObj, tokenOverride);
+  }, [isChildLocked, requestUnlock]);
 
   const triggerDashboardModal = useCallback((setter) => {
     if (activeTabRef.current === 'daily_planner') {
@@ -842,6 +866,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
     setter((prev) => prev + 1);
   }, []);
+
+  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const handleExitStudentPreview = useCallback(() => setStudentPreviewMode(false), []);
+  const handleOpenCommandPaletteModal = useCallback(() => setCommandPaletteOpen(true), []);
+  const handleOpenVaultModal = useCallback(() => setVaultModalOpen(true), []);
+  const handleOpenEcoSleepModal = useCallback(() => setEcoModalOpen(true), []);
+  const handleOpenSessionGuardSettings = useCallback(() => setGuardModal({ isOpen: true, mode: 'settings' }), []);
+  const handleOpenLongmanModal = useCallback(() => triggerDashboardModal(setLongmanTrigger), [triggerDashboardModal]);
+  const handleOpenUserProfileModal = useCallback(() => triggerDashboardModal(setUserProfileTrigger), [triggerDashboardModal]);
+  const handleOpenCmsModal = useCallback(() => triggerDashboardModal(setCmsTrigger), [triggerDashboardModal]);
+  const handleOpenHomeworkModal = useCallback(() => triggerDashboardModal(setHomeworkTrigger), [triggerDashboardModal]);
 
   const clearDashboardModalTriggers = useCallback(() => {
     setLongmanTrigger(0);
@@ -892,7 +927,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     scrollToTop(true);
   }, [sessionLockEnabled, isChildLocked, requestUnlock, currentUser]);
 
-  const handleToggleFullscreen = () => {
+  const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => { });
       setIsFullscreen(true);
@@ -900,7 +935,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       document.exitFullscreen().catch(() => { });
       setIsFullscreen(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const handleFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1435,7 +1470,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             desktopMode={sidebarDesktopMode}
             onChangeDesktopMode={handleChangeSidebarDesktopMode}
             mobileOpen={mobileSidebarOpen}
-            onCloseMobile={() => setMobileSidebarOpen(false)}
+            onCloseMobile={handleCloseMobileSidebar}
             activeTab={effectiveActiveTab}
             onSelectTab={handleSafeSetActiveTab}
             currentUser={currentUser}
@@ -1443,18 +1478,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             canUseDailyPlanner={canUseDailyPlanner}
             canAccessSystemOps={canAccessSystemOps}
             isAdminPreview={Boolean(isAdmin && studentPreviewMode)}
-            onExitStudentPreview={() => setStudentPreviewMode(false)}
+            onExitStudentPreview={handleExitStudentPreview}
             sessionLockEnabled={sessionLockEnabled}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
-            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-            onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-            onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-            onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+            onOpenCommandPalette={handleOpenCommandPaletteModal}
+            onOpenLongman={handleOpenLongmanModal}
+            onOpenUserProfile={handleOpenUserProfileModal}
+            onOpenHomework={handleOpenHomeworkModal}
             onOpenDashboardModal={handleOpenDashboardModal}
-            onOpenVault={() => setVaultModalOpen(true)}
-            onOpenEcoSleep={() => setEcoModalOpen(true)}
-            onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
+            onOpenVault={handleOpenVaultModal}
+            onOpenEcoSleep={handleOpenEcoSleepModal}
+            onOpenSessionGuard={handleOpenSessionGuardSettings}
             onLogout={handleSafeLogout}
             addToast={addToast}
           />
@@ -1472,18 +1507,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                     onSwitchActor={handleSafeSwitchActor}
                     onLogout={handleSafeLogout}
                     sessionLockEnabled={sessionLockEnabled}
-                    onOpenSessionGuard={() => setGuardModal({ isOpen: true, mode: 'settings' })}
-                    onOpenVault={() => setVaultModalOpen(true)}
-                    onOpenEcoSleep={() => setEcoModalOpen(true)}
-                    onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                    onOpenSessionGuard={handleOpenSessionGuardSettings}
+                    onOpenVault={handleOpenVaultModal}
+                    onOpenEcoSleep={handleOpenEcoSleepModal}
+                    onOpenCommandPalette={handleOpenCommandPaletteModal}
                     isFullscreen={isFullscreen}
                     onToggleFullscreen={handleToggleFullscreen}
                     activeTab={effectiveActiveTab}
                     setActiveTab={handleSafeSetActiveTab}
-                    onOpenLongman={() => triggerDashboardModal(setLongmanTrigger)}
-                    onOpenUserProfile={() => triggerDashboardModal(setUserProfileTrigger)}
-                    onOpenCMS={() => triggerDashboardModal(setCmsTrigger)}
-                    onOpenHomework={() => triggerDashboardModal(setHomeworkTrigger)}
+                    onOpenLongman={handleOpenLongmanModal}
+                    onOpenUserProfile={handleOpenUserProfileModal}
+                    onOpenCMS={handleOpenCmsModal}
+                    onOpenHomework={handleOpenHomeworkModal}
                     canUseDailyPlanner={canUseDailyPlanner}
                     canAccessSystemOps={canAccessSystemOps}
                     sidebarDesktopMode={sidebarDesktopMode}
@@ -1905,7 +1940,7 @@ export default function App() {
                 setActiveSystemError={setActiveSystemError}
               />
             </Suspense>
-            <GlobalZoomClassroomStudio addToast={addToast} />
+            <LazyZoomClassroomHost addToast={addToast} />
             <VietnameseTtsStatusPill />
           </ZoomClassroomProvider>
         </CoStudyRoomProvider>

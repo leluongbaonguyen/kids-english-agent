@@ -593,17 +593,15 @@ export function KidsEnglishDashboard({
 
   // 900 Vocabulary V6.0 + Persistent Custom Vocab Database Engine
   const [vocabDatabase, setVocabDatabase] = useState(() => getCombinedVocabDatabase());
+  const lastVocabOverrideSigRef = useRef('');
 
-  // Ensure Base Words + Live Cloudflare Admin Overrides are continuously synced
+  // Ensure Base Words + Live Cloudflare Admin Overrides are continuously synced (only when overrides actually change!)
   useEffect(() => {
-    try {
-      const customWords = getCombinedVocabDatabase();
-      setVocabDatabase(customWords);
-    } catch (e) {
-      console.error('Error auto-syncing database:', e);
-    }
-    return subscribeLiveSystemConfig(() => {
+    return subscribeLiveSystemConfig((snap) => {
       try {
+        const nextSig = JSON.stringify(snap?.vocabOverrides || null);
+        if (nextSig === lastVocabOverrideSigRef.current) return;
+        lastVocabOverrideSigRef.current = nextSig;
         setVocabDatabase(getCombinedVocabDatabase());
       } catch { }
     });
