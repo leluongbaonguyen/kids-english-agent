@@ -79,25 +79,27 @@ export const CoVietCornerFrame = memo(function CoVietCornerFrame({
     <div
       {...dataAttr}
       data-coviet-paper={paperMode ? 'giay-do' : 'muc-dem'}
-      className={`relative rounded-2xl border-2 overflow-hidden transition-colors ${
+      className={`relative box-border rounded-2xl border-2 p-[1px] overflow-x-clip transition-colors ${
         paperMode
-          ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B] shadow-md'
-          : 'bg-[#14111B] border-[#594626] text-[#FAF3E3] shadow-xl'
+          ? 'bg-[#FFFDF7] border-[#C9A45A] text-[#1A120B] shadow-sm'
+          : 'bg-[#14111B] border-[#8A6D35] text-[#FAF3E3] shadow-md'
       } ${className}`}
     >
-      <svg aria-hidden="true" className="pointer-events-none absolute top-1.5 left-1.5 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 left-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
         <path d="M1 15 V1 H15 M4 12 V4 H12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none absolute top-1.5 right-1.5 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 right-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
         <path d="M1 1 H15 V15 M4 4 H12 V12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 left-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
         <path d="M1 1 V15 H15 M4 4 V12 H12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 right-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
         <path d="M1 15 H15 V1 M4 12 H12 V4" fill="none" stroke={cornerColor} strokeWidth="1.25" />
       </svg>
-      {children}
+      <div className="relative rounded-[14px] overflow-x-clip">
+        {children}
+      </div>
     </div>
   );
 });

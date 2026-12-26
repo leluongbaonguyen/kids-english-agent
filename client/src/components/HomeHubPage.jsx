@@ -560,8 +560,8 @@ export default function HomeHubPage({
   return (
     <div className="cq-container w-full mx-auto py-0.5 sm:py-2 space-y-3 sm:space-y-4 animate-fadeIn font-sans">
       {/* 1. STRICTLY SYMMETRIC 50/50 EVEN HERO (6+6 EQUAL HALVES — COMPACT NATIVE MOBILE HEADER!) */}
-      <section className="studio-surface kawaii-hero-card rounded-[20px] sm:rounded-[30px] p-3.5 sm:p-6 relative overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-400 opacity-90" />
+      <section className="studio-surface kawaii-hero-card rounded-[20px] sm:rounded-[26px] p-3 sm:p-5 relative overflow-x-clip">
+        <div className="hidden sm:block absolute top-0 inset-x-0 h-[3px] rounded-t-[26px] bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-400 opacity-90" />
 
         <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-5 items-stretch">
           {/* Left Equal Half (50%): Dynamic System Mascot Medallion + Greeting + 4 EVEN 3D Buttons */}
@@ -765,14 +765,14 @@ export default function HomeHubPage({
         <button
           type="button"
           onClick={() => onNavigateTab?.('english_exams')}
-          className="arena-tactile-btn text-left rounded-[22px] p-4 sm:p-4.5 border-2 border-amber-300/50 bg-gradient-to-br from-[#14173a] via-[#1f143b] to-[#2c1528] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow-lg"
+          className="arena-tactile-btn text-left rounded-[18px] sm:rounded-[20px] p-3 sm:p-4 border-2 border-amber-300/50 bg-gradient-to-br from-[#14173a] via-[#1f143b] to-[#2c1528] hover:border-amber-300 transition flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
         >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-xl flex items-center justify-center shrink-0 shadow">
+          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-lg sm:text-xl flex items-center justify-center shrink-0">
               🏛️
             </span>
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
                 <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[9.5px] font-black uppercase">
                   1,500 Bộ Đề Quốc Tế
                 </span>
@@ -780,10 +780,10 @@ export default function HomeHubPage({
                   Audio · Biểu đồ · AI Nói
                 </span>
               </div>
-              <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
+              <h3 className="text-[13px] sm:text-base font-black text-white leading-tight truncate">
                 IELTS (500) · TOEIC/Topic (500) · VSTEP (500)
               </h3>
-              <p className="text-[11px] text-slate-300 line-clamp-1">
+              <p className="hidden sm:block text-[11px] text-slate-300 line-clamp-1">
                 Quy đổi Band 0–9, TOEIC 990 &amp; VSTEP B1–C1 chuẩn phòng thi CBT
               </p>
             </div>
@@ -797,14 +797,14 @@ export default function HomeHubPage({
             try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
             onNavigateTab?.('chinese_dict');
           }}
-          className="arena-tactile-btn text-left rounded-[22px] p-4 sm:p-4.5 border-2 border-rose-300/50 bg-gradient-to-br from-[#23102f] via-[#1c1336] to-[#111d36] hover:border-rose-300 transition flex items-center justify-between gap-3 cursor-pointer shadow-lg"
+          className="arena-tactile-btn text-left rounded-[18px] sm:rounded-[20px] p-3 sm:p-4 border-2 border-rose-300/50 bg-gradient-to-br from-[#23102f] via-[#1c1336] to-[#111d36] hover:border-rose-300 transition flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
         >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-xl flex items-center justify-center shrink-0 shadow">
+          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-lg sm:text-xl flex items-center justify-center shrink-0">
               🀄
             </span>
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="min-w-0 space-y-0.5 sm:space-y-1">
+              <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
                 <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/45 text-rose-200 text-[9.5px] font-black uppercase">
                   CTI HSK 3.0 Mới Nhất
                 </span>
@@ -812,10 +812,10 @@ export default function HomeHubPage({
                   Studio Audio · Ảnh · HSKK AI
                 </span>
               </div>
-              <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
+              <h3 className="text-[13px] sm:text-base font-black text-white leading-tight truncate">
                 Phòng Thi HSK 1–9 CBT &amp; 100 Đề HSK 2–3
               </h3>
-              <p className="text-[11px] text-slate-300 line-clamp-1">
+              <p className="hidden sm:block text-[11px] text-slate-300 line-clamp-1">
                 Đa giọng Nam–Nữ Bắc Kinh, tự sửa lỗi phát âm &amp; đề thích ứng 10,896 từ
               </p>
             </div>
@@ -837,7 +837,7 @@ export default function HomeHubPage({
               <div className="text-xs sm:text-sm font-black text-[#FFF8E7] truncate">
                 Cẩm Nang &amp; Bộ Quy Tắc Đề Thi
               </div>
-              <div className="text-[11px] text-amber-100/80 truncate">
+              <div className="hidden sm:block text-[11px] text-amber-100/80 truncate">
                 HSK 1–9 · IELTS · TOEIC · VSTEP &amp; quy đổi điểm
               </div>
             </div>
@@ -862,7 +862,7 @@ export default function HomeHubPage({
                   MỚI
                 </span>
               </div>
-              <div className="text-[11px] text-emerald-100/85 truncate">
+              <div className="hidden sm:block text-[11px] text-emerald-100/85 truncate">
                 Phân tích đáp án 6 tầng, sửa khẩu hình EN/ZH &amp; thu âm chấm ngay
               </div>
             </div>

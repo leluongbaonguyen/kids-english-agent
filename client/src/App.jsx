@@ -1549,10 +1549,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
           {/* Main Learning Dashboard Workspace (Clear top pad for fixed header + safe bottom dock clearance) */}
           <main
-            className={`app-main-scroll-pad w-full mx-auto flex flex-col items-stretch px-3 sm:px-0 pb-[calc(env(safe-area-inset-bottom,0px)+84px)] md:pb-12 ${
+            className={`app-main-scroll-pad box-border w-full mx-auto flex flex-col items-stretch px-2.5 sm:px-2 lg:px-2 pb-[calc(env(safe-area-inset-bottom,0px)+84px)] md:pb-10 ${
               isChildLocked
                 ? 'pt-2'
-                : 'pt-[calc(env(safe-area-inset-top,0px)+64px)] sm:pt-[calc(env(safe-area-inset-top,0px)+74px)]'
+                : 'pt-[calc(env(safe-area-inset-top,0px)+62px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)]'
             }`}
           >
             {/* Admin Student Preview Mode Alert Banner */}

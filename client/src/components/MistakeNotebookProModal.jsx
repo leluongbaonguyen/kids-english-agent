@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef, useDeferredValue } from 'r
 import { createPortal } from 'react-dom';
 import {
   X,
-  BookOpen,
   Search,
   Volume2,
   Pin,

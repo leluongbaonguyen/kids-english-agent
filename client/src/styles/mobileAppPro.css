@@ -74,11 +74,32 @@ select {
    1. UNIVERSAL MOBILE-ONLY / DESKTOP-ONLY VISIBILITY & ZERO-ORPHAN EVEN GRIDS
    ============================================================================ */
 @media (max-width: 767px) {
-  /* Hide desktop-only decorative/keyboard/cursor helpers on mobile */
+  /* Hide desktop-only decorative/keyboard/cursor helpers & noisy secondary chrome on mobile */
   .mobile-hide-decor,
+  .mobile-core-hide,
   .arena-kbd,
   .kawaii-backdrop-dots {
     display: none !important;
+  }
+
+  /* Compact Core-Only Mobile Layout Rhythm (cleaner, zero clutter, unclipped 4-sided borders) */
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"],
+  .studio-surface,
+  .kawaii-hero-card,
+  [data-fold-section] {
+    padding: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Keep full 4-sided rounded modal borders visibly intact with safe margin on all sides */
+  [data-mistake-notebook-modal="true"] {
+    padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)) 8px !important;
+  }
+
+  [data-mistake-notebook-modal="true"] > div {
+    border-radius: 18px !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px) !important;
   }
 
   /* Universal Zero-Orphan Even Grid Guard:
@@ -152,7 +173,7 @@ select {
   }
 
   /* ==========================================================================
-     3. CLEAN NATIVE MOBILE SURFACES (Crisp 2.5px Top Rim — Zero Text Overlap!)
+     3. CLEAN NATIVE MOBILE SURFACES (Full 4-Sided Unclipped Border Frame!)
      ========================================================================== */
   .uni-ornate-frame::before,
   .studio-surface::before,
@@ -169,13 +190,18 @@ select {
   html body .mobile-bottom-bar > div::before,
   main section[class*="rounded-3xl"]::before,
   main section[class*="rounded-[2"]::before {
-    height: 2.5px !important;
+    inset: 0 !important;
+    height: auto !important;
+    border: 1px solid rgba(245, 211, 138, 0.28) !important;
+    border-radius: inherit !important;
     background-image: var(--uni-celestial-rim-top) !important;
-    background-size: 100% 2.5px !important;
-    opacity: 0.88 !important;
+    background-size: 100% 2px !important;
+    background-position: center top !important;
+    background-repeat: no-repeat !important;
+    opacity: 0.9 !important;
   }
 
-  /* Soften dense repeating cloud SVGs on small phone surfaces so typography pops */
+  /* Crisp full-perimeter cards on small phone surfaces (zero SVG bleed or edge clip) */
   .studio-surface,
   .glass-panel,
   .kawaii-hero-card,
@@ -187,16 +213,18 @@ select {
   .cloud-frost-section,
   main section[class*="rounded-3xl"],
   main section[class*="rounded-[2"] {
+    box-sizing: border-box !important;
+    border: 1px solid rgba(245, 211, 138, 0.36) !important;
     border-radius: var(--mob-radius-shell) !important;
     background-image: linear-gradient(
       154deg,
-      rgba(36, 24, 78, 0.94) 0%,
-      rgba(20, 17, 50, 0.96) 54%,
-      rgba(16, 26, 58, 0.95) 100%
+      rgba(32, 22, 68, 0.96) 0%,
+      rgba(18, 15, 44, 0.97) 54%,
+      rgba(14, 22, 48, 0.96) 100%
     ) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255, 245, 255, 0.18),
-      0 8px 18px -10px rgba(4, 3, 18, 0.82) !important;
+      inset 0 0 0 1px rgba(125, 211, 252, 0.14),
+      0 6px 14px -10px rgba(4, 3, 18, 0.8) !important;
   }
 
   /* Clean inner sub-cards on phones (O(1) class-keyed — preserves Cổ Việt exam paper cards!) */
@@ -227,11 +255,11 @@ select {
     display: none !important;
   }
 
-  /* Dim background backdrop art slightly on phones so foreground text has maximum contrast */
+  /* Dim background backdrop art slightly on phones so foreground text stays super crisp */
   .kawaii-static-backdrop {
-    --kb-art-opacity: 0.42;
-    --kb-charm-opacity: 0.34;
-    --kb-cloud-opacity: 0.48;
+    --kb-art-opacity: 0.28;
+    --kb-charm-opacity: 0.22;
+    --kb-cloud-opacity: 0.3;
   }
 
   /* ==========================================================================
