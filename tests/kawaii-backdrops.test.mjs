@@ -124,6 +124,8 @@ test('KawaiiStaticBackdrop, AdminBackdropStudioPanel, Worker DO & Express backen
   assert.ok(studioSrc.includes('data-admin-backdrop-studio="true"') && studioSrc.includes('KawaiiBackdropMiniPreview'));
   assert.ok(adminSrc.includes("key: 'backdrops'") && adminSrc.includes('<AdminBackdropStudioPanel'));
   assert.ok(workerSrc.includes("kawaiiBackdropId: 'cosmic_velvet_dream'"));
+  assert.ok(workerSrc.includes('!stored?.darkDefaultMigratedV61') && !workerSrc.includes('parsed?.darkDefaultMigratedV61'), 'SystemAdminDO.getGlobalSettings must reference stored (never undeclared parsed)');
+  assert.ok(workerSrc.includes('!stored?.autoPerfMigratedV62'), 'SystemAdminDO.getGlobalSettings must migrate legacy performanceOptimizeMode to Auto (standard)');
   assert.ok(storeSrc.includes("kawaiiBackdropId: 'cosmic_velvet_dream'"));
   assert.ok(serverSrc.includes('kawaiiBackdropId:'));
   assert.ok(liveCfgSrc.includes('kawaiiBackdropId:'));

@@ -164,6 +164,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
   performanceOptimizeMode: 'standard', // 'standard' (Auto per device) | 'ultra_smooth' | 'balanced'
+  autoPerfMigratedV62: true,
   performanceOptimizeSeq: 0,
   lastOptimizedAt: '',
   lastOptimizedBy: '',
@@ -1496,11 +1497,15 @@ export class SystemAdminDO extends DurableObject {
       ? candidateMotif
       : DEFAULT_SYSTEM_CONFIG.layoutMotifId;
     const candidateThemeMode = String(merged.uiThemeMode || '').trim().toLowerCase();
-    if (!parsed?.darkDefaultMigratedV61) {
+    if (!stored?.darkDefaultMigratedV61) {
       merged.uiThemeMode = 'cosmic';
       merged.darkDefaultMigratedV61 = true;
     } else {
       merged.uiThemeMode = candidateThemeMode === 'daylight' ? 'daylight' : 'cosmic';
+    }
+    if (!stored?.autoPerfMigratedV62) {
+      merged.performanceOptimizeMode = 'standard';
+      merged.autoPerfMigratedV62 = true;
     }
     this._cachedGlobalSettings = merged;
     return { ...merged };
@@ -2594,7 +2599,8 @@ export class SystemAdminDO extends DurableObject {
     const candidatePerfMode = String(merged.performanceOptimizeMode || '').trim();
     merged.performanceOptimizeMode = VALID_PERFORMANCE_OPTIMIZE_MODES.has(candidatePerfMode)
       ? candidatePerfMode
-      : 'balanced';
+      : 'standard';
+    merged.autoPerfMigratedV62 = true;
     merged.performanceOptimizeSeq = Math.max(0, Math.floor(Number(merged.performanceOptimizeSeq) || 0));
     merged.lastOptimizedAt = String(merged.lastOptimizedAt || '').trim().slice(0, 48);
     merged.lastOptimizedBy = String(merged.lastOptimizedBy || '').trim().slice(0, 64);
