@@ -166,6 +166,13 @@ function renderPhotographicScene(visual, isZoomed, paperMode) {
           alt={caption}
           loading="eager"
           decoding="async"
+          onError={(e) => {
+            const img = e.currentTarget;
+            if (img.dataset.fallbackUsed) return;
+            img.dataset.fallbackUsed = '1';
+            const fb = EXAM_SCENE_PHOTO_MAP[visual.sceneKey] || '/images/exams/office.jpg';
+            if (img.src && !img.src.endsWith(fb)) img.src = fb;
+          }}
           className={`w-full h-full block object-contain ${isZoomed ? 'max-h-[72vh]' : ''}`}
         />
       </div>
@@ -185,15 +192,22 @@ function renderPhotographicScene(visual, isZoomed, paperMode) {
                 {visual.badge}
               </span>
             )}
-            <span className="text-[11.5px] font-bold truncate">
+            <span className="text-[11.5px] font-bold truncate" title={caption}>
               {caption}
             </span>
           </div>
-          {visual.priceTag && (
-            <span className="px-2 py-0.5 rounded bg-[#F5D38A] text-[#3B171D] text-[11px] font-black font-mono shrink-0">
-              {visual.priceTag}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {visual.isPoolPhoto && visual.photoLicense && (
+              <span className="px-1.5 py-0.5 rounded bg-black/30 text-[9.5px] font-semibold opacity-75">
+                {visual.photoLicense}
+              </span>
+            )}
+            {visual.priceTag && (
+              <span className="px-2 py-0.5 rounded bg-[#F5D38A] text-[#3B171D] text-[11px] font-black font-mono shrink-0">
+                {visual.priceTag}
+              </span>
+            )}
+          </div>
         </figcaption>
       )}
     </figure>

@@ -9,6 +9,7 @@ import {
   compileUniqueVisualForQuestion,
   assignUniqueVisualsToExam
 } from '../client/src/services/examUniqueVisualEngine.js';
+import { EXAM_PHOTO_POOL_1000 } from '../client/src/data/examPhotoPool1000.js';
 import { expandHskExamTo100 } from '../client/src/services/hsk100QuestionComposer.js';
 import { getEnglishExamCatalog } from '../client/src/constants/englishExamsBlueprint.js';
 import { buildEnglishExamFromMeta } from '../client/src/services/englishExamContentBank.js';
@@ -60,7 +61,26 @@ test('Semantic entity extraction maps exact domains accurately (NO tea->coffee o
   assert.equal(kitchenFacts.isMenuAllergy, true);
 });
 
-test('100-question HSK & English exams have 100/100 UNIQUE visual signatures and ZERO repeated DSLR photo files', async () => {
+test('1,000-photo WebP pool is complete on disk, balanced across 32 domains & zero duplicates (v67)', () => {
+  assert.equal(EXAM_PHOTO_POOL_1000.length, 1000, `Expected exactly 1,000 pool photos, got ${EXAM_PHOTO_POOL_1000.length}`);
+  const seenUrls = new Set();
+  const domainCounts = new Map();
+  for (const item of EXAM_PHOTO_POOL_1000) {
+    assert.ok(item.u && item.u.startsWith('/images/exams/pool/') && item.u.endsWith('.webp'), `Invalid pool URL: ${item.u}`);
+    assert.ok(!seenUrls.has(item.u), `Duplicate pool URL: ${item.u}`);
+    seenUrls.add(item.u);
+    domainCounts.set(item.d, (domainCounts.get(item.d) || 0) + 1);
+    const absPath = path.resolve('client/public', item.u.replace(/^\//, ''));
+    assert.ok(fs.existsSync(absPath), `Missing WebP photo on disk: ${absPath}`);
+    const stat = fs.statSync(absPath);
+    assert.ok(stat.size >= 2500, `WebP photo ${item.u} is too small (${stat.size} bytes)`);
+  }
+  assert.equal(domainCounts.size, 32, 'Pool must cover all 32 semantic domains');
+  const minCount = Math.min(...domainCounts.values());
+  assert.ok(minCount >= 31, `Every domain must have >= 31 unique photos (min=${minCount})`);
+});
+
+test('100-question HSK & English exams use 70–100 UNIQUE real photographs & spread across exams (v67)', async () => {
   const localShardLoader = async (lv) => {
     const file = lv === 7 ? 'level-7-9.json' : `level-${lv}.json`;
     return JSON.parse(fs.readFileSync(path.resolve('client/public/data/hsk30', file), 'utf8'));
@@ -68,6 +88,7 @@ test('100-question HSK & English exams have 100/100 UNIQUE visual signatures and
 
   // 1. Test HSK 1–9 Flagship CBT expanded to 100 questions
   const cbtExams = JSON.parse(readText('client/public/data/hsk30/cbt-exams.json'));
+  const examPhotoSets = [];
   for (const rawEx of [cbtExams[0], cbtExams[3], cbtExams[cbtExams.length - 1]]) {
     const ex = await expandHskExamTo100(rawEx, { shardLoader: localShardLoader });
     assert.equal(ex.questions.length, 100);
@@ -81,12 +102,16 @@ test('100-question HSK & English exams have 100/100 UNIQUE visual signatures and
       uids.add(q.visual.uniqueId);
       sigs.add(q.visual.signature);
       if (q.visual.photoUrl) {
-        assert.ok(!photos.has(q.visual.photoUrl), `Repeated DSLR photo inside single HSK exam ${ex.id}: ${q.visual.photoUrl}`);
+        assert.ok(!photos.has(q.visual.photoUrl), `Repeated photo inside single HSK exam ${ex.id}: ${q.visual.photoUrl}`);
         photos.add(q.visual.photoUrl);
       }
     }
     assert.equal(sigs.size, 100, `${ex.id} must achieve 100/100 unique visual signatures`);
+    assert.ok(photos.size >= 60, `${ex.id} should assign >= 60 unique real photos (remaining are charts/writing/translation/speaking blueprints), got ${photos.size}`);
+    examPhotoSets.push(photos);
   }
+  const unionHsk = new Set([...examPhotoSets[0], ...examPhotoSets[1], ...examPhotoSets[2]]);
+  assert.ok(unionHsk.size >= 160, `3 HSK exams must spread across >= 160 distinct photos (got ${unionHsk.size})`);
 
   // 2. Test IELTS, TOEIC & VSTEP 100-question exams
   for (const track of ['ielts', 'toeic', 'vstep']) {
@@ -103,15 +128,16 @@ test('100-question HSK & English exams have 100/100 UNIQUE visual signatures and
       uids.add(q.visual.uniqueId);
       sigs.add(q.visual.signature);
       if (q.visual.photoUrl) {
-        assert.ok(!photos.has(q.visual.photoUrl), `Repeated DSLR photo inside single ${track} exam: ${q.visual.photoUrl}`);
+        assert.ok(!photos.has(q.visual.photoUrl), `Repeated photo inside single ${track} exam: ${q.visual.photoUrl}`);
         photos.add(q.visual.photoUrl);
       }
     }
     assert.equal(sigs.size, 100, `${track} exam must achieve 100/100 unique visual signatures`);
+    assert.ok(photos.size >= 70, `${track} should assign >= 70 unique real photos, got ${photos.size}`);
   }
 });
 
-test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist on disk & safety invariants hold (v66)', () => {
+test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist on disk & safety invariants hold (v67)', () => {
   const seenUrls = new Map();
   const entries = Object.entries(UNIQUE_DOMAIN_PHOTO_MAP);
   assert.ok(entries.length >= 31, `Expected >= 31 unique domain photos, got ${entries.length}`);
@@ -124,7 +150,7 @@ test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist 
     assert.ok(stat.size >= 20 * 1024, `Exam photo ${url} is suspiciously small (${stat.size} bytes)`);
   }
 
-  // Confirm strict masking protects listening answers
+  // Confirm strict masking protects listening answers (no raw photo caption leak!)
   const strictVis = compileUniqueVisualForQuestion({
     question: {
       id: 'strict_q1',
@@ -138,13 +164,14 @@ test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist 
     lang: 'zh',
     isStrictExam: true
   });
-  assert.equal(strictVis.isStrictHidden, true);
-  assert.equal(strictVis.codes.length, 0);
+  assert.ok(strictVis.photoUrl && (strictVis.photoUrl.endsWith('.jpg') || strictVis.photoUrl.endsWith('.webp')));
+  assert.ok(strictVis.caption.includes('Quan sát bối cảnh thực tế'), 'Strict listening photo caption must NOT leak answer keywords');
+  assert.ok(!strictVis.priceTag, 'Strict listening photo must NOT leak extracted prices/times');
 
   // Confirm renderer avoids heavy blur/infinite CSS loops & wires editorial_vector
   const svgSrc = readText('client/src/components/ExamEditorialSvgScenes.jsx');
   const artworkSrc = readText('client/src/components/ExamVisualArtwork.jsx');
   assert.ok(svgSrc.includes('data-unique-vector-scene=') && !svgSrc.includes('backdrop-blur') && !svgSrc.includes('animate-'));
   assert.ok(artworkSrc.includes('ExamEditorialSvgScene') && artworkSrc.includes('strictMask'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v66'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v67'"));
 });

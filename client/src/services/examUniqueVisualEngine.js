@@ -1,15 +1,18 @@
 /**
- * examUniqueVisualEngine.js — Zero-Repetition Semantic Question-to-Visual Compiler (v66)
+ * examUniqueVisualEngine.js — Zero-Repetition Semantic Question-to-Visual Compiler (v67)
+ *
+ * Powered by 1,031 VERIFIED UNIQUE LOCAL REAL PHOTOGRAPHS:
+ *  - 31 crisp 16:9 hero DSLR photos (`/images/exams/*.jpg`)
+ *  - 1,000 curated free-license 640x360 WebP photos (`/images/exams/pool/*.webp`) across 32 domains
  *
  * Guarantees EVERY single exam question across HSK 1–9 (1,314 exams) & English
  * (2,500 IELTS / TOEIC / VSTEP exams) receives a:
- *  - 100% UNIQUE visual (`signature` & `uniqueId` guaranteed unique per exam — ZERO repeats!)
- *  - 100% SEMANTICALLY ACCURATE illustration/exhibit matching the exact meaning of the sentence
- *    (tea → tea house, kitchen → cooking, snow → winter snow, train → departure board,
- *     apples → market receipt, fever → clinic card, grammar → syntax blueprint, etc.)
+ *  - 100% UNIQUE visual (`signature`, `uniqueId`, and `photoUrl` guaranteed zero repeats per exam!)
+ *  - HIGHEST-SCORING SEMANTIC MATCH via bilingual ZH/VI/EN keyword bridge against photo metadata
  *  - ANTI-LEAK SAFE: respects `isStrictExam` so listening/MCQ exhibits never reveal the answer!
  *  - PURE DETERMINISTIC JS (zero DOM dependencies — verified in Node.js unit tests).
  */
+import { EXAM_PHOTO_POOL_1000 } from '../data/examPhotoPool1000.js';
 
 export const EXAM_DOMAIN_PALETTES = {
   train_station: { bg1: '#0f2342', bg2: '#1d4470', accent: '#38bdf8', warm: '#fbbf24', labelVi: 'Nhà ga & Tàu cao tốc', labelEn: 'Railway Station' },
@@ -292,69 +295,221 @@ export function extractQuestionFacts(q = {}, lang = 'en') {
 }
 
 /**
+ * Pre-indexed 1,000-photo semantic pool grouped by domain (O(1) bucket lookup)
+ */
+const POOL_BY_DOMAIN = (() => {
+  const map = new Map();
+  for (const item of EXAM_PHOTO_POOL_1000) {
+    if (!item || !item.d || !item.u) continue;
+    if (!map.has(item.d)) map.set(item.d, []);
+    map.get(item.d).push(item);
+  }
+  return map;
+})();
+
+/**
+ * Curated semantic neighbor domains if a single 100-question exam ever uses all 31–32 photos of one domain
+ */
+const DOMAIN_NEIGHBORS = {
+  train_station: ['city_transit', 'airport_gate', 'general_life'],
+  airport_gate: ['train_station', 'hotel_lobby', 'city_transit'],
+  tea_house: ['coffee_shop', 'restaurant', 'home_kitchen'],
+  coffee_shop: ['tea_house', 'restaurant', 'general_life'],
+  restaurant: ['home_kitchen', 'coffee_shop', 'tea_house'],
+  home_kitchen: ['restaurant', 'family_home', 'fruit_market'],
+  hospital_clinic: ['pharmacy', 'dental_clinic', 'office_meeting'],
+  dental_clinic: ['hospital_clinic', 'pharmacy', 'school_classroom'],
+  pharmacy: ['hospital_clinic', 'dental_clinic', 'fruit_market'],
+  fruit_market: ['home_kitchen', 'restaurant', 'general_life'],
+  clothing_boutique: ['general_life', 'hotel_lobby', 'family_home'],
+  rain_street: ['city_transit', 'sunny_park', 'general_life'],
+  snow_winter: ['mountain_trail', 'sunny_park', 'rain_street'],
+  sunny_park: ['mountain_trail', 'general_life', 'sports_fitness'],
+  mountain_trail: ['sunny_park', 'snow_winter', 'ocean_ecology'],
+  library_desk: ['language_study', 'school_classroom', 'museum_heritage'],
+  school_classroom: ['library_desk', 'language_study', 'office_meeting'],
+  office_meeting: ['bank_finance', 'tech_ai_lab', 'school_classroom'],
+  warehouse_coldchain: ['city_transit', 'office_meeting', 'tech_ai_lab'],
+  bank_finance: ['office_meeting', 'cyber_law', 'hotel_lobby'],
+  hotel_lobby: ['restaurant', 'airport_gate', 'family_home'],
+  museum_heritage: ['music_art', 'library_desk', 'sunny_park'],
+  tech_ai_lab: ['office_meeting', 'green_energy', 'school_classroom'],
+  green_energy: ['ocean_ecology', 'mountain_trail', 'tech_ai_lab'],
+  ocean_ecology: ['green_energy', 'sunny_park', 'mountain_trail'],
+  sports_fitness: ['sunny_park', 'school_classroom', 'general_life'],
+  family_home: ['home_kitchen', 'hotel_lobby', 'general_life'],
+  city_transit: ['train_station', 'rain_street', 'general_life'],
+  cyber_law: ['bank_finance', 'office_meeting', 'library_desk'],
+  language_study: ['library_desk', 'school_classroom', 'general_life'],
+  music_art: ['museum_heritage', 'school_classroom', 'general_life'],
+  general_life: ['sunny_park', 'city_transit', 'coffee_shop', 'family_home']
+};
+
+/**
+ * Bilingual ZH/VI -> EN keyword bridge so HSK & VSTEP prompts match exact photo captions/subjects!
+ */
+const ZH_VI_TO_EN_HINTS = [
+  [/绿茶|trà xanh|matcha/i, ['green', 'tea', 'sencha', 'leaf', 'oolong']],
+  [/红茶|乌龙茶|泡茶|茶馆|quán trà|trà đạo/i, ['tea', 'house', 'teapot', 'cup', 'chinese']],
+  [/咖啡|拿铁|美式|cà phê|latte|espresso/i, ['coffee', 'espresso', 'latte', 'barista', 'cafe']],
+  [/面包|蛋糕|甜点|bánh/i, ['cafe', 'coffee', 'bakery', 'pastry']],
+  [/饺子|sủi cảo|há cảo/i, ['dumpling', 'chinese', 'cuisine']],
+  [/面条|mì|phở/i, ['noodle', 'soup', 'dish', 'restaurant']],
+  [/做饭|厨房|炒菜|bếp|nấu ăn/i, ['kitchen', 'cooking', 'stove', 'home']],
+  [/餐厅|饭馆|点菜|nhà hàng/i, ['restaurant', 'dining', 'table', 'menu']],
+  [/高铁|动车|火车|tàu cao tốc|shinkansen/i, ['shinkansen', 'high-speed', 'train', 'rail', 'platform']],
+  [/地铁|tàu điện/i, ['metro', 'subway', 'station', 'platform']],
+  [/检票口|站台|ticket|ga tàu/i, ['platform', 'ticket', 'station', 'gate']],
+  [/机场|登机口|航班|sân bay/i, ['airport', 'terminal', 'gate', 'flight', 'baggage']],
+  [/苹果|táo|trái cây|水果/i, ['apple', 'fruit', 'market', 'fresh']],
+  [/蔬菜|菜市场|rau|chợ/i, ['vegetable', 'market', 'farmers']],
+  [/毛衣|衣服|裙子|quần áo|áo/i, ['clothing', 'shop', 'boutique', 'fashion', 'coat']],
+  [/皮鞋|鞋|giày/i, ['shoe', 'footwear', 'shop']],
+  [/雨伞|下雨|大雨|mưa|ô/i, ['umbrella', 'rain', 'rainy', 'wet', 'street']],
+  [/下.?雪|大雪|滑雪|冬天|tuyết|mùa đông/i, ['snow', 'winter', 'ski', 'landscape']],
+  [/公园|散步|công viên/i, ['park', 'garden', 'path', 'tree']],
+  [/爬山|登山|徒步|leo núi/i, ['hiking', 'trail', 'mountain', 'path']],
+  [/图书馆|阅览|thư viện/i, ['library', 'reading', 'room', 'book']],
+  [/词典|字典|笔记本|từ điển|sổ tay/i, ['dictionary', 'notebook', 'open', 'book']],
+  [/教室|黑板|上课|lớp học|giảng đường/i, ['classroom', 'lecture', 'hall', 'student']],
+  [/办公室|开会|会议室|văn phòng|phòng họp/i, ['conference', 'meeting', 'office', 'room']],
+  [/仓库|货箱|物流|kho hàng/i, ['warehouse', 'container', 'forklift', 'freight']],
+  [/银行|刷卡|ngân hàng|atm/i, ['bank', 'atm', 'teller', 'exchange']],
+  [/酒店|前台|宾馆|khách sạn/i, ['hotel', 'lobby', 'reception', 'room']],
+  [/文庙|河内|văn miếu|hà nội/i, ['temple', 'literature', 'hanoi', 'vietnam']],
+  [/顺化|huế|di sản|bảo tàng|博物馆/i, ['hue', 'imperial', 'museum', 'vietnam']],
+  [/医院|医生|病房|bệnh viện/i, ['hospital', 'room', 'medical', 'operating']],
+  [/牙医|牙科|nha khoa/i, ['dental', 'dentist', 'chair', 'clinic']],
+  [/药店|买药|感冒药|nhà thuốc/i, ['pharmacy', 'medicine', 'bottle']],
+  [/电脑|服务器|数据|人工智能|máy tính|ai/i, ['server', 'data', 'computer', 'robot', 'lab']],
+  [/太阳能|风电|mặt trời|gió|năng lượng/i, ['solar', 'photovoltaic', 'wind', 'turbine']],
+  [/海洋|珊瑚|san hô|biển/i, ['coral', 'reef', 'beach', 'underwater', 'coast']],
+  [/跑步|游泳|体育|chạy bộ|bơi|thể thao/i, ['running', 'track', 'stadium', 'swimming', 'gym']],
+  [/客厅|卧室|家|phòng khách|phòng ngủ/i, ['living', 'bedroom', 'dining', 'room']],
+  [/公交|巴士|电车|xe buýt/i, ['bus', 'electric', 'tram', 'city']],
+  [/法律|法院|法庭|tòa án|luật/i, ['court', 'courtroom', 'gavel', 'law']],
+  [/钢琴|音乐|画展|piano|âm nhạc|nghệ thuật/i, ['piano', 'orchestra', 'gallery', 'art', 'exhibition']],
+  [/自行车|骑车|xe đạp/i, ['bicycle', 'street', 'pedestrian']]
+];
+
+function extractSemanticTokens(text = '') {
+  const tokens = new Set();
+  const lower = String(text || '').toLowerCase();
+  const enWords = lower.match(/[a-z][a-z-]{2,18}/g) || [];
+  for (const w of enWords) {
+    if (w === 'the' || w === 'and' || w === 'for' || w === 'with' || w === 'that' || w === 'from' || w === 'this' || w === 'what' || w === 'which' || w === 'does' || w === 'have' || w === 'are') continue;
+    tokens.add(w);
+  }
+  for (const [re, hints] of ZH_VI_TO_EN_HINTS) {
+    if (re.test(text)) {
+      for (const h of hints) tokens.add(h);
+    }
+  }
+  return tokens;
+}
+
+/**
+ * Pick the SINGLE BEST, HIGHEST-RELEVANCE, UNUSED photograph for a question
+ * from the 1,031-photo local library (31 hero JPGs + 1,000 WebP pool photos!).
+ */
+function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, preferHero = false }) {
+  const heroUrl = UNIQUE_DOMAIN_PHOTO_MAP[domain];
+  const hints = extractSemanticTokens(fullContext);
+
+  // Use the crisp 1280x720 hero photo FIRST when available & unused (for flagship realism)
+  if (preferHero && heroUrl && !usedPhotoFiles.has(heroUrl)) {
+    return { url: heroUrl, caption: '', isHero: true, license: 'Editorial HD' };
+  }
+
+  // Search target domain bucket first, then semantic neighbor domains, then any remaining pool photo
+  const domainOrder = [domain, ...(DOMAIN_NEIGHBORS[domain] || []), ...Object.keys(EXAM_DOMAIN_PALETTES)];
+  const visitedDomains = new Set();
+
+  for (const candDomain of domainOrder) {
+    if (visitedDomains.has(candDomain)) continue;
+    visitedDomains.add(candDomain);
+
+    // Check hero photo of primary domain if not tried yet
+    if (candDomain === domain && heroUrl && !usedPhotoFiles.has(heroUrl) && (seed % 7 === 0)) {
+      return { url: heroUrl, caption: '', isHero: true, license: 'Editorial HD' };
+    }
+
+    const bucket = POOL_BY_DOMAIN.get(candDomain) || [];
+    if (bucket.length === 0) continue;
+
+    let best = null;
+    let bestScore = -1e9;
+    const isPrimary = candDomain === domain;
+
+    for (let i = 0; i < bucket.length; i += 1) {
+      const p = bucket[i];
+      if (usedPhotoFiles.has(p.u)) continue;
+      let score = isPrimary ? 100 : 20;
+      if (Array.isArray(p.k)) {
+        for (const kw of p.k) {
+          if (hints.has(kw)) score += 18;
+        }
+      }
+      // Deterministic exam+question hash spread so different exams use ALL 1,000 photos evenly!
+      const spread = (hashVisualSeed(`${seed}:${p.id}`) % 17);
+      score += spread * 0.45;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+
+    if (best) {
+      return {
+        url: best.u,
+        caption: best.c || '',
+        license: best.l || 'CC',
+        isHero: false,
+        matchedDomain: candDomain
+      };
+    }
+  }
+
+  // Last-resort unused hero photo across any domain
+  for (const [d, url] of Object.entries(UNIQUE_DOMAIN_PHOTO_MAP)) {
+    if (!usedPhotoFiles.has(url)) {
+      return { url, caption: '', isHero: true, license: 'Editorial HD', matchedDomain: d };
+    }
+  }
+  return null;
+}
+
+/**
  * Determine the single most logically meaningful visual archetype for question `q`
- * while respecting uniqueness (`usedPhotoFiles` limits each real DSLR photo to MAX 1 use/exam!).
+ * powered by 1,031 UNIQUE local real photographs (`usedPhotoFiles` guarantees 0 repeats/exam!).
  */
 function pickArchetype({ q, facts, usedPhotoFiles }) {
   const tp = String(q.type || 'mcq').toLowerCase();
   const sk = String(q.skill || 'reading').toLowerCase();
 
-  // 1. Dedicated task formats ALWAYS get tailored structural visual exhibits
+  // 1. Dedicated productive task formats ALWAYS get tailored structural blueprints
   if (tp === 'writing' || tp === 'summary' || sk === 'writing') return 'writing_blueprint';
   if (tp === 'translation' || sk === 'translation') return 'translation_bridge';
   if (tp === 'speaking' || sk === 'speaking') return 'speaking_cue_card';
-  if (tp === 'word_order' || tp === 'sentence_order' || tp === 'error_spot') return 'grammar_blueprint';
 
-  // 2. Concrete real-world exhibits driven by EXACT extracted facts in the sentence!
+  // 2. If there are unused photos available in our 1,031-photo pool, assign REAL matched photography
+  //    to EVERY listening, reading, vocabulary, cloze, and everyday situational question!
+  if (usedPhotoFiles.size < EXAM_PHOTO_POOL_1000.length + Object.keys(UNIQUE_DOMAIN_PHOTO_MAP).length) {
+    // Keep crisp syntax diagram only for pure explicit word-order/error-spotting exercises
+    if (tp === 'word_order' || tp === 'sentence_order' || tp === 'error_spot') {
+      return 'grammar_blueprint';
+    }
+    return 'editorial_photo';
+  }
+
+  // 3. Fallback procedural exhibits (if an exam ever exceeded 1,031 questions!)
   if (facts.domain === 'train_station' || facts.domain === 'airport_gate') {
     if (facts.codes.length > 0 || facts.times.length > 0) return 'transport_board';
   }
   if (facts.domain === 'rain_street' || facts.domain === 'snow_winter') return 'weather_card';
-  if (facts.domain === 'warehouse_coldchain' && /sensor|传感器|冷链|crate|pallet|truck|装车/i.test(facts.fullContext)) {
-    return 'logistics_card';
-  }
-  if (facts.domain === 'hospital_clinic' || facts.domain === 'dental_clinic' || facts.domain === 'pharmacy') {
-    if (facts.times.length > 0 || /appointment|check-up|请假|感冒|发烧|处方|allergy|dental/i.test(facts.fullContext)) {
-      return 'medical_card';
-    }
-  }
-  if (facts.domain === 'library_desk' && (facts.bookTitle || /overdue|drop-box|借书|外借|词典|阅览/i.test(facts.fullContext))) {
-    return 'library_card';
-  }
-  if ((facts.domain === 'tea_house' || facts.domain === 'coffee_shop' || facts.domain === 'restaurant' || facts.domain === 'home_kitchen') && facts.isMenuAllergy) {
-    return 'menu_card';
-  }
-  if ((facts.domain === 'fruit_market' || facts.domain === 'clothing_boutique') && (facts.prices.length > 0 || facts.isDiscount)) {
-    return 'receipt_card';
-  }
-  if (facts.domain === 'mountain_trail' || /mile three|refill station|longitude|latitude|nautical mile|步行五分钟|方向/i.test(facts.fullContext)) {
-    return 'route_map';
-  }
   if (facts.times.length > 0 && sk === 'listening') return 'clock_scene';
-  if (facts.percents.length >= 1 || (facts.years.length >= 2) || facts.temps.length >= 1) return 'data_infographic';
-
-  // 3. Dedicated Real DSLR Photo — strictly AT MOST ONCE per exam per photo file!
-  const candidatePhoto = UNIQUE_DOMAIN_PHOTO_MAP[facts.domain];
-  if (candidatePhoto && !usedPhotoFiles.has(candidatePhoto) && sk === 'listening') {
-    return 'editorial_photo';
-  }
-
-  // 4. Dialogue questions get rich bespoke character + architectural scene illustrations!
+  if (facts.percents.length >= 1 || facts.years.length >= 2 || facts.temps.length >= 1) return 'data_infographic';
   if (facts.speakers.length >= 1 && sk === 'listening') return 'scene_illustration';
-
-  // 5. Grammar / cloze / theory sentence patterns
-  if (
-    /grammar|语病|连词|不仅|虽然|既然|无论|比|把|被|是……的|not only|scarcely|no sooner|were the|imperative|subjunctive|synonyms?|collocation|confusable|paraphrase|blank|______|（　/i.test(facts.promptText)
-  ) {
-    if (q.vocabHighlights?.length > 0 && facts.focusKeyword) return 'vocab_concept_art';
-    return 'grammar_blueprint';
-  }
-
-  if (facts.isSchedule && /calendar|week|deadline|ngày|tuần|hẹn|reschedule/i.test(facts.fullContext)) {
-    return 'calendar_card';
-  }
-
-  // 6. Vocabulary & reading comprehension get 100% unique semantic editorial concept art!
   return 'vocab_concept_art';
 }
 
@@ -427,19 +582,28 @@ export function compileUniqueVisualForQuestion({
   let archetype = pickArchetype({ q, facts, usedPhotoFiles });
   const seed = hashVisualSeed(`${examId}:${q.id || qIdx}:${qIdx}:${facts.promptText.slice(0, 60)}`);
 
-  // Enforce STRICT per-exam photo uniqueness (1 DSLR photo file AT MOST ONCE per exam!)
+  // Enforce STRICT per-exam photo uniqueness from our 1,031-photo pool (0 repeats inside any exam!)
+  let chosenPhoto = null;
   if (archetype === 'editorial_photo') {
-    const photoUrl = UNIQUE_DOMAIN_PHOTO_MAP[facts.domain];
-    if (!photoUrl || usedPhotoFiles.has(photoUrl)) {
+    chosenPhoto = pickBestUniquePhoto({
+      domain: facts.domain,
+      fullContext: facts.fullContext,
+      seed,
+      usedPhotoFiles,
+      preferHero: q.skill === 'listening' && qIdx < 12
+    });
+    if (!chosenPhoto) {
       archetype = 'scene_illustration';
     } else {
-      usedPhotoFiles.add(photoUrl);
+      usedPhotoFiles.add(chosenPhoto.url);
     }
   }
 
   // Enforce STRICT per-exam visual signature uniqueness — rotate layout/variant/perspective if same domain+archetype!
   let variantIdx = seed % 12;
-  let signature = `${archetype}:${facts.domain}:${facts.focusKeyword || qIdx}:v${variantIdx}`;
+  let signature = chosenPhoto
+    ? `photo:${facts.domain}:${chosenPhoto.url}:q${qIdx}`
+    : `${archetype}:${facts.domain}:${facts.focusKeyword || qIdx}:v${variantIdx}`;
   let attempts = 0;
   while (usedSignatures.has(signature) && attempts < 16) {
     attempts += 1;
@@ -456,19 +620,28 @@ export function compileUniqueVisualForQuestion({
   const badgePrefix = lang === 'zh' ? 'CTI 3.0' : String(q.section || 'EXAM').split('·')[0].trim().slice(0, 14);
   const title = buildVisualTitle(q, facts, archetype, lang);
 
-  if (archetype === 'editorial_photo') {
+  if (archetype === 'editorial_photo' && chosenPhoto) {
+    const safeDomainLabel = lang === 'zh' ? palette.labelVi : palette.labelEn;
+    const isListeningStrict = Boolean(isStrictExam && q.skill === 'listening');
+    const detailCap = !isListeningStrict && chosenPhoto.caption
+      ? `${safeDomainLabel} — ${chosenPhoto.caption}`
+      : isListeningStrict
+      ? `${safeDomainLabel} — Quan sát bối cảnh thực tế`
+      : `${facts.focusKeyword ? `${facts.focusKeyword} — ` : ''}${safeDomainLabel}`;
+    const priceTag = !isListeningStrict && facts.prices[0] ? facts.prices[0] : (facts.times[0] && q.skill === 'listening' && !isListeningStrict ? facts.times[0] : undefined);
     return {
       type: 'scene',
       uniqueId,
       signature,
       semanticDomain: facts.domain,
       sceneKey: facts.domain,
-      photoUrl: UNIQUE_DOMAIN_PHOTO_MAP[facts.domain],
+      photoUrl: chosenPhoto.url,
+      photoLicense: chosenPhoto.license || 'CC',
+      isPoolPhoto: !chosenPhoto.isHero,
       badge: `${badgePrefix} · #${qIdx + 1}`,
       headerLabel: `Câu #${qIdx + 1} · ${title}`,
-      caption: isStrictExam && q.skill === 'listening'
-        ? `${palette.labelVi} — Quan sát bối cảnh thực tế`
-        : `${facts.focusKeyword ? `${facts.focusKeyword} — ` : ''}${palette.labelVi}`
+      caption: detailCap,
+      ...(priceTag ? { priceTag } : {})
     };
   }
 
