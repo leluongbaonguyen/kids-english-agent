@@ -55,6 +55,7 @@ import {
   buildHskSuperExam
 } from '../services/hskSuperExamsCatalog.js';
 import { saveExamDraft, loadExamDraft, clearExamDraft } from '../services/examDraftRecovery.js';
+import PhotoAnchoredExamBuilderPanel from './PhotoAnchoredExamBuilderPanel.jsx';
 import {
   DEFAULT_EXAM_DIFFICULTY,
   getExamDifficultyMeta,
@@ -223,6 +224,7 @@ export default function HskExamSuite({
   const [superSearch, setSuperSearch] = useState('');
   const [superPage, setSuperPage] = useState(1);
   const superTotals = useMemo(() => getHskSuperCatalogTotals(), []);
+  const [photoBuilderMode, setPhotoBuilderMode] = useState(null); // null | 'exam' | 'drill'
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('hsk'));
   const [sheetFilter, setSheetFilter] = useState('all'); // 'all' | 'unanswered' | 'flagged'
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
@@ -407,7 +409,7 @@ export default function HskExamSuite({
     stopSpeaking();
     cancelAutoAdvanceRef.current?.();
     let readyExam = exam;
-    if (!exam.isWrongBookDrill && (exam.questions?.length || 0) < HSK_TARGET_QUESTIONS) {
+    if (!exam.isWrongBookDrill && !exam.isPhotoAnchored && (exam.questions?.length || 0) < HSK_TARGET_QUESTIONS) {
       setExpandingExam(true);
       try {
         readyExam = await expandHskExamTo100(exam);
@@ -418,8 +420,10 @@ export default function HskExamSuite({
       }
     }
     const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
-    if (!readyExam.isWrongBookDrill) {
+    if (!readyExam.isWrongBookDrill && !readyExam.isPhotoAnchored) {
       readyExam = applyDifficultyToExam(readyExam, diffId, 'zh');
+      setSourceExamBeforeRetry(readyExam);
+    } else if (!readyExam.isWrongBookDrill) {
       setSourceExamBeforeRetry(readyExam);
     }
     const bp = getTierBlueprint(readyExam.level);
@@ -1781,6 +1785,51 @@ export default function HskExamSuite({
 
       {/* 8-Tier Progressive Difficulty Ladder ("Cơ Bản -> Địa Ngục -> Thiên Ngân Hà -> Siêu Cấp Vũ Trụ") */}
       <CoVietDifficultyLadderBar selectedId={selectedDifficulty} onSelect={setSelectedDifficulty} />
+
+      {/* 1,031-Photo Anchored Exam & Exercise Studio Launcher (Strictly 2 EVEN Columns) */}
+      <div data-even-grid="true" className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          data-open-photo-exam="hsk"
+          onClick={() => setPhotoBuilderMode((m) => (m === 'exam' ? null : 'exam'))}
+          className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+            photoBuilderMode === 'exam'
+              ? 'bg-[#8B1E24] border-[#F5D38A] text-[#FFF8E7] shadow-lg'
+              : 'bg-[#1a1326] border-[#C99B3B]/60 text-[#FAF3E3] hover:border-[#F5D38A]'
+          }`}
+        >
+          <div className="text-xs sm:text-sm font-black">📸 Xưởng Bộ Đề Thi Ảnh Thực Tế HSK (1.031 Ảnh)</div>
+          <div className="text-[11px] opacity-85 mt-0.5">Tạo đề 20 / 40 / 60 / 100 câu 1-đối-1 sát nghĩa · 32 chủ đề · 0 lặp ảnh</div>
+        </button>
+        <button
+          type="button"
+          data-open-photo-drill="hsk"
+          onClick={() => setPhotoBuilderMode((m) => (m === 'drill' ? null : 'drill'))}
+          className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+            photoBuilderMode === 'drill'
+              ? 'bg-emerald-800 border-emerald-300 text-white shadow-lg'
+              : 'bg-[#11201d] border-emerald-500/45 text-emerald-100 hover:border-emerald-300'
+          }`}
+        >
+          <div className="text-xs sm:text-sm font-black">🎯 Bài Tập Nhanh Gắn Ảnh Thực Tế (Tự Chấm Ngay)</div>
+          <div className="text-[11px] opacity-85 mt-0.5">Luyện 12 / 20 / 32 / 48 câu theo ảnh · Nghe đa vai, Pinyin, Ngữ pháp & Từ vựng</div>
+        </button>
+      </div>
+
+      {photoBuilderMode && (
+        <PhotoAnchoredExamBuilderPanel
+          key={`hsk_${photoBuilderMode}`}
+          lang="zh"
+          defaultMode={photoBuilderMode}
+          defaultLevel={superLevel}
+          onLaunchExam={(built, mode) => {
+            setPhotoBuilderMode(null);
+            launchExamNow(built, mode);
+          }}
+          onClose={() => setPhotoBuilderMode(null)}
+          addToast={addToast}
+        />
+      )}
 
       {/* 4 Strictly EVEN Sub-Hub Switcher Tabs */}
       <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">

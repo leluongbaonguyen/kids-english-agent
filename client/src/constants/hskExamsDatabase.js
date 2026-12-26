@@ -36,28 +36,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -76,28 +76,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -116,14 +116,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -142,14 +142,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -409,28 +409,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -449,28 +449,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -489,14 +489,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -515,14 +515,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -782,28 +782,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -822,28 +822,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -862,14 +862,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -888,14 +888,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -1155,28 +1155,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -1195,28 +1195,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -1235,14 +1235,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -1261,14 +1261,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -1528,28 +1528,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -1568,28 +1568,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -1608,14 +1608,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -1634,14 +1634,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -1901,28 +1901,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -1941,28 +1941,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -1981,14 +1981,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -2007,14 +2007,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -2274,28 +2274,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -2314,28 +2314,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -2354,14 +2354,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -2380,14 +2380,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -2647,28 +2647,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -2687,28 +2687,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -2727,14 +2727,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -2753,14 +2753,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3020,28 +3020,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -3060,28 +3060,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -3100,14 +3100,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3126,14 +3126,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3393,28 +3393,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -3433,28 +3433,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -3473,14 +3473,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3499,14 +3499,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3766,28 +3766,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -3806,28 +3806,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -3846,14 +3846,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -3872,14 +3872,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4139,28 +4139,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -4179,28 +4179,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -4219,14 +4219,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4245,14 +4245,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4512,28 +4512,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -4552,28 +4552,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -4592,14 +4592,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4618,14 +4618,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4885,28 +4885,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -4925,28 +4925,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -4965,14 +4965,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -4991,14 +4991,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -5258,28 +5258,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -5298,28 +5298,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -5338,14 +5338,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -5364,14 +5364,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -5631,28 +5631,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -5671,28 +5671,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -5711,14 +5711,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -5737,14 +5737,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6004,28 +6004,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -6044,28 +6044,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -6084,14 +6084,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6110,14 +6110,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6377,28 +6377,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -6417,28 +6417,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -6457,14 +6457,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6483,14 +6483,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6750,28 +6750,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -6790,28 +6790,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -6830,14 +6830,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -6856,14 +6856,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7123,28 +7123,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -7163,28 +7163,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -7203,14 +7203,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7229,14 +7229,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7496,28 +7496,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -7536,28 +7536,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -7576,14 +7576,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7602,14 +7602,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7869,28 +7869,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -7909,28 +7909,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -7949,14 +7949,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -7975,14 +7975,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -8242,28 +8242,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -8282,28 +8282,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -8322,14 +8322,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -8348,14 +8348,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -8615,28 +8615,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -8655,28 +8655,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -8695,14 +8695,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -8721,14 +8721,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -8987,28 +8987,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -9027,28 +9027,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -9067,14 +9067,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -9093,14 +9093,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -9359,28 +9359,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -9399,28 +9399,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -9439,14 +9439,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -9465,14 +9465,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -9731,28 +9731,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -9771,28 +9771,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -9811,14 +9811,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -9837,14 +9837,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10103,28 +10103,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -10143,28 +10143,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -10183,14 +10183,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10209,14 +10209,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10476,28 +10476,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -10516,28 +10516,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -10556,14 +10556,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10582,14 +10582,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10849,28 +10849,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -10889,28 +10889,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -10929,14 +10929,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -10955,14 +10955,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -11222,28 +11222,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -11262,28 +11262,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -11302,14 +11302,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -11328,14 +11328,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -11595,28 +11595,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -11635,28 +11635,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -11675,14 +11675,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -11701,14 +11701,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -11968,28 +11968,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -12008,28 +12008,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -12048,14 +12048,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -12074,14 +12074,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -12341,28 +12341,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -12381,28 +12381,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -12421,14 +12421,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -12447,14 +12447,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -12713,28 +12713,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -12753,28 +12753,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -12793,14 +12793,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -12819,14 +12819,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13086,28 +13086,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -13126,28 +13126,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -13166,14 +13166,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13192,14 +13192,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13458,28 +13458,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -13498,28 +13498,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -13538,14 +13538,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13564,14 +13564,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13830,28 +13830,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -13870,28 +13870,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -13910,14 +13910,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -13936,14 +13936,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -14203,28 +14203,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -14243,28 +14243,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -14283,14 +14283,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -14309,14 +14309,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -14576,28 +14576,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -14616,28 +14616,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -14656,14 +14656,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -14682,14 +14682,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -14948,28 +14948,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -14988,28 +14988,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -15028,14 +15028,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -15054,14 +15054,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -15321,28 +15321,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -15361,28 +15361,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -15401,14 +15401,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -15427,14 +15427,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -15694,28 +15694,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -15734,28 +15734,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -15774,14 +15774,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -15800,14 +15800,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16066,28 +16066,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -16106,28 +16106,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -16146,14 +16146,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16172,14 +16172,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16439,28 +16439,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -16479,28 +16479,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -16519,14 +16519,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16545,14 +16545,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16812,28 +16812,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -16852,28 +16852,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -16892,14 +16892,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -16918,14 +16918,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -17185,28 +17185,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Uống trà đọc báo",
+            "text": "喝茶看报",
             "pinyin": "hēchá kànbào",
             "vi": "Uống trà đọc báo",
             "emoji": "🍵"
           },
           {
             "id": "opt-1",
-            "text": "Nấu cơm trong bếp",
+            "text": "在厨房做饭",
             "pinyin": "zuòfàn",
             "vi": "Nấu ăn",
             "emoji": "🍳"
           },
           {
             "id": "opt-2",
-            "text": "Nghe nhạc cổ điển",
+            "text": "听古典音乐",
             "pinyin": "tīng yīnyuè",
             "vi": "Nghe nhạc",
             "emoji": "🎵"
           },
           {
             "id": "opt-3",
-            "text": "Lái xe taxi",
+            "text": "开出租车",
             "pinyin": "kāichē",
             "vi": "Lái xe",
             "emoji": "🚕"
@@ -17225,28 +17225,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đội mũ len ấm áp",
+            "text": "戴暖和的毛线帽",
             "pinyin": "dài màozi",
             "vi": "Đội mũ",
             "emoji": "🧢"
           },
           {
             "id": "opt-1",
-            "text": "Mặc váy hồng xinh xắn",
+            "text": "穿粉色连衣裙",
             "pinyin": "chuān qúnzi",
             "vi": "Mặc váy hồng",
             "emoji": "👗"
           },
           {
             "id": "opt-2",
-            "text": "Đi đôi giày thể thao",
+            "text": "穿运动鞋",
             "pinyin": "chuān xiézi",
             "vi": "Đi giày",
             "emoji": "👟"
           },
           {
             "id": "opt-3",
-            "text": "Đeo găng tay mùa đông",
+            "text": "戴冬天的手套",
             "pinyin": "dài shǒutào",
             "vi": "Đeo găng tay",
             "emoji": "🧤"
@@ -17265,14 +17265,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -17291,14 +17291,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -17557,28 +17557,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đi máy bay du lịch",
+            "text": "坐飞机旅游",
             "pinyin": "zuò fēijī",
             "vi": "Đi máy bay",
             "emoji": "✈️"
           },
           {
             "id": "opt-1",
-            "text": "Đi tàu hỏa về quê",
+            "text": "坐火车回老家",
             "pinyin": "zuò huǒchē",
             "vi": "Đi tàu hỏa",
             "emoji": "🚆"
           },
           {
             "id": "opt-2",
-            "text": "Xem gấu trúc ở sở thú",
+            "text": "在动物园看熊猫",
             "pinyin": "kàn xióngmāo",
             "vi": "Xem gấu trúc",
             "emoji": "🐼"
           },
           {
             "id": "opt-3",
-            "text": "Đi học bằng xe buýt",
+            "text": "坐公交车上学",
             "pinyin": "zuò gōngchē",
             "vi": "Đi xe buýt",
             "emoji": "🚌"
@@ -17597,28 +17597,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tiệc Giáng Sinh",
+            "text": "圣诞节聚会",
             "pinyin": "Shèngdànjié",
             "vi": "Giáng sinh",
             "emoji": "🎄"
           },
           {
             "id": "opt-1",
-            "text": "Tết Nguyên Đán",
+            "text": "春节",
             "pinyin": "Chūnjié",
             "vi": "Tết cổ truyền",
             "emoji": "🧧"
           },
           {
             "id": "opt-2",
-            "text": "Ngày khai giảng",
+            "text": "开学日",
             "pinyin": "kāixué",
             "vi": "Khai giảng",
             "emoji": "🎒"
           },
           {
             "id": "opt-3",
-            "text": "Sinh nhật với bánh kem",
+            "text": "过生日吃蛋糕",
             "pinyin": "shēngrì dàngāo",
             "vi": "Bánh sinh nhật",
             "emoji": "🎂"
@@ -17637,14 +17637,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -17663,14 +17663,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -17930,28 +17930,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Đánh răng buổi sáng",
+            "text": "早上刷牙",
             "pinyin": "shuāyá",
             "vi": "Chải/đánh răng",
             "emoji": "🪥"
           },
           {
             "id": "opt-1",
-            "text": "Đi ngủ buổi tối",
+            "text": "晚上睡觉",
             "pinyin": "shuìjiào",
             "vi": "Đi ngủ",
             "emoji": "🛌"
           },
           {
             "id": "opt-2",
-            "text": "Đá bóng trên sân",
+            "text": "在操场踢足球",
             "pinyin": "tī zúqiú",
             "vi": "Đá bóng",
             "emoji": "⚽"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua rau",
+            "text": "去超市买菜",
             "pinyin": "qù chāoshì",
             "vi": "Đi siêu thị",
             "emoji": "🛒"
@@ -17970,28 +17970,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Trời nắng chói chang",
+            "text": "晴天太阳很大",
             "pinyin": "qíngtiān",
             "vi": "Trời nắng",
             "emoji": "☀️"
           },
           {
             "id": "opt-1",
-            "text": "Trời đang đổ mưa",
+            "text": "正在下雨",
             "pinyin": "xiàyǔ",
             "vi": "Trời mưa",
             "emoji": "🌧️"
           },
           {
             "id": "opt-2",
-            "text": "Tuyết rơi mùa đông",
+            "text": "冬天下雪",
             "pinyin": "xiàxuě",
             "vi": "Tuyết rơi",
             "emoji": "❄️"
           },
           {
             "id": "opt-3",
-            "text": "Gió thổi mạnh",
+            "text": "刮大风",
             "pinyin": "guāfēng",
             "vi": "Gió lớn",
             "emoji": "💨"
@@ -18010,14 +18010,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -18036,14 +18036,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -18302,28 +18302,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Mua sách ở thư viện",
+            "text": "在图书馆借书",
             "pinyin": "mǎishū",
             "vi": "Mua sách",
             "emoji": "📚"
           },
           {
             "id": "opt-1",
-            "text": "Khám bệnh ở viện",
+            "text": "在医院看病",
             "pinyin": "kànyīshēng",
             "vi": "Khám bác sĩ",
             "emoji": "🏥"
           },
           {
             "id": "opt-2",
-            "text": "Mua táo ở siêu thị",
+            "text": "在超市买苹果",
             "pinyin": "mǎi píngguǒ",
             "vi": "Mua táo tươi",
             "emoji": "🍎"
           },
           {
             "id": "opt-3",
-            "text": "Xem phim ở rạp",
+            "text": "在电影院看电影",
             "pinyin": "kàn diànyǐng",
             "vi": "Xem phim",
             "emoji": "🎬"
@@ -18342,28 +18342,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bơi lội ở hồ bơi",
+            "text": "在游泳池游泳",
             "pinyin": "yóuyǒng",
             "vi": "Bơi lội",
             "emoji": "🏊"
           },
           {
             "id": "opt-1",
-            "text": "Chạy bộ buổi sáng",
+            "text": "早上跑步",
             "pinyin": "pǎobù",
             "vi": "Chạy bộ",
             "emoji": "🏃"
           },
           {
             "id": "opt-2",
-            "text": "Đạp xe công viên",
+            "text": "在公园骑车",
             "pinyin": "qíchē",
             "vi": "Đạp xe",
             "emoji": "🚲"
           },
           {
             "id": "opt-3",
-            "text": "Chơi bóng rổ cùng bạn",
+            "text": "和朋友打篮球",
             "pinyin": "dǎ lánqiú",
             "vi": "Chơi bóng rổ",
             "emoji": "🏀"
@@ -18382,14 +18382,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -18408,14 +18408,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -18675,28 +18675,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -18715,28 +18715,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -18755,14 +18755,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -18781,14 +18781,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19048,28 +19048,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -19088,28 +19088,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -19128,14 +19128,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19154,14 +19154,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19420,28 +19420,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -19460,28 +19460,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -19500,14 +19500,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19526,14 +19526,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19792,28 +19792,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -19832,28 +19832,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -19872,14 +19872,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -19898,14 +19898,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -20164,28 +20164,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -20204,28 +20204,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -20244,14 +20244,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -20270,14 +20270,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -20536,28 +20536,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -20576,28 +20576,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -20616,14 +20616,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -20642,14 +20642,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -20908,28 +20908,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -20948,28 +20948,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -20988,14 +20988,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -21014,14 +21014,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -21281,28 +21281,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -21321,28 +21321,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -21361,14 +21361,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -21387,14 +21387,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -21653,28 +21653,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -21693,28 +21693,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -21733,14 +21733,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -21759,14 +21759,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22025,28 +22025,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -22065,28 +22065,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -22105,14 +22105,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22131,14 +22131,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22397,28 +22397,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -22437,28 +22437,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -22477,14 +22477,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22503,14 +22503,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22769,28 +22769,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -22809,28 +22809,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -22849,14 +22849,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -22875,14 +22875,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23141,28 +23141,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -23181,28 +23181,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -23221,14 +23221,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23247,14 +23247,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23514,28 +23514,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -23554,28 +23554,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -23594,14 +23594,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23620,14 +23620,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23886,28 +23886,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -23926,28 +23926,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -23966,14 +23966,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -23992,14 +23992,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -24258,28 +24258,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -24298,28 +24298,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -24338,14 +24338,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -24364,14 +24364,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -24630,28 +24630,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -24670,28 +24670,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -24710,14 +24710,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -24736,14 +24736,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25002,28 +25002,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -25042,28 +25042,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -25082,14 +25082,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25108,14 +25108,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25374,28 +25374,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -25414,28 +25414,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -25454,14 +25454,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25480,14 +25480,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25746,28 +25746,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -25786,28 +25786,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -25826,14 +25826,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -25852,14 +25852,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26118,28 +26118,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -26158,28 +26158,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -26198,14 +26198,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26224,14 +26224,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26490,28 +26490,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -26530,28 +26530,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -26570,14 +26570,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26596,14 +26596,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26863,28 +26863,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -26903,28 +26903,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -26943,14 +26943,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -26969,14 +26969,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -27235,28 +27235,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -27275,28 +27275,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -27315,14 +27315,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -27341,14 +27341,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -27608,28 +27608,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -27648,28 +27648,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -27688,14 +27688,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -27714,14 +27714,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -27980,28 +27980,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -28020,28 +28020,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -28060,14 +28060,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -28086,14 +28086,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -28352,28 +28352,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -28392,28 +28392,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -28432,14 +28432,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -28458,14 +28458,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -28724,28 +28724,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -28764,28 +28764,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -28804,14 +28804,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -28830,14 +28830,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29096,28 +29096,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -29136,28 +29136,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -29176,14 +29176,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29202,14 +29202,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29468,28 +29468,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -29508,28 +29508,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -29548,14 +29548,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29574,14 +29574,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29840,28 +29840,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -29880,28 +29880,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -29920,14 +29920,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -29946,14 +29946,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -30212,28 +30212,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -30252,28 +30252,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -30292,14 +30292,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -30318,14 +30318,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -30584,28 +30584,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -30624,28 +30624,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -30664,14 +30664,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -30690,14 +30690,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -30956,28 +30956,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -30996,28 +30996,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -31036,14 +31036,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -31062,14 +31062,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -31328,28 +31328,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -31368,28 +31368,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -31408,14 +31408,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -31434,14 +31434,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -31700,28 +31700,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -31740,28 +31740,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -31780,14 +31780,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -31806,14 +31806,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32072,28 +32072,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -32112,28 +32112,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -32152,14 +32152,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32178,14 +32178,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32444,28 +32444,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -32484,28 +32484,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -32524,14 +32524,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32550,14 +32550,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32816,28 +32816,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -32856,28 +32856,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -32896,14 +32896,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -32922,14 +32922,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -33188,28 +33188,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -33228,28 +33228,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -33268,14 +33268,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -33294,14 +33294,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -33560,28 +33560,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -33600,28 +33600,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -33640,14 +33640,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -33666,14 +33666,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -33932,28 +33932,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -33972,28 +33972,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -34012,14 +34012,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -34038,14 +34038,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -34304,28 +34304,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -34344,28 +34344,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -34384,14 +34384,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -34410,14 +34410,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -34676,28 +34676,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -34716,28 +34716,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -34756,14 +34756,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -34782,14 +34782,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35048,28 +35048,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -35088,28 +35088,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -35128,14 +35128,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35154,14 +35154,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35420,28 +35420,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -35460,28 +35460,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -35500,14 +35500,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35526,14 +35526,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35792,28 +35792,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -35832,28 +35832,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -35872,14 +35872,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -35898,14 +35898,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -36164,28 +36164,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tham quan bảo tàng cổ vật",
+            "text": "参观文物博物馆",
             "pinyin": "bówùguǎn",
             "vi": "Bảo tàng",
             "emoji": "🏛️"
           },
           {
             "id": "opt-1",
-            "text": "Leo núi cắm trại đêm",
+            "text": "爬山露营",
             "pinyin": "páshān lùyíng",
             "vi": "Cắm trại",
             "emoji": "⛺"
           },
           {
             "id": "opt-2",
-            "text": "Chơi đàn piano ở nhà",
+            "text": "在家弹钢琴",
             "pinyin": "tán gāngqín",
             "vi": "Chơi piano",
             "emoji": "🎹"
           },
           {
             "id": "opt-3",
-            "text": "Đi siêu thị mua bánh",
+            "text": "去超市买面包",
             "pinyin": "mǎi miànbāo",
             "vi": "Mua bánh",
             "emoji": "🥐"
@@ -36204,28 +36204,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Chim cánh cụt Nam Cực",
+            "text": "南极企鹅",
             "pinyin": "qǐ'é",
             "vi": "Chim cánh cụt",
             "emoji": "🐧"
           },
           {
             "id": "opt-1",
-            "text": "Cá heo thông minh nhảy lên",
+            "text": "海豚跃出水面",
             "pinyin": "hǎitún",
             "vi": "Cá heo",
             "emoji": "🐬"
           },
           {
             "id": "opt-2",
-            "text": "Sư tử trên thảo nguyên",
+            "text": "草原上的狮子",
             "pinyin": "shīzi",
             "vi": "Sư tử",
             "emoji": "🦁"
           },
           {
             "id": "opt-3",
-            "text": "Bướm chúa bay tìm mật",
+            "text": "蝴蝶飞去采蜜",
             "pinyin": "húdié",
             "vi": "Bướm",
             "emoji": "🦋"
@@ -36244,14 +36244,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -36270,14 +36270,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -36536,28 +36536,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Xếp bút chì vào cặp sách",
+            "text": "把铅笔放进书包",
             "pinyin": "fàngjìn shūbāo",
             "vi": "Bút và cặp sách",
             "emoji": "🎒"
           },
           {
             "id": "opt-1",
-            "text": "Đặt hoa lên bàn ăn",
+            "text": "把花放在餐桌上",
             "pinyin": "fàng zài zhuōzi",
             "vi": "Bình hoa trên bàn",
             "emoji": "💐"
           },
           {
             "id": "opt-2",
-            "text": "Mở máy tính làm việc",
+            "text": "打开电脑工作",
             "pinyin": "dǎkāi diànnǎo",
             "vi": "Mở laptop",
             "emoji": "💻"
           },
           {
             "id": "opt-3",
-            "text": "Gửi thư ở bưu điện",
+            "text": "在邮局寄信",
             "pinyin": "jìxìn",
             "vi": "Gửi thư",
             "emoji": "✉️"
@@ -36576,28 +36576,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Hoa sen nở rộ mùa hạ",
+            "text": "夏天荷花盛开",
             "pinyin": "héhuā",
             "vi": "Hoa sen nở",
             "emoji": "🪷"
           },
           {
             "id": "opt-1",
-            "text": "Lá phong đỏ rơi mùa thu",
+            "text": "秋天红枫叶飘落",
             "pinyin": "fēngyè",
             "vi": "Lá phong đỏ",
             "emoji": "🍁"
           },
           {
             "id": "opt-2",
-            "text": "Cây thông phủ đầy tuyết",
+            "text": "松树上盖满白雪",
             "pinyin": "sōngshù",
             "vi": "Cây thông tuyết",
             "emoji": "🌲"
           },
           {
             "id": "opt-3",
-            "text": "Cây dừa trên bãi biển",
+            "text": "海边椰子树",
             "pinyin": "yēzishù",
             "vi": "Cây dừa biển",
             "emoji": "🌴"
@@ -36616,14 +36616,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -36642,14 +36642,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -36908,28 +36908,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Tàu ngầm lặn biển sâu",
+            "text": "潜艇在深海航行",
             "pinyin": "qiánshuǐtǐng",
             "vi": "Tàu ngầm",
             "emoji": "🌊"
           },
           {
             "id": "opt-1",
-            "text": "Xe cứu hỏa làm nhiệm vụ",
+            "text": "消防车执行任务",
             "pinyin": "xiāofángchē",
             "vi": "Xe cứu hỏa",
             "emoji": "🚒"
           },
           {
             "id": "opt-2",
-            "text": "Phi hành gia bay vào vũ trụ",
+            "text": "宇航员飞向太空",
             "pinyin": "yǔhángyuán",
             "vi": "Phi hành gia",
             "emoji": "🚀"
           },
           {
             "id": "opt-3",
-            "text": "Tàu cao tốc xuyên núi",
+            "text": "高铁穿过山洞",
             "pinyin": "gāotiě",
             "vi": "Tàu cao tốc",
             "emoji": "🚄"
@@ -36948,28 +36948,28 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "Bắt cá ngoài đại dương",
+            "text": "在海上捕鱼",
             "pinyin": "bǔyú",
             "vi": "Đánh bắt cá",
             "emoji": "🐟"
           },
           {
             "id": "opt-1",
-            "text": "Trồng hoa ngoài ban công",
+            "text": "在阳台种花",
             "pinyin": "zhònghuā",
             "vi": "Trồng hoa",
             "emoji": "🌻"
           },
           {
             "id": "opt-2",
-            "text": "Nấu ăn trong nhà hàng",
+            "text": "在餐厅做菜",
             "pinyin": "zuòcài",
             "vi": "Nấu ăn",
             "emoji": "🍲"
           },
           {
             "id": "opt-3",
-            "text": "Phân loại rác tái chế",
+            "text": "垃圾分类回收",
             "pinyin": "lājī huíshōu",
             "vi": "Tái chế rác",
             "emoji": "♻️"
@@ -36988,14 +36988,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"
@@ -37014,14 +37014,14 @@ export const HSK_EXAMS_DATABASE = [
         "options": [
           {
             "id": "opt-0",
-            "text": "✔ Đúng (对 - Duì)",
+            "text": "对",
             "pinyin": "duì",
             "vi": "Khớp với thông tin đoạn văn",
             "emoji": "✅"
           },
           {
             "id": "opt-1",
-            "text": "✘ Sai (错 - Cuò)",
+            "text": "错",
             "pinyin": "cuò",
             "vi": "Trái với thông tin đoạn văn",
             "emoji": "❌"

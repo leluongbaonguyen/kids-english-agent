@@ -522,9 +522,10 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                     <div className="text-[15px] sm:text-[16px] font-extrabold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
                       {opt.text}
                     </div>
-                    {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (opt.pinyin || opt.vi) && (
+                    {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (opt.pinyin || ((submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi)) && (
                       <div className={`text-xs font-semibold mt-0.5 leading-snug ${paperMode ? 'text-[#7A1C22]' : 'text-amber-200'}`}>
-                        {opt.pinyin ? `${opt.pinyin}` : ''}{opt.pinyin && opt.vi ? ' · ' : ''}{opt.vi || ''}
+                        {opt.pinyin ? `${opt.pinyin}` : ''}
+                        {(submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi ? `${opt.pinyin ? ' · ' : ''}${opt.vi}` : ''}
                       </div>
                     )}
                   </div>

@@ -512,18 +512,18 @@ function buildWordListeningDialogueMcq(word, pool, rng, idPrefix, seqNum) {
     audioText,
     transcriptZh: `${sp1}：${tpl.askZh}\n${sp2}：${line2Zh}`,
     promptZh: maskedEx
-      ? `听力对话 #${seqNum} · 请听男女对话，选出画线重点词语在语境中的准确含义：\n「${maskedEx}」`
-      : `听力对话 #${seqNum}（${word.p}）· 请听男女对话，选出对话核心词语的准确含义：`,
-    promptPinyin: `Từ khóa trong hội thoại: ${word.p}${word.vp ? ` · Đọc Việt: ${word.vp}` : ''}`,
+      ? `听力对话 #${seqNum} · 请听男女对话，选出填入括号中最符合原文的词语：\n「${maskedEx}」`
+      : `听力对话 #${seqNum} · 请听男女对话，选出对话中重点提到的词语：`,
+    promptPinyin: '',
     options: opts.map((o, i) => ({
       id: String.fromCharCode(65 + i),
-      text: o.vi.split(';')[0].trim().slice(0, 72),
-      pinyin: `${o.s} (${o.p})`,
-      vi: o.hv ? `Hán–Việt: ${o.hv}` : ''
+      text: o.s,
+      pinyin: o.p,
+      vi: ''
     })),
     correctIndex,
-    explanation: `Trong hội thoại trên, từ khóa 「${word.s}」 [${word.p}] (Đọc Việt: ${word.vp || '—'} · Hán–Việt: ${word.hv || '—'}) có nghĩa là: ${word.vi}.${ex?.[0] ? ` Câu gốc: ${ex[0]} (${ex[2] || ''})` : ''}`,
-    examTipVi: 'Lắng nghe câu trả lời của nhân vật thứ hai — đáp án chuẩn CTI thường nằm trọn ở lượt thoại chốt.',
+    explanation: `Trong hội thoại trên, từ khóa chuẩn là 「${word.s}」 [${word.p}] (Đọc Việt: ${word.vp || '—'} · Hán–Việt: ${word.hv || '—'}) = ${word.vi}.${ex?.[0] ? ` Câu gốc: ${ex[0]} (${ex[2] || ''})` : ''}`,
+    examTipVi: 'Lắng nghe câu trả lời của nhân vật thứ hai — chọn đúng chữ Hán vừa nghe được trong hội thoại chuẩn CTI.',
     vocabHighlights: [{ zh: word.s, py: word.p, vi: word.vi.split(';')[0].trim() }]
   };
 }
@@ -560,7 +560,7 @@ function buildReadingDialogueClozeMcq(word, pool, rng, idPrefix, seqNum) {
       id: String.fromCharCode(65 + i),
       text: o.s,
       pinyin: o.p,
-      vi: o.vi.split(';')[0].trim().slice(0, 48)
+      vi: ''
     })),
     correctIndex,
     explanation: `Đáp án chuẩn điền vào lời thoại là 「${word.s}」 [${word.p}] (${word.hv || '—'}) = ${word.vi}. Câu hoàn chỉnh: ${ex[0]} → "${ex[2] || ''}"`,
@@ -570,38 +570,42 @@ function buildReadingDialogueClozeMcq(word, pool, rng, idPrefix, seqNum) {
 }
 
 function buildReadingDialogueComprehensionMcq(word, pool, rng, idPrefix, seqNum) {
+  const samePos = pool.filter((w) => w.n !== word.n && w.s !== word.s && w.pos === word.pos && Math.abs(w.s.length - word.s.length) <= 1);
   const distractors = shuffleWithRng(
     rng,
-    pool.filter((w) => w.n !== word.n && w.s !== word.s && w.vi && w.vi !== word.vi)
+    samePos.length >= 3 ? samePos : pool.filter((w) => w.n !== word.n && w.s !== word.s)
   ).slice(0, 3);
   if (distractors.length < 3) return null;
   const opts = shuffleWithRng(rng, [word, ...distractors]);
   const correctIndex = opts.findIndex((o) => o.n === word.n);
   const ex = Array.isArray(word.ex) ? word.ex : null;
 
-  const lineA = `请问，句子里说的「${word.s}」具体指的是什么？`;
-  const lineB = ex?.[0] ? ex[0] : `在日常交流中，我们常常用「${word.s}」来表达这个意思。`;
+  const hasCloze = ex?.[0] && ex[0].includes(word.s);
+  const lineA = '根据这段对话的语境，括号里填入哪个词语最合适？';
+  const lineB = hasCloze
+    ? ex[0].replace(word.s, '（　　　）')
+    : `今天大家反复讨论的核心主题就是（　　　）。`;
 
   return {
     id: `${idPrefix}-rdc-${word.n}`,
     skill: 'reading',
-    section: '二、阅读 · 对话语义理解 (Đọc hiểu đối thoại chuẩn CTI 3.0)',
+    section: '二、阅读 · 语境选词填空 (Đọc hiểu & điền từ chuẩn CTI 3.0)',
     type: 'mcq',
     dialogueTurns: [
-      { speaker: '女', roleVi: 'Người hỏi', zh: lineA, py: `Qǐngwèn, jùzi lǐ shuō de "${word.p}" jùtǐ zhǐ de shì shénme?` },
-      { speaker: '男', roleVi: 'Câu ngữ cảnh', zh: lineB, py: ex?.[1] || word.p }
+      { speaker: '女', roleVi: 'Người hỏi', zh: lineA, py: 'Gēnjù zhè duàn duìhuà de yǔjìng, kuòhào lǐ tiánrù nǎge cíyǔ zuì héshì?' },
+      { speaker: '男', roleVi: 'Câu ngữ cảnh', zh: lineB, py: '' }
     ],
-    promptZh: `阅读理解 #${seqNum} · 对话中画线词语 「${word.s}」${word.t ? `（繁体：${word.t}）` : ''} 最准确的含义是：`,
-    promptPinyin: `${word.p}${word.hv ? ` · Hán–Việt: ${word.hv}` : ''}`,
+    promptZh: `阅读理解 #${seqNum} · 请选择最恰当的中文词语填入对话空格：\n${lineB}`,
+    promptPinyin: '',
     options: opts.map((o, i) => ({
       id: String.fromCharCode(65 + i),
-      text: o.vi.split(';')[0].trim().slice(0, 72),
-      pinyin: `${o.s} (${o.p})`,
-      vi: o.hv || ''
+      text: o.s,
+      pinyin: o.p,
+      vi: ''
     })),
     correctIndex,
-    explanation: `「${word.s}」 [${word.p}] · Hán–Việt: ${word.hv || '—'} · Đọc Việt: ${word.vp || '—'} → ${word.vi}.`,
-    examTipVi: 'Kết hợp ngữ cảnh lời thoại nhân vật Nam với âm Hán–Việt để chọn nhanh đáp án chính xác.',
+    explanation: `Đáp án chuẩn là 「${word.s}」 [${word.p}] · Hán–Việt: ${word.hv || '—'} · Đọc Việt: ${word.vp || '—'} → ${word.vi}.${ex?.[0] ? ` Câu gốc: ${ex[0]} (${ex[2] || ''})` : ''}`,
+    examTipVi: 'Loại trừ phương án sai từ loại và kết hợp nghĩa toàn câu — đúng chuẩn đề thi đọc HSK thật.',
     vocabHighlights: [{ zh: word.s, py: word.p, vi: word.vi.split(';')[0].trim() }]
   };
 }

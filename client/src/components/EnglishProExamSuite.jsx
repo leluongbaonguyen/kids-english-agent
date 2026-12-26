@@ -81,6 +81,7 @@ import {
   CoVietDifficultyLadderBar
 } from './CoVietExamDecor.jsx';
 import { saveExamDraft, loadExamDraft, clearExamDraft } from '../services/examDraftRecovery.js';
+import PhotoAnchoredExamBuilderPanel from './PhotoAnchoredExamBuilderPanel.jsx';
 import {
   DEFAULT_EXAM_DIFFICULTY,
   applyDifficultyToExam
@@ -961,6 +962,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [photoBuilderMode, setPhotoBuilderMode] = useState(null); // null | 'exam' | 'drill'
   const [history, setHistory] = useState(() => loadEnglishCbtHistory());
   const [wrongBook, setWrongBook] = useState(() => loadEnglishWrongBook());
   const [wrongTrackFilter, setWrongTrackFilter] = useState('all');
@@ -1081,7 +1083,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     stopSpeaking();
     cancelAutoAdvanceRef.current?.();
     const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
-    const readyExam = examObj?.isWrongBookDrill ? examObj : applyDifficultyToExam(examObj, diffId, 'en');
+    const readyExam = (examObj?.isWrongBookDrill || examObj?.isPhotoAnchored) ? examObj : applyDifficultyToExam(examObj, diffId, 'en');
     if (!readyExam.isWrongBookDrill) {
       setSourceExamBeforeRetry(readyExam);
     }
@@ -2252,6 +2254,51 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
       {/* 8-Tier Progressive Difficulty Ladder ("Cơ Bản -> Địa Ngục -> Thiên Ngân Hà -> Siêu Cấp Vũ Trụ") */}
       <CoVietDifficultyLadderBar selectedId={selectedDifficulty} onSelect={setSelectedDifficulty} />
+
+      {/* 1,031-Photo Anchored Exam & Exercise Studio Launcher (Strictly 2 EVEN Columns) */}
+      <div data-even-grid="true" className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          data-open-photo-exam="en"
+          onClick={() => setPhotoBuilderMode((m) => (m === 'exam' ? null : 'exam'))}
+          className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+            photoBuilderMode === 'exam'
+              ? 'bg-[#0F294A] border-sky-300 text-white shadow-lg'
+              : 'bg-[#12192c] border-sky-500/50 text-slate-100 hover:border-sky-300'
+          }`}
+        >
+          <div className="text-xs sm:text-sm font-black">📸 Xưởng Bộ Đề Thi Ảnh Thực Tế Tiếng Anh (1.031 Ảnh)</div>
+          <div className="text-[11px] opacity-85 mt-0.5">Tạo đề IELTS / TOEIC / VSTEP 20–100 câu 1-đối-1 sát nghĩa · 32 chủ đề · 0 lặp ảnh</div>
+        </button>
+        <button
+          type="button"
+          data-open-photo-drill="en"
+          onClick={() => setPhotoBuilderMode((m) => (m === 'drill' ? null : 'drill'))}
+          className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+            photoBuilderMode === 'drill'
+              ? 'bg-emerald-800 border-emerald-300 text-white shadow-lg'
+              : 'bg-[#11201d] border-emerald-500/45 text-emerald-100 hover:border-emerald-300'
+          }`}
+        >
+          <div className="text-xs sm:text-sm font-black">🎯 Bài Tập Nhanh Gắn Ảnh Thực Tế (Tự Chấm Ngay)</div>
+          <div className="text-[11px] opacity-85 mt-0.5">Luyện 12 / 20 / 32 / 48 câu theo ảnh · Audio bản ngữ, Từ vựng & Ngữ pháp</div>
+        </button>
+      </div>
+
+      {photoBuilderMode && (
+        <PhotoAnchoredExamBuilderPanel
+          key={`en_${photoBuilderMode}`}
+          lang="en"
+          defaultMode={photoBuilderMode}
+          defaultTrack={hubTab === 'analytics' ? 'toeic' : hubTab}
+          onLaunchExam={(built, mode) => {
+            setPhotoBuilderMode(null);
+            launchBuiltExam(built, mode);
+          }}
+          onClose={() => setPhotoBuilderMode(null)}
+          addToast={addToast}
+        />
+      )}
 
       {/* 4 Even Track Tabs */}
       <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">

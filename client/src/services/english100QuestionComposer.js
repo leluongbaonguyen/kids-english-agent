@@ -268,31 +268,33 @@ function buildVocabAcademicQuestion(v, pool, rng, idPrefix, track, skill, seqNum
   if (skill === 'listening') {
     const shuf = shuffleWithCorrect(
       rng,
-      [v, ...distractors].map((o) => ({ text: String(o.meaning).slice(0, 72) })),
+      [v, ...distractors].map((o) => ({ text: String(o.word || '').trim() })),
       0
     );
     const chosenAccent = pickManyUnique(rng, ['UK', 'US', 'AU'], 1)[0];
-    const script = canCloze ? `${cleanWord}. ${exEn}` : `${cleanWord}. This term is frequently tested in international exams.`;
-    const maskedSentence = canCloze ? exEn.replace(wordRegex, '___________') : '';
+    const script = canCloze
+      ? exEn
+      : `In our briefing today, the speaker specifically mentioned the term ${cleanWord}.`;
+    const maskedSentence = canCloze
+      ? exEn.replace(wordRegex, '___________')
+      : 'In our briefing today, the speaker specifically mentioned the term ___________.';
     return {
       id: `${idPrefix}-vl-${cleanWord.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
       skill: 'listening',
       section: track === 'toeic'
-        ? 'PART 2–4 · LISTENING VOCABULARY & CONTEXT RECOGNITION'
+        ? 'PART 2–4 · LISTENING COMPREHENSION & KEYWORD CHOICE'
         : track === 'vstep'
-        ? 'LISTENING · CONTEXTUAL COMPREHENSION'
-        : 'LISTENING · LEXICAL & CONTEXT COMPREHENSION',
+        ? 'LISTENING · CONTEXTUAL COMPLETION'
+        : 'LISTENING · LEXICAL & CONTEXT COMPLETION',
       type: 'mcq',
       accent: chosenAccent,
       audioText: script,
       transcript: script,
-      promptEn: maskedSentence
-        ? `Audio Item #${seqNum} (${chosenAccent}) — Listen and choose the exact meaning of the spoken keyword in:\n\n"${maskedSentence}"`
-        : `Audio Item #${seqNum} (${chosenAccent} · ${v.ipa || 'Native Audio'}) — Listen carefully to the recording and select the accurate meaning:`,
+      promptEn: `Audio Item #${seqNum} (${chosenAccent}) — Listen carefully and select the exact English word spoken in the blank:\n\n"${maskedSentence}"`,
       options: shuf.options,
       correctIndex: shuf.correctIndex,
-      explanation: `「${cleanWord}」 ${v.ipa || ''} = ${cleanVi}.${exEn ? ` Ví dụ: "${exEn}"${v.exampleVi ? ` (${v.exampleVi})` : ''}` : ''}`,
-      examTipVi: 'Chú ý trọng âm từ và ngữ điệu nhấn mạnh trong câu ví dụ chuẩn bản ngữ.',
+      explanation: `Đáp án chuẩn là "${cleanWord}" ${v.ipa || ''} (${cleanVi}).${exEn ? ` Câu đầy đủ: "${exEn}"${v.exampleVi ? ` — ${v.exampleVi}` : ''}` : ''}`,
+      examTipVi: 'Lắng nghe trọng âm và ngữ điệu nhấn mạnh từ khóa trong câu — đúng chuẩn đề thi Nghe quốc tế (100% phương án tiếng Anh).',
       vocabHighlights: [{ term: cleanWord, ipa: v.ipa || '', vi: cleanVi }]
     };
   }
@@ -322,20 +324,21 @@ function buildVocabAcademicQuestion(v, pool, rng, idPrefix, track, skill, seqNum
     };
   }
 
+  const posLabel = String(v.category || v.pos || 'academic').replace(/_/g, ' ');
   const shuf = shuffleWithCorrect(
     rng,
-    [v, ...distractors].map((o) => ({ text: String(o.meaning).slice(0, 72) })),
+    [v, ...distractors].map((o) => ({ text: String(o.word || '').trim() })),
     0
   );
   return {
     id: `${idPrefix}-vm-${cleanWord.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
     skill: 'reading',
-    section: 'READING · VOCABULARY PRECISION',
+    section: 'READING · ACADEMIC VOCABULARY PRECISION',
     type: 'mcq',
-    promptEn: `Select the most accurate Vietnamese equivalent for the English term "${cleanWord}" ${v.ipa || ''}:`,
+    promptEn: `Choose the English word that best fits the "${posLabel}" context (${v.ipa || 'target term'}):`,
     options: shuf.options,
     correctIndex: shuf.correctIndex,
-    explanation: `"${cleanWord}" ${v.ipa || ''} có nghĩa là: ${cleanVi}.${exEn ? ` Ví dụ: ${exEn}` : ''}`,
+    explanation: `Đáp án chuẩn: "${cleanWord}" ${v.ipa || ''} = ${cleanVi}.${exEn ? ` Ví dụ: ${exEn}` : ''}`,
     vocabHighlights: [{ term: cleanWord, ipa: v.ipa || '', vi: cleanVi }]
   };
 }

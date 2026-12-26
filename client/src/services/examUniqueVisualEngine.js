@@ -14,6 +14,22 @@
  */
 import { EXAM_PHOTO_POOL_1000 } from '../data/examPhotoPool1000.js';
 
+const NOISY_CAP_RE = /\b(panoramio|flickr|wikimedia|commons|dsc\w*|img\w*|pxl\w*|eb\d+|kp\s*\d+|dod\s*\d+|ema\s*\d+|lrt\s*\d+|tmb|gmina|krzywda|hierden|kasteel|essenburgh|surroundings|suppple|jpoghg)\b|[~`^]+|\(\s*\d{4}\s*\)|\[\s*\d+\s*\]|\b(19|20)\d{2}[-./]\d{2}(?:[-./]\d{2})?\b|\b(19|20)\d{2}\b|\b\d{4,}\b|\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{5,}\b/gi;
+
+function cleanPoolCaption(raw = '', domain = 'general_life', lang = 'vi') {
+  const pal = EXAM_DOMAIN_PALETTES[domain] || EXAM_DOMAIN_PALETTES.general_life;
+  const fallback = lang === 'en' ? pal.labelEn : pal.labelVi;
+  const s = String(raw || '')
+    .replace(NOISY_CAP_RE, ' ')
+    .replace(/[_–—()[\]{}]+/g, ' ')
+    .replace(/^[\s,.;:/-]+|[\s,.;:/-]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  const letters = (s.match(/[A-Za-zÀ-ỹ]/g) || []).length;
+  if (s.length < 6 || letters < 5 || s.split(' ').length > 10) return '';
+  return s.slice(0, 62).trim() || fallback;
+}
+
 export const EXAM_DOMAIN_PALETTES = {
   train_station: { bg1: '#0f2342', bg2: '#1d4470', accent: '#38bdf8', warm: '#fbbf24', labelVi: 'Nhà ga & Tàu cao tốc', labelEn: 'Railway Station' },
   airport_gate: { bg1: '#10243d', bg2: '#1e3a5f', accent: '#60a5fa', warm: '#f59e0b', labelVi: 'Sân bay & Cổng bay', labelEn: 'Airport Terminal' },
@@ -623,8 +639,9 @@ export function compileUniqueVisualForQuestion({
   if (archetype === 'editorial_photo' && chosenPhoto) {
     const safeDomainLabel = lang === 'zh' ? palette.labelVi : palette.labelEn;
     const isListeningStrict = Boolean(isStrictExam && q.skill === 'listening');
-    const detailCap = !isListeningStrict && chosenPhoto.caption
-      ? `${safeDomainLabel} — ${chosenPhoto.caption}`
+    const cleanSubCap = cleanPoolCaption(chosenPhoto.caption, facts.domain, lang === 'zh' ? 'vi' : 'en');
+    const detailCap = !isListeningStrict && cleanSubCap
+      ? `${safeDomainLabel} — ${cleanSubCap}`
       : isListeningStrict
       ? `${safeDomainLabel} — Quan sát bối cảnh thực tế`
       : `${facts.focusKeyword ? `${facts.focusKeyword} — ` : ''}${safeDomainLabel}`;
