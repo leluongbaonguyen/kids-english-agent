@@ -37,6 +37,7 @@ import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
+import { getGardenDailyAlertSnapshot, subscribeGarden500 } from '../services/garden500Catalog.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
@@ -193,6 +194,9 @@ export default function HomeHubPage({
   const [attendanceInfo, setAttendanceInfo] = useState(() => getAccountAttendanceSummary());
   const [latestResume, setLatestResume] = useState(() => getLatestAutopilotResume());
   const [autopilotOn, setAutopilotOn] = useState(() => Boolean(getAutopilotConfig().masterEnabled));
+  const [gardenAlert, setGardenAlert] = useState(() => getGardenDailyAlertSnapshot());
+
+  useEffect(() => subscribeGarden500((next) => setGardenAlert(getGardenDailyAlertSnapshot(next))), []);
 
   useEffect(() => {
     const unsubAuto = subscribeAutopilot((cfg) => {
@@ -755,6 +759,34 @@ export default function HomeHubPage({
           </div>
         )}
       </section>
+
+      {/* MANDATORY DAILY GARDEN WATERING ALERT (Cross-System Sync from 500-Plant 3D Garden) */}
+      {gardenAlert?.isMandatoryAlert && (
+        <button
+          type="button"
+          data-daily-garden-alert="true"
+          onClick={() => {
+            try { sessionStorage.setItem('kids_arena_auto_game', 'garden'); } catch {}
+            onNavigateTab?.('super_arena');
+          }}
+          className="w-full arena-tactile-btn text-left rounded-[18px] px-3.5 py-2.5 border-2 border-amber-400/70 bg-gradient-to-r from-rose-950/95 via-amber-950/90 to-emerald-950/90 hover:border-amber-300 transition flex items-center justify-between gap-2.5 cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-amber-400/25 border border-amber-300/60 text-lg flex items-center justify-center shrink-0">
+              💧
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-amber-100 truncate">
+                🚨 BẮT BUỘC TƯỚI CÂY HẰNG NGÀY: {gardenAlert.needsWaterCount} luống thiếu ẩm{gardenAlert.wiltingCount > 0 ? ` (${gardenAlert.wiltingCount} sắp héo!)` : ''}
+              </div>
+              <div className="text-[10.5px] text-emerald-100/85 truncate">
+                Vườn 500 loài 3D • {gardenAlert.weedCount} ô mọc cỏ • Bấm để tưới nước &amp; nhổ cỏ ngay!
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
+        </button>
+      )}
 
       {/* 1.5 INTERNATIONAL EXAM CENTER SPOTLIGHT (Strictly Even 2-Column Balanced Banner!) */}
       <section

@@ -85,6 +85,7 @@ const KnowledgeGardenGame = lazyWithRetry(() => import('./games/KnowledgeGardenG
 const SuperBrainShowGame = lazyWithRetry(() => import('./games/SuperBrainShowGame.jsx'));
 const MonopolyArenaGame = lazyWithRetry(() => import('./games/MonopolyArenaGame.jsx'));
 const DinoRunnerArenaGame = lazyWithRetry(() => import('./games/DinoRunnerArenaGame.jsx'));
+const PlantZombieDefenseGame = lazyWithRetry(() => import('./games/PlantZombieDefenseGame.jsx'));
 
 const LANG_OPTIONS = [
   { id: 'both', label: '🌍 Song Ngữ Anh–Trung', short: '🌍 Song Ngữ', desc: '1,500 Anh + 1,500 Trung đa sắc thái' },
@@ -890,6 +891,29 @@ export default function SuperArenaPage() {
     return () => window.removeEventListener(COPLAY_AUTOLAUNCH_EVENT, onAutoLaunch);
   }, [handleJoinSharedSession]);
 
+  // Listen for direct cross-game jumps (e.g., Garden -> PvZ, HomeHub Daily Watering Alert -> Garden)
+  useEffect(() => {
+    const openTarget = (gid) => {
+      if (!gid) return;
+      setSubTab('games');
+      setActiveRunner(null);
+      setActiveGame(gid);
+    };
+    try {
+      const pending = sessionStorage.getItem('kids_arena_auto_game');
+      if (pending) {
+        sessionStorage.removeItem('kids_arena_auto_game');
+        openTarget(pending);
+      }
+    } catch {}
+    const onDirectLaunch = (ev) => {
+      const gid = ev?.detail?.gameId;
+      if (gid) openTarget(gid);
+    };
+    window.addEventListener('kids-launch-arena-game', onDirectLaunch);
+    return () => window.removeEventListener('kids-launch-arena-game', onDirectLaunch);
+  }, []);
+
   return (
     <div className={`arena-shell w-full mx-auto ${isFocusSession ? 'space-y-2.5 pb-6 sm:pb-8' : 'space-y-4 sm:space-y-5 pb-10 sm:pb-12'} text-white`}>
       {/* Studio Tactical Command Deck Header — slim 1-row bar while inside a game or active stage so boards & quizzes fit 1 viewport */}
@@ -1608,7 +1632,23 @@ export default function SuperArenaPage() {
                   <PetSanctuaryGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
                 )}
                 {activeGame === 'garden' && (
-                  <KnowledgeGardenGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
+                  <KnowledgeGardenGame
+                    tier={safeGameTier}
+                    langFilter={langFilter}
+                    arenaState={arenaState}
+                    onClose={() => setActiveGame(null)}
+                    onStateUpdated={handleGameStateUpdated}
+                    onLaunchPvz={() => setActiveGame('pvz_defense')}
+                  />
+                )}
+                {activeGame === 'pvz_defense' && (
+                  <PlantZombieDefenseGame
+                    tier={safeGameTier}
+                    langFilter={langFilter}
+                    arenaState={arenaState}
+                    onClose={() => setActiveGame(null)}
+                    onStateUpdated={handleGameStateUpdated}
+                  />
                 )}
                 {activeGame === 'brain_sprint' && (
                   <SuperBrainShowGame tier={safeGameTier} langFilter={langFilter} arenaState={arenaState} onClose={() => setActiveGame(null)} onStateUpdated={handleGameStateUpdated} />
@@ -2134,6 +2174,38 @@ export default function SuperArenaPage() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+
+                {/* STANDALONE FLAGSHIP: Bảo Vệ Khu Vườn (Plant vs Zombie — 36 Plants × 12 Zombies) */}
+                {(gameCategory === 'all' || gameCategory === 'creative' || gameCategory === 'tactics') && (
+                  <div
+                    data-pvz-flagship-card="true"
+                    className="arena-panel-accent rounded-3xl border-2 border-emerald-400/55 bg-gradient-to-r from-emerald-950 via-slate-950 to-rose-950/90 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-emerald-400 to-amber-300 text-slate-950 text-[9.5px] font-black uppercase">
+                          MỚI • FLAGSHIP V86
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-black/60 border border-emerald-300/40 text-[9.5px] font-black text-emerald-200">
+                          36 LOÀI CÂY • 12 ZOMBIE • 5×9 CANVAS 60FPS
+                        </span>
+                      </div>
+                      <h3 className="text-base sm:text-xl font-black text-white leading-tight">
+                        🌻🛡️ Bảo Vệ Khu Vườn (Plant vs Zombie)
+                      </h3>
+                      <p className="text-xs text-emerald-100/90 max-w-2xl">
+                        Trả lời câu hỏi Anh/Trung để trồng cây giảm -25 Nắng &amp; cường hóa +35% Máu / +25% Sát thương! Đủ 8 hệ: Hướng Dương, Đậu Băng, Dưa Hấu Băng, Bom Anh Đào, Ớt Hỏa Ngục, Nấm Hạt Nhân &amp; Thần Mộc.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => launchBrainGame('pvz_defense')}
+                      className="arena-tactile-btn arena-btn-3d shrink-0 px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 via-lime-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer whitespace-nowrap"
+                    >
+                      🛡️ Chơi Ngay (PvZ)
+                    </button>
                   </div>
                 )}
 

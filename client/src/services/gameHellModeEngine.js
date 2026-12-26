@@ -349,6 +349,10 @@ export const GAME_SUPER_HAZARDS_MAP = Object.freeze({
   memory_match: [
     { id: 'mm_void', name: 'Lá Bài Hư Không', icon: '🃏', counterVi: 'Thời gian lật bài rút ngắn khắc nghiệt — nhớ theo cặp tọa độ!' },
     { id: 'mm_ghost', name: 'Bóng Ma Thời Gian', icon: '👻', counterVi: 'Lưới thẻ dày + áp lực huyết nguyệt nhân thưởng ×6.0!' }
+  ],
+  pvz_defense: [
+    { id: 'pvz_blood_wave', name: 'Đợt Sóng Huyết Nguyệt', icon: '🩸', counterVi: 'Zombie tràn nhanh hơn & dày đặc hơn — ưu tiên cây Băng & Bom 3×3!' },
+    { id: 'pvz_garg_rush', name: 'Khổng Lồ Hủy Diệt', icon: '👹', counterVi: 'Trả lời đúng câu hỏi khi trồng để giảm -25 Nắng & tăng +35% Máu!' }
   ]
 });
 
