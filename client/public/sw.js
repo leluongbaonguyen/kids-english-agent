@@ -6,7 +6,7 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v47';
+const CACHE_VERSION = 'v49';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline.html';
@@ -14,7 +14,8 @@ const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
   '/icons/icon-192.png',
-  '/icons/icon-96.png'
+  '/icons/icon-96.png',
+  '/mascots/astral_moon_fox.webp'
 ];
 
 self.addEventListener('install', (event) => {
@@ -78,9 +79,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable hashed Vite bundles & static media/icons/audio: Cache-first + background populate
+  // 2. Immutable hashed Vite bundles & static mascots/media/icons/audio: Cache-first + background populate
   if (
     url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/mascots/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/audio/') ||

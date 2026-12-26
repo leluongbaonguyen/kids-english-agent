@@ -240,12 +240,12 @@ export default function AdminLoginPage({
 
   return (
     <div className="relative z-10 min-h-screen min-h-[100dvh] w-full flex items-center justify-center p-3 sm:p-6 pt-[max(env(safe-area-inset-top,0px),16px)] pb-[max(env(safe-area-inset-bottom,0px),16px)]">
-      <div className="tb-animated-frame relative w-full max-w-md rounded-3xl bg-[#0b0f1f]/95 border-2 border-amber-400/50 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-5 sm:p-7 text-white space-y-5">
+      <div className="tb-animated-frame studio-surface relative w-full max-w-md rounded-3xl border border-indigo-200/80 shadow-2xl p-5 sm:p-7 text-slate-800 space-y-5">
         {/* TOP EXECUTIVE HEADER */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
           <div className="relative flex items-center justify-center">
-            <ThemeMascotArt motifId={activeMotif.id} size={74} showGlow />
-            <span className="absolute -bottom-1.5 -right-2 w-7 h-7 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 border-2 border-[#0b0f1f] flex items-center justify-center shadow-lg">
+            <ThemeMascotArt motifId={activeMotif.id} size={76} showGlow />
+            <span className="absolute -bottom-1.5 -right-2 w-7 h-7 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 border-2 border-white flex items-center justify-center shadow-lg">
               <Crown className="w-3.5 h-3.5 text-slate-950" />
             </span>
           </div>

@@ -289,10 +289,10 @@ test('SystemAdminDO: live Admin controls (20 motifs, 20 backdrops, modules, aren
   // 1. Update motif, backdrop, announcement & community chat controls
   const cfgRes = doInstance.updateGlobalConfig(
     {
-      layoutMotifId: 'christmas_santa_velvet',
+      layoutMotifId: 'celestial_jade_dragon',
       kawaiiBackdropId: 'starlight_unicorn_nebula',
       announcementEnabled: true,
-      announcementText: 'Chào mừng mùa Giáng Sinh Siêu Dễ Thương!',
+      announcementText: 'Chào mừng bộ 20 Siêu Linh Vật Huyền Bí & Nền Sáng Dịu!',
       communityChatEnabled: true,
       communityChatSlowModeSec: 5
     },
@@ -303,7 +303,7 @@ test('SystemAdminDO: live Admin controls (20 motifs, 20 backdrops, modules, aren
 
   const afterCfgBoot = doInstance.getPublicBootstrap();
   assert.equal(afterCfgBoot.revision, cfgRes.revision);
-  assert.equal(afterCfgBoot.systemConfig.layoutMotifId, 'christmas_santa_velvet');
+  assert.equal(afterCfgBoot.systemConfig.layoutMotifId, 'celestial_jade_dragon');
   assert.equal(afterCfgBoot.systemConfig.kawaiiBackdropId, 'starlight_unicorn_nebula');
   assert.equal(afterCfgBoot.systemConfig.announcementEnabled, true);
   assert.equal(afterCfgBoot.systemConfig.communityChatSlowModeSec, 5);

@@ -744,7 +744,7 @@ const VALID_KAWAII_BACKDROP_IDS = new Set([
 let systemConfig = {
   motion3dMode: 'ultra',
   kawaiiBackdropId: 'cosmic_velvet_dream',
-  layoutMotifId: 'ly_dynasty_dragon',
+  layoutMotifId: 'astral_moon_fox',
   cuteCursorConfig: {
     enabled: true,
     defaultCursorId: 'unicorn_rainbow',

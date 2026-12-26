@@ -19,7 +19,7 @@ export const DEFAULT_BORDER_ANIM_CONFIG = Object.freeze({
   mode: 'aurora_flow',
   speed: 'balanced',
   thickness: 'medium',
-  mascotStyle: 'realistic_3d' // 'realistic_3d' | 'vector_kawaii'
+  mascotStyle: 'realistic_3d' // 'realistic_3d' | 'crystal_halo'
 });
 
 export const BORDER_ANIM_MODES = [
@@ -80,7 +80,7 @@ export const BORDER_ANIM_THICKNESSES = [
 export const VALID_BORDER_MODES = new Set(BORDER_ANIM_MODES.map((m) => m.id));
 export const VALID_BORDER_SPEEDS = new Set(BORDER_ANIM_SPEEDS.map((s) => s.id));
 export const VALID_BORDER_THICKNESSES = new Set(BORDER_ANIM_THICKNESSES.map((t) => t.id));
-export const VALID_MASCOT_STYLES = new Set(['realistic_3d', 'vector_kawaii']);
+export const VALID_MASCOT_STYLES = new Set(['realistic_3d', 'crystal_halo']);
 
 export const BORDER_ANIM_PREVIEW_EVENT = 'kids-border-anim-preview';
 
@@ -125,6 +125,7 @@ export function applyBorderAnimConfigToDocument(configInput, isPreview = false) 
 }
 
 const VIEWPORT_BORDER_FRAME_SELECTOR = [
+  '.cv-auto',
   '.uni-ornate-frame',
   '.studio-surface',
   '.arena-panel',

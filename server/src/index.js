@@ -351,7 +351,7 @@ app.get('/api/v1/public/bootstrap', async (_req, res) => {
       systemConfig: {
         motion3dMode: cfg.motion3dMode || 'ultra',
         kawaiiBackdropId: cfg.kawaiiBackdropId || 'cosmic_velvet_dream',
-        layoutMotifId: cfg.layoutMotifId || 'ly_dynasty_dragon',
+        layoutMotifId: cfg.layoutMotifId || 'astral_moon_fox',
         communityChatEnabled: cfg.communityChatEnabled !== false,
         maintenanceMode: Boolean(cfg.maintenanceMode),
         announcementText: cfg.announcementText || '',

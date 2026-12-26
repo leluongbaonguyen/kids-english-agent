@@ -63,7 +63,7 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
     <div className="w-full mx-auto mb-2 md:mb-2.5 space-y-2">
       <nav
         aria-label="Đường dẫn trang hiện tại"
-        className="flex w-full rounded-xl md:rounded-2xl px-2.5 md:px-4 py-1 md:py-1.5 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-xs"
+        className="flex w-full rounded-xl md:rounded-2xl px-2.5 md:px-4 py-1.5 border border-indigo-200/75 bg-[#fffefc]/94 shadow-sm items-center justify-between gap-2 text-xs"
       >
         {/* Ultra-Detailed Vietnamese Guided Trail (Slim contextual badge on mobile, full trail on md+) */}
         <div className="flex items-center gap-1.5 min-w-0">

@@ -393,21 +393,17 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
-      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#090717]/95 border-b border-pink-300/25 shadow-[0_10px_36px_rgba(236,72,153,0.16)] pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
-        <div className="w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
-          {/* Tier 1: 3D Kawaii App Icon Brand Left · Action Buttons Right */}
+      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#fffefc]/95 border-b border-indigo-200/70 shadow-sm pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
+          {/* Tier 1: Mystical 3D Mascot Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
               type="button"
               onClick={() => handleNav('home')}
               className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group min-w-0 text-left"
             >
-              <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl overflow-hidden border-2 border-pink-200/80 shadow-[0_0_24px_rgba(244,114,182,0.55)] group-hover:scale-105 transition-transform">
-                <img
-                  src="/icons/icon-192.png"
-                  alt="Kids Academy Pro 3D"
-                  className="w-full h-full object-cover"
-                />
+              <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center group-hover:scale-105 transition-transform">
+                <ThemeMascotArt motifId={activeMotif.id} size={44} showGlow />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -557,7 +553,7 @@ export default function LandingIntroHero({
                   </div>
 
                   <h1 className="w-full font-heading font-black tracking-[-0.015em]">
-                    <span className="block text-[clamp(1.32rem,2.6vw,2.2rem)] leading-[1.26] text-white drop-shadow-[0_2px_12px_rgba(15,23,42,0.55)]">
+                    <span className="block text-[clamp(1.32rem,2.6vw,2.2rem)] leading-[1.26] text-slate-900">
                       HỌC VIỆN SONG NGỮ 3D
                     </span>
                     <span className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5 text-[clamp(1.15rem,2.2vw,1.88rem)] leading-[1.32]">

@@ -56,10 +56,10 @@ export default function AvatarPetCustomizationModal({
             <ThemeMascotArt motifId={chosenMascot.id} size={50} showGlow />
             <div className="min-w-0">
               <h2 className="text-lg sm:text-2xl font-black font-heading text-white truncate">
-                20 SIÊU LINH VẬT 3D CHÂN THẬT &amp; ĐỒNG HÀNH
+                20 SIÊU LINH VẬT HUYỀN BÍ 3D &amp; ĐỒNG HÀNH
               </h2>
               <p className="text-xs text-slate-300">
-                Chọn linh vật chân thật siêu dễ thương đồng hành cùng <strong className="text-amber-300">{learner.callNameCap}</strong> trên toàn hệ thống!
+                Chọn linh vật huyền bí dễ thương đồng hành cùng <strong className="text-amber-300">{learner.callNameCap}</strong> trên toàn hệ thống!
               </p>
             </div>
           </div>
@@ -119,7 +119,7 @@ export default function AvatarPetCustomizationModal({
         {/* 20 REALISTIC 3D MASCOT GALLERY PICKER */}
         <div className="space-y-2.5">
           <h4 className="text-xs font-black uppercase text-amber-300 tracking-wider">
-            🐾 Bộ Sưu Tập 20 Siêu Linh Vật Chân Thật 3D (Bấm Để Thử Ngay):
+            ✨ Bộ Sưu Tập 20 Siêu Linh Vật Huyền Bí 3D (Bấm Để Thử Ngay):
           </h4>
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
             {LAYOUT_MOTIFS_CATALOG.map((m) => {

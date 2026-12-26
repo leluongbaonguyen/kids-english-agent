@@ -48,26 +48,26 @@ const VALID_KAWAII_BACKDROP_IDS = new Set([
 ]);
 
 const VALID_LAYOUT_MOTIF_IDS = new Set([
-  'ly_dynasty_dragon',
-  'dong_son_bronze',
-  'nhat_tan_peach',
-  'khue_van_cac',
-  'ha_long_jade_dragon',
-  'christmas_santa_velvet',
-  'christmas_snow_crystal',
-  'christmas_gingerbread',
-  'christmas_aurora_reindeer',
-  'christmas_pine_lantern',
-  'hue_imperial_phoenix',
-  'hoi_an_lantern_night',
-  'danang_dragon_bridge',
-  'saigon_apricot_gold',
-  'dong_thap_lotus_jade',
-  'lac_hong_bamboo',
-  'bat_trang_celadon',
-  'mid_autumn_carp',
-  'starlight_owl_scholar',
-  'kawaii_viet_unicorn'
+  'astral_moon_fox',
+  'celestial_jade_dragon',
+  'starlight_cloud_unicorn',
+  'nebula_crystal_phoenix',
+  'aurora_sky_whale',
+  'chrono_star_owl',
+  'runic_crystal_cat',
+  'ethereal_moon_bunny',
+  'prism_frost_deer',
+  'solar_amber_griffin',
+  'sakura_spirit_tanuki',
+  'lotus_dew_koi',
+  'emerald_moss_spirit',
+  'velvet_moth_fairy',
+  'pearl_shell_otter',
+  'glacier_aurora_bear',
+  'mirage_opal_kirin',
+  'dream_lantern_panda',
+  'starweaver_shiba',
+  'aether_crown_pegasus'
 ]);
 
 const VALID_PERFORMANCE_OPTIMIZE_MODES = new Set([
@@ -168,7 +168,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   lastOptimizedAt: '',
   lastOptimizedBy: '',
   kawaiiBackdropId: 'cosmic_velvet_dream',
-  layoutMotifId: 'ly_dynasty_dragon',
+  layoutMotifId: 'astral_moon_fox',
   borderAnimConfig: {
     mode: 'aurora_flow',
     speed: 'balanced',
@@ -1477,15 +1477,24 @@ export class SystemAdminDO extends DurableObject {
     const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'global_settings'").toArray()[0];
     const stored = safeJsonParse(row?.value_json, {});
     const { theme3D: _dropTheme3D, bgOpacity: _dropBgOpacity, motionIntensity: _dropMotionIntensity, ...cleanStored } = stored;
-    const resolved = {
+    const merged = {
       ...DEFAULT_SYSTEM_CONFIG,
       ...cleanStored,
       // Enforce non-bypassable policy invariants
       allowSelfRegistration: false,
       strictFailClosedAuth: true
     };
-    this._cachedGlobalSettings = resolved;
-    return { ...resolved };
+    // Self-heal legacy backdrop/motif IDs stored in existing SQLite rows on upgrade
+    const candidateBackdrop = String(merged.kawaiiBackdropId || '').trim();
+    merged.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidateBackdrop)
+      ? candidateBackdrop
+      : DEFAULT_SYSTEM_CONFIG.kawaiiBackdropId;
+    const candidateMotif = String(merged.layoutMotifId || '').trim();
+    merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
+      ? candidateMotif
+      : DEFAULT_SYSTEM_CONFIG.layoutMotifId;
+    this._cachedGlobalSettings = merged;
+    return { ...merged };
   }
 
   // =========================================================================
@@ -2556,7 +2565,7 @@ export class SystemAdminDO extends DurableObject {
     const candidateMotif = String(merged.layoutMotifId || '').trim();
     merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
       ? candidateMotif
-      : 'ly_dynasty_dragon';
+      : 'astral_moon_fox';
     const rawBorder = merged.borderAnimConfig && typeof merged.borderAnimConfig === 'object' ? merged.borderAnimConfig : {};
     merged.borderAnimConfig = {
       mode: ['aurora_flow', 'royal_shimmer', 'neon_prism', 'hover_only', 'static_eco'].includes(rawBorder.mode)
@@ -2564,7 +2573,7 @@ export class SystemAdminDO extends DurableObject {
         : 'aurora_flow',
       speed: ['calm', 'balanced', 'vivid'].includes(rawBorder.speed) ? rawBorder.speed : 'balanced',
       thickness: ['thin', 'medium', 'bold'].includes(rawBorder.thickness) ? rawBorder.thickness : 'medium',
-      mascotStyle: ['realistic_3d', 'vector_kawaii'].includes(rawBorder.mascotStyle) ? rawBorder.mascotStyle : 'realistic_3d'
+      mascotStyle: ['realistic_3d', 'crystal_halo'].includes(rawBorder.mascotStyle) ? rawBorder.mascotStyle : 'realistic_3d'
     };
     merged.cuteCursorConfig = sanitizeCuteCursorConfigServer(merged.cuteCursorConfig);
     merged.communityChatEnabled = merged.communityChatEnabled !== false;
@@ -6087,8 +6096,8 @@ export class SystemAdminDO extends DurableObject {
 
     const checks = [
       { id: 'auth_fail_closed', label: 'Chế độ khóa xác thực chặt (Fail-Closed + Tắt tự đăng ký)', ok: cfg.strictFailClosedAuth !== false && cfg.allowSelfRegistration === false },
-      { id: 'backdrop_valid', label: `Nền tối Kawaii hợp lệ (${cfg.kawaiiBackdropId})`, ok: VALID_KAWAII_BACKDROP_IDS.has(cfg.kawaiiBackdropId) },
-      { id: 'motif_valid', label: `Họa tiết viền (${cfg.layoutMotifId || 'ly_dynasty_dragon'}) & 30 Con Trỏ Cute (${cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow'}) hợp lệ`, ok: VALID_LAYOUT_MOTIF_IDS.has(cfg.layoutMotifId || 'ly_dynasty_dragon') && VALID_CUTE_CURSOR_IDS.has(cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow') },
+      { id: 'backdrop_valid', label: `Nền sáng dịu Ngọc Trai hợp lệ (${cfg.kawaiiBackdropId})`, ok: VALID_KAWAII_BACKDROP_IDS.has(cfg.kawaiiBackdropId) },
+      { id: 'motif_valid', label: `20 Linh Vật Huyền Bí (${cfg.layoutMotifId || 'astral_moon_fox'}) & 30 Con Trỏ Cute (${cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow'}) hợp lệ`, ok: VALID_LAYOUT_MOTIF_IDS.has(cfg.layoutMotifId || 'astral_moon_fox') && VALID_CUTE_CURSOR_IDS.has(cfg.cuteCursorConfig?.defaultCursorId || 'unicorn_rainbow') },
       { id: 'chat_engine', label: `Kênh Chat Chung Real-Time (${chatMsgCount} tin nhắn, ${wsSockets} kết nối WS)`, ok: true },
       { id: 'accounts_sessions', label: `Tài khoản & Phiên an toàn (${userCount} TK • ${activeSessCount} phiên đang mở)`, ok: userCount > 0 },
       { id: 'error_health', label: `Lỗi hệ thống chưa xử lý (${openErrCount})`, ok: openErrCount === 0 }

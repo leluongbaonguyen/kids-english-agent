@@ -1,21 +1,20 @@
 /**
- * layoutMotifsCatalog.js — 20 Museum-Grade Ultra-Detailed Vietnamese Heritage,
- * Lý Dynasty Dragon, Super Christmas & Mascot Layout Border Motif Themes (V27.0)
+ * layoutMotifsCatalog.js — 20 Mystical, Cute & Studio-Grade Mascot Layout Motifs (V40.0)
  *
- * - Strictly balanced 4 Categories × 5 Themes = 20 Even Themes
- * - 9 bespoke high-craft inline SVG ornament families (420×28 top architectural frieze + 180×96 ornate corners)
- * - Paired 1-to-1 with 20 bespoke Kawaii Vector Mascots in ThemeMascotArt.jsx
+ * - Strictly balanced 4 Mystical Realms × 5 Mascots = 20 Even Themes
+ * - Paired 1-to-1 with 20 bespoke 512×512 WebP Mystical 3D Studio Mascots in /public/mascots/
+ * - Calibrated for Soft Daylight Pearl eye-comfort surfaces (airy porcelain tint + crisp jewel filigree)
  * - 100% static SVG CSS custom properties (0% CPU, 0 animation loops, locked 60 FPS)
  */
 
-export const DEFAULT_LAYOUT_MOTIF_ID = 'ly_dynasty_dragon';
+export const DEFAULT_LAYOUT_MOTIF_ID = 'astral_moon_fox';
 
 export const LAYOUT_MOTIF_CATEGORIES = [
-  { id: 'all', label: '✨ Tất Cả 20 Họa Tiết', shortLabel: 'Tất Cả (20)' },
-  { id: 'dragon_north', label: '🐉 Rồng Thời Lý & Bắc Bộ (5)', shortLabel: 'Rồng & Bắc' },
-  { id: 'christmas', label: '🎄 Siêu Giáng Sinh Noel (5)', shortLabel: 'Giáng Sinh' },
-  { id: 'central_south', label: '🏮 Di Sản Trung & Nam Bộ (5)', shortLabel: 'Trung & Nam' },
-  { id: 'mascots', label: '✨ Linh Vật Học Thuật Việt (5)', shortLabel: 'Linh Vật' }
+  { id: 'all', label: '✨ Tất Cả 20 Linh Vật', shortLabel: 'Tất Cả (20)' },
+  { id: 'celestial_spirits', label: '🌙 Tinh Linh Thiên Thể (5)', shortLabel: 'Thiên Thể' },
+  { id: 'arcane_guardians', label: '🔮 Hộ Vệ Cổ Ngữ (5)', shortLabel: 'Hộ Vệ' },
+  { id: 'nature_mystics', label: '🌸 Tinh Linh Thiên Nhiên (5)', shortLabel: 'Thiên Nhiên' },
+  { id: 'frost_mythics', label: '❄️ Huyền Thoại Băng & Sao (5)', shortLabel: 'Huyền Thoại' }
 ];
 
 function encodeSvgUri(svg) {
@@ -24,164 +23,91 @@ function encodeSvgUri(svg) {
 
 function buildTopRibbonSvg(pattern, a, b, c) {
   switch (pattern) {
-    case 'ly_dragon':
-      // Ultra-detailed twin Lý Dynasty Dragons arching toward central flaming Ngọc Minh Châu pearl + bodhi-leaf clouds
+    case 'astral_orbit':
+      // Celestial crescent moon & delicate starry astrolabe filigree ribbon
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 24 H420' stroke='${a}' stroke-opacity='0.24' stroke-width='0.9' stroke-dasharray='8 4'/>
-          <path d='M6 16 C28 4, 52 24, 78 13 C104 2, 128 22, 156 12 C172 6, 184 11, 194 14' stroke='${a}' stroke-opacity='0.9' stroke-width='2.1' stroke-linecap='round'/>
-          <path d='M414 16 C392 4, 368 24, 342 13 C316 2, 292 22, 264 12 C248 6, 236 11, 226 14' stroke='${a}' stroke-opacity='0.9' stroke-width='2.1' stroke-linecap='round'/>
-          <path d='M24 19 C42 9, 60 22, 82 14 M102 18 C122 8, 140 20, 162 12 M396 19 C378 9, 360 22, 338 14 M318 18 C298 8, 280 20, 258 12' stroke='${b}' stroke-opacity='0.72' stroke-width='1.2' stroke-linecap='round'/>
-          <path d='M48 9 L53 5 L56 10 M96 8 L101 4 L104 9 M144 8 L149 4 L152 9 M372 9 L367 5 L364 10 M324 8 L319 4 L316 9 M276 8 L271 4 L268 9' stroke='${c}' stroke-opacity='0.78' stroke-width='1.1' stroke-linecap='round'/>
-          <path d='M188 11 C193 6, 198 7, 200 13 M232 11 C227 6, 222 7, 220 13' stroke='${a}' stroke-opacity='0.88' stroke-width='1.6' stroke-linecap='round'/>
-          <circle cx='210' cy='13' r='5.2' fill='${c}' fill-opacity='0.96'/>
-          <circle cx='210' cy='13' r='8.6' stroke='${a}' stroke-opacity='0.72' stroke-width='1.2' stroke-dasharray='3 2'/>
-          <path d='M210 2 L212 6 L210 7.5 L208 6 Z' fill='${b}' fill-opacity='0.92'/>
-          <circle cx='120' cy='13' r='2.1' fill='${c}' fill-opacity='0.88'/>
-          <circle cx='300' cy='13' r='2.1' fill='${c}' fill-opacity='0.88'/>
+          <path d='M0 14 Q52 5, 105 14 T210 14 T315 14 T420 14' stroke='${a}' stroke-opacity='0.62' stroke-width='1.5' stroke-linecap='round'/>
+          <path d='M0 19 Q52 10, 105 19 T210 19 T315 19 T420 19' stroke='${b}' stroke-opacity='0.44' stroke-width='1.05' stroke-dasharray='6 5'/>
+          <circle cx='210' cy='13' r='7.5' fill='${c}' fill-opacity='0.24' stroke='${a}' stroke-opacity='0.78' stroke-width='1.2'/>
+          <path d='M210 4 L212.2 10.6 L219 13 L212.2 15.4 L210 22 L207.8 15.4 L201 13 L207.8 10.6 Z' fill='${a}' fill-opacity='0.92'/>
+          <circle cx='105' cy='13' r='2.8' fill='${b}' fill-opacity='0.82'/>
+          <circle cx='315' cy='13' r='2.8' fill='${b}' fill-opacity='0.82'/>
+          <circle cx='52' cy='12' r='1.8' fill='${c}' fill-opacity='0.88'/>
+          <circle cx='368' cy='12' r='1.8' fill='${c}' fill-opacity='0.88'/>
         </svg>`
       );
 
-    case 'christmas':
-      // Ultra-detailed Christmas pine festoon garland + golden jingle bells + 6-point crystal snowflakes + fairy lights + Bethlehem Star
+    case 'jade_mist':
+      // Flowing mystical jade cloud-scroll & luminous pearl emblem
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 7 Q52.5 22, 105 8 T210 8 T315 8 T420 7' stroke='${b}' stroke-opacity='0.86' stroke-width='2.6' stroke-linecap='round'/>
-          <path d='M0 10 Q52.5 24, 105 11 T210 11 T315 11 T420 10' stroke='${a}' stroke-opacity='0.58' stroke-width='1.2' stroke-dasharray='5 5'/>
-          <g stroke='${c}' stroke-opacity='0.92' stroke-width='1.35' stroke-linecap='round'>
-            <path d='M105 4 L105 18 M98 11 L112 11 M100 6 L110 16 M110 6 L100 16'/>
-            <path d='M315 4 L315 18 M308 11 L322 11 M310 6 L320 16 M320 6 L310 16'/>
-          </g>
-          <path d='M210 2 L212.8 8.8 L220 11 L212.8 13.2 L210 20 L207.2 13.2 L200 11 L207.2 8.8 Z' fill='${c}' fill-opacity='0.98'/>
-          <circle cx='210' cy='11' r='2.6' fill='${a}'/>
-          <g fill='${a}' fill-opacity='0.92'>
-            <circle cx='52' cy='17' r='3.1'/><circle cx='158' cy='17' r='3.1'/><circle cx='262' cy='17' r='3.1'/><circle cx='368' cy='17' r='3.1'/>
-          </g>
-          <g fill='${c}' fill-opacity='0.9'>
-            <circle cx='26' cy='12' r='2'/><circle cx='78' cy='12' r='2'/><circle cx='132' cy='12' r='2'/><circle cx='184' cy='12' r='2'/><circle cx='236' cy='12' r='2'/><circle cx='288' cy='12' r='2'/><circle cx='342' cy='12' r='2'/><circle cx='394' cy='12' r='2'/>
-          </g>
+          <path d='M4 16 C36 5, 68 23, 104 12 C136 3, 166 21, 196 13' stroke='${a}' stroke-opacity='0.68' stroke-width='1.75' stroke-linecap='round'/>
+          <path d='M416 16 C384 5, 352 23, 316 12 C284 3, 254 21, 224 13' stroke='${a}' stroke-opacity='0.68' stroke-width='1.75' stroke-linecap='round'/>
+          <path d='M28 20 C60 11, 92 22, 128 14 M392 20 C360 11, 328 22, 292 14' stroke='${b}' stroke-opacity='0.52' stroke-width='1.1' stroke-linecap='round'/>
+          <circle cx='210' cy='13' r='5' fill='${c}' fill-opacity='0.92' stroke='${a}' stroke-width='1.3'/>
+          <circle cx='210' cy='13' r='9' stroke='${b}' stroke-opacity='0.56' stroke-width='1.1' stroke-dasharray='3 3'/>
         </svg>`
       );
 
-    case 'dong_son':
-      // Authentic Đông Sơn Bronze Drum frieze: central 14-ray sun medallion, circling Lạc birds, sawtooth & comb-tooth bands
+    case 'crystal_prism':
+      // Faceted arcane diamond-crystal geometry & starlight dust
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 22 H420' stroke='${a}' stroke-opacity='0.52' stroke-width='1.1'/>
-          <path d='M0 6 L10 18 L20 6 L30 18 L40 6 L50 18 L60 6 L70 18 L80 6 L90 18 L100 6 L110 18 L120 6 L130 18 L140 6 L150 18 L160 6 L170 18 L180 6 M240 6 L250 18 L260 6 L270 18 L280 6 L290 18 L300 6 L310 18 L320 6 L330 18 L340 6 L350 18 L360 6 L370 18 L380 6 L390 18 L400 6 L410 18 L420 6' stroke='${a}' stroke-opacity='0.68' stroke-width='1.25'/>
-          <circle cx='210' cy='13' r='8.5' fill='${a}' fill-opacity='0.18' stroke='${a}' stroke-opacity='0.9' stroke-width='1.4'/>
-          <circle cx='210' cy='13' r='4.2' fill='${c}' fill-opacity='0.95'/>
-          <path d='M210 2 L210 5 M210 21 L210 24 M199 13 L202 13 M218 13 L221 13 M202 5 L204.5 7.5 M217.5 18.5 L215 16 M218 5 L215.5 7.5 M202 21 L204.5 18.5' stroke='${c}' stroke-width='1.3'/>
-          <path d='M96 12 Q108 5, 122 11 Q112 12, 106 16 Z M324 12 Q312 5, 298 11 Q308 12, 314 16 Z' fill='${b}' fill-opacity='0.84'/>
+          <path d='M0 14 H188 M232 14 H420' stroke='${a}' stroke-opacity='0.44' stroke-width='1.1' stroke-dasharray='8 4'/>
+          <polygon points='210,3 221,13 210,23 199,13' fill='${a}' fill-opacity='0.28' stroke='${a}' stroke-opacity='0.88' stroke-width='1.4'/>
+          <polygon points='210,7 216,13 210,19 204,13' fill='${c}' fill-opacity='0.92'/>
+          <polygon points='105,8 111,14 105,20 99,14' fill='${b}' fill-opacity='0.55' stroke='${b}' stroke-width='1'/>
+          <polygon points='315,8 321,14 315,20 309,14' fill='${b}' fill-opacity='0.55' stroke='${b}' stroke-width='1'/>
+          <circle cx='56' cy='14' r='2' fill='${a}' fill-opacity='0.7'/>
+          <circle cx='364' cy='14' r='2' fill='${a}' fill-opacity='0.7'/>
         </svg>`
       );
 
-    case 'hue_phoenix':
-      // Royal Huế Phoenix plume crest & purple imperial cloud wave
+    case 'sakura_bloom':
+      // Botanical petal vine & 5-petal mystical blossom crown
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 15 Q52 4, 105 15 T210 15 T315 15 T420 15' stroke='${a}' stroke-opacity='0.82' stroke-width='1.8'/>
-          <path d='M0 20 Q52 10, 105 20 T210 20 T315 20 T420 20' stroke='${b}' stroke-opacity='0.52' stroke-width='1.1' stroke-dasharray='6 4'/>
-          <path d='M184 15 Q196 4, 210 12 Q224 4, 236 15 Q222 19, 210 16 Q198 19, 184 15 Z' fill='${a}' fill-opacity='0.34' stroke='${c}' stroke-opacity='0.9' stroke-width='1.3'/>
-          <circle cx='210' cy='12' r='3.5' fill='${c}'/>
-          <circle cx='105' cy='13' r='3' fill='${b}' stroke='${c}' stroke-width='1'/>
-          <circle cx='315' cy='13' r='3' fill='${b}' stroke='${c}' stroke-width='1'/>
-        </svg>`
-      );
-
-    case 'hoi_an_lantern':
-      // Hội An Silk Lantern garland with golden tassels & tiled roof wave
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 5 Q105 16, 210 5 T420 5' stroke='${c}' stroke-opacity='0.78' stroke-width='1.4'/>
-          <g>
-            <ellipse cx='70' cy='14' rx='6.8' ry='7.8' fill='${a}' fill-opacity='0.84' stroke='${c}' stroke-width='1.1'/>
-            <ellipse cx='70' cy='14' rx='3' ry='7.8' stroke='${c}' stroke-opacity='0.7' stroke-width='0.9'/>
-            <line x1='70' y1='22' x2='70' y2='26' stroke='${c}' stroke-width='1.5'/>
-          </g>
-          <g>
-            <ellipse cx='210' cy='13' rx='8' ry='9' fill='${b}' fill-opacity='0.9' stroke='${c}' stroke-width='1.2'/>
-            <ellipse cx='210' cy='13' rx='3.6' ry='9' stroke='#ffffff' stroke-opacity='0.65' stroke-width='1'/>
-            <line x1='210' y1='22' x2='210' y2='27' stroke='${c}' stroke-width='1.7'/>
-          </g>
-          <g>
-            <ellipse cx='350' cy='14' rx='6.8' ry='7.8' fill='${a}' fill-opacity='0.84' stroke='${c}' stroke-width='1.1'/>
-            <ellipse cx='350' cy='14' rx='3' ry='7.8' stroke='${c}' stroke-opacity='0.7' stroke-width='0.9'/>
-            <line x1='350' y1='22' x2='350' y2='26' stroke='${c}' stroke-width='1.5'/>
-          </g>
-          <circle cx='140' cy='11' r='2.3' fill='${c}' fill-opacity='0.86'/>
-          <circle cx='280' cy='11' r='2.3' fill='${c}' fill-opacity='0.86'/>
-        </svg>`
-      );
-
-    case 'bat_trang':
-      // Cobalt Bát Tràng ceramic lotus-petal collar & chrysanthemum scroll
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 7 Q21 21, 42 7 T84 7 T126 7 T168 7 T210 7 T252 7 T294 7 T336 7 T378 7 T420 7' stroke='${a}' stroke-opacity='0.82' stroke-width='1.6'/>
-          <path d='M0 22 H420' stroke='${c}' stroke-opacity='0.5' stroke-width='1' stroke-dasharray='4 4'/>
-          <circle cx='210' cy='13' r='5' fill='${b}' fill-opacity='0.45' stroke='${c}' stroke-width='1.3'/>
-          <circle cx='105' cy='13' r='3' fill='${c}' fill-opacity='0.8'/>
-          <circle cx='315' cy='13' r='3' fill='${c}' fill-opacity='0.8'/>
-        </svg>`
-      );
-
-    case 'bamboo_star':
-      // Interlocking Jade Bamboo stalks + Vietnamese 5-point Gold Stars
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <line x1='0' y1='12' x2='420' y2='12' stroke='${a}' stroke-opacity='0.75' stroke-width='2.2' stroke-dasharray='44 4'/>
-          <path d='M48 12 Q56 4, 66 7 Q58 12, 48 12 Z M144 12 Q136 4, 126 7 Q134 12, 144 12 Z M276 12 Q284 4, 294 7 Q286 12, 276 12 Z M372 12 Q364 4, 354 7 Q362 12, 372 12 Z' fill='${a}' fill-opacity='0.85'/>
-          <polygon points='210,3 212.5,9.5 219.5,9.8 214,14 216,20.8 210,16.8 204,20.8 206,14 200.5,9.8 207.5,9.5' fill='${b}' fill-opacity='0.96'/>
-          <circle cx='105' cy='12' r='2.4' fill='${c}'/>
-          <circle cx='315' cy='12' r='2.4' fill='${c}'/>
-        </svg>`
-      );
-
-    case 'lotus_vietnam':
-      // Multi-petal Vietnamese Lotus crown + jade waves
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 16 Q52 6, 105 16 T210 16 T315 16 T420 16' stroke='${b}' stroke-opacity='0.72' stroke-width='1.6'/>
-          <path d='M210 3 C215 8, 217 13, 210 20 C203 13, 205 8, 210 3 Z' fill='${a}' fill-opacity='0.94'/>
-          <path d='M196 15 C200 8, 206 10, 210 18 C202 19, 198 18, 196 15 Z' fill='${a}' fill-opacity='0.78'/>
-          <path d='M224 15 C220 8, 214 10, 210 18 C218 19, 222 18, 224 15 Z' fill='${a}' fill-opacity='0.78'/>
-          <circle cx='210' cy='14' r='2.6' fill='${c}'/>
-          <circle cx='105' cy='14' r='2.6' fill='${a}' stroke='${c}' stroke-width='1'/>
-          <circle cx='315' cy='14' r='2.6' fill='${a}' stroke='${c}' stroke-width='1'/>
-        </svg>`
-      );
-
-    case 'blossom_vn':
-    default:
-      // Blooming 5-petal Đào / Mai Vietnamese spring blossom branch ribbon
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
-          <path d='M0 14 Q70 5, 140 14 T280 14 T420 14' stroke='${b}' stroke-opacity='0.74' stroke-width='1.6' stroke-linecap='round'/>
+          <path d='M0 15 Q70 5, 140 15 T280 15 T420 15' stroke='${b}' stroke-opacity='0.58' stroke-width='1.45' stroke-linecap='round'/>
           <g transform='translate(210 13)'>
-            <circle cx='0' cy='-5.5' r='3.8' fill='${a}' fill-opacity='0.92'/>
-            <circle cx='5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.92'/>
-            <circle cx='3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.92'/>
-            <circle cx='-3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.92'/>
-            <circle cx='-5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.92'/>
-            <circle cx='0' cy='0' r='2.4' fill='${c}'/>
+            <circle cx='0' cy='-5' r='3.5' fill='${a}' fill-opacity='0.86'/>
+            <circle cx='4.8' cy='-1.5' r='3.5' fill='${a}' fill-opacity='0.86'/>
+            <circle cx='3' cy='4' r='3.5' fill='${a}' fill-opacity='0.86'/>
+            <circle cx='-3' cy='4' r='3.5' fill='${a}' fill-opacity='0.86'/>
+            <circle cx='-4.8' cy='-1.5' r='3.5' fill='${a}' fill-opacity='0.86'/>
+            <circle cx='0' cy='0' r='2.2' fill='${c}'/>
           </g>
-          <g transform='translate(96 12) scale(0.74)'>
-            <circle cx='0' cy='-5.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='-3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='-5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='0' cy='0' r='2.4' fill='${c}'/>
+          <circle cx='105' cy='13' r='3.2' fill='${a}' fill-opacity='0.62' stroke='${c}' stroke-width='1'/>
+          <circle cx='315' cy='13' r='3.2' fill='${a}' fill-opacity='0.62' stroke='${c}' stroke-width='1'/>
+        </svg>`
+      );
+
+    case 'aurora_wave':
+      // Silky northern lights ribbon + crisp 6-point ice crystal star
+      return encodeSvgUri(
+        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
+          <path d='M0 12 Q60 22, 120 10 T240 12 T360 10 T420 14' stroke='${a}' stroke-opacity='0.64' stroke-width='1.8' stroke-linecap='round'/>
+          <path d='M0 18 Q60 8, 120 18 T240 18 T360 18 T420 16' stroke='${b}' stroke-opacity='0.48' stroke-width='1.2' stroke-linecap='round'/>
+          <g stroke='${a}' stroke-opacity='0.88' stroke-width='1.3' stroke-linecap='round'>
+            <path d='M210 4 L210 22 M201 13 L219 13 M204 7 L216 19 M216 7 L204 19'/>
           </g>
-          <g transform='translate(324 12) scale(0.74)'>
-            <circle cx='0' cy='-5.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='-3.2' cy='4.5' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='-5.2' cy='-1.7' r='3.8' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='0' cy='0' r='2.4' fill='${c}'/>
-          </g>
+          <circle cx='210' cy='13' r='2.5' fill='${c}'/>
+          <circle cx='110' cy='13' r='2.4' fill='${b}' fill-opacity='0.8'/>
+          <circle cx='310' cy='13' r='2.4' fill='${b}' fill-opacity='0.8'/>
+        </svg>`
+      );
+
+    case 'solar_crest':
+    default:
+      // Sunburst scholar astrolabe crest with refined golden ticks
+      return encodeSvgUri(
+        `<svg xmlns='http://www.w3.org/2000/svg' width='420' height='28' viewBox='0 0 420 28' fill='none'>
+          <path d='M0 15 H192 M228 15 H420' stroke='${a}' stroke-opacity='0.48' stroke-width='1.2'/>
+          <circle cx='210' cy='14' r='7.5' fill='${c}' fill-opacity='0.34' stroke='${a}' stroke-opacity='0.86' stroke-width='1.4'/>
+          <circle cx='210' cy='14' r='3.4' fill='${a}'/>
+          <path d='M210 3 L210 6 M210 22 L210 25 M199 14 L202 14 M218 14 L221 14' stroke='${a}' stroke-width='1.3' stroke-linecap='round'/>
+          <circle cx='104' cy='15' r='2.6' fill='${b}' fill-opacity='0.78'/>
+          <circle cx='316' cy='15' r='2.6' fill='${b}' fill-opacity='0.78'/>
         </svg>`
       );
   }
@@ -190,102 +116,48 @@ function buildTopRibbonSvg(pattern, a, b, c) {
 function buildCornerCrestSvg(pattern, a, b, c, mirrored = false) {
   const tx = mirrored ? `transform='translate(180 96) scale(-1 -1)'` : '';
   switch (pattern) {
-    case 'ly_dragon':
+    case 'crystal_prism':
+    case 'solar_crest':
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
           <g ${tx}>
-            <path d='M6 76 C18 36, 46 18, 72 32 C92 44, 110 18, 136 22 C152 24, 162 14, 172 10' stroke='${a}' stroke-opacity='0.52' stroke-width='2.6' stroke-linecap='round'/>
-            <path d='M16 66 C28 38, 50 28, 72 38 C90 48, 108 26, 132 30' stroke='${b}' stroke-opacity='0.44' stroke-width='1.5' stroke-linecap='round'/>
-            <path d='M22 24 C30 10, 50 8, 62 18 C72 10, 92 14, 100 26 C88 33, 76 32, 64 26 C52 33, 34 32, 22 24 Z' fill='${a}' fill-opacity='0.14' stroke='${a}' stroke-opacity='0.52' stroke-width='1.3'/>
-            <circle cx='148' cy='34' r='5.6' fill='${c}' fill-opacity='0.78'/>
-            <circle cx='148' cy='34' r='10' stroke='${a}' stroke-opacity='0.48' stroke-width='1.1' stroke-dasharray='3 2'/>
-            <path d='M8 38 Q18 30 28 36 M44 12 Q54 6 62 14 M114 14 Q124 8 134 14' stroke='${c}' stroke-opacity='0.6' stroke-width='1.2' stroke-linecap='round'/>
+            <circle cx='26' cy='26' r='16' fill='${a}' fill-opacity='0.09' stroke='${a}' stroke-opacity='0.38' stroke-width='1.3'/>
+            <polygon points='26,12 38,26 26,40 14,26' fill='${c}' fill-opacity='0.22' stroke='${b}' stroke-opacity='0.44' stroke-width='1.1'/>
+            <path d='M52 20 Q92 12, 138 24 T172 18' stroke='${a}' stroke-opacity='0.28' stroke-width='1.2' stroke-dasharray='5 4'/>
+            <circle cx='116' cy='20' r='2.4' fill='${b}' fill-opacity='0.52'/>
           </g>
         </svg>`
       );
 
-    case 'christmas':
+    case 'sakura_bloom':
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
           <g ${tx}>
-            <path d='M6 74 C22 38, 54 18, 108 12 C134 10, 154 14, 172 20' stroke='${b}' stroke-opacity='0.64' stroke-width='2.8' stroke-linecap='round'/>
-            <path d='M22 46 L14 30 M36 34 L30 18 M56 24 L54 8 M80 18 L84 4 M110 14 L118 4 M140 16 L150 6' stroke='${b}' stroke-opacity='0.52' stroke-width='1.5' stroke-linecap='round'/>
-            <circle cx='34' cy='36' r='4.2' fill='${a}' fill-opacity='0.86'/>
-            <circle cx='44' cy='40' r='3.6' fill='${a}' fill-opacity='0.82'/>
-            <circle cx='39' cy='29' r='3.2' fill='${a}' fill-opacity='0.78'/>
-            <g stroke='${c}' stroke-opacity='0.78' stroke-width='1.5' stroke-linecap='round'>
-              <path d='M134 26 L134 52 M121 39 L147 39 M125 30 L143 48 M143 30 L125 48'/>
+            <path d='M8 64 C32 42, 72 22, 132 18 C152 16, 166 20, 174 26' stroke='${b}' stroke-opacity='0.34' stroke-width='1.4' stroke-linecap='round'/>
+            <g transform='translate(44 34)'>
+              <circle cx='0' cy='-7.5' r='5.2' fill='${a}' fill-opacity='0.22' stroke='${a}' stroke-opacity='0.44'/>
+              <circle cx='7.2' cy='-2.4' r='5.2' fill='${a}' fill-opacity='0.22' stroke='${a}' stroke-opacity='0.44'/>
+              <circle cx='4.4' cy='6.1' r='5.2' fill='${a}' fill-opacity='0.22' stroke='${a}' stroke-opacity='0.44'/>
+              <circle cx='-4.4' cy='6.1' r='5.2' fill='${a}' fill-opacity='0.22' stroke='${a}' stroke-opacity='0.44'/>
+              <circle cx='-7.2' cy='-2.4' r='5.2' fill='${a}' fill-opacity='0.22' stroke='${a}' stroke-opacity='0.44'/>
+              <circle cx='0' cy='0' r='3' fill='${c}' fill-opacity='0.78'/>
             </g>
-            <path d='M86 34 L88.8 41 L96 43.5 L88.8 46 L86 53 L83.2 46 L76 43.5 L83.2 41 Z' fill='${c}' fill-opacity='0.78'/>
+            <circle cx='122' cy='22' r='2.4' fill='${a}' fill-opacity='0.52'/>
           </g>
         </svg>`
       );
 
-    case 'dong_son':
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
-          <g ${tx}>
-            <circle cx='24' cy='24' r='16' fill='${a}' fill-opacity='0.16' stroke='${a}' stroke-opacity='0.6' stroke-width='1.5'/>
-            <circle cx='24' cy='24' r='8' stroke='${c}' stroke-opacity='0.55' stroke-width='1.1'/>
-            <path d='M24 3 L24 8 M45 24 L40 24 M39 9 L35 13 M39 39 L35 35 M9 39 L13 35' stroke='${a}' stroke-opacity='0.72' stroke-width='1.4'/>
-            <path d='M58 34 Q78 18, 102 28 Q88 28, 78 36 Z' fill='${b}' fill-opacity='0.55'/>
-            <path d='M110 24 Q130 10, 154 20 Q138 20, 128 28 Z' fill='${c}' fill-opacity='0.52'/>
-            <path d='M8 66 Q56 50, 114 60 T172 46' stroke='${a}' stroke-opacity='0.44' stroke-width='1.3' stroke-dasharray='6 4'/>
-          </g>
-        </svg>`
-      );
-
-    case 'hoi_an_lantern':
-    case 'hue_phoenix':
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
-          <g ${tx}>
-            <line x1='34' y1='2' x2='34' y2='18' stroke='${c}' stroke-opacity='0.8' stroke-width='1.6'/>
-            <ellipse cx='34' cy='34' rx='14' ry='17' fill='${a}' fill-opacity='0.24' stroke='${a}' stroke-opacity='0.72' stroke-width='1.5'/>
-            <ellipse cx='34' cy='34' rx='7' ry='17' stroke='${c}' stroke-opacity='0.6' stroke-width='1.1'/>
-            <line x1='34' y1='51' x2='34' y2='66' stroke='${c}' stroke-opacity='0.82' stroke-width='1.8'/>
-            <path d='M62 24 C78 10, 102 12, 114 24 C128 16, 148 18, 160 32' stroke='${b}' stroke-opacity='0.56' stroke-width='1.7' stroke-linecap='round'/>
-            <circle cx='132' cy='14' r='2.8' fill='${c}' fill-opacity='0.82'/>
-          </g>
-        </svg>`
-      );
-
-    case 'bat_trang':
-    case 'bamboo_star':
-      return encodeSvgUri(
-        `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
-          <g ${tx}>
-            <path d='M10 80 L28 14 M22 72 L46 20' stroke='${a}' stroke-opacity='0.52' stroke-width='2.2' stroke-linecap='round' stroke-dasharray='22 4'/>
-            <path d='M36 28 Q52 14, 70 22 Q54 28, 36 28 Z M54 44 Q74 32, 92 42 Q74 48, 54 44 Z' fill='${a}' fill-opacity='0.34' stroke='${a}' stroke-opacity='0.58'/>
-            <polygon points='124,18 127,26 136,26.5 129,31.5 131.5,40 124,35 116.5,40 119,31.5 112,26.5 121,26' fill='${b}' fill-opacity='0.64'/>
-          </g>
-        </svg>`
-      );
-
-    case 'lotus_vietnam':
-    case 'blossom_vn':
+    case 'astral_orbit':
+    case 'jade_mist':
+    case 'aurora_wave':
     default:
       return encodeSvgUri(
         `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='96' viewBox='0 0 180 96' fill='none'>
           <g ${tx}>
-            <path d='M6 70 C28 46, 66 24, 128 18 C148 16, 164 20, 174 28' stroke='${b}' stroke-opacity='0.56' stroke-width='1.8' stroke-linecap='round'/>
-            <g transform='translate(44 34)'>
-              <circle cx='0' cy='-9' r='6.5' fill='${a}' fill-opacity='0.36' stroke='${a}' stroke-opacity='0.68'/>
-              <circle cx='8.6' cy='-2.8' r='6.5' fill='${a}' fill-opacity='0.36' stroke='${a}' stroke-opacity='0.68'/>
-              <circle cx='5.3' cy='7.3' r='6.5' fill='${a}' fill-opacity='0.36' stroke='${a}' stroke-opacity='0.68'/>
-              <circle cx='-5.3' cy='7.3' r='6.5' fill='${a}' fill-opacity='0.36' stroke='${a}' stroke-opacity='0.68'/>
-              <circle cx='-8.6' cy='-2.8' r='6.5' fill='${a}' fill-opacity='0.36' stroke='${a}' stroke-opacity='0.68'/>
-              <circle cx='0' cy='0' r='3.8' fill='${c}' fill-opacity='0.94'/>
-            </g>
-            <g transform='translate(106 24) scale(0.65)'>
-              <circle cx='0' cy='-9' r='6.5' fill='${a}' fill-opacity='0.32' stroke='${a}' stroke-opacity='0.62'/>
-              <circle cx='8.6' cy='-2.8' r='6.5' fill='${a}' fill-opacity='0.32' stroke='${a}' stroke-opacity='0.62'/>
-              <circle cx='5.3' cy='7.3' r='6.5' fill='${a}' fill-opacity='0.32' stroke='${a}' stroke-opacity='0.62'/>
-              <circle cx='-5.3' cy='7.3' r='6.5' fill='${a}' fill-opacity='0.32' stroke='${a}' stroke-opacity='0.62'/>
-              <circle cx='-8.6' cy='-2.8' r='6.5' fill='${a}' fill-opacity='0.32' stroke='${a}' stroke-opacity='0.62'/>
-              <circle cx='0' cy='0' r='3.8' fill='${c}' fill-opacity='0.9'/>
-            </g>
-            <circle cx='148' cy='34' r='2.8' fill='${c}' fill-opacity='0.78'/>
+            <path d='M6 68 C22 34, 52 18, 86 28 C110 35, 132 16, 164 20' stroke='${a}' stroke-opacity='0.34' stroke-width='1.8' stroke-linecap='round'/>
+            <path d='M18 56 C34 34, 58 26, 86 34 C108 40, 128 24, 154 28' stroke='${b}' stroke-opacity='0.26' stroke-width='1.2' stroke-linecap='round'/>
+            <circle cx='144' cy='26' r='4.2' fill='${c}' fill-opacity='0.64'/>
+            <circle cx='144' cy='26' r='8.2' stroke='${a}' stroke-opacity='0.34' stroke-width='1' stroke-dasharray='3 3'/>
           </g>
         </svg>`
       );
@@ -293,492 +165,492 @@ function buildCornerCrestSvg(pattern, a, b, c, mirrored = false) {
 }
 
 export const LAYOUT_MOTIFS_CATALOG = [
-  // ===================== 1. RỒNG THỜI LÝ & BẮC BỘ (5) =====================
+  // ===================== 1. TINH LINH THIÊN THỂ (5) =====================
   {
-    id: 'ly_dynasty_dragon',
+    id: 'astral_moon_fox',
     number: 1,
-    name: 'Rồng Thời Lý Thăng Long',
-    region: 'Bắc Bộ • Hoàng Cung',
-    category: 'dragon_north',
+    name: 'Hồ Ly Trăng Bạc Huyền Bí',
+    region: 'Thiên Thể • Ánh Trăng',
+    category: 'celestial_spirits',
+    icon: '🦊',
+    mascotEmoji: '🦊',
+    mascotName: 'Hồ Ly Trăng Bạc',
+    mascotGreeting: 'Hồ Ly Trăng Bạc chúc bé tỏa sáng trí tuệ mỗi ngày!',
+    badge: 'Linh Vật Mặc Định',
+    subtitle: 'Vầng trăng khuyết vàng • Đuôi sao oải hương • Khung sứ ngọc trai',
+    description: 'Tiểu Hồ Ly ánh trăng với năm dải đuôi tinh vân dịu nhẹ và hào quang thiên thể thanh tao, mang cảm giác sáng dịu cực kỳ dễ chịu.',
+    pattern: 'astral_orbit',
+    borderColor: 'rgba(139, 92, 246, 0.34)',
+    glowColor: 'rgba(139, 92, 246, 0.16)',
+    velvetTop: 'rgba(255, 253, 255, 0.96)',
+    velvetMid: 'rgba(248, 245, 254, 0.97)',
+    velvetBot: 'rgba(241, 245, 254, 0.96)',
+    accentA: '#8b5cf6',
+    accentB: '#3b82f6',
+    accentC: '#f59e0b',
+    swatches: ['#8b5cf6', '#60a5fa', '#f5f3ff']
+  },
+  {
+    id: 'celestial_jade_dragon',
+    number: 2,
+    name: 'Tiểu Long Ngọc Bích Thiên Vân',
+    region: 'Thiên Thể • Ngọc Bích',
+    category: 'celestial_spirits',
     icon: '🐉',
     mascotEmoji: '🐲',
-    mascotName: 'Bé Rồng Lý Vàng',
-    mascotGreeting: 'Chúc bé học giỏi vươn cao như Rồng Thăng Long!',
-    badge: 'Di Sản Mặc Định',
-    subtitle: 'Song Long chầu ngọc minh châu • Mây lá đề Lý • Viền vàng son',
-    description: 'Họa tiết Rồng Thời Lý tinh xảo uốn lượn mềm mại như sóng nước Thăng Long, kết hợp ngọc minh châu và viền nhung vàng son.',
-    pattern: 'ly_dragon',
-    borderColor: 'rgba(253, 224, 71, 0.62)',
-    glowColor: 'rgba(245, 158, 11, 0.34)',
-    velvetTop: 'rgba(66, 28, 86, 0.91)',
-    velvetMid: 'rgba(30, 19, 64, 0.93)',
-    velvetBot: 'rgba(22, 32, 72, 0.91)',
-    accentA: '#fde047',
-    accentB: '#fb7185',
-    accentC: '#fef08a',
-    swatches: ['#fde047', '#e11d48', '#3b1c5c']
+    mascotName: 'Tiểu Long Ngọc Bích',
+    mascotGreeting: 'Ôm viên ngọc cực quang, cùng Tiểu Long chinh phục mọi bài học!',
+    badge: 'Ngọc Bích 3D',
+    subtitle: 'Ngọc bích thanh mát • Mây vàng cát tường • Hào quang cực quang',
+    description: 'Bé Rồng Ngọc Bích dễ thương ôm quả cầu cực quang lung linh, phối nền sứ xanh bạc hà dịu mắt giúp tập trung học bền bỉ.',
+    pattern: 'jade_mist',
+    borderColor: 'rgba(16, 185, 129, 0.34)',
+    glowColor: 'rgba(16, 185, 129, 0.16)',
+    velvetTop: 'rgba(252, 255, 253, 0.96)',
+    velvetMid: 'rgba(242, 251, 247, 0.97)',
+    velvetBot: 'rgba(239, 247, 254, 0.96)',
+    accentA: '#10b981',
+    accentB: '#0ea5e9',
+    accentC: '#f59e0b',
+    swatches: ['#10b981', '#38bdf8', '#ecfdf5']
   },
   {
-    id: 'dong_son_bronze',
-    number: 2,
-    name: 'Trống Đồng Đông Sơn',
-    region: 'Bắc Bộ • Văn Lang',
-    category: 'dragon_north',
-    icon: '🥁',
-    mascotEmoji: '🦅',
-    mascotName: 'Chim Lạc Vàng',
-    mascotGreeting: 'Bay cao cùng cánh Chim Lạc 4000 năm văn hiến!',
-    badge: '4000 Năm Văn Hiến',
-    subtitle: 'Mặt trời 14 tia • Chim Lạc bay vòng • Viền đồng cổ ánh kim',
-    description: 'Hoa văn Trống Đồng Ngọc Lũ khắc họa tinh thần Lạc Hồng với tia nắng vàng đồng và cánh chim Lạc sải bay.',
-    pattern: 'dong_son',
-    borderColor: 'rgba(251, 191, 36, 0.60)',
-    glowColor: 'rgba(217, 119, 6, 0.32)',
-    velvetTop: 'rgba(62, 38, 28, 0.91)',
-    velvetMid: 'rgba(28, 22, 48, 0.93)',
-    velvetBot: 'rgba(18, 24, 52, 0.91)',
-    accentA: '#fbbf24',
-    accentB: '#38bdf8',
-    accentC: '#fef3c7',
-    swatches: ['#fbbf24', '#b45309', '#1c1834']
-  },
-  {
-    id: 'nhat_tan_peach',
+    id: 'starlight_cloud_unicorn',
     number: 3,
-    name: 'Hoa Đào Nhật Tân Hà Nội',
-    region: 'Bắc Bộ • Thủ Đô',
-    category: 'dragon_north',
-    icon: '🌸',
-    mascotEmoji: '🐱',
-    mascotName: 'Mèo Đào Xuân',
-    mascotGreeting: 'Mèo Đào chúc bé mỗi ngày học vui như mùa xuân!',
-    badge: 'Xuân Hà Thành',
-    subtitle: 'Cành đào phai 5 cánh • Nụ hồng chúm chím • Viền lụa hồng',
-    description: 'Sắc hoa đào phai Nhật Tân thanh nhã điểm xuyết nhụy vàng và viền nhung mận dịu mắt đậm chất mùa xuân miền Bắc.',
-    pattern: 'blossom_vn',
-    borderColor: 'rgba(249, 168, 212, 0.62)',
-    glowColor: 'rgba(236, 72, 153, 0.34)',
-    velvetTop: 'rgba(72, 26, 78, 0.91)',
-    velvetMid: 'rgba(32, 18, 56, 0.93)',
-    velvetBot: 'rgba(24, 20, 62, 0.91)',
-    accentA: '#f9a8d4',
-    accentB: '#fb7185',
-    accentC: '#fde047',
-    swatches: ['#f9a8d4', '#fb7185', '#481a4e']
-  },
-  {
-    id: 'khue_van_cac',
-    number: 4,
-    name: 'Khuê Văn Các Văn Miếu',
-    region: 'Bắc Bộ • Khuyến Học',
-    category: 'dragon_north',
-    icon: '🏯',
-    mascotEmoji: '🦉',
-    mascotName: 'Cú Trạng Nguyên',
-    mascotGreeting: 'Chăm chỉ rèn chữ để đỗ Trạng Nguyên song ngữ nhé!',
-    badge: 'Biểu Tượng Tri Thức',
-    subtitle: 'Cửa tròn sao Khuê • Ngói son trầm ấm • Mây ngọc hiếu học',
-    description: 'Cảm hứng Văn Miếu – Quốc Tử Giám tôn vinh truyền thống hiếu học ngàn đời của học sinh Việt Nam.',
-    pattern: 'dong_son',
-    borderColor: 'rgba(248, 113, 113, 0.58)',
-    glowColor: 'rgba(251, 191, 36, 0.32)',
-    velvetTop: 'rgba(64, 24, 52, 0.91)',
-    velvetMid: 'rgba(26, 19, 54, 0.93)',
-    velvetBot: 'rgba(18, 28, 64, 0.91)',
-    accentA: '#fde047',
-    accentB: '#f87171',
-    accentC: '#67e8f9',
-    swatches: ['#f87171', '#fde047', '#261742']
-  },
-  {
-    id: 'ha_long_jade_dragon',
-    number: 5,
-    name: 'Vịnh Hạ Long Rồng Ngọc',
-    region: 'Bắc Bộ • Kỳ Quan',
-    category: 'dragon_north',
-    icon: '⛰️',
-    mascotEmoji: '🐉',
-    mascotName: 'Rồng Ngọc Hạ Long',
-    mascotGreeting: 'Cùng Rồng Ngọc khám phá biển kiến thức bao la!',
-    badge: 'Kỳ Quan Thế Giới',
-    subtitle: 'Sóng rồng ngọc bích • Mây biển lam • Viền phỉ thúy ánh kim',
-    description: 'Đường sóng rồng thời Lý kết hợp sắc ngọc lục bảo Vịnh Hạ Long mát mắt, tạo cảm giác thư thái khi học lâu.',
-    pattern: 'ly_dragon',
-    borderColor: 'rgba(52, 211, 153, 0.60)',
-    glowColor: 'rgba(16, 185, 129, 0.32)',
-    velvetTop: 'rgba(16, 56, 74, 0.91)',
-    velvetMid: 'rgba(16, 30, 62, 0.93)',
-    velvetBot: 'rgba(14, 24, 54, 0.91)',
-    accentA: '#34d399',
-    accentB: '#38bdf8',
-    accentC: '#fef08a',
-    swatches: ['#34d399', '#38bdf8', '#10384a']
-  },
-
-  // ===================== 2. SIÊU GIÁNG SINH NOEL (5) =====================
-  {
-    id: 'christmas_santa_velvet',
-    number: 6,
-    name: 'Siêu Giáng Sinh Ông Già Noel',
-    region: 'Mùa Lễ Hội • Noel',
-    category: 'christmas',
-    icon: '🎄',
-    mascotEmoji: '🦌',
-    mascotName: 'Tuần Lộc Mũi Đỏ',
-    mascotGreeting: 'Giáng Sinh an lành! Cùng Tuần Lộc săn quà sao thưởng!',
-    badge: 'Siêu Giáng Sinh',
-    subtitle: 'Vòng lá thông xanh • Quả tầm gửi đỏ • Bông tuyết sao vàng',
-    description: 'Không khí Siêu Giáng Sinh ấm áp với viền nhung đỏ-xanh thông, bông tuyết pha lê 6 cánh và ánh sao đêm thánh.',
-    pattern: 'christmas',
-    borderColor: 'rgba(251, 113, 133, 0.64)',
-    glowColor: 'rgba(52, 211, 153, 0.34)',
-    velvetTop: 'rgba(78, 22, 48, 0.91)',
-    velvetMid: 'rgba(24, 34, 52, 0.93)',
-    velvetBot: 'rgba(16, 44, 48, 0.91)',
-    accentA: '#fb7185',
-    accentB: '#34d399',
-    accentC: '#fde047',
-    swatches: ['#fb7185', '#34d399', '#fde047']
-  },
-  {
-    id: 'christmas_snow_crystal',
-    number: 7,
-    name: 'Pha Lê Tuyết Đêm Thánh',
-    region: 'Mùa Lễ Hội • Tuyết Trắng',
-    category: 'christmas',
-    icon: '❄️',
-    mascotEmoji: '⛄',
-    mascotName: 'Người Tuyết Pha Lê',
-    mascotGreeting: 'Tuyết pha lê lấp lánh, học giỏi thật tươi vui!',
-    badge: 'Băng Tuyết 3D',
-    subtitle: 'Bông tuyết pha lê băng lam • Sao Bắc Đẩu • Viền bạc ánh trăng',
-    description: 'Khung băng tuyết đêm Giáng Sinh trong trẻo với tinh thể pha lê xanh băng và ánh sao lấp lánh dịu mắt.',
-    pattern: 'christmas',
-    borderColor: 'rgba(125, 211, 252, 0.64)',
-    glowColor: 'rgba(56, 189, 248, 0.34)',
-    velvetTop: 'rgba(22, 46, 92, 0.91)',
-    velvetMid: 'rgba(17, 26, 64, 0.93)',
-    velvetBot: 'rgba(20, 22, 58, 0.91)',
-    accentA: '#e0f2fe',
-    accentB: '#38bdf8',
-    accentC: '#fde047',
-    swatches: ['#e0f2fe', '#38bdf8', '#162e5c']
-  },
-  {
-    id: 'christmas_gingerbread',
-    number: 8,
-    name: 'Nhà Bánh Gừng Kẹo Gậy',
-    region: 'Mùa Lễ Hội • Ngọt Ngào',
-    category: 'christmas',
-    icon: '🍪',
-    mascotEmoji: '🧸',
-    mascotName: 'Bé Bánh Gừng Noel',
-    mascotGreeting: 'Ngọt ngào như kẹo gậy Noel, chinh phục 300 ải nào!',
-    badge: 'Siêu Cute Noel',
-    subtitle: 'Kẹo gậy bạc hà • Kem tuyết vani • Viền caramen ấm áp',
-    description: 'Phong cách tiệm bánh Giáng Sinh dễ thương với sọc kẹo gậy hồng đỏ, tuyết kem ngọt ngào và nơ vàng.',
-    pattern: 'christmas',
-    borderColor: 'rgba(253, 186, 116, 0.62)',
-    glowColor: 'rgba(244, 114, 182, 0.32)',
-    velvetTop: 'rgba(72, 34, 48, 0.91)',
-    velvetMid: 'rgba(34, 22, 52, 0.93)',
-    velvetBot: 'rgba(24, 20, 48, 0.91)',
-    accentA: '#f472b6',
-    accentB: '#fdba74',
-    accentC: '#fef9c3',
-    swatches: ['#fdba74', '#f472b6', '#482230']
-  },
-  {
-    id: 'christmas_aurora_reindeer',
-    number: 9,
-    name: 'Cực Quang Tuần Lộc Bay',
-    region: 'Mùa Lễ Hội • Bắc Cực',
-    category: 'christmas',
-    icon: '🦌',
-    mascotEmoji: '🛷',
-    mascotName: 'Tuần Lộc Sao Băng',
-    mascotGreeting: 'Lướt trên dải cực quang Noel gom sao tri thức!',
-    badge: 'Cực Quang Noel',
-    subtitle: 'Dải cực quang ngọc • Chuông bạc ngân vang • Sao băng đêm Noel',
-    description: 'Đêm Giáng Sinh Bắc Cực rực rỡ dải cực quang ngọc bích – tím mộng mơ và bông tuyết ánh kim.',
-    pattern: 'christmas',
-    borderColor: 'rgba(110, 231, 183, 0.62)',
-    glowColor: 'rgba(192, 132, 252, 0.34)',
-    velvetTop: 'rgba(24, 52, 82, 0.91)',
-    velvetMid: 'rgba(22, 22, 64, 0.93)',
-    velvetBot: 'rgba(34, 20, 68, 0.91)',
-    accentA: '#c084fc',
-    accentB: '#34d399',
-    accentC: '#fef08a',
-    swatches: ['#34d399', '#c084fc', '#183452']
-  },
-  {
-    id: 'christmas_pine_lantern',
-    number: 10,
-    name: 'Rừng Thông Đèn Lồng Noel',
-    region: 'Mùa Lễ Hội • Ấm Áp',
-    category: 'christmas',
-    icon: '🔔',
-    mascotEmoji: '🐻',
-    mascotName: 'Gấu Bông Noel',
-    mascotGreeting: 'Gấu Bông Noel mang ánh đèn ấm áp đồng hành cùng bé!',
-    badge: 'Ấm Áp Đêm Đông',
-    subtitle: 'Cây thông đèn sao • Quả châu vàng • Khung nhung lục bảo',
-    description: 'Rừng thông Noel lung linh ánh đèn vàng mật và quả châu hồng ngọc, tạo không gian học tập lễ hội siêu cuốn.',
-    pattern: 'christmas',
-    borderColor: 'rgba(253, 224, 71, 0.60)',
-    glowColor: 'rgba(34, 197, 94, 0.32)',
-    velvetTop: 'rgba(22, 54, 56, 0.91)',
-    velvetMid: 'rgba(18, 28, 52, 0.93)',
-    velvetBot: 'rgba(34, 20, 48, 0.91)',
-    accentA: '#fde047',
-    accentB: '#4ade80',
-    accentC: '#fda4af',
-    swatches: ['#4ade80', '#fde047', '#163638']
-  },
-
-  // ===================== 3. DI SẢN TRUNG & NAM BỘ (5) =====================
-  {
-    id: 'hue_imperial_phoenix',
-    number: 11,
-    name: 'Phượng Hoàng Cố Đô Huế',
-    region: 'Trung Bộ • Thừa Thiên Huế',
-    category: 'central_south',
-    icon: '🦚',
-    mascotEmoji: '🕊️',
-    mascotName: 'Bé Phượng Tím Huế',
-    mascotGreeting: 'Thanh tao Cố Đô Huế, học sâu nhớ lâu mọi bài giảng!',
-    badge: 'Cố Đô Di Sản',
-    subtitle: 'Mây ngũ sắc tím Huế • Đuôi phượng cung đình • Viền hoàng bào',
-    description: 'Sắc tím mộng mơ Cố Đô Huế kết hợp hoa văn mây phượng cung đình và ánh vàng thanh tao.',
-    pattern: 'hue_phoenix',
-    borderColor: 'rgba(216, 180, 254, 0.62)',
-    glowColor: 'rgba(168, 85, 247, 0.34)',
-    velvetTop: 'rgba(62, 24, 96, 0.91)',
-    velvetMid: 'rgba(30, 16, 66, 0.93)',
-    velvetBot: 'rgba(24, 18, 58, 0.91)',
-    accentA: '#d8b4fe',
-    accentB: '#f472b6',
-    accentC: '#fde047',
-    swatches: ['#c084fc', '#fde047', '#3e1860']
-  },
-  {
-    id: 'hoi_an_lantern_night',
-    number: 12,
-    name: 'Phố Cổ Đèn Lồng Hội An',
-    region: 'Trung Bộ • Quảng Nam',
-    category: 'central_south',
-    icon: '🏮',
-    mascotEmoji: '🐰',
-    mascotName: 'Thỏ Đèn Lồng Hội An',
-    mascotGreeting: 'Thắp sáng đèn lồng sông Hoài, cùng nhau học thật vui!',
-    badge: 'Phố Cổ Sông Hoài',
-    subtitle: 'Đèn lồng lụa ngũ sắc • Hoa đăng sông Hoài • Viền hổ phách',
-    description: 'Đêm rằm Phố Cổ Hội An rực rỡ ánh đèn lồng đỏ – vàng – ngọc lấp lánh trên nền sông Hoài êm đềm.',
-    pattern: 'hoi_an_lantern',
-    borderColor: 'rgba(251, 191, 36, 0.62)',
-    glowColor: 'rgba(244, 63, 94, 0.34)',
-    velvetTop: 'rgba(68, 28, 48, 0.91)',
-    velvetMid: 'rgba(30, 20, 56, 0.93)',
-    velvetBot: 'rgba(18, 28, 56, 0.91)',
-    accentA: '#fb7185',
-    accentB: '#fbbf24',
-    accentC: '#fef08a',
-    swatches: ['#fb7185', '#fbbf24', '#441c30']
-  },
-  {
-    id: 'danang_dragon_bridge',
-    number: 13,
-    name: 'Cầu Rồng Đà Nẵng Phun Lửa',
-    region: 'Trung Bộ • Đà Nẵng',
-    category: 'central_south',
-    icon: '🔥',
-    mascotEmoji: '🐲',
-    mascotName: 'Bé Rồng Lửa Mini',
-    mascotGreeting: 'Năng lượng rực lửa Cầu Rồng — bứt phá mọi kỷ lục!',
-    badge: 'Thành Phố Đáng Sống',
-    subtitle: 'Vòm rồng vàng sông Hàn • Sóng biển Mỹ Khê • Ánh lửa năng động',
-    description: 'Biểu tượng Cầu Rồng Đà Nẵng hiện đại hòa cùng sóng biển xanh cyan tươi trẻ và viền rồng vàng nổi bật.',
-    pattern: 'ly_dragon',
-    borderColor: 'rgba(251, 146, 60, 0.62)',
-    glowColor: 'rgba(56, 189, 248, 0.32)',
-    velvetTop: 'rgba(62, 30, 58, 0.91)',
-    velvetMid: 'rgba(20, 24, 64, 0.93)',
-    velvetBot: 'rgba(14, 38, 72, 0.91)',
-    accentA: '#fb923c',
-    accentB: '#38bdf8',
-    accentC: '#fde047',
-    swatches: ['#fb923c', '#38bdf8', '#142648']
-  },
-  {
-    id: 'saigon_apricot_gold',
-    number: 14,
-    name: 'Hoa Mai Vàng Phương Nam',
-    region: 'Nam Bộ • TP.HCM',
-    category: 'central_south',
-    icon: '🌼',
-    mascotEmoji: '🦄',
-    mascotName: 'Kỳ Lân Mai Vàng',
-    mascotGreeting: 'Rực rỡ sắc Mai Vàng Sài Gòn, tỏa sáng mỗi bài học!',
-    badge: 'Nắng Ấm Sài Gòn',
-    subtitle: 'Nhánh mai vàng 5 cánh • Đèn hoa rực rỡ • Viền nắng phương Nam',
-    description: 'Sắc hoa mai vàng tươi tắn của mùa xuân Nam Bộ trên nền nhung chàm sâu giúp mọi bài học rạng rỡ tràn năng lượng.',
-    pattern: 'blossom_vn',
-    borderColor: 'rgba(253, 224, 71, 0.64)',
-    glowColor: 'rgba(250, 204, 21, 0.32)',
-    velvetTop: 'rgba(58, 36, 74, 0.91)',
-    velvetMid: 'rgba(26, 22, 60, 0.93)',
-    velvetBot: 'rgba(18, 28, 62, 0.91)',
-    accentA: '#fde047',
-    accentB: '#fb923c',
-    accentC: '#fffbeb',
-    swatches: ['#fde047', '#fb923c', '#3a244a']
-  },
-  {
-    id: 'dong_thap_lotus_jade',
-    number: 15,
-    name: 'Sen Hồng Đồng Tháp Mười',
-    region: 'Nam Bộ • Miền Tây',
-    category: 'central_south',
-    icon: '🪷',
-    mascotEmoji: '🐸',
-    mascotName: 'Bé Ếch Lá Sen',
-    mascotGreeting: 'Thanh mát hương Sen Đồng Tháp, học thật tập trung!',
-    badge: 'Quốc Hoa Việt Nam',
-    subtitle: 'Đài sen hồng ngọc • Lá sen xanh mát • Sóng nước Cửu Long',
-    description: 'Quốc hoa sen hồng thanh khiết vùng Đồng Tháp Mười kết hợp lá ngọc dịu mát, mang vẻ đẹp thuần Việt tinh tế.',
-    pattern: 'lotus_vietnam',
-    borderColor: 'rgba(244, 114, 182, 0.62)',
-    glowColor: 'rgba(52, 211, 153, 0.32)',
-    velvetTop: 'rgba(56, 24, 72, 0.91)',
-    velvetMid: 'rgba(20, 30, 58, 0.93)',
-    velvetBot: 'rgba(16, 42, 58, 0.91)',
-    accentA: '#f472b6',
-    accentB: '#34d399',
-    accentC: '#fde047',
-    swatches: ['#f472b6', '#34d399', '#102a3a']
-  },
-
-  // ===================== 4. LINH VẬT HỌC THUẬT VIỆT (5) =====================
-  {
-    id: 'lac_hong_bamboo',
-    number: 16,
-    name: 'Tre Xanh Thánh Gióng',
-    region: 'Bản Sắc Việt • Khí Phách',
-    category: 'mascots',
-    icon: '🎋',
-    mascotEmoji: '🐴',
-    mascotName: 'Ngựa Sắt Chibi',
-    mascotGreeting: 'Vươn mình thần tốc như Thánh Gióng chinh phục kiến thức!',
-    badge: 'Bản Lĩnh Việt',
-    subtitle: 'Khóm tre ngọc vươn cao • Lá trúc thanh tao • Sao vàng kiên cường',
-    description: 'Hình tượng lũy tre làng Việt Nam xanh mướt kết hợp biểu tượng Thánh Gióng vươn mình vượt mọi thử thách.',
-    pattern: 'bamboo_star',
-    borderColor: 'rgba(74, 222, 128, 0.60)',
-    glowColor: 'rgba(34, 197, 94, 0.32)',
-    velvetTop: 'rgba(20, 56, 58, 0.91)',
-    velvetMid: 'rgba(16, 30, 52, 0.93)',
-    velvetBot: 'rgba(14, 24, 48, 0.91)',
-    accentA: '#4ade80',
-    accentB: '#fde047',
-    accentC: '#a7f3d0',
-    swatches: ['#4ade80', '#fde047', '#14383a']
-  },
-  {
-    id: 'bat_trang_celadon',
-    number: 17,
-    name: 'Gốm Lam Bát Tràng',
-    region: 'Bản Sắc Việt • Thủ Công',
-    category: 'mascots',
-    icon: '🏺',
-    mascotEmoji: '🐟',
-    mascotName: 'Cá Chép Men Lam',
-    mascotGreeting: 'Tinh tế như men lam Bát Tràng, rèn nét chữ thật đẹp!',
-    badge: 'Tinh Hoa Gốm Việt',
-    subtitle: 'Men lam chàm trắng • Cúc dây cổ điển • Viền sứ thanh nhã',
-    description: 'Họa tiết gốm men lam Bát Tràng trứ danh với đường nét xanh coban – trắng ngọc cực kỳ thanh lịch và chuyên nghiệp.',
-    pattern: 'bat_trang',
-    borderColor: 'rgba(96, 165, 250, 0.62)',
-    glowColor: 'rgba(59, 130, 246, 0.32)',
-    velvetTop: 'rgba(22, 38, 88, 0.91)',
-    velvetMid: 'rgba(17, 24, 62, 0.93)',
-    velvetBot: 'rgba(14, 22, 54, 0.91)',
-    accentA: '#93c5fd',
-    accentB: '#38bdf8',
-    accentC: '#f8fafc',
-    swatches: ['#60a5fa', '#e0f2fe', '#162658']
-  },
-  {
-    id: 'mid_autumn_carp',
-    number: 18,
-    name: 'Cá Chép Vượt Vũ Môn',
-    region: 'Bản Sắc Việt • Ý Chí',
-    category: 'mascots',
-    icon: '🎏',
-    mascotEmoji: '🐠',
-    mascotName: 'Cá Chép Hóa Rồng',
-    mascotGreeting: 'Kiên trì vượt Vũ Môn — mỗi câu đúng là một bước hóa Rồng!',
-    badge: 'Vượt Vũ Môn',
-    subtitle: 'Đèn cá chép trăng rằm • Sóng rồng mây vàng • Sao ước mơ',
-    description: 'Biểu tượng Cá Chép Vượt Vũ Môn cổ vũ tinh thần học tập bền bỉ chinh phục 300 ải song ngữ.',
-    pattern: 'ly_dragon',
-    borderColor: 'rgba(251, 146, 60, 0.62)',
-    glowColor: 'rgba(244, 114, 182, 0.32)',
-    velvetTop: 'rgba(68, 28, 66, 0.91)',
-    velvetMid: 'rgba(26, 20, 62, 0.93)',
-    velvetBot: 'rgba(20, 32, 68, 0.91)',
-    accentA: '#fb923c',
-    accentB: '#fde047',
-    accentC: '#67e8f9',
-    swatches: ['#fb923c', '#fde047', '#441c42']
-  },
-  {
-    id: 'starlight_owl_scholar',
-    number: 19,
-    name: 'Trạng Nguyên Cú Sao',
-    region: 'Học Viện • Trạng Nguyên',
-    category: 'mascots',
-    icon: '🦉',
-    mascotEmoji: '🎓',
-    mascotName: 'Cú Sao Học Bá',
-    mascotGreeting: 'Cú Sao đồng hành giúp bé đạt danh hiệu Học Bá 5 Sao!',
-    badge: 'Học Bá 5 Sao',
-    subtitle: 'Vòng nguyệt quế vàng • Bút lông & Sao 4 cánh • Viền thiên hà',
-    description: 'Khung vinh danh Trạng Nguyên với vòng nguyệt quế ánh kim và các vì sao trí tuệ lung linh.',
-    pattern: 'hue_phoenix',
-    borderColor: 'rgba(192, 132, 252, 0.62)',
-    glowColor: 'rgba(56, 189, 248, 0.32)',
-    velvetTop: 'rgba(48, 26, 98, 0.91)',
-    velvetMid: 'rgba(24, 19, 64, 0.93)',
-    velvetBot: 'rgba(18, 30, 72, 0.91)',
-    accentA: '#c084fc',
-    accentB: '#38bdf8',
-    accentC: '#fde047',
-    swatches: ['#c084fc', '#38bdf8', '#301a62']
-  },
-  {
-    id: 'kawaii_viet_unicorn',
-    number: 20,
-    name: 'Kỳ Lân Áo Dài Sao Vàng',
-    region: 'Việt Nam 3 Miền • Kawaii',
-    category: 'mascots',
+    name: 'Kỳ Lân Mây Tinh Vân',
+    region: 'Thiên Thể • Tinh Vân',
+    category: 'celestial_spirits',
     icon: '🦄',
-    mascotEmoji: '🇻🇳',
-    mascotName: 'Kỳ Lân Áo Dài',
-    mascotGreeting: 'Tự hào Áo Dài Sao Vàng — tỏa sáng song ngữ 3 miền!',
-    badge: 'Bản Sắc Kawaii',
-    subtitle: 'Sao vàng 5 cánh • Dải mây ngũ sắc 3 miền • Viền kẹo ngọt',
-    description: 'Kết hợp nét dễ thương Kawaii hiện đại với niềm tự hào cờ đỏ sao vàng và dải lụa 3 miền Bắc – Trung – Nam.',
-    pattern: 'bamboo_star',
-    borderColor: 'rgba(251, 113, 133, 0.64)',
-    glowColor: 'rgba(253, 224, 71, 0.34)',
-    velvetTop: 'rgba(76, 22, 62, 0.91)',
-    velvetMid: 'rgba(32, 18, 62, 0.93)',
-    velvetBot: 'rgba(22, 26, 68, 0.91)',
-    accentA: '#fb7185',
-    accentB: '#fde047',
-    accentC: '#67e8f9',
-    swatches: ['#fb7185', '#fde047', '#4c163e']
+    mascotEmoji: '🦄',
+    mascotName: 'Kỳ Lân Mây Tinh Vân',
+    mascotGreeting: 'Lướt trên áng mây cầu vồng, học song ngữ thật diệu kỳ!',
+    badge: 'Siêu Cute',
+    subtitle: 'Sừng pha lê cầu vồng • Vòng sao vàng • Mây hồng phấn dịu',
+    description: 'Chú Kỳ Lân mây tinh vân với sừng pha lê lấp lánh vòng sao, kết hợp sắc sứ hồng phấn – lam nhạt nhẹ nhàng thuận mắt.',
+    pattern: 'astral_orbit',
+    borderColor: 'rgba(192, 132, 252, 0.36)',
+    glowColor: 'rgba(236, 72, 153, 0.15)',
+    velvetTop: 'rgba(255, 252, 255, 0.96)',
+    velvetMid: 'rgba(252, 245, 254, 0.97)',
+    velvetBot: 'rgba(241, 248, 254, 0.96)',
+    accentA: '#c026d3',
+    accentB: '#0ea5e9',
+    accentC: '#f59e0b',
+    swatches: ['#d946ef', '#38bdf8', '#fdf4ff']
+  },
+  {
+    id: 'nebula_crystal_phoenix',
+    number: 4,
+    name: 'Phượng Hoàng Pha Lê Bình Minh',
+    region: 'Thiên Thể • Bình Minh',
+    category: 'celestial_spirits',
+    icon: '🪶',
+    mascotEmoji: '🐦',
+    mascotName: 'Phượng Hoàng Pha Lê',
+    mascotGreeting: 'Đôi cánh bình minh rực rỡ tiếp thêm cảm hứng sáng tạo cho bé!',
+    badge: 'Bình Minh',
+    subtitle: 'Lông vũ hồng đào • Pha lê bình minh • Hào quang ấm áp',
+    description: 'Tiểu Phượng Hoàng với đôi cánh tinh vân hồng đào và ngọc ngực pha lê rạng rỡ, phối tông kem ấm dịu mắt suốt cả ngày.',
+    pattern: 'crystal_prism',
+    borderColor: 'rgba(244, 63, 94, 0.32)',
+    glowColor: 'rgba(251, 113, 133, 0.16)',
+    velvetTop: 'rgba(255, 253, 250, 0.96)',
+    velvetMid: 'rgba(255, 246, 244, 0.97)',
+    velvetBot: 'rgba(254, 244, 250, 0.96)',
+    accentA: '#f43f5e',
+    accentB: '#f59e0b',
+    accentC: '#a855f7',
+    swatches: ['#fb7185', '#fbbf24', '#fff7ed']
+  },
+  {
+    id: 'aurora_sky_whale',
+    number: 5,
+    name: 'Cá Voi Cực Quang Bầu Trời',
+    region: 'Thiên Thể • Ngân Hà',
+    category: 'celestial_spirits',
+    icon: '🐋',
+    mascotEmoji: '🐋',
+    mascotName: 'Cá Voi Cực Quang',
+    mascotGreeting: 'Bơi giữa biển sao dịu mát, ghi nhớ từ vựng thật thảnh thơi!',
+    badge: 'Dịu Mắt Nhất',
+    subtitle: 'Vương miện sao vàng • Dải cực quang pastel • Sắc lam trong trẻo',
+    description: 'Bé Cá Voi pha lê đội vương miện sao vàng lướt qua dải cực quang xanh lam – tím nhạt, siêu thư giãn và thoáng sạch.',
+    pattern: 'aurora_wave',
+    borderColor: 'rgba(14, 165, 233, 0.34)',
+    glowColor: 'rgba(56, 189, 248, 0.16)',
+    velvetTop: 'rgba(251, 254, 255, 0.96)',
+    velvetMid: 'rgba(241, 248, 254, 0.97)',
+    velvetBot: 'rgba(245, 244, 254, 0.96)',
+    accentA: '#0284c7',
+    accentB: '#6366f1',
+    accentC: '#f59e0b',
+    swatches: ['#0ea5e9', '#818cf8', '#f0f9ff']
+  },
+
+  // ===================== 2. HỘ VỆ CỔ NGỮ & TRI THỨC (5) =====================
+  {
+    id: 'chrono_star_owl',
+    number: 6,
+    name: 'Cú Mèo Thời Gian Học Viện',
+    region: 'Hộ Vệ • Tri Thức',
+    category: 'arcane_guardians',
+    icon: '🦉',
+    mascotEmoji: '🦉',
+    mascotName: 'Cú Mèo Thời Gian',
+    mascotGreeting: 'Cú Học Bá đồng hành cùng bé lập kỷ lục điểm 10 song ngữ!',
+    badge: 'Học Bá Pro',
+    subtitle: 'Mũ phù thủy sao • Kính tròn vàng đồng • Đồng hồ thiên văn',
+    description: 'Chú Cú Mèo trí tuệ đeo kính tròn cổ điển và la bàn thời gian, phối tông kem giấy sách & chàm thanh lịch.',
+    pattern: 'solar_crest',
+    borderColor: 'rgba(217, 119, 6, 0.32)',
+    glowColor: 'rgba(245, 158, 11, 0.15)',
+    velvetTop: 'rgba(255, 254, 249, 0.96)',
+    velvetMid: 'rgba(252, 248, 238, 0.97)',
+    velvetBot: 'rgba(244, 245, 253, 0.96)',
+    accentA: '#d97706',
+    accentB: '#4f46e5',
+    accentC: '#fbbf24',
+    swatches: ['#d97706', '#6366f1', '#fefce8']
+  },
+  {
+    id: 'runic_crystal_cat',
+    number: 7,
+    name: 'Mèo Cổ Ngữ Pha Lê Tím',
+    region: 'Hộ Vệ • Cổ Ngữ',
+    category: 'arcane_guardians',
+    icon: '🐱',
+    mascotEmoji: '🐱',
+    mascotName: 'Mèo Cổ Ngữ Pha Lê',
+    mascotGreeting: 'Mèo Pha Lê bật phép thuật ghi nhớ siêu tốc cho bé nè!',
+    badge: 'Huyền Bí',
+    subtitle: 'Tai pha lê thạch anh • Khăn cổ ngữ oải hương • Ngọc lam lấp lánh',
+    description: 'Bé Mèo trắng sứ với đôi tai đính thạch anh tím và tinh thể cổ ngữ lơ lửng, cực kỳ thanh lịch và sắc nét.',
+    pattern: 'crystal_prism',
+    borderColor: 'rgba(147, 51, 234, 0.32)',
+    glowColor: 'rgba(168, 85, 247, 0.15)',
+    velvetTop: 'rgba(254, 252, 255, 0.96)',
+    velvetMid: 'rgba(248, 243, 254, 0.97)',
+    velvetBot: 'rgba(240, 248, 254, 0.96)',
+    accentA: '#9333ea',
+    accentB: '#0ea5e9',
+    accentC: '#ec4899',
+    swatches: ['#9333ea', '#38bdf8', '#faf5ff']
+  },
+  {
+    id: 'ethereal_moon_bunny',
+    number: 8,
+    name: 'Thỏ Ngọc Minh Nguyệt',
+    region: 'Hộ Vệ • Cung Trăng',
+    category: 'arcane_guardians',
+    icon: '🐰',
+    mascotEmoji: '🐰',
+    mascotName: 'Thỏ Ngọc Minh Nguyệt',
+    mascotGreeting: 'Thỏ Ngọc thắp đèn trăng vàng soi sáng từng trang bài mới!',
+    badge: 'Ánh Trăng Ấm',
+    subtitle: 'Võng trăng vàng mật • Đèn lồng sao • Nơ lụa hồng đào',
+    description: 'Chú Thỏ Ngọc tai dài ôm đèn lồng pha lê trên vầng trăng khuyết ấm áp, mang lại cảm giác êm ái như giấy lụa.',
+    pattern: 'astral_orbit',
+    borderColor: 'rgba(234, 179, 8, 0.34)',
+    glowColor: 'rgba(251, 191, 36, 0.16)',
+    velvetTop: 'rgba(255, 254, 249, 0.96)',
+    velvetMid: 'rgba(253, 249, 239, 0.97)',
+    velvetBot: 'rgba(250, 244, 254, 0.96)',
+    accentA: '#d97706',
+    accentB: '#ec4899',
+    accentC: '#8b5cf6',
+    swatches: ['#eab308', '#f472b6', '#fffbeb']
+  },
+  {
+    id: 'prism_frost_deer',
+    number: 9,
+    name: 'Lộc Thần Pha Lê Hoa Xuân',
+    region: 'Hộ Vệ • Thánh Lâm',
+    category: 'arcane_guardians',
+    icon: '🦌',
+    mascotEmoji: '🦌',
+    mascotName: 'Lộc Thần Pha Lê',
+    mascotGreeting: 'Hương xuân thanh khiết cùng Lộc Thần học thật nhẹ nhàng!',
+    badge: 'Thanh Nhã',
+    subtitle: 'Sừng pha lê ngọc lam • Hoa đào nở trên sừng • Kem sữa dịu',
+    description: 'Bé Nai Thần với cặp sừng pha lê trong suốt nở hoa anh đào, phối bảng màu ngọc lam – kem ấm tinh tế.',
+    pattern: 'jade_mist',
+    borderColor: 'rgba(20, 184, 166, 0.34)',
+    glowColor: 'rgba(20, 184, 166, 0.15)',
+    velvetTop: 'rgba(251, 255, 254, 0.96)',
+    velvetMid: 'rgba(241, 251, 250, 0.97)',
+    velvetBot: 'rgba(253, 245, 249, 0.96)',
+    accentA: '#0d9488',
+    accentB: '#ec4899',
+    accentC: '#f59e0b',
+    swatches: ['#14b8a6', '#f472b6', '#f0fdfa']
+  },
+  {
+    id: 'solar_amber_griffin',
+    number: 10,
+    name: 'Sư Tử Cánh Hổ Phách',
+    region: 'Hộ Vệ • Thái Dương',
+    category: 'arcane_guardians',
+    icon: '🦁',
+    mascotEmoji: '🦁',
+    mascotName: 'Sư Tử Cánh Hổ Phách',
+    mascotGreeting: 'Tự tin bản lĩnh như Hộ Vệ Thái Dương vượt mọi thử thách!',
+    badge: 'Bản Lĩnh',
+    subtitle: 'Vương miện hổ phách • Cánh thiên thần sứ trắng • Đuôi lửa nắng',
+    description: 'Bé Griffin sư tử có cánh oai phong nhưng siêu dễ thương, phối tông mật ong ấm dịu giúp giao diện tràn đầy năng lượng tích cực.',
+    pattern: 'solar_crest',
+    borderColor: 'rgba(245, 158, 11, 0.34)',
+    glowColor: 'rgba(245, 158, 11, 0.16)',
+    velvetTop: 'rgba(255, 254, 248, 0.96)',
+    velvetMid: 'rgba(254, 248, 236, 0.97)',
+    velvetBot: 'rgba(255, 244, 240, 0.96)',
+    accentA: '#d97706',
+    accentB: '#f43f5e',
+    accentC: '#fbbf24',
+    swatches: ['#f59e0b', '#fb7185', '#fffbeb']
+  },
+
+  // ===================== 3. TINH LINH THIÊN NHIÊN & MỘNG CẢNH (5) =====================
+  {
+    id: 'sakura_spirit_tanuki',
+    number: 11,
+    name: 'Tiểu Ly Hoa Anh Đào',
+    region: 'Thiên Nhiên • Anh Đào',
+    category: 'nature_mystics',
+    icon: '🌸',
+    mascotEmoji: '🦝',
+    mascotName: 'Tiểu Ly Anh Đào',
+    mascotGreeting: 'Lá phép anh đào biến mỗi giờ học thành chuyến phiêu lưu vui!',
+    badge: 'Xuân Hồng Phấn',
+    subtitle: 'Lá phép biến hóa • Đuôi bông sọc hồng • Cánh hoa anh đào',
+    description: 'Chú Tanuki tinh linh mang chiếc lá phép anh đào xinh xắn trên đầu, tông hồng phấn kem sữa vô cùng ngọt ngào và êm mắt.',
+    pattern: 'sakura_bloom',
+    borderColor: 'rgba(236, 72, 153, 0.32)',
+    glowColor: 'rgba(244, 114, 182, 0.15)',
+    velvetTop: 'rgba(255, 252, 253, 0.96)',
+    velvetMid: 'rgba(254, 245, 249, 0.97)',
+    velvetBot: 'rgba(254, 249, 240, 0.96)',
+    accentA: '#db2777',
+    accentB: '#10b981',
+    accentC: '#f59e0b',
+    swatches: ['#ec4899', '#34d399', '#fdf2f8']
+  },
+  {
+    id: 'lotus_dew_koi',
+    number: 12,
+    name: 'Cá Chép Sương Sen Ngọc',
+    region: 'Thiên Nhiên • Hồ Sen',
+    category: 'nature_mystics',
+    icon: '🪷',
+    mascotEmoji: '🐟',
+    mascotName: 'Cá Chép Sương Sen',
+    mascotGreeting: 'Kiên trì từng bước như Cá Chép hóa rồng trên đài sen ngọc!',
+    badge: 'Thanh Khiết',
+    subtitle: 'Vây lụa hoàng kim • Đài sen hồng phấn • Giọt sương pha lê',
+    description: 'Chú Cá Chép sứ trắng ánh hồng bơi trên đài sen dịu dàng với giọt sương pha lê, tạo cảm giác tĩnh tại khi ôn luyện.',
+    pattern: 'sakura_bloom',
+    borderColor: 'rgba(244, 63, 94, 0.30)',
+    glowColor: 'rgba(251, 113, 133, 0.14)',
+    velvetTop: 'rgba(255, 253, 252, 0.96)',
+    velvetMid: 'rgba(254, 246, 248, 0.97)',
+    velvetBot: 'rgba(242, 249, 254, 0.96)',
+    accentA: '#e11d48',
+    accentB: '#f59e0b',
+    accentC: '#0ea5e9',
+    swatches: ['#fb7185', '#fbbf24', '#fff1f2']
+  },
+  {
+    id: 'emerald_moss_spirit',
+    number: 13,
+    name: 'Tinh Linh Rêu Ngọc Lục Bảo',
+    region: 'Thiên Nhiên • Rừng Ngọc',
+    category: 'nature_mystics',
+    icon: '🌿',
+    mascotEmoji: '🌱',
+    mascotName: 'Tinh Linh Rêu Ngọc',
+    mascotGreeting: 'Mầm xanh tri thức lớn lên mỗi ngày cùng Tinh Linh Rêu Ngọc!',
+    badge: 'Thư Giãn Mắt',
+    subtitle: 'Vương miện pha lê lục bảo • Chồi non phát sáng • Đom đóm rừng',
+    description: 'Tinh linh rừng xanh với cụm pha lê lục bảo trên đỉnh đầu và ánh đom đóm nhẹ, bảng màu xanh lá mát cực kỳ bảo vệ mắt.',
+    pattern: 'jade_mist',
+    borderColor: 'rgba(16, 185, 129, 0.34)',
+    glowColor: 'rgba(34, 197, 94, 0.15)',
+    velvetTop: 'rgba(251, 255, 252, 0.96)',
+    velvetMid: 'rgba(242, 252, 245, 0.97)',
+    velvetBot: 'rgba(241, 249, 254, 0.96)',
+    accentA: '#059669',
+    accentB: '#84cc16',
+    accentC: '#0ea5e9',
+    swatches: ['#10b981', '#84cc16', '#f0fdf4']
+  },
+  {
+    id: 'velvet_moth_fairy',
+    number: 14,
+    name: 'Tinh Linh Bướm Nguyệt Nhung',
+    region: 'Thiên Nhiên • Mộng Cảnh',
+    category: 'nature_mystics',
+    icon: '🦋',
+    mascotEmoji: '🦋',
+    mascotName: 'Bướm Nguyệt Nhung',
+    mascotGreeting: 'Đôi cánh ánh trăng êm ái giúp bé bay cao trong thế giới ngôn ngữ!',
+    badge: 'Mộng Mơ',
+    subtitle: 'Cánh bướm nguyệt quang • Ánh sao bạc hà • Cổ lông tuyết trắng',
+    description: 'Bé Bướm Nguyệt lông trắng mịn với đôi cánh đa sắc tím oải hương – bạc hà tinh xảo, siêu huyền bí và dễ thương.',
+    pattern: 'astral_orbit',
+    borderColor: 'rgba(124, 58, 237, 0.32)',
+    glowColor: 'rgba(139, 92, 246, 0.15)',
+    velvetTop: 'rgba(252, 253, 255, 0.96)',
+    velvetMid: 'rgba(246, 244, 254, 0.97)',
+    velvetBot: 'rgba(241, 252, 247, 0.96)',
+    accentA: '#7c3aed',
+    accentB: '#10b981',
+    accentC: '#f59e0b',
+    swatches: ['#8b5cf6', '#34d399', '#f5f3ff']
+  },
+  {
+    id: 'pearl_shell_otter',
+    number: 15,
+    name: 'Rái Cá Ngọc Trai Biển Xanh',
+    region: 'Thiên Nhiên • Đại Dương',
+    category: 'nature_mystics',
+    icon: '🦦',
+    mascotEmoji: '🦦',
+    mascotName: 'Rái Cá Ngọc Trai',
+    mascotGreeting: 'Cùng Rái Cá sưu tầm thật nhiều viên ngọc từ vựng lấp lánh!',
+    badge: 'Ngọc Trai 3D',
+    subtitle: 'Ngai vỏ sò hồng • Viên ngọc trai khổng lồ • Sóng biển trong',
+    description: 'Chú Rái Cá nhỏ đáng yêu ôm viên ngọc trai cầu vồng trước ngai vỏ sò pastel, phối tông cát kem & xanh biển dịu nhẹ.',
+    pattern: 'aurora_wave',
+    borderColor: 'rgba(2, 132, 199, 0.32)',
+    glowColor: 'rgba(14, 165, 233, 0.15)',
+    velvetTop: 'rgba(251, 254, 255, 0.96)',
+    velvetMid: 'rgba(242, 250, 253, 0.97)',
+    velvetBot: 'rgba(253, 245, 250, 0.96)',
+    accentA: '#0284c7',
+    accentB: '#ec4899',
+    accentC: '#f59e0b',
+    swatches: ['#0ea5e9', '#f472b6', '#f0f9ff']
+  },
+
+  // ===================== 4. HUYỀN THOẠI BĂNG TUYẾT & ÁNH SÁNG (5) =====================
+  {
+    id: 'glacier_aurora_bear',
+    number: 16,
+    name: 'Gấu Tuyết Cực Quang Băng Tinh',
+    region: 'Huyền Thoại • Băng Tinh',
+    category: 'frost_mythics',
+    icon: '❄️',
+    mascotEmoji: '🐻‍❄️',
+    mascotName: 'Gấu Tuyết Cực Quang',
+    mascotGreeting: 'Mát lành như tuyết pha lê, đầu óc luôn tỉnh táo và sáng suốt!',
+    badge: 'Pha Lê Tuyết',
+    subtitle: 'Vương miện bông tuyết 6 cánh • Khăn cực quang • Sương băng dịu',
+    description: 'Bé Gấu Bắc Cực trắng muốt đội vương miện bông tuyết pha lê và khăn choàng cực quang, tạo nền sáng xanh băng thanh thoát.',
+    pattern: 'aurora_wave',
+    borderColor: 'rgba(56, 189, 248, 0.36)',
+    glowColor: 'rgba(56, 189, 248, 0.16)',
+    velvetTop: 'rgba(252, 254, 255, 0.96)',
+    velvetMid: 'rgba(241, 248, 255, 0.97)',
+    velvetBot: 'rgba(243, 245, 255, 0.96)',
+    accentA: '#0284c7',
+    accentB: '#10b981',
+    accentC: '#6366f1',
+    swatches: ['#38bdf8', '#34d399', '#f0f9ff']
+  },
+  {
+    id: 'mirage_opal_kirin',
+    number: 17,
+    name: 'Kỳ Lân Bạch Ngọc Cát Tường',
+    region: 'Huyền Thoại • Bạch Ngọc',
+    category: 'frost_mythics',
+    icon: '✨',
+    mascotEmoji: '🦄',
+    mascotName: 'Kỳ Lân Bạch Ngọc',
+    mascotGreeting: 'Dải lụa tiên bạch ngọc mang may mắn đến từng bài kiểm tra!',
+    badge: 'Bạch Ngọc Opal',
+    subtitle: 'Dải lụa tiên ngũ sắc • Sừng ngọc lam • Ánh xà cừ tinh tế',
+    description: 'Linh thú Kỳ Lân Bạch Ngọc ánh xà cừ với dải lụa tiên bay quanh vai, thanh cao, huyền bí và cực kỳ sang trọng.',
+    pattern: 'crystal_prism',
+    borderColor: 'rgba(99, 102, 241, 0.34)',
+    glowColor: 'rgba(99, 102, 241, 0.15)',
+    velvetTop: 'rgba(253, 253, 255, 0.96)',
+    velvetMid: 'rgba(245, 248, 255, 0.97)',
+    velvetBot: 'rgba(253, 246, 252, 0.96)',
+    accentA: '#4f46e5',
+    accentB: '#0d9488',
+    accentC: '#ec4899',
+    swatches: ['#6366f1', '#14b8a6', '#eef2ff']
+  },
+  {
+    id: 'dream_lantern_panda',
+    number: 18,
+    name: 'Gấu Trúc Đèn Lồng Mộng Sao',
+    region: 'Huyền Thoại • Mộng Sao',
+    category: 'frost_mythics',
+    icon: '🐼',
+    mascotEmoji: '🐼',
+    mascotName: 'Gấu Trúc Đèn Sao',
+    mascotGreeting: 'Ánh đèn lồng mộng sao giúp bé học vui mà chẳng bao giờ mỏi!',
+    badge: 'HSK & Song Ngữ',
+    subtitle: 'Áo choàng ngọc bích • Trượng trăng đèn sao • Nền trà ngọc dịu',
+    description: 'Bé Gấu Trúc khoác áo choàng ngọc bích cầm trượng đèn lồng sao vàng ấm áp, phối tông ngọc trà & kem vô cùng dịu mắt.',
+    pattern: 'jade_mist',
+    borderColor: 'rgba(13, 148, 136, 0.34)',
+    glowColor: 'rgba(20, 184, 166, 0.15)',
+    velvetTop: 'rgba(251, 255, 253, 0.96)',
+    velvetMid: 'rgba(242, 250, 247, 0.97)',
+    velvetBot: 'rgba(254, 249, 239, 0.96)',
+    accentA: '#0d9488',
+    accentB: '#d97706',
+    accentC: '#6366f1',
+    swatches: ['#0d9488', '#f59e0b', '#f0fdfa']
+  },
+  {
+    id: 'starweaver_shiba',
+    number: 19,
+    name: 'Khuyển Thần Dệt Sao Vàng',
+    region: 'Huyền Thoại • Tinh Tú',
+    category: 'frost_mythics',
+    icon: '🐕',
+    mascotEmoji: '🐕',
+    mascotName: 'Khuyển Thần Dệt Sao',
+    mascotGreeting: 'Chăm chỉ tích sao mỗi ngày cùng Khuyển Thần siêu trung thành!',
+    badge: 'Thân Thiện',
+    subtitle: 'Ngọc sao lơ lửng • Khăn lụa xanh trời • Sắc mật ong dịu nhẹ',
+    description: 'Chú Shiba thần hộ mệnh với viên ngọc sao phát sáng giữa đôi tai và khăn lụa xanh thiên thanh, năng động và ấm áp.',
+    pattern: 'solar_crest',
+    borderColor: 'rgba(245, 158, 11, 0.34)',
+    glowColor: 'rgba(245, 158, 11, 0.15)',
+    velvetTop: 'rgba(255, 254, 249, 0.96)',
+    velvetMid: 'rgba(254, 248, 238, 0.97)',
+    velvetBot: 'rgba(241, 248, 254, 0.96)',
+    accentA: '#d97706',
+    accentB: '#0284c7',
+    accentC: '#fbbf24',
+    swatches: ['#f59e0b', '#38bdf8', '#fffbeb']
+  },
+  {
+    id: 'aether_crown_pegasus',
+    number: 20,
+    name: 'Thiên Mã Vương Miện Quang Minh',
+    region: 'Huyền Thoại • Thiên Giới',
+    category: 'frost_mythics',
+    icon: '🪽',
+    mascotEmoji: '🦄',
+    mascotName: 'Thiên Mã Quang Minh',
+    mascotGreeting: 'Sải cánh Thiên Mã chinh phục đỉnh cao tri thức song ngữ!',
+    badge: 'Flagship Pro',
+    subtitle: 'Vòng hào quang hoàng kim • Cánh pha lê viền vàng • Ghim ngọc lam',
+    description: 'Thiên Mã trắng sứ với đôi cánh pha lê ánh vàng và vòng hào quang trí tuệ, biểu tượng tinh hoa của Học Viện Sáng Dịu.',
+    pattern: 'astral_orbit',
+    borderColor: 'rgba(99, 102, 241, 0.34)',
+    glowColor: 'rgba(99, 102, 241, 0.16)',
+    velvetTop: 'rgba(252, 253, 255, 0.96)',
+    velvetMid: 'rgba(244, 246, 255, 0.97)',
+    velvetBot: 'rgba(253, 245, 251, 0.96)',
+    accentA: '#4f46e5',
+    accentB: '#ec4899',
+    accentC: '#f59e0b',
+    swatches: ['#6366f1', '#f472b6', '#eef2ff']
   }
 ];
 
@@ -819,8 +691,8 @@ export function applyLayoutMotifToDocument(motifId, isPreview = false) {
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
     root.dataset.layoutMotif = motif.id;
-    root.dataset.motifCategory = motif.category || 'dragon_north';
-    root.dataset.motifPattern = motif.pattern || 'ly_dragon';
+    root.dataset.motifCategory = motif.category || 'celestial_spirits';
+    root.dataset.motifPattern = motif.pattern || 'astral_orbit';
     const vars = buildMotifCssVars(motif);
     for (const [k, v] of Object.entries(vars)) {
       root.style.setProperty(k, v);

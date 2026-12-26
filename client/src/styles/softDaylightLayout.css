@@ -1,0 +1,1160 @@
+/* ============================================================================
+   SOFT DAYLIGHT PEARL & FULL-SYSTEM LAYOUT REDESIGN (V40.0)
+   ----------------------------------------------------------------------------
+   Eye-Comfort Anti-Glare Daylight Palette:
+   - Canvas: Warm Ivory Pearl & Soft Pastel Mist (#f5f3ee .. #eef5fb)
+   - Elevated Cards: Porcelain Cream (#fffefc / #fbfafe) — NEVER harsh #ffffff
+     glare slabs and NEVER heavy dark boxes
+   - Ink Hierarchy: Deep Indigo-Charcoal (#1e2438) / Slate (#334155) / Muted (#55627a)
+   - Jewel Accents: High-contrast readable hues calibrated for light backgrounds
+   - Zero-Lag 60 FPS: Zero backdrop-filter storms, zero universal ::after rules
+   ============================================================================ */
+
+:root,
+html[data-theme="daylight"] {
+  --sd-canvas: #f5f3ee;
+  --sd-surface: rgba(255, 254, 252, 0.94);
+  --sd-surface-solid: #fffefd;
+  --sd-surface-soft: rgba(246, 244, 251, 0.90);
+  --sd-surface-subtle: #f1eff7;
+  --sd-surface-hover: #eae6f6;
+  --sd-ink-strong: #1e2438;
+  --sd-ink-body: #334155;
+  --sd-ink-muted: #55627a;
+  --sd-border-subtle: rgba(129, 140, 248, 0.22);
+  --sd-border-strong: rgba(100, 116, 139, 0.26);
+  --sd-shadow-shell:
+    0 12px 32px -14px rgba(51, 65, 85, 0.16),
+    0 2px 6px -2px rgba(79, 70, 229, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --sd-shadow-card:
+    0 10px 26px -14px rgba(51, 65, 85, 0.14),
+    0 1px 3px rgba(51, 65, 85, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --sd-shadow-card-hover:
+    0 18px 36px -14px rgba(99, 102, 241, 0.20),
+    0 4px 10px -4px rgba(51, 65, 85, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --sd-shadow-btn:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 rgba(71, 85, 105, 0.16),
+    0 6px 14px -6px rgba(71, 85, 105, 0.18);
+  --sd-ring-focus: #6366f1;
+
+  /* Override base Tailwind HSL tokens for Soft Daylight */
+  --background: 42 29% 95%;
+  --foreground: 226 30% 17%;
+  --muted-foreground: 218 18% 40%;
+  --primary: 258 78% 58%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 252 38% 95%;
+  --muted: 245 26% 93%;
+  --accent: 328 74% 52%;
+  --border: 234 26% 85%;
+  --input: 234 24% 86%;
+}
+
+/* ============================================================================
+   1. BASE BODY, SCROLLBAR & GLOBAL WORKSPACE LAYOUT RHYTHM
+   ============================================================================ */
+html[data-theme="daylight"] body {
+  background-color: var(--sd-canvas);
+  background-image:
+    radial-gradient(at 0% 0%, rgba(167, 139, 250, 0.14) 0px, transparent 52%),
+    radial-gradient(at 100% 0%, rgba(125, 211, 252, 0.16) 0px, transparent 52%),
+    radial-gradient(at 18% 95%, rgba(249, 168, 212, 0.12) 0px, transparent 50%),
+    radial-gradient(at 86% 92%, rgba(253, 224, 71, 0.10) 0px, transparent 48%);
+  color: var(--sd-ink-strong);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme="daylight"] ::selection {
+  background: rgba(99, 102, 241, 0.22);
+  color: #1e1b4b;
+}
+
+html[data-theme="daylight"] :focus-visible {
+  outline: 2px solid var(--sd-ring-focus);
+  outline-offset: 2px;
+}
+
+/* Balanced Executive Workspace Framing */
+html[data-theme="daylight"] .app-workspace-layer {
+  max-width: 1520px;
+}
+
+html[data-theme="daylight"] .app-main-scroll-pad {
+  gap: 14px;
+}
+
+/* Soft Light Scrollbars */
+html[data-theme="daylight"] .custom-scrollbar::-webkit-scrollbar-track,
+html[data-theme="daylight"] .dialogue-vertical-scrollbar::-webkit-scrollbar-track {
+  background: rgba(226, 232, 240, 0.65);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+html[data-theme="daylight"] .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.45), rgba(56, 189, 248, 0.45));
+}
+
+html[data-theme="daylight"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.68), rgba(14, 165, 233, 0.68));
+}
+
+html[data-theme="daylight"] .dialogue-vertical-scrollbar {
+  scrollbar-color: #6366f1 #eef2f9;
+}
+
+/* ============================================================================
+   2. APP SHELL CHROME: FIXED HEADER, VERTICAL SIDEBAR, BREADCRUMB & MOBILE DOCK
+   ============================================================================ */
+html[data-theme="daylight"] .app-fixed-header {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 243, 238, 0.92) 0%,
+    rgba(245, 243, 238, 0.64) 62%,
+    rgba(245, 243, 238, 0) 100%
+  ) !important;
+}
+
+html[data-theme="daylight"] body header.mobile-top-header,
+html[data-theme="daylight"] .landing-intro-header {
+  background-color: rgba(255, 254, 252, 0.94) !important;
+  background-image:
+    var(--uni-cloud-crest-tl),
+    var(--uni-cloud-crest-br),
+    linear-gradient(
+      96deg,
+      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.96)) 0%,
+      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.97)) 52%,
+      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.96)) 100%
+    ) !important;
+  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.28)) !important;
+  box-shadow: var(--sd-shadow-shell) !important;
+  color: var(--sd-ink-strong) !important;
+}
+
+html[data-theme="daylight"] .system-vsidebar {
+  background-color: rgba(255, 254, 252, 0.96) !important;
+  background-image:
+    var(--uni-cloud-crest-tl),
+    var(--uni-cloud-crest-br),
+    linear-gradient(
+      172deg,
+      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.97)) 0%,
+      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.98)) 54%,
+      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.97)) 100%
+    ) !important;
+  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.26)) !important;
+  box-shadow:
+    0 16px 38px -16px rgba(51, 65, 85, 0.16),
+    0 0 0 1px rgba(139, 92, 246, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  color: var(--sd-ink-strong) !important;
+}
+
+html[data-theme="daylight"] .system-vsidebar-edge-tab {
+  background: linear-gradient(180deg, rgba(255, 254, 252, 0.98) 0%, rgba(244, 241, 252, 0.98) 100%) !important;
+  border-color: rgba(139, 92, 246, 0.34) !important;
+  color: var(--sd-ink-strong) !important;
+  box-shadow:
+    4px 8px 24px rgba(51, 65, 85, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.9) inset !important;
+}
+
+html[data-theme="daylight"] nav[aria-label="Đường dẫn trang hiện tại"] {
+  background-color: rgba(255, 254, 252, 0.92) !important;
+  background-image: linear-gradient(90deg, rgba(255, 254, 252, 0.96) 0%, rgba(246, 245, 253, 0.94) 100%) !important;
+  border-color: rgba(139, 92, 246, 0.24) !important;
+  box-shadow: 0 4px 16px -8px rgba(51, 65, 85, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: var(--sd-ink-strong) !important;
+}
+
+html[data-theme="daylight"] body .mobile-bottom-bar > div {
+  background-color: rgba(255, 254, 252, 0.96) !important;
+  background-image: linear-gradient(96deg, rgba(255, 254, 252, 0.97) 0%, rgba(246, 244, 253, 0.98) 52%, rgba(241, 247, 254, 0.97) 100%) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    0 -6px 24px -8px rgba(51, 65, 85, 0.14),
+    0 8px 20px -8px rgba(51, 65, 85, 0.14) !important;
+}
+
+/* ============================================================================
+   3. PRIMARY PORCELAIN PANELS, CARDS, HEROES, MODALS & FLOATING WIDGETS
+   ============================================================================ */
+html[data-theme="daylight"] .studio-surface,
+html[data-theme="daylight"] .glass-panel,
+html[data-theme="daylight"] .kawaii-hero-card,
+html[data-theme="daylight"] .arena-hero-flagship,
+html[data-theme="daylight"] .arena-panel,
+html[data-theme="daylight"] .arena-panel-accent,
+html[data-theme="daylight"] .campaign-studio-surface,
+html[data-theme="daylight"] [data-fold-section],
+html[data-theme="daylight"] .cloud-frost-section,
+html[data-theme="daylight"] main section[class*="rounded-3xl"],
+html[data-theme="daylight"] main section[class*="rounded-[2"] {
+  background-color: rgba(255, 254, 252, 0.94) !important;
+  background-image:
+    var(--uni-cloud-crest-tl),
+    var(--uni-cloud-crest-br),
+    linear-gradient(
+      152deg,
+      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.96)) 0%,
+      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.97)) 52%,
+      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.96)) 100%
+    ) !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 150px auto, 150px auto, cover !important;
+  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.24)) !important;
+  box-shadow: var(--sd-shadow-card) !important;
+  color: var(--sd-ink-strong);
+}
+
+html[data-theme="daylight"] [data-fold-section] > .cloud-frost-header {
+  background-color: rgba(248, 246, 253, 0.85) !important;
+  background-image: linear-gradient(95deg, rgba(139, 92, 246, 0.08) 0%, rgba(56, 189, 248, 0.06) 55%, rgba(236, 72, 153, 0.07) 100%) !important;
+}
+
+html[data-theme="daylight"] .studio-card,
+html[data-theme="daylight"] .glass-card,
+html[data-theme="daylight"] .card-3d-tilt,
+html[data-theme="daylight"] .arena-card-3d {
+  background-color: rgba(255, 254, 252, 0.95) !important;
+  background-image: linear-gradient(150deg, rgba(255, 254, 253, 0.98) 0%, rgba(246, 245, 252, 0.95) 100%) !important;
+  border-color: rgba(148, 163, 184, 0.26) !important;
+  box-shadow: var(--sd-shadow-card) !important;
+  color: var(--sd-ink-strong);
+}
+
+html[data-theme="daylight"] .studio-card:hover,
+html[data-theme="daylight"] .glass-card:hover,
+html[data-theme="daylight"] .card-3d-tilt:hover,
+html[data-theme="daylight"] .arena-cute-card:hover,
+html[data-theme="daylight"] .arena-card-3d:hover {
+  border-color: rgba(139, 92, 246, 0.45) !important;
+  box-shadow: var(--sd-shadow-card-hover) !important;
+}
+
+/* Inner rounded containers in main workspace -> O(1) class-keyed soft porcelain (zero [class*=] scan!) */
+html[data-theme="daylight"] main div.rounded-3xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-dino-canvas-box="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-amber-400):not(.bg-amber-500):not(.bg-cyan-400):not(.bg-cyan-500):not(.bg-emerald-500):not(.bg-pink-500):not(.bg-indigo-600):not(.bg-rose-500),
+html[data-theme="daylight"] main div.rounded-2xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-dino-canvas-box="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-amber-400):not(.bg-amber-500):not(.bg-cyan-400):not(.bg-cyan-500):not(.bg-emerald-500):not(.bg-pink-500):not(.bg-indigo-600):not(.bg-rose-500) {
+  background-color: rgba(255, 254, 252, 0.88);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 242, 250, 0.72) 100%);
+  box-shadow: 0 4px 14px -8px rgba(51, 65, 85, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Modals, Drawers & Overlays -> Airy Frosted Pearl Mist */
+html[data-theme="daylight"] .viewport-modal-backdrop {
+  background-color: rgba(226, 232, 244, 0.68) !important;
+}
+
+html[data-theme="daylight"] .viewport-modal-panel,
+html[data-theme="daylight"] [data-clock-running],
+html[data-theme="daylight"] aside[aria-label*="Gia Sư AI"],
+html[data-theme="daylight"] div[role="dialog"] > div[class*="rounded-"] {
+  background-color: rgba(255, 254, 252, 0.97) !important;
+  background-image:
+    var(--uni-cloud-crest-tl),
+    var(--uni-cloud-crest-br),
+    linear-gradient(152deg, rgba(255, 254, 253, 0.98) 0%, rgba(246, 245, 253, 0.98) 100%) !important;
+  border-color: rgba(139, 92, 246, 0.30) !important;
+  box-shadow:
+    0 24px 60px -16px rgba(51, 65, 85, 0.24),
+    0 0 0 1px rgba(255, 255, 255, 0.9) inset !important;
+  color: var(--sd-ink-strong) !important;
+}
+
+/* Floating Widgets: Mini Study Clock, Music Dock, Cursor Scroll Wave */
+html[data-theme="daylight"] .study-clock-mini-pill,
+html[data-theme="daylight"] .music-player-anchor > div,
+html[data-theme="daylight"] .music-player-anchor > button {
+  background-color: rgba(255, 254, 252, 0.96) !important;
+  background-image: linear-gradient(135deg, rgba(255, 254, 253, 0.98) 0%, rgba(243, 244, 253, 0.96) 100%) !important;
+  border-color: rgba(99, 102, 241, 0.34) !important;
+  color: var(--sd-ink-strong) !important;
+  box-shadow: 0 10px 26px -8px rgba(51, 65, 85, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-theme="daylight"] .cute-cursor-fx-scroll-wave {
+  background: rgba(255, 254, 252, 0.92);
+}
+
+/* ============================================================================
+   4. O(1) BLINK CLASS-HASH LIGHT-MODE REMAPPING (ZERO universal [class*=] rules!)
+   ============================================================================ */
+html[data-theme="daylight"] .bg-slate-950:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/25:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/30:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/40:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/45:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/50:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/55:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/60:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/65:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/70:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/75:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/80:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/88:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/92:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-950\/96:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/20:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/25:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/30:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/35:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/40:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/55:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/60:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/80:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/88:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-black\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#05040d\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#050816\]\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#060814\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#060914\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#070a12\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#070b14\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#070b1a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#070b1a\]\/96:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#080614\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#080c18\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#082f49\]\/40:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090c1d\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090c1f\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090d1f\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090e1a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090e1c\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090e21\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#090e22\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0a0e22\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0a0f24\]\/96:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0a1026\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b0e24\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b0f24\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b0f26\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b1026\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b1120\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b132b\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0b1726\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0c1024\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0c1028\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0c112a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0c132c\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d0a18\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d0a1f\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d1126\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d1126\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d1226\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d1229\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d142c\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0d142e\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0e1328\]\/60:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0f0b24\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0f1329\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#0f1629\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#100b2a\]\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#100c2b\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#100d24\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#101530\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#101736\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#101736\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#101831\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#101e34\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#102420\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#110c2a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#110c2b\]\/98:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#110e30\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#11152c\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#111530\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#111630\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#111632\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#111938\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#120d26\]\/92:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#120d2e\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#120d2f\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#120d33\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#120e24\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#12162f\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#121633\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#121736\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#121836\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#12193a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#131020\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#131836\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#131838\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#131929\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#131c40\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#140e33\]\/92:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#140e34\]\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#141022\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#141024\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#141830\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#141836\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#151024\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#151224\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#151b3b\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#152840\]\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#161036\]\/80:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#161226\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#161332\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#161a36\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#161a36\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#170f38\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#17103c\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#171326\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#181d3a\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#19123e\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a0f3b\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a1333\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a143f\]\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a143f\]\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a1530\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a1542\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1a1545\]\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1b1442\]\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1c1345\]\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1e3a5f\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#1f174a\]\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#20184d\]\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-\[\#20194b\]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]) {
+  background-color: rgba(243, 241, 249, 0.90) !important;
+}
+
+html[data-theme="daylight"] .bg-slate-900:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/30:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/40:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/50:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/60:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/70:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/75:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/80:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/92:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/95:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-900\/96:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]) {
+  background-color: rgba(255, 254, 252, 0.94) !important;
+}
+
+html[data-theme="daylight"] .bg-slate-800:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-800\/50:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-800\/80:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-800\/85:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-800\/90:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]) {
+  background-color: rgba(238, 241, 248, 0.92) !important;
+}
+
+html[data-theme="daylight"] .bg-slate-700:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-700\/40:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-700\/50:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]),
+html[data-theme="daylight"] .bg-slate-700\/60:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-keep-dark="true"]) {
+  background-color: rgba(226, 232, 242, 0.90) !important;
+}
+
+html[data-theme="daylight"] .bg-rose-900\/80,
+html[data-theme="daylight"] .bg-rose-900\/90,
+html[data-theme="daylight"] .bg-rose-900\/95,
+html[data-theme="daylight"] .bg-rose-950,
+html[data-theme="daylight"] .bg-rose-950\/15,
+html[data-theme="daylight"] .bg-rose-950\/20,
+html[data-theme="daylight"] .bg-rose-950\/25,
+html[data-theme="daylight"] .bg-rose-950\/30,
+html[data-theme="daylight"] .bg-rose-950\/35,
+html[data-theme="daylight"] .bg-rose-950\/40,
+html[data-theme="daylight"] .bg-rose-950\/45,
+html[data-theme="daylight"] .bg-rose-950\/50,
+html[data-theme="daylight"] .bg-rose-950\/55,
+html[data-theme="daylight"] .bg-rose-950\/60,
+html[data-theme="daylight"] .bg-rose-950\/65,
+html[data-theme="daylight"] .bg-rose-950\/70,
+html[data-theme="daylight"] .bg-rose-950\/75,
+html[data-theme="daylight"] .bg-rose-950\/80,
+html[data-theme="daylight"] .bg-rose-950\/85,
+html[data-theme="daylight"] .bg-rose-950\/90,
+html[data-theme="daylight"] .bg-rose-950\/95 {
+  background-color: rgba(255, 228, 234, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-pink-900\/80,
+html[data-theme="daylight"] .bg-pink-950,
+html[data-theme="daylight"] .bg-pink-950\/15,
+html[data-theme="daylight"] .bg-pink-950\/20,
+html[data-theme="daylight"] .bg-pink-950\/25,
+html[data-theme="daylight"] .bg-pink-950\/30,
+html[data-theme="daylight"] .bg-pink-950\/35,
+html[data-theme="daylight"] .bg-pink-950\/40,
+html[data-theme="daylight"] .bg-pink-950\/60,
+html[data-theme="daylight"] .bg-pink-950\/70,
+html[data-theme="daylight"] .bg-pink-950\/75,
+html[data-theme="daylight"] .bg-pink-950\/80 {
+  background-color: rgba(252, 231, 243, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-amber-950,
+html[data-theme="daylight"] .bg-amber-950\/15,
+html[data-theme="daylight"] .bg-amber-950\/20,
+html[data-theme="daylight"] .bg-amber-950\/25,
+html[data-theme="daylight"] .bg-amber-950\/30,
+html[data-theme="daylight"] .bg-amber-950\/35,
+html[data-theme="daylight"] .bg-amber-950\/40,
+html[data-theme="daylight"] .bg-amber-950\/45,
+html[data-theme="daylight"] .bg-amber-950\/50,
+html[data-theme="daylight"] .bg-amber-950\/55,
+html[data-theme="daylight"] .bg-amber-950\/60,
+html[data-theme="daylight"] .bg-amber-950\/65,
+html[data-theme="daylight"] .bg-amber-950\/70,
+html[data-theme="daylight"] .bg-amber-950\/75,
+html[data-theme="daylight"] .bg-amber-950\/80,
+html[data-theme="daylight"] .bg-amber-950\/85,
+html[data-theme="daylight"] .bg-amber-950\/90,
+html[data-theme="daylight"] .bg-amber-950\/95 {
+  background-color: rgba(254, 243, 199, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-emerald-900\/60,
+html[data-theme="daylight"] .bg-emerald-900\/80,
+html[data-theme="daylight"] .bg-emerald-950,
+html[data-theme="daylight"] .bg-emerald-950\/10,
+html[data-theme="daylight"] .bg-emerald-950\/15,
+html[data-theme="daylight"] .bg-emerald-950\/20,
+html[data-theme="daylight"] .bg-emerald-950\/25,
+html[data-theme="daylight"] .bg-emerald-950\/30,
+html[data-theme="daylight"] .bg-emerald-950\/35,
+html[data-theme="daylight"] .bg-emerald-950\/40,
+html[data-theme="daylight"] .bg-emerald-950\/45,
+html[data-theme="daylight"] .bg-emerald-950\/50,
+html[data-theme="daylight"] .bg-emerald-950\/55,
+html[data-theme="daylight"] .bg-emerald-950\/60,
+html[data-theme="daylight"] .bg-emerald-950\/65,
+html[data-theme="daylight"] .bg-emerald-950\/70,
+html[data-theme="daylight"] .bg-emerald-950\/75,
+html[data-theme="daylight"] .bg-emerald-950\/80,
+html[data-theme="daylight"] .bg-emerald-950\/85,
+html[data-theme="daylight"] .bg-emerald-950\/90,
+html[data-theme="daylight"] .bg-emerald-950\/95 {
+  background-color: rgba(209, 250, 229, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-blue-950,
+html[data-theme="daylight"] .bg-blue-950\/80,
+html[data-theme="daylight"] .bg-cyan-900\/70,
+html[data-theme="daylight"] .bg-cyan-900\/80,
+html[data-theme="daylight"] .bg-cyan-900\/90,
+html[data-theme="daylight"] .bg-cyan-900\/95,
+html[data-theme="daylight"] .bg-cyan-950,
+html[data-theme="daylight"] .bg-cyan-950\/15,
+html[data-theme="daylight"] .bg-cyan-950\/20,
+html[data-theme="daylight"] .bg-cyan-950\/25,
+html[data-theme="daylight"] .bg-cyan-950\/30,
+html[data-theme="daylight"] .bg-cyan-950\/35,
+html[data-theme="daylight"] .bg-cyan-950\/40,
+html[data-theme="daylight"] .bg-cyan-950\/45,
+html[data-theme="daylight"] .bg-cyan-950\/50,
+html[data-theme="daylight"] .bg-cyan-950\/60,
+html[data-theme="daylight"] .bg-cyan-950\/65,
+html[data-theme="daylight"] .bg-cyan-950\/75,
+html[data-theme="daylight"] .bg-cyan-950\/80,
+html[data-theme="daylight"] .bg-cyan-950\/85,
+html[data-theme="daylight"] .bg-sky-900,
+html[data-theme="daylight"] .bg-sky-950,
+html[data-theme="daylight"] .bg-sky-950\/15,
+html[data-theme="daylight"] .bg-sky-950\/20,
+html[data-theme="daylight"] .bg-sky-950\/25,
+html[data-theme="daylight"] .bg-sky-950\/30,
+html[data-theme="daylight"] .bg-sky-950\/75,
+html[data-theme="daylight"] .bg-sky-950\/90 {
+  background-color: rgba(224, 242, 254, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-fuchsia-950,
+html[data-theme="daylight"] .bg-fuchsia-950\/15,
+html[data-theme="daylight"] .bg-fuchsia-950\/20,
+html[data-theme="daylight"] .bg-fuchsia-950\/25,
+html[data-theme="daylight"] .bg-fuchsia-950\/30,
+html[data-theme="daylight"] .bg-fuchsia-950\/35,
+html[data-theme="daylight"] .bg-fuchsia-950\/50,
+html[data-theme="daylight"] .bg-fuchsia-950\/60,
+html[data-theme="daylight"] .bg-fuchsia-950\/65,
+html[data-theme="daylight"] .bg-fuchsia-950\/75,
+html[data-theme="daylight"] .bg-fuchsia-950\/80,
+html[data-theme="daylight"] .bg-fuchsia-950\/85,
+html[data-theme="daylight"] .bg-indigo-900\/60,
+html[data-theme="daylight"] .bg-indigo-950,
+html[data-theme="daylight"] .bg-indigo-950\/10,
+html[data-theme="daylight"] .bg-indigo-950\/20,
+html[data-theme="daylight"] .bg-indigo-950\/30,
+html[data-theme="daylight"] .bg-indigo-950\/35,
+html[data-theme="daylight"] .bg-indigo-950\/40,
+html[data-theme="daylight"] .bg-indigo-950\/45,
+html[data-theme="daylight"] .bg-indigo-950\/50,
+html[data-theme="daylight"] .bg-indigo-950\/60,
+html[data-theme="daylight"] .bg-indigo-950\/65,
+html[data-theme="daylight"] .bg-indigo-950\/70,
+html[data-theme="daylight"] .bg-indigo-950\/80,
+html[data-theme="daylight"] .bg-indigo-950\/85,
+html[data-theme="daylight"] .bg-indigo-950\/90,
+html[data-theme="daylight"] .bg-indigo-950\/95,
+html[data-theme="daylight"] .bg-purple-900\/60,
+html[data-theme="daylight"] .bg-purple-950,
+html[data-theme="daylight"] .bg-purple-950\/15,
+html[data-theme="daylight"] .bg-purple-950\/20,
+html[data-theme="daylight"] .bg-purple-950\/40,
+html[data-theme="daylight"] .bg-purple-950\/50,
+html[data-theme="daylight"] .bg-purple-950\/60,
+html[data-theme="daylight"] .bg-purple-950\/80,
+html[data-theme="daylight"] .bg-purple-950\/90,
+html[data-theme="daylight"] .bg-violet-950,
+html[data-theme="daylight"] .bg-violet-950\/20,
+html[data-theme="daylight"] .bg-violet-950\/30,
+html[data-theme="daylight"] .bg-violet-950\/85 {
+  background-color: rgba(237, 233, 254, 0.88) !important;
+}
+
+html[data-theme="daylight"] .bg-white\/10,
+html[data-theme="daylight"] .bg-white\/15,
+html[data-theme="daylight"] .bg-white\/20,
+html[data-theme="daylight"] .bg-white\/25,
+html[data-theme="daylight"] .bg-white\/30,
+html[data-theme="daylight"] .bg-white\/5,
+html[data-theme="daylight"] .bg-white\/55,
+html[data-theme="daylight"] .bg-white\/\[0\.02\],
+html[data-theme="daylight"] .bg-white\/\[0\.035\],
+html[data-theme="daylight"] .bg-white\/\[0\.03\],
+html[data-theme="daylight"] .bg-white\/\[0\.045\],
+html[data-theme="daylight"] .bg-white\/\[0\.04\],
+html[data-theme="daylight"] .bg-white\/\[0\.055\],
+html[data-theme="daylight"] .bg-white\/\[0\.05\],
+html[data-theme="daylight"] .bg-white\/\[0\.06\],
+html[data-theme="daylight"] .bg-white\/\[0\.07\],
+html[data-theme="daylight"] .bg-white\/\[0\.08\] {
+  background-color: rgba(100, 116, 139, 0.085);
+}
+
+html[data-theme="daylight"] .from-amber-950,
+html[data-theme="daylight"] .from-amber-950\/35,
+html[data-theme="daylight"] .from-amber-950\/40,
+html[data-theme="daylight"] .from-amber-950\/50,
+html[data-theme="daylight"] .from-amber-950\/55,
+html[data-theme="daylight"] .from-amber-950\/60,
+html[data-theme="daylight"] .from-amber-950\/70,
+html[data-theme="daylight"] .from-amber-950\/75,
+html[data-theme="daylight"] .from-amber-950\/80,
+html[data-theme="daylight"] .from-amber-950\/85,
+html[data-theme="daylight"] .from-amber-950\/90,
+html[data-theme="daylight"] .from-cyan-950,
+html[data-theme="daylight"] .from-cyan-950\/45,
+html[data-theme="daylight"] .from-cyan-950\/50,
+html[data-theme="daylight"] .from-cyan-950\/60,
+html[data-theme="daylight"] .from-cyan-950\/85,
+html[data-theme="daylight"] .from-cyan-950\/90,
+html[data-theme="daylight"] .from-emerald-950,
+html[data-theme="daylight"] .from-emerald-950\/50,
+html[data-theme="daylight"] .from-emerald-950\/55,
+html[data-theme="daylight"] .from-emerald-950\/70,
+html[data-theme="daylight"] .from-emerald-950\/85,
+html[data-theme="daylight"] .from-emerald-950\/92,
+html[data-theme="daylight"] .from-emerald-950\/95,
+html[data-theme="daylight"] .from-indigo-950,
+html[data-theme="daylight"] .from-indigo-950\/55,
+html[data-theme="daylight"] .from-indigo-950\/60,
+html[data-theme="daylight"] .from-indigo-950\/70,
+html[data-theme="daylight"] .from-indigo-950\/80,
+html[data-theme="daylight"] .from-indigo-950\/90,
+html[data-theme="daylight"] .from-pink-950,
+html[data-theme="daylight"] .from-pink-950\/35,
+html[data-theme="daylight"] .from-pink-950\/60,
+html[data-theme="daylight"] .from-pink-950\/65,
+html[data-theme="daylight"] .from-pink-950\/90,
+html[data-theme="daylight"] .from-purple-950,
+html[data-theme="daylight"] .from-purple-950\/90,
+html[data-theme="daylight"] .from-purple-950\/95,
+html[data-theme="daylight"] .from-rose-950,
+html[data-theme="daylight"] .from-rose-950\/75,
+html[data-theme="daylight"] .from-rose-950\/85,
+html[data-theme="daylight"] .from-rose-950\/90,
+html[data-theme="daylight"] .from-rose-950\/92,
+html[data-theme="daylight"] .from-slate-800\/90,
+html[data-theme="daylight"] .from-slate-900,
+html[data-theme="daylight"] .from-slate-900\/90,
+html[data-theme="daylight"] .from-slate-900\/95,
+html[data-theme="daylight"] .from-slate-950,
+html[data-theme="daylight"] .from-slate-950\/90,
+html[data-theme="daylight"] .from-slate-950\/92,
+html[data-theme="daylight"] .from-slate-950\/95,
+html[data-theme="daylight"] .from-\[\#090e22\]\/85,
+html[data-theme="daylight"] .from-\[\#092025\],
+html[data-theme="daylight"] .from-\[\#0a2034\],
+html[data-theme="daylight"] .from-\[\#0a2126\]\/95,
+html[data-theme="daylight"] .from-\[\#0b1026\],
+html[data-theme="daylight"] .from-\[\#0b1f33\]\/95,
+html[data-theme="daylight"] .from-\[\#0b2640\],
+html[data-theme="daylight"] .from-\[\#0b2e2a\],
+html[data-theme="daylight"] .from-\[\#0c1f24\],
+html[data-theme="daylight"] .from-\[\#0d2e28\],
+html[data-theme="daylight"] .from-\[\#0e1528\],
+html[data-theme="daylight"] .from-\[\#0e152e\],
+html[data-theme="daylight"] .from-\[\#0e2d2c\],
+html[data-theme="daylight"] .from-\[\#101c30\],
+html[data-theme="daylight"] .from-\[\#102347\],
+html[data-theme="daylight"] .from-\[\#102d3a\],
+html[data-theme="daylight"] .from-\[\#111936\],
+html[data-theme="daylight"] .from-\[\#111c2d\],
+html[data-theme="daylight"] .from-\[\#121638\],
+html[data-theme="daylight"] .from-\[\#121c33\],
+html[data-theme="daylight"] .from-\[\#121c3d\],
+html[data-theme="daylight"] .from-\[\#122626\],
+html[data-theme="daylight"] .from-\[\#131832\],
+html[data-theme="daylight"] .from-\[\#131836\],
+html[data-theme="daylight"] .from-\[\#131938\],
+html[data-theme="daylight"] .from-\[\#132236\],
+html[data-theme="daylight"] .from-\[\#14193a\],
+html[data-theme="daylight"] .from-\[\#15284c\],
+html[data-theme="daylight"] .from-\[\#17102c\],
+html[data-theme="daylight"] .from-\[\#17133a\],
+html[data-theme="daylight"] .from-\[\#171434\],
+html[data-theme="daylight"] .from-\[\#181446\],
+html[data-theme="daylight"] .from-\[\#191136\],
+html[data-theme="daylight"] .from-\[\#191338\],
+html[data-theme="daylight"] .from-\[\#1a1040\],
+html[data-theme="daylight"] .from-\[\#1a1533\],
+html[data-theme="daylight"] .from-\[\#1a1634\],
+html[data-theme="daylight"] .from-\[\#1b1035\]\/95,
+html[data-theme="daylight"] .from-\[\#1b1132\],
+html[data-theme="daylight"] .from-\[\#1d1330\],
+html[data-theme="daylight"] .from-\[\#1e1238\],
+html[data-theme="daylight"] .from-\[\#1f164a\],
+html[data-theme="daylight"] .from-\[\#1f172e\]\/90,
+html[data-theme="daylight"] .from-\[\#1f1838\],
+html[data-theme="daylight"] .from-\[\#23102e\]\/95,
+html[data-theme="daylight"] .from-\[\#231036\],
+html[data-theme="daylight"] .from-\[\#23103a\],
+html[data-theme="daylight"] .from-\[\#23103c\],
+html[data-theme="daylight"] .from-\[\#231432\],
+html[data-theme="daylight"] .from-\[\#231530\],
+html[data-theme="daylight"] .from-\[\#24102f\],
+html[data-theme="daylight"] .from-\[\#241432\],
+html[data-theme="daylight"] .from-\[\#241a0d\],
+html[data-theme="daylight"] .from-\[\#241a0d\]\/95,
+html[data-theme="daylight"] .from-\[\#262119\] {
+  background-image: linear-gradient(148deg, rgba(255, 254, 252, 0.96) 0%, rgba(244, 242, 252, 0.95) 55%, rgba(238, 246, 254, 0.94) 100%) !important;
+}
+
+html[data-theme="daylight"] .border-white\/10,
+html[data-theme="daylight"] .border-white\/15,
+html[data-theme="daylight"] .border-white\/20,
+html[data-theme="daylight"] .border-white\/25,
+html[data-theme="daylight"] .border-white\/30,
+html[data-theme="daylight"] .border-white\/40,
+html[data-theme="daylight"] .border-white\/45,
+html[data-theme="daylight"] .border-white\/5,
+html[data-theme="daylight"] .border-white\/50,
+html[data-theme="daylight"] .border-white\/60,
+html[data-theme="daylight"] .border-white\/70,
+html[data-theme="daylight"] .border-white\/75,
+html[data-theme="daylight"] .border-white\/80,
+html[data-theme="daylight"] .border-white\/85,
+html[data-theme="daylight"] .border-white\/\[0\.04\],
+html[data-theme="daylight"] .border-white\/\[0\.06\],
+html[data-theme="daylight"] .border-white\/\[0\.07\],
+html[data-theme="daylight"] .border-white\/\[0\.08\],
+html[data-theme="daylight"] .border-slate-700,
+html[data-theme="daylight"] .border-slate-700\/50,
+html[data-theme="daylight"] .border-slate-700\/70,
+html[data-theme="daylight"] .border-slate-700\/80,
+html[data-theme="daylight"] .border-slate-700\/90,
+html[data-theme="daylight"] .border-slate-800,
+html[data-theme="daylight"] .border-slate-800\/40,
+html[data-theme="daylight"] .border-slate-800\/50,
+html[data-theme="daylight"] .border-slate-800\/60,
+html[data-theme="daylight"] .border-slate-800\/80,
+html[data-theme="daylight"] .border-slate-800\/90 {
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+/* ============================================================================
+   5. HIGH-CONTRAST INK TYPOGRAPHY FOR LIGHT MODE (O(1) BLINK CLASS HASH!)
+      Uses exact Tailwind class keys — ZERO slow [class*=] or universal tag scans!
+   ============================================================================ */
+html[data-theme="daylight"] .text-white:not(.bg-pink-500):not(.bg-pink-600):not(.bg-purple-500):not(.bg-purple-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-cyan-500):not(.bg-cyan-600):not(.bg-blue-500):not(.bg-blue-600):not(.bg-sky-500):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-teal-500):not(.bg-teal-600):not(.bg-rose-500):not(.bg-rose-600):not(.bg-red-500):not(.bg-red-600):not(.bg-violet-500):not(.bg-violet-600):not(.bg-fuchsia-500):not(.bg-fuchsia-600):not(.bg-orange-500):not(.bg-green-500):not(.bg-green-600):not([data-keep-white="true"]),
+html[data-theme="daylight"] .text-slate-50,
+html[data-theme="daylight"] .text-slate-100 {
+  color: var(--sd-ink-strong);
+}
+
+html[data-theme="daylight"] .text-slate-200,
+html[data-theme="daylight"] .text-slate-300 {
+  color: var(--sd-ink-body);
+}
+
+html[data-theme="daylight"] .text-slate-400,
+html[data-theme="daylight"] .text-slate-500 {
+  color: var(--sd-ink-muted);
+}
+
+/* Recalibrate pale dark-mode accent text utilities -> rich jewel light-mode inks */
+html[data-theme="daylight"] .text-amber-100,
+html[data-theme="daylight"] .text-amber-200,
+html[data-theme="daylight"] .text-amber-300,
+html[data-theme="daylight"] .text-yellow-200,
+html[data-theme="daylight"] .text-yellow-300 {
+  color: #b45309;
+}
+
+html[data-theme="daylight"] .text-cyan-100,
+html[data-theme="daylight"] .text-cyan-200,
+html[data-theme="daylight"] .text-cyan-300,
+html[data-theme="daylight"] .text-sky-200,
+html[data-theme="daylight"] .text-sky-300 {
+  color: #0369a1;
+}
+
+html[data-theme="daylight"] .text-pink-100,
+html[data-theme="daylight"] .text-pink-200,
+html[data-theme="daylight"] .text-pink-300,
+html[data-theme="daylight"] .text-fuchsia-200,
+html[data-theme="daylight"] .text-fuchsia-300 {
+  color: #be185d;
+}
+
+html[data-theme="daylight"] .text-rose-100,
+html[data-theme="daylight"] .text-rose-200,
+html[data-theme="daylight"] .text-rose-300,
+html[data-theme="daylight"] .text-red-200,
+html[data-theme="daylight"] .text-red-300 {
+  color: #be123c;
+}
+
+html[data-theme="daylight"] .text-emerald-100,
+html[data-theme="daylight"] .text-emerald-200,
+html[data-theme="daylight"] .text-emerald-300,
+html[data-theme="daylight"] .text-green-200,
+html[data-theme="daylight"] .text-green-300,
+html[data-theme="daylight"] .text-teal-200,
+html[data-theme="daylight"] .text-teal-300 {
+  color: #047857;
+}
+
+html[data-theme="daylight"] .text-purple-100,
+html[data-theme="daylight"] .text-purple-200,
+html[data-theme="daylight"] .text-purple-300,
+html[data-theme="daylight"] .text-violet-200,
+html[data-theme="daylight"] .text-violet-300,
+html[data-theme="daylight"] .text-indigo-100,
+html[data-theme="daylight"] .text-indigo-200,
+html[data-theme="daylight"] .text-indigo-300 {
+  color: #5b21b6;
+}
+
+html[data-theme="daylight"] .text-blue-200,
+html[data-theme="daylight"] .text-blue-300 {
+  color: #1d4ed8;
+}
+
+html[data-theme="daylight"] .text-orange-200,
+html[data-theme="daylight"] .text-orange-300 {
+  color: #c2410c;
+}
+
+/* CRITICAL CONTRAST SHIELD: O(1) Class-Keyed Solid & Vibrant Gradient CTAs ALWAYS keep crisp #ffffff text!
+   Exact Tailwind `.from-*-500` classes NEVER match translucent `.from-*-500/20` classes, so ZERO :not([class*=]) needed! */
+html[data-theme="daylight"] :is(
+  .from-pink-500, .from-pink-600,
+  .from-purple-500, .from-purple-600,
+  .from-indigo-500, .from-indigo-600,
+  .from-cyan-500, .from-cyan-600,
+  .from-sky-500, .from-sky-600,
+  .from-blue-500, .from-blue-600,
+  .from-emerald-500, .from-emerald-600,
+  .from-teal-500, .from-teal-600,
+  .from-rose-500, .from-rose-600,
+  .from-fuchsia-500, .from-fuchsia-600,
+  .from-violet-500, .from-violet-600,
+  .from-orange-500, .from-red-500, .from-green-500,
+  .bg-pink-500, .bg-pink-600, .bg-purple-500, .bg-purple-600,
+  .bg-indigo-500, .bg-indigo-600, .bg-cyan-500, .bg-cyan-600,
+  .bg-blue-500, .bg-blue-600, .bg-emerald-500, .bg-emerald-600,
+  .bg-rose-500, .bg-rose-600, .bg-violet-500, .bg-violet-600,
+  .bg-fuchsia-500, .bg-fuchsia-600, .bg-teal-500, .bg-teal-600
+):not(.text-slate-950):not(.text-slate-900):not(.bg-clip-text) {
+  color: #ffffff !important;
+}
+
+/* Children inside solid/vibrant CTAs inherit #ffffff naturally; only override nested .text-white (O(1) class-keyed!) */
+html[data-theme="daylight"] :is(
+  .from-pink-500, .from-pink-600,
+  .from-purple-500, .from-purple-600,
+  .from-indigo-500, .from-indigo-600,
+  .from-cyan-500, .from-cyan-600,
+  .from-blue-500, .from-blue-600,
+  .from-emerald-500, .from-emerald-600,
+  .from-rose-500, .from-rose-600,
+  .from-violet-500, .from-violet-600,
+  .from-fuchsia-500, .from-fuchsia-600,
+  .bg-pink-500, .bg-pink-600, .bg-purple-500, .bg-purple-600,
+  .bg-indigo-500, .bg-indigo-600, .bg-cyan-500, .bg-cyan-600,
+  .bg-blue-500, .bg-blue-600, .bg-emerald-500, .bg-emerald-600,
+  .bg-rose-500, .bg-rose-600, .bg-violet-500, .bg-violet-600
+):not(.text-slate-950):not(.text-slate-900):not(.bg-clip-text) .text-white {
+  color: #ffffff !important;
+}
+
+/* Soft Daylight Porcelain Pill Badge (.clay-3d-pill) & Jewel Rainbow Headline */
+html[data-theme="daylight"] .clay-3d-pill {
+  background: linear-gradient(155deg, rgba(255, 254, 255, 0.96) 0%, rgba(244, 238, 254, 0.96) 100%) !important;
+  border: 1.5px solid rgba(139, 92, 246, 0.28) !important;
+  color: #5b21b6 !important;
+  box-shadow:
+    0 3px 0 rgba(129, 140, 248, 0.16),
+    0 8px 18px -8px rgba(99, 102, 241, 0.20),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme="daylight"] .shimmer-text-rainbow {
+  background: linear-gradient(90deg, #db2777 0%, #d97706 34%, #0284c7 68%, #7c3aed 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* Preserve crisp dark text on bright warm yellow/amber/cyan-400 buttons */
+html[data-theme="daylight"] .text-slate-950,
+html[data-theme="daylight"] .text-slate-900 {
+  color: #0f172a;
+}
+
+/* Recalibrate pale gradient display text (bg-clip-text) to deep jewel indigo -> rose -> sapphire */
+html[data-theme="daylight"] .bg-clip-text.text-transparent {
+  background-image: linear-gradient(95deg, #4338ca 0%, #be185d 48%, #0369a1 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* Prevent hover:text-white from washing out dark ink on light porcelain buttons */
+html[data-theme="daylight"] .hover\:text-white:not(.bg-pink-500):not(.bg-purple-500):not(.bg-indigo-600):not(.bg-cyan-500):not(.bg-emerald-500):not(.bg-rose-500):hover {
+  color: #0f172a;
+}
+
+/* O(1) Light-mode tactile hover on neutral dark-tailwind hover classes */
+html[data-theme="daylight"] .hover\:bg-slate-800:hover,
+html[data-theme="daylight"] .hover\:bg-slate-800\/80:hover,
+html[data-theme="daylight"] .hover\:bg-slate-800\/90:hover,
+html[data-theme="daylight"] .hover\:bg-slate-700:hover {
+  background-color: rgba(232, 236, 248, 0.96) !important;
+}
+
+/* Refined Light-Mode 3D Kawaii Buttons & Liquid Glass */
+html[data-theme="daylight"] .btn-3d-kawaii {
+  box-shadow:
+    0 4px 0 rgba(71, 85, 105, 0.20),
+    0 10px 22px -8px rgba(99, 102, 241, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+}
+
+html[data-theme="daylight"] .btn-3d-kawaii:hover {
+  box-shadow:
+    0 5px 0 rgba(71, 85, 105, 0.22),
+    0 14px 26px -8px rgba(99, 102, 241, 0.36),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+html[data-theme="daylight"] .liquid-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(246, 243, 253, 0.90) 50%, rgba(239, 246, 255, 0.88) 100%);
+  border-color: rgba(139, 92, 246, 0.26);
+  box-shadow: 0 8px 22px -10px rgba(79, 70, 229, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Form Inputs, Selects & Textareas -> Crisp White Porcelain Field with Soft Indigo Focus */
+html[data-theme="daylight"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html[data-theme="daylight"] select,
+html[data-theme="daylight"] textarea {
+  background-color: #ffffff !important;
+  color: var(--sd-ink-strong) !important;
+  border-color: rgba(148, 163, 184, 0.38) !important;
+}
+
+html[data-theme="daylight"] input::placeholder,
+html[data-theme="daylight"] textarea::placeholder {
+  color: #7c8aa5 !important;
+}
+
+html[data-theme="daylight"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
+html[data-theme="daylight"] select:focus,
+html[data-theme="daylight"] textarea:focus {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+/* ============================================================================
+   6. TACTILE 3D BUTTONS, QUIZ CHOICES, MEDALLIONS, CLOCK & ARENA SOFT DAYLIGHT
+   ============================================================================ */
+html[data-theme="daylight"] .arena-tactile-btn,
+html[data-theme="daylight"] .arena-btn-3d {
+  box-shadow: var(--sd-shadow-btn);
+}
+
+html[data-theme="daylight"] .arena-tactile-btn:hover:not(:disabled),
+html[data-theme="daylight"] .arena-btn-3d:hover:not(:disabled) {
+  filter: brightness(1.03);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
+    0 4px 0 rgba(71, 85, 105, 0.18),
+    0 10px 20px -8px rgba(99, 102, 241, 0.24);
+}
+
+html[data-theme="daylight"] .quiz-fit-choice-btn {
+  background-color: rgba(255, 254, 252, 0.96);
+  border-color: rgba(148, 163, 184, 0.34) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    0 3px 0 rgba(100, 116, 139, 0.16) !important;
+}
+
+html[data-theme="daylight"] .quiz-fit-choice-btn:hover:not(:disabled) {
+  border-color: rgba(99, 102, 241, 0.62) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 4px 0 rgba(99, 102, 241, 0.22),
+    0 10px 20px -8px rgba(99, 102, 241, 0.18) !important;
+}
+
+html[data-theme="daylight"] .kawaii-mascot-badge {
+  background: radial-gradient(circle at 32% 24%, #ffffff 0%, #f5f2ff 64%, #e9e4fc 100%) !important;
+  border: 2px solid rgba(139, 92, 246, 0.34) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    0 6px 16px -6px rgba(99, 102, 241, 0.22) !important;
+}
+
+html[data-theme="daylight"] .kawaii-kpi-card {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    0 4px 14px -6px rgba(51, 65, 85, 0.12) !important;
+}
+
+html[data-theme="daylight"] .arena-kbd {
+  background: rgba(241, 245, 249, 0.95);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #334155;
+}
+
+html[data-theme="daylight"] .arena-grid-bg {
+  background-color: #f4f2f8;
+  background-image:
+    radial-gradient(rgba(99, 102, 241, 0.14) 1px, transparent 1px),
+    radial-gradient(circle at 88% 12%, rgba(244, 114, 182, 0.10), transparent 42%),
+    radial-gradient(circle at 12% 90%, rgba(56, 189, 248, 0.10), transparent 42%),
+    linear-gradient(180deg, rgba(255, 254, 252, 0.85) 0%, rgba(244, 242, 250, 0.95) 100%);
+}
+
+html[data-theme="daylight"] .monopoly-board-frame {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.16), transparent 55%),
+    radial-gradient(circle at 0% 100%, rgba(56, 189, 248, 0.14), transparent 48%),
+    radial-gradient(circle at 100% 100%, rgba(244, 114, 182, 0.14), transparent 48%),
+    linear-gradient(155deg, #fbfaff 0%, #f1eefb 52%, #edf5fc 100%);
+  border-color: rgba(139, 92, 246, 0.36);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    0 8px 0 rgba(165, 180, 252, 0.45),
+    0 18px 36px -12px rgba(51, 65, 85, 0.18);
+}
+
+html[data-theme="daylight"] .monopoly-courtyard {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(56, 189, 248, 0.12) 0%, rgba(168, 85, 247, 0.08) 38%, transparent 70%),
+    radial-gradient(rgba(129, 140, 248, 0.16) 1px, transparent 1px),
+    linear-gradient(155deg, #f8f7fe 0%, #eff5fc 48%, #f8f3fc 100%);
+  border-color: rgba(217, 119, 6, 0.28);
+  box-shadow: inset 0 6px 18px rgba(99, 102, 241, 0.08);
+}
+
+/* Soft Daylight Ceramic StudyClock3D */
+html[data-theme="daylight"] .study-clock-dial-face {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f4f2fb 62%, #e6e9f6 100%);
+  border-color: rgba(139, 92, 246, 0.28);
+  box-shadow:
+    inset 0 8px 20px rgba(255, 255, 255, 0.95),
+    inset 0 -10px 22px rgba(99, 102, 241, 0.10),
+    0 14px 32px -10px rgba(51, 65, 85, 0.18);
+}
+
+html[data-theme="daylight"] .study-flip-digit {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3fc 48%, #ebe8f7 52%, #f8f7fd 100%);
+  border-color: rgba(139, 92, 246, 0.26);
+  box-shadow:
+    0 4px 10px rgba(51, 65, 85, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: var(--sd-ink-strong);
+}
+
+html[data-theme="daylight"] .study-flip-digit::before {
+  background: rgba(100, 116, 139, 0.18);
+}
+
+/* Protect Specialized Interactive Dark Canvases (Hanzi Ink & Dino Arcade) */
+html[data-theme="daylight"] [data-hanzi-ink-stage="true"] {
+  background-color: #161d31 !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="daylight"] [data-dino-stage="true"] {
+  background-color: #1e293b !important;
+}
+
+html[data-theme="daylight"] [data-dino-stage="true"] .dino-hud-pill,
+html[data-theme="daylight"] [data-dino-stage="true"] .dino-hud-pill * {
+  color: #ffffff !important;
+}
+
+/* Mobile Soft Daylight Precision Surface Refinement */
+@media (max-width: 767px) {
+  html[data-theme="daylight"] .app-fixed-header {
+    background: linear-gradient(
+      180deg,
+      rgba(245, 243, 238, 0.96) 0%,
+      rgba(245, 243, 238, 0.80) 68%,
+      rgba(245, 243, 238, 0) 100%
+    ) !important;
+  }
+
+  html[data-theme="daylight"] .studio-surface,
+  html[data-theme="daylight"] .glass-panel,
+  html[data-theme="daylight"] .kawaii-hero-card,
+  html[data-theme="daylight"] .arena-hero-flagship,
+  html[data-theme="daylight"] .arena-panel,
+  html[data-theme="daylight"] .arena-panel-accent,
+  html[data-theme="daylight"] .campaign-studio-surface,
+  html[data-theme="daylight"] [data-fold-section],
+  html[data-theme="daylight"] .cloud-frost-section,
+  html[data-theme="daylight"] main section[class*="rounded-3xl"],
+  html[data-theme="daylight"] main section[class*="rounded-[2"] {
+    background-image: linear-gradient(
+      154deg,
+      rgba(255, 254, 252, 0.96) 0%,
+      rgba(248, 246, 253, 0.97) 54%,
+      rgba(242, 247, 254, 0.96) 100%
+    ) !important;
+    box-shadow: 0 6px 18px -10px rgba(51, 65, 85, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+  }
+}
+
+/* Keep Eco / Anti-Lag Smooth Boost crisp in Soft Daylight */
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .studio-surface,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .glass-panel,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .kawaii-hero-card,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .arena-hero-flagship,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .arena-panel,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .arena-panel-accent,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] [data-fold-section],
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] .cloud-frost-section,
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] main section[class*="rounded-3xl"],
+html[data-theme="daylight"][data-antilag-boost="ultra_smooth"] main section[class*="rounded-[2"] {
+  box-shadow: 0 2px 10px rgba(51, 65, 85, 0.10) !important;
+}

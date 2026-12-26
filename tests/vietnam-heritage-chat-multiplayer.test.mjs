@@ -16,11 +16,11 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
-test('20 Vietnamese Heritage, Lý Dynasty Dragon & Super Christmas Layout Motifs are strictly balanced 4×5 = 20 with SVG vars', async () => {
-  assert.equal(LAYOUT_MOTIFS_CATALOG.length, 20, 'Must provide exactly 20 layout motifs');
+test('20 Brand-New Mystical Cute Mascots & Layout Motifs are strictly balanced 4×5 = 20 with SVG vars and zero legacy mascots', async () => {
+  assert.equal(LAYOUT_MOTIFS_CATALOG.length, 20, 'Must provide exactly 20 mystical layout motifs');
   assert.equal(LAYOUT_MOTIF_IDS.length, 20);
   assert.equal(new Set(LAYOUT_MOTIF_IDS).size, 20);
-  assert.equal(DEFAULT_LAYOUT_MOTIF_ID, 'ly_dynasty_dragon');
+  assert.equal(DEFAULT_LAYOUT_MOTIF_ID, 'astral_moon_fox');
   assert.equal(LAYOUT_MOTIF_CATEGORIES.length, 5);
 
   const byCat = {};
@@ -36,15 +36,20 @@ test('20 Vietnamese Heritage, Lý Dynasty Dragon & Super Christmas Layout Motifs
     byCat[m.category] = (byCat[m.category] || 0) + 1;
   }
 
-  assert.deepEqual(byCat, { dragon_north: 5, christmas: 5, central_south: 5, mascots: 5 });
-  assert.equal(resolveLayoutMotif('christmas_santa_velvet').id, 'christmas_santa_velvet');
+  assert.deepEqual(byCat, {
+    celestial_spirits: 5,
+    arcane_guardians: 5,
+    nature_mystics: 5,
+    frost_mythics: 5
+  });
+  assert.equal(resolveLayoutMotif('celestial_jade_dragon').id, 'celestial_jade_dragon');
   assert.equal(resolveLayoutMotif('invalid_motif').id, DEFAULT_LAYOUT_MOTIF_ID);
 
   const doSrc = await readFile(path.join(rootDir, 'worker/systemAdminDO.js'), 'utf8');
   const mascotSrc = await readFile(path.join(rootDir, 'client/src/components/ThemeMascotArt.jsx'), 'utf8');
+  assert.ok(!mascotSrc.includes('renderMascotBody'), 'Legacy hand-drawn SVG mascot code must be completely deleted');
   for (const id of LAYOUT_MOTIF_IDS) {
-    assert.ok(doSrc.includes(`'${id}'`), `worker/systemAdminDO.js must allow motif id "${id}"`);
-    assert.ok(mascotSrc.includes(`case '${id}':`), `ThemeMascotArt.jsx must draw bespoke SVG mascot for "${id}"`);
+    assert.ok(doSrc.includes(`'${id}'`), `worker/systemAdminDO.js must allow mystical motif id "${id}"`);
   }
 
   for (const rel of [

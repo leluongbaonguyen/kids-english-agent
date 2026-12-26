@@ -94,15 +94,16 @@ test('themeBorderEngine sanitizes Admin border & mascot configurations safely', 
     DEFAULT_BORDER_ANIM_CONFIG
   );
   assert.deepEqual(
-    sanitizeBorderAnimConfig({ mode: 'neon_prism', speed: 'vivid', thickness: 'bold', mascotStyle: 'vector_kawaii' }),
-    { mode: 'neon_prism', speed: 'vivid', thickness: 'bold', mascotStyle: 'vector_kawaii' }
+    sanitizeBorderAnimConfig({ mode: 'neon_prism', speed: 'vivid', thickness: 'bold', mascotStyle: 'crystal_halo' }),
+    { mode: 'neon_prism', speed: 'vivid', thickness: 'bold', mascotStyle: 'crystal_halo' }
   );
 });
 
 test('Full-system wiring: ThemeMascotArt, Hero, PetModal, Admin Studio, Worker SQLite & Laptop Shortcut scripts', () => {
   const mascotSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/ThemeMascotArt.jsx'), 'utf8');
   assert.ok(mascotSrc.includes('MASCOT_ART_URLS') && mascotSrc.includes('/mascots/'));
-  assert.ok(mascotSrc.includes('theme-mascot-3d-medallion') && mascotSrc.includes('data-mascot-render="realistic_3d"'));
+  assert.ok(mascotSrc.includes('theme-mascot-3d-medallion') && mascotSrc.includes('data-mascot-render='));
+  assert.ok(!mascotSrc.includes('renderMascotBody') && !mascotSrc.includes('vector_kawaii'), 'All old vector SVG mascots must remain completely deleted from ThemeMascotArt.jsx');
 
   const heroSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/LandingIntroHero.jsx'), 'utf8');
   assert.ok(heroSrc.includes('ThemeMascotArt') && heroSrc.includes('tb-animated-frame'));

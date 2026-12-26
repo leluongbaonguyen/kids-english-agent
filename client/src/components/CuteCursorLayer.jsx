@@ -188,10 +188,17 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       return items;
     };
 
-    const particlePool = createPool(28, 'cute-cursor-fx-particle');
+    const particlePool = createPool(28, 'cute-cursor-fx-particle', { fontSize: '14px' });
     const ringPool = createPool(8, 'cute-cursor-fx-ring');
     const cometPool = createPool(12, 'cute-cursor-fx-comet');
     const scrollPool = createPool(6, 'cute-cursor-fx-scroll-wave');
+    const initParticles = effectiveState.cursor?.particles || ['✨', '💖', '⭐'];
+    for (let i = 0; i < particlePool.length; i += 1) {
+      const em = initParticles[i % initParticles.length];
+      particlePool[i].el.textContent = em;
+      particlePool[i].text = em;
+      particlePool[i].fontSize = 14;
+    }
     let particlePoolPtr = 0;
     let ringPoolPtr = 0;
     let cometPoolPtr = 0;
@@ -232,14 +239,15 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       if (slot.anim) {
         try { slot.anim.cancel(); } catch {}
       }
-      if (slot.text !== emoji) {
+      if (emoji && slot.text !== emoji) {
         el.textContent = emoji;
         slot.text = emoji;
       }
-      if (slot.fontSize !== fontSize) {
-        el.style.fontSize = `${fontSize}px`;
-        slot.fontSize = fontSize;
-      }
+      // Express fontSize variation purely via GPU-composited scale() — ZERO Layout passes on mousemove!
+      const sMult = fontSize / 14;
+      const s0 = (0.75 * sMult).toFixed(3);
+      const s1 = (1.12 * sMult).toFixed(3);
+      const s2 = (0.45 * sMult).toFixed(3);
       const x0 = Math.round(x);
       const y0 = Math.round(y);
       const xm = Math.round(x0 + dx * 0.45);
@@ -248,9 +256,9 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       const y1 = Math.round(y0 + dy);
       slot.anim = el.animate(
         [
-          { opacity: 0.96, transform: `translate3d(${x0}px, ${y0}px, 0) translate(-50%, -50%) scale(0.75) rotate(0deg)` },
-          { opacity: 1, offset: 0.3, transform: `translate3d(${xm}px, ${ym}px, 0) translate(-50%, -50%) scale(1.12) rotate(10deg)` },
-          { opacity: 0, transform: `translate3d(${x1}px, ${y1}px, 0) translate(-50%, -50%) scale(0.45) rotate(24deg)` }
+          { opacity: 0.96, transform: `translate3d(${x0}px, ${y0}px, 0) translate(-50%, -50%) scale(${s0}) rotate(0deg)` },
+          { opacity: 1, offset: 0.3, transform: `translate3d(${xm}px, ${ym}px, 0) translate(-50%, -50%) scale(${s1}) rotate(10deg)` },
+          { opacity: 0, transform: `translate3d(${x1}px, ${y1}px, 0) translate(-50%, -50%) scale(${s2}) rotate(24deg)` }
         ],
         { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
       );
@@ -554,7 +562,9 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       curX = x;
       curY = y;
 
-      updateHoverAura(target, x, y, st);
+      if (!document.documentElement.hasAttribute('data-fast-scrolling')) {
+        updateHoverAura(target, x, y, st);
+      }
 
       if (isDinoActiveNow()) return;
       const now = performance.now();
@@ -609,14 +619,16 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
       const count = densityMeta.maxMoveParticles || 1;
       const vxBias = Math.max(-24, Math.min(24, (x - lastMoveX) * -0.45));
       for (let i = 0; i < count; i += 1) {
-        const emoji = pool[(particleIdx++) % pool.length];
+        // Reuse pre-populated pool emoji when pool matches cursor -> 0 DOM text mutations during mousemove!
+        const nextIdx = particlePoolPtr % particlePool.length;
+        const emoji = pool[nextIdx % pool.length];
         const dx = vxBias + (Math.random() - 0.5) * 22;
         const dy = -16 - Math.random() * 20;
         spawnParticle(x + 12, y + 12, emoji, {
           dx: Math.round(dx),
           dy: Math.round(dy),
-          fontSize: speedPxPerMs > 0.9 ? 14 + Math.round(Math.random() * 3) : 12 + Math.round(Math.random() * 2),
-          durationMs: 540 + Math.round(Math.random() * 160)
+          fontSize: speedPxPerMs > 0.9 ? 15 : 13,
+          durationMs: 540 + Math.round(Math.random() * 140)
         });
       }
 

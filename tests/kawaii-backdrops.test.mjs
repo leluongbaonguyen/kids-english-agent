@@ -25,8 +25,8 @@ function hexLuminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, dark-calibrated, bespoke art-scene backdrops', () => {
-  assert.equal(KAWAII_BACKDROPS_CATALOG.length, 20, 'Must provide exactly 20 kawaii dark backdrops');
+test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, eye-comfort soft daylight pastel backdrops', () => {
+  assert.equal(KAWAII_BACKDROPS_CATALOG.length, 20, 'Must provide exactly 20 soft daylight backdrops');
   assert.equal(KAWAII_BACKDROP_IDS.length, 20);
   assert.equal(new Set(KAWAII_BACKDROP_IDS).size, 20, 'Every backdrop id must be unique');
 
@@ -39,8 +39,10 @@ test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, dark-calibrated, bespo
     assert.ok(item.id && item.name && item.subtitle && item.description && item.icon);
     assert.ok(item.meshBg.includes('radial-gradient') && item.meshBg.includes('linear-gradient'));
     assert.equal(item.swatches.length, 3, `${item.id} must provide 3 preview swatches`);
-    assert.ok(hexLuminance(item.baseColor) < 0.14, `${item.id} baseColor ${item.baseColor} must stay dark velvet for crisp contrast`);
-    assert.ok(hexLuminance(item.themeColor) < 0.14, `${item.id} themeColor ${item.themeColor} must stay dark`);
+    const baseLum = hexLuminance(item.baseColor);
+    const themeLum = hexLuminance(item.themeColor);
+    assert.ok(baseLum >= 0.84 && baseLum <= 0.98, `${item.id} baseColor ${item.baseColor} (L=${baseLum.toFixed(3)}) must stay in soft anti-glare daylight range [0.84..0.98]`);
+    assert.ok(themeLum >= 0.84 && themeLum <= 0.98, `${item.id} themeColor ${item.themeColor} must stay soft anti-glare daylight`);
     assert.ok(item.palette && item.palette.frontTop && item.palette.frontBot && item.palette.haloLeft && item.palette.haloRight);
     assert.equal(resolveKawaiiBackdrop(item.id).id, item.id);
     artScenes.add(item.artScene);
@@ -54,23 +56,23 @@ test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, dark-calibrated, bespo
   assert.equal(resolveKawaiiBackdrop('').id, DEFAULT_KAWAII_BACKDROP_ID);
 });
 
-test('Light/Daylight theme is completely removed across client themeEngine, CSS, and navigation chrome', async () => {
-  assert.equal(UI_THEMES.daylight, undefined);
-  assert.equal(getSavedUiTheme(), 'cosmic');
-  assert.equal(applyUiTheme('daylight', false), 'cosmic');
-  assert.equal(toggleUiTheme(), 'cosmic');
+test('Soft Daylight Pearl eye-comfort theme is enforced cleanly across themeEngine, CSS, and boot shell', async () => {
+  assert.ok(UI_THEMES.daylight && !UI_THEMES.cosmic, 'Only Soft Daylight Pearl theme must be registered');
+  assert.equal(getSavedUiTheme(), 'daylight');
+  assert.equal(applyUiTheme('cosmic', false), 'daylight');
+  assert.equal(applyUiTheme('daylight', false), 'daylight');
+  assert.equal(toggleUiTheme(), 'daylight');
 
-  for (const rel of [
-    'client/src/index.css',
-    'client/src/components/Header.jsx',
-    'client/src/components/SystemVerticalSidebar.jsx',
-    'client/src/components/AppLauncherDrawer.jsx',
-    'client/src/components/GlobalCommandPalette.jsx',
-    'client/src/App.jsx'
-  ]) {
-    const src = await readFile(path.join(rootDir, rel), 'utf8');
-    assert.equal(/data-theme="daylight"|uiTheme === 'daylight'|Nền Sáng|Daylight Paper|toggleUiTheme/i.test(src), false, `${rel} must not contain removed Daylight light theme UI or rules`);
-  }
+  const [htmlSrc, indexCss, daylightCss, appSrc] = await Promise.all([
+    readFile(path.join(rootDir, 'client/index.html'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/index.css'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/styles/softDaylightLayout.css'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/App.jsx'), 'utf8')
+  ]);
+  assert.ok(htmlSrc.includes('data-theme="daylight"'), 'index.html must boot directly in daylight mode');
+  assert.ok(indexCss.includes('@import "./styles/softDaylightLayout.css";'), 'index.css must load softDaylightLayout.css');
+  assert.ok(daylightCss.includes('html[data-theme="daylight"]') && daylightCss.includes('--sd-ink-strong'), 'softDaylightLayout.css must define full Soft Daylight Pearl layout tokens');
+  assert.ok(appSrc.includes("applyUiTheme('daylight', false)"), 'App.jsx must enforce Soft Daylight Pearl theme');
 });
 
 test('KawaiiStaticBackdrop, AdminBackdropStudioPanel, Worker DO & Express backend wire all 20 backdrops cleanly', async () => {

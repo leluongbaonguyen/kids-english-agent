@@ -5,12 +5,12 @@ import {
 } from '../constants/kawaiiBackdropsCatalog.js';
 
 /**
- * KawaiiStaticBackdrop.jsx — 100% Static Flagship 20-Theme Dark Kawaii Backdrop Engine
+ * KawaiiStaticBackdrop.jsx — 100% Static Flagship 20-Theme Soft Daylight Pearl Backdrop Engine
  *
- * Pure CSS multi-layer dark velvet mesh + precision editorial micro-dot grid +
+ * Pure CSS multi-layer anti-glare pastel pearl mesh + delicate editorial micro-dot grid +
  * 20 bespoke static pastel Kawaii SVG illustrations & layered horizon sceneries.
  * Zero canvas elements, zero timers, zero runtime loops — 0% CPU, locked 60 FPS.
- * Dark-mode exclusive for maximum contrast and Ultra-HD clarity.
+ * Soft Daylight Pearl mode for effortless eye comfort and ultra-crisp legibility.
  */
 
 function renderHorizonPath(horizon, p, uid) {
@@ -944,26 +944,26 @@ export const KawaiiBackdropSvg = memo(function KawaiiBackdropSvg({
           <stop offset="100%" stopColor={p.accentA} />
         </linearGradient>
         <linearGradient id={`${uid}_cloudBack`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor={p.cloud1} stopOpacity="0.52" />
-          <stop offset="50%" stopColor={p.cloud2} stopOpacity="0.44" />
-          <stop offset="100%" stopColor={p.cloud3} stopOpacity="0.52" />
+          <stop offset="0%" stopColor={p.cloud1} stopOpacity="0.28" />
+          <stop offset="50%" stopColor={p.cloud2} stopOpacity="0.24" />
+          <stop offset="100%" stopColor={p.cloud3} stopOpacity="0.28" />
         </linearGradient>
         <linearGradient id={`${uid}_cloudFront`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={p.frontTop} stopOpacity="0.76" />
-          <stop offset="100%" stopColor={p.frontBot} stopOpacity="0.95" />
+          <stop offset="0%" stopColor={p.frontTop} stopOpacity="0.62" />
+          <stop offset="100%" stopColor={p.frontBot} stopOpacity="0.88" />
         </linearGradient>
         <linearGradient id={`${uid}_puff`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={p.puffTop} stopOpacity="0.88" />
-          <stop offset="100%" stopColor={p.puffBot} stopOpacity="0.44" />
+          <stop offset="0%" stopColor={p.puffTop} stopOpacity="0.94" />
+          <stop offset="100%" stopColor={p.puffBot} stopOpacity="0.52" />
         </linearGradient>
         <radialGradient id={`${uid}_haloL`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={p.haloLeft} stopOpacity="0.34" />
-          <stop offset="60%" stopColor={p.cloud2} stopOpacity="0.10" />
+          <stop offset="0%" stopColor={p.haloLeft} stopOpacity="0.22" />
+          <stop offset="60%" stopColor={p.cloud2} stopOpacity="0.08" />
           <stop offset="100%" stopColor={p.cloud2} stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${uid}_haloR`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={p.haloRight} stopOpacity="0.32" />
-          <stop offset="58%" stopColor={p.accentA} stopOpacity="0.09" />
+          <stop offset="0%" stopColor={p.haloRight} stopOpacity="0.20" />
+          <stop offset="58%" stopColor={p.accentA} stopOpacity="0.07" />
           <stop offset="100%" stopColor={p.accentB} stopOpacity="0" />
         </radialGradient>
       </defs>
@@ -1073,7 +1073,7 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         }
       />
 
-      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (0% CPU, refracts cleanly through frosted frames) */}
+      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (Soft Daylight Pastel Refraction) */}
       <svg
         className="kawaii-backdrop-svg kawaii-cloud-vein-veil"
         viewBox="0 0 1440 900"
@@ -1084,37 +1084,37 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         <g strokeLinecap="round" strokeLinejoin="round">
           <path
             d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182 C945 122, 1140 120, 1290 174 C1365 152, 1420 156, 1480 172"
-            stroke={preset.palette?.accentA || '#f9a8d4'}
-            strokeOpacity="0.16"
-            strokeWidth="2.2"
+            stroke={preset.palette?.accentA || '#8b5cf6'}
+            strokeOpacity="0.12"
+            strokeWidth="2"
           />
           <path
             d="M40 185 C175 138, 330 146, 448 188 C575 150, 728 158, 840 198 C972 146, 1152 148, 1310 192"
-            stroke={preset.palette?.accentB || '#7dd3fc'}
-            strokeOpacity="0.13"
+            stroke={preset.palette?.accentB || '#0ea5e9'}
+            strokeOpacity="0.10"
             strokeWidth="1.4"
           />
           <path
             d="M-30 430 C95 380, 230 388, 335 426 C420 392, 540 400, 610 438 C590 468, 495 478, 395 466 C270 452, 120 478, -30 456 Z"
             fill="#ffffff"
-            fillOpacity="0.025"
-            stroke={preset.palette?.accentB || '#7dd3fc'}
-            strokeOpacity="0.14"
-            strokeWidth="1.5"
+            fillOpacity="0.28"
+            stroke={preset.palette?.accentB || '#38bdf8'}
+            strokeOpacity="0.12"
+            strokeWidth="1.3"
           />
           <path
             d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372 L1475 408 C1365 422, 1230 404, 1105 416 C985 428, 860 408, 840 382 Z"
-            fill="#f9a8d4"
-            fillOpacity="0.024"
-            stroke={preset.palette?.accentA || '#f9a8d4'}
-            strokeOpacity="0.15"
-            strokeWidth="1.5"
+            fill="#ffffff"
+            fillOpacity="0.26"
+            stroke={preset.palette?.accentA || '#c084fc'}
+            strokeOpacity="0.12"
+            strokeWidth="1.3"
           />
           <path
             d="M90 650 C220 600, 390 610, 520 652 C660 606, 860 612, 995 658 C1130 614, 1295 616, 1465 654"
-            stroke="#e2e8f0"
-            strokeOpacity="0.11"
-            strokeWidth="1.6"
+            stroke="#94a3b8"
+            strokeOpacity="0.12"
+            strokeWidth="1.4"
           />
         </g>
       </svg>

@@ -152,11 +152,11 @@ main section[class*="rounded-[2"]::after,
 }
 
 /* ============================================================================
-   2. BESPOKE 4-FAMILY THEME ANIMATED BORDER HARMONICS
+   2. BESPOKE MYSTICAL REALM ANIMATED BORDER HARMONICS (Soft Daylight Jewel)
    ============================================================================ */
 
-/* 🎄 CHRISTMAS NOEL FAMILY: Festive 4-Stop Fairy-Light Chase (Crimson • Pine Emerald • Star Gold • Snow Frost) */
-html[data-motif-category="christmas"] :is(
+/* ❄️ FROST MYTHICS FAMILY: Aurora Crystal Sweep (Sky • Emerald • Opal Lavender) */
+html[data-motif-category="frost_mythics"] :is(
   .uni-ornate-frame,
   .studio-surface,
   .arena-hero-flagship,
@@ -173,21 +173,20 @@ html[data-motif-category="christmas"] :is(
   background: conic-gradient(
     from var(--tb-angle),
     var(--tb-xmas-a-soft) 0deg,
-    var(--motif-accent-a, #fb7185) 30deg,
-    #ffffff 48deg,
-    var(--motif-accent-c, #fde047) 75deg,
-    var(--motif-accent-b, #34d399) 125deg,
-    #e0f2fe 168deg,
-    var(--motif-accent-a, #fb7185) 210deg,
-    #ffffff 232deg,
-    var(--motif-accent-b, #34d399) 272deg,
-    var(--motif-accent-c, #fde047) 318deg,
+    var(--motif-accent-a, #0284c7) 34deg,
+    #e0f2fe 54deg,
+    var(--motif-accent-c, #6366f1) 92deg,
+    var(--motif-accent-b, #10b981) 142deg,
+    #f5f3ff 184deg,
+    var(--motif-accent-a, #0284c7) 226deg,
+    #ffffff 252deg,
+    var(--motif-accent-b, #10b981) 294deg,
     var(--tb-xmas-a-soft) 360deg
   );
 }
 
-/* 🐉 RỒNG THỜI LÝ & BẮC BỘ: Song Long Hoàng Kim Twin Imperial Comets */
-html[data-motif-category="dragon_north"] :is(
+/* 🌙 CELESTIAL SPIRITS FAMILY: Astral Pearl-Violet Twin Orbits */
+html[data-motif-category="celestial_spirits"] :is(
   .uni-ornate-frame,
   .studio-surface,
   .arena-hero-flagship,
@@ -204,15 +203,15 @@ html[data-motif-category="dragon_north"] :is(
   background: conic-gradient(
     from var(--tb-angle),
     var(--tb-north-a-soft) 0deg,
-    var(--motif-accent-a, #fde047) 38deg,
-    #fffbeb 58deg,
-    var(--motif-accent-b, #fb7185) 94deg,
-    var(--tb-north-a-dim) 142deg,
-    var(--tb-north-c-soft) 180deg,
-    var(--motif-accent-c, #fef08a) 218deg,
-    #ffffff 238deg,
-    var(--motif-accent-a, #fde047) 274deg,
-    var(--motif-accent-b, #fb7185) 316deg,
+    var(--motif-accent-a, #8b5cf6) 38deg,
+    #fef3c7 62deg,
+    var(--motif-accent-b, #3b82f6) 104deg,
+    var(--tb-north-a-dim) 148deg,
+    var(--tb-north-c-soft) 186deg,
+    var(--motif-accent-c, #f59e0b) 224deg,
+    #ede9fe 250deg,
+    var(--motif-accent-a, #8b5cf6) 286deg,
+    var(--motif-accent-b, #3b82f6) 324deg,
     var(--tb-north-a-soft) 360deg
   );
 }
@@ -390,6 +389,10 @@ html[data-border-anim="hover_only"] :is(
    ============================================================================ */
 [data-tb-offscreen="true"]::after,
 [data-tb-offscreen="true"]::before,
+.cv-auto[data-tb-offscreen="true"] .studio-surface::after,
+.cv-auto[data-tb-offscreen="true"] .tb-animated-frame::after,
+.cv-auto[data-tb-offscreen="true"] [data-fold-section]::after,
+.cv-auto[data-tb-offscreen="true"] .theme-mascot-3d-medallion.has-live-ring::after,
 .flip-3d-inner:not(.is-flipped) .flip-3d-back::after,
 .flip-3d-inner.is-flipped .flip-3d-front::after {
   animation-play-state: paused !important;
@@ -490,7 +493,7 @@ html[data-border-anim="hover_only"] :is(
 }
 
 /* ============================================================================
-   6. ULTRA-REALISTIC 3D MASCOT MEDALLION FRAME & LIVE ORBITAL RING
+   6. LUMINOUS PORCELAIN-PEARL 3D MASCOT MEDALLION FRAME & LIVE ORBITAL RING
    ============================================================================ */
 .theme-mascot-3d-medallion {
   position: relative;
@@ -503,14 +506,21 @@ html[data-border-anim="hover_only"] :is(
   contain: layout style paint;
   background: radial-gradient(
     circle at 32% 24%,
-    color-mix(in srgb, var(--motif-accent-c, #fef08a) 26%, #1e1542 74%) 0%,
-    #130d2e 100%
+    #ffffff 0%,
+    color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 10%, #f6f4fb 90%) 100%
   );
-  border: 1.5px solid color-mix(in srgb, var(--motif-accent-a, #fde047) 80%, #ffffff 20%);
+  border: 1.5px solid color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 38%, #ffffff 62%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    0 6px 16px -6px rgba(6, 4, 22, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 6px 16px -6px rgba(79, 70, 229, 0.24);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+}
+
+.theme-mascot-3d-medallion.is-crystal-halo {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 0 0 2px color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 24%, transparent),
+    0 10px 22px -6px rgba(99, 102, 241, 0.32);
 }
 
 .theme-mascot-3d-medallion.is-rounded-full {
@@ -519,7 +529,7 @@ html[data-border-anim="hover_only"] :is(
 
 .theme-mascot-3d-medallion:hover {
   transform: scale(1.06) translateY(-1px);
-  border-color: var(--motif-accent-c, #fef08a);
+  border-color: var(--motif-accent-a, #8b5cf6);
 }
 
 .theme-mascot-3d-img {
@@ -532,7 +542,7 @@ html[data-border-anim="hover_only"] :is(
   -webkit-user-drag: none;
 }
 
-/* Subtle glossy glass sheen on top edge of mascot medallion */
+/* Subtle pearlescent specular sheen on top edge of mascot medallion */
 .theme-mascot-3d-medallion::before {
   content: '';
   position: absolute;
@@ -542,10 +552,10 @@ html[data-border-anim="hover_only"] :is(
   z-index: 2;
   background: linear-gradient(
     148deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.04) 34%,
-    transparent 52%,
-    rgba(10, 6, 28, 0.22) 100%
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    transparent 56%,
+    rgba(99, 102, 241, 0.08) 100%
   );
 }
 

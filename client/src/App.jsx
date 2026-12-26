@@ -430,9 +430,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
   }, []);
 
-  // Enforce Cosmic Dark-Only mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
+  // Enforce Soft Daylight Pearl Eye-Comfort mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
   useEffect(() => {
-    applyUiTheme('cosmic', false);
+    applyUiTheme('daylight', false);
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
       const keyLower = String(e.key || '').toLowerCase();
@@ -1417,7 +1417,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   return (
     <div
       data-vsidebar-mode={isChildLocked ? 'hidden' : sidebarDesktopMode}
-      className={`app-root-shell min-h-screen min-h-[100dvh] w-full bg-transparent text-slate-100 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
+      className={`app-root-shell min-h-screen min-h-[100dvh] w-full bg-transparent text-slate-800 relative font-sans overflow-x-clip flex flex-col items-center justify-start ${isChildLocked
         ? 'pt-[calc(env(safe-area-inset-top,0px)+68px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)] pb-[calc(env(safe-area-inset-bottom,0px)+28px)]'
         : 'pb-0'
         }`}

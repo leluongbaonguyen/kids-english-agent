@@ -685,17 +685,20 @@ test('SuperArena V4.0 Kawaii Studio & Mobile Pro: wrong-book builder, daily miss
     else globalThis.localStorage = prevLS;
   }
 
-  // 4. CSS brace balance & zero legacy Daylight light-theme rules (Dark-only invariant)
-  const indexCss = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  let depth = 0;
-  let minDepth = 0;
-  for (const ch of indexCss) {
-    if (ch === '{') depth += 1;
-    else if (ch === '}') { depth -= 1; if (depth < minDepth) minDepth = depth; }
+  // 4. CSS brace balance for index.css & softDaylightLayout.css (Soft Daylight Pearl invariant)
+  for (const cssRel of ['client/src/index.css', 'client/src/styles/softDaylightLayout.css']) {
+    const cssText = fs.readFileSync(path.resolve(cssRel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    let depth = 0;
+    let minDepth = 0;
+    for (const ch of cssText) {
+      if (ch === '{') depth += 1;
+      else if (ch === '}') { depth -= 1; if (depth < minDepth) minDepth = depth; }
+    }
+    assert.equal(minDepth, 0, `${cssRel} must not have unmatched closing brace`);
+    assert.equal(depth, 0, `${cssRel} must have balanced braces (net depth=${depth})`);
   }
-  assert.equal(minDepth, 0, 'index.css must not have unmatched closing brace');
-  assert.equal(depth, 0, `index.css must have balanced braces (net depth=${depth})`);
-  assert.equal(indexCss.includes('data-theme="daylight"'), false, 'Daylight light theme rules must remain completely removed');
+  const indexCssRaw = fs.readFileSync(path.resolve('client/src/index.css'), 'utf8');
+  assert.ok(indexCssRaw.includes('softDaylightLayout.css') && indexCssRaw.includes('data-theme="daylight"'), 'Soft Daylight Pearl layout stylesheet must be wired in index.css');
 
   // 5. Header AppUpdateModal mounted only once (no duplicate inside audio popover)
   const headerSrc = fs.readFileSync(path.resolve('client/src/components/Header.jsx'), 'utf8');

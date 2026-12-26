@@ -147,9 +147,9 @@ main > div > section[class*="rounded-"],
     inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Inner rounded cards get subtle silk tint + miniature cloud vein — ZERO GPU blur! */
-main div[class*="rounded-3xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]),
-main div[class*="rounded-2xl"][class*="border"]:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([class*="bg-gradient-"]):not([class*="bg-amber-400"]):not([class*="bg-cyan-400"]):not([class*="bg-emerald-500"]) {
+/* Inner rounded cards get subtle silk tint + miniature cloud vein — O(1) class-keyed, ZERO GPU blur! */
+main div.rounded-3xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
+main div.rounded-2xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
   background-color: rgba(13, 18, 42, 0.66);
   background-image:
     var(--cloud-card-vein),
@@ -181,9 +181,9 @@ html[data-dino-active="true"] .mobile-bottom-bar > div {
   background-color: #56b4e9 !important;
 }
 
-/* Lightweight crisp hover glow (zero extra per-button GPU compositor layers!) */
-main button[class*="rounded-2xl"][class*="border"]:not(:disabled):hover,
-main button[class*="rounded-3xl"][class*="border"]:not(:disabled):hover,
+/* Lightweight crisp hover glow (zero extra per-button GPU compositor layers, O(1) class-keyed!) */
+main button.rounded-2xl.border:not(:disabled):hover,
+main button.rounded-3xl.border:not(:disabled):hover,
 .studio-card:hover,
 .glass-card:hover {
   border-color: rgba(249, 168, 212, 0.58);

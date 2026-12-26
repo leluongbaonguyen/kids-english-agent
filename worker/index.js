@@ -4205,8 +4205,9 @@ export default {
       });
     }
 
-    // Long-term edge & browser caching for static icons, images, audio & manifest (saves huge repeated bandwidth)
+    // Long-term edge & browser caching for static mascots, icons, images, audio & manifest (saves huge repeated bandwidth)
     if (
+      url.pathname.startsWith('/mascots/') ||
       url.pathname.startsWith('/icons/') ||
       url.pathname.startsWith('/images/') ||
       url.pathname.startsWith('/audio/') ||
@@ -4215,7 +4216,7 @@ export default {
     ) {
       const mediaHeaders = new Headers(assetRes.headers);
       mediaHeaders.set('X-Content-Type-Options', 'nosniff');
-      mediaHeaders.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      mediaHeaders.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
       return new Response(assetRes.body, {
         status: assetRes.status,
         statusText: assetRes.statusText,

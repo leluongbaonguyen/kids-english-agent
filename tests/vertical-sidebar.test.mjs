@@ -107,8 +107,8 @@ test('App.jsx, Header.jsx, KidsEnglishDashboard.jsx & index.css integrate System
   assert.ok(dashSrc.includes('extraModalReq'), 'KidsEnglishDashboard.jsx must support extraModalReq for Vocab Book / Avatar Pet / Parent Report');
   assert.ok(
     cssSrc.includes('.system-vsidebar') &&
-      !cssSrc.includes('html[data-theme="daylight"]') &&
+      cssSrc.includes('softDaylightLayout.css') &&
       cssSrc.includes('.music-player-anchor'),
-    'index.css must style SystemVerticalSidebar for Cosmic Dark-Only mode and auto-offset the music dock cleanly'
+    'index.css must style SystemVerticalSidebar with Soft Daylight Pearl layout and auto-offset the music dock cleanly'
   );
 });

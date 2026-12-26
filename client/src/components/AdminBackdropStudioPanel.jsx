@@ -106,7 +106,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
     <section
       data-admin-backdrop-studio="true"
       className="space-y-4 text-left"
-      aria-label="Studio 20 Họa Tiết Viền & 20 Nền Tối Siêu Dễ Thương"
+      aria-label="Studio 20 Siêu Linh Vật Huyền Bí & 20 Hình Nền Sáng Dịu Ngọc Trai"
     >
       {/* Even 3-Tab Visual Studio Switcher: 20 Motifs • 20 Backdrops • 30 Cute Cursors */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2 rounded-2xl bg-slate-900/92 border border-amber-300/35">
@@ -122,8 +122,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
               : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
           }`}
         >
-          <span>🐉🎄</span>
-          <span>20 Họa Tiết Viền &amp; Linh Vật</span>
+          <span>✨🦊</span>
+          <span>20 Linh Vật Huyền Bí &amp; Viền</span>
         </button>
         <button
           type="button"
@@ -137,8 +137,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
               : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
           }`}
         >
-          <span>🌌✨</span>
-          <span>20 Hình Nền Tối Kawaii</span>
+          <span>☀️🌸</span>
+          <span>20 Hình Nền Sáng Dịu</span>
         </button>
         <button
           type="button"
@@ -170,7 +170,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-amber-200 text-[10px] font-black uppercase tracking-wider">
-                      🇻🇳 20 Họa Tiết Viền &amp; Linh Vật
+                      ✨ 20 Siêu Linh Vật Huyền Bí 3D
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-300/45 text-rose-200 text-[10px] font-black">
                       Linh vật: {liveMotif.mascotEmoji} {liveMotif.mascotName}
@@ -213,7 +213,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                     className="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Về #01 Rồng Thời Lý</span>
+                    <span>Về #01 Hồ Ly Trăng Bạc</span>
                   </button>
                 )}
               </div>
@@ -243,7 +243,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm Rồng Lý, Noel, Huế, Hội An, Mai..."
+                  placeholder="Tìm Hồ Ly, Tiểu Long, Kỳ Lân, Cú Sao, Bướm..."
                   className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-xs font-semibold text-white placeholder-slate-400 focus:border-amber-400 focus:outline-none"
                 />
               </div>
@@ -361,8 +361,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                 <div className="flex items-center gap-1.5 flex-wrap bg-slate-900/70 rounded-xl p-2 border border-white/10">
                   <span className="text-[10px] font-black text-emerald-300 uppercase mr-1">Linh vật:</span>
                   {[
-                    { id: 'realistic_3d', label: '🌟 Siêu Chân Thật 3D' },
-                    { id: 'vector_kawaii', label: '🎨 Vector Cute' }
+                    { id: 'realistic_3d', label: '🌟 Huyền Bí 3D Chuẩn' },
+                    { id: 'crystal_halo', label: '💎 Hào Quang Pha Lê' }
                   ].map((ms) => (
                     <button
                       key={ms.id}
@@ -495,7 +495,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2.5 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/50 text-pink-200 text-[10px] font-black uppercase tracking-wider">
-                  🎨 20 Nền Tối Kawaii Pro
+                  ☀️ 20 Nền Sáng Dịu Ngọc Trai
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black">
                   ⚡ 0% CPU • 60 FPS • Nền Tĩnh Ultra-HD
@@ -505,7 +505,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                 {livePreset.icon} Đang Phát Live: #{String(livePreset.number).padStart(2, '0')} {livePreset.name}
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                {livePreset.description} Hệ thống khóa cố định chế độ nền tối (đã xóa nền sáng) để chữ và hình luôn sắc nét tuyệt đối.
+                {livePreset.description} Hệ thống sử dụng bảng màu Sáng Dịu Ngọc Trai chống chói giúp học lâu vẫn êm mắt và rõ nét tuyệt đối.
               </p>
             </div>
           </div>
@@ -538,7 +538,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
                 disabled={isSaving}
                 onClick={() => onPublishBackdrop?.(DEFAULT_KAWAII_BACKDROP_ID)}
                 className="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
-                title="Đặt lại nền mặc định #01 Vũ Trụ Nhung Kẹo Mây"
+                title="Đặt lại nền mặc định #01 Ánh Mai Ngọc Trai"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-cyan-300" />
                 <span>Về Mặc Định #01</span>
