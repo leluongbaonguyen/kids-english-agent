@@ -617,13 +617,13 @@ export default function PlantZombieDefenseGame({
           className="w-full max-h-[calc(100vh-185px)] object-contain mx-auto block cursor-crosshair select-none touch-manipulation"
         />
 
-        {/* Auto-Reading Super-Detailed Quiz Modal */}
+        {/* Auto-Reading Single-Viewport Zero-Scroll Quiz Modal */}
         {pendingQuiz && (
-          <div data-pvz-quiz-modal="true" className="absolute inset-0 bg-slate-950/88 flex items-center justify-center p-3">
-            <div className="w-full max-w-lg rounded-2xl border-2 border-amber-300/80 bg-[#121633] p-4 space-y-2.5 shadow-2xl">
-              <div className="flex items-center justify-between gap-2">
+          <div data-pvz-quiz-modal="true" className="uni-q-backdrop">
+            <div className="uni-q-frame rounded-3xl border-2 border-amber-300/80 bg-[#121633] shadow-2xl text-white">
+              <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <PvzPlantCardThumb spec={pendingQuiz.plant} size={36} />
+                  <PvzPlantCardThumb spec={pendingQuiz.plant} size={34} />
                   <div className="min-w-0">
                     <div className="text-[10px] font-black text-cyan-300 truncate">{pendingQuiz.ex.sourceLabel}</div>
                     <div className="text-xs font-black text-amber-200 truncate">Trồng {pendingQuiz.plant.name} (-25☀️ &amp; +35% HP!)</div>
@@ -634,34 +634,34 @@ export default function PlantZombieDefenseGame({
                   <button type="button" onClick={() => readQuestionAloud(pendingQuiz.ex, 0.95)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/25 border border-cyan-300/50 text-cyan-100 text-[10px] font-black cursor-pointer"><Volume2 className="w-3.5 h-3.5" /> Đọc</button>
                 </div>
               </div>
-              <div className="rounded-xl bg-slate-950/80 border border-white/15 p-3 space-y-1">
-                {pendingQuiz.ex.visualEmoji && <div className="text-2xl text-center">{pendingQuiz.ex.visualEmoji}</div>}
-                <div className="text-sm font-black text-white leading-snug">{pendingQuiz.ex.prompt}</div>
-                {pendingQuiz.ex.promptSub && <div className="text-[11px] text-cyan-200/90">{pendingQuiz.ex.promptSub}</div>}
+              <div className="uni-q-prompt-box rounded-2xl bg-slate-950/80 border border-white/15 space-y-1 shrink-0">
+                {pendingQuiz.ex.visualEmoji && <div className="uni-q-emoji text-2xl text-center leading-none">{pendingQuiz.ex.visualEmoji}</div>}
+                <div className="uni-q-prompt-text font-black text-white">{pendingQuiz.ex.prompt}</div>
+                {pendingQuiz.ex.promptSub && <div className="text-[11px] text-cyan-200/90 leading-snug">{pendingQuiz.ex.promptSub}</div>}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="uni-q-options shrink-0">
                 {pendingQuiz.ex.options.slice(0, 4).map((opt, idx) => (
                   <button
                     key={`${opt.id}_${idx}`}
                     type="button"
                     disabled={Boolean(quizFeedback)}
                     onClick={() => handleAnswerQuiz(opt)}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold text-left cursor-pointer transition ${
+                    className={`uni-q-btn rounded-xl border font-bold text-left cursor-pointer transition ${
                       quizFeedback ? (opt.isCorrect ? 'border-emerald-300 bg-emerald-600/35 text-emerald-100' : 'border-white/10 bg-slate-950/60 text-slate-400') : 'border-white/20 bg-slate-900 hover:bg-emerald-600/35 hover:border-emerald-300 text-white'
                     }`}
                   >
                     <div>{String.fromCharCode(65 + idx)}. {opt.label}</div>
-                    {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5">{opt.sub}</div>}
+                    {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5 truncate">{opt.sub}</div>}
                   </button>
                 ))}
               </div>
               {quizFeedback && (
-                <div className={`rounded-xl border px-3 py-2 text-xs font-bold ${quizFeedback.ok ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100' : 'bg-rose-950/90 border-rose-400 text-rose-100'}`}>
+                <div className={`uni-q-feedback rounded-xl border font-bold shrink-0 ${quizFeedback.ok ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100' : 'bg-rose-950/90 border-rose-400 text-rose-100'}`}>
                   <div>{quizFeedback.ok ? '✅ CHÍNH XÁC! Cây được giảm -25☀️ & CƯỜNG HÓA!' : `❌ Đáp án đúng: ${quizFeedback.answerDisplay}`}</div>
-                  {quizFeedback.explanationVi && <div className="text-[11px] font-normal opacity-90 mt-0.5">{quizFeedback.explanationVi}</div>}
+                  {quizFeedback.explanationVi && <div className="text-[10.5px] font-normal opacity-90 mt-0.5 truncate">{quizFeedback.explanationVi}</div>}
                 </div>
               )}
-              {!quizFeedback && <button type="button" onClick={() => setPendingQuiz(null)} className="w-full py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300 cursor-pointer">Hủy trồng</button>}
+              {!quizFeedback && <button type="button" onClick={() => setPendingQuiz(null)} className="w-full py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300 cursor-pointer shrink-0">Hủy trồng</button>}
             </div>
           </div>
         )}

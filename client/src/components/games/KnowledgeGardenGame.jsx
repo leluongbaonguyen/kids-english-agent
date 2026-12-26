@@ -1109,14 +1109,11 @@ export default function KnowledgeGardenGame({
 
       {/* MANDATORY STUDY-TO-GARDEN EXERCISE GATE MODAL */}
       {studyGate && (
-        <div
-          data-garden-study-gate="true"
-          className="fixed inset-0 z-[99990] bg-slate-950/90 flex items-center justify-center p-3"
-        >
-          <div className="w-full max-w-lg rounded-3xl border-2 border-emerald-400/75 bg-[#121833] p-4 sm:p-5 space-y-3 shadow-2xl text-white">
-            <div className="flex items-center justify-between gap-2">
+        <div data-garden-study-gate="true" className="uni-q-backdrop">
+          <div className="uni-q-frame rounded-3xl border-2 border-emerald-400/75 bg-[#121833] shadow-2xl text-white">
+            <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
-                <div className="text-[10px] font-black text-amber-300 uppercase tracking-wide">
+                <div className="text-[10px] font-black text-amber-300 uppercase tracking-wide truncate">
                   {studyGate.ex.sourceLabel} • Tiến độ {studyGate.done}/{studyGate.needed} câu
                 </div>
                 <h3 className="text-sm sm:text-base font-black text-white truncate">
@@ -1128,46 +1125,26 @@ export default function KnowledgeGardenGame({
                 </h3>
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => readGateAudio(studyGate.ex, 0.72)}
-                  className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 text-[10px] font-black cursor-pointer"
-                >
-                  🐢 0.75×
-                </button>
-                <button
-                  type="button"
-                  onClick={() => readGateAudio(studyGate.ex, 0.95)}
-                  className="p-1.5 rounded-lg bg-cyan-500/25 border border-cyan-300/45 text-cyan-100 cursor-pointer"
-                  aria-label="Đọc lại câu hỏi"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStudyGate(null)}
-                  className="p-1.5 rounded-lg bg-white/10 text-slate-300 cursor-pointer"
-                  aria-label="Đóng"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <button type="button" onClick={() => readGateAudio(studyGate.ex, 0.72)} className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 text-[10px] font-black cursor-pointer">🐢 0.75×</button>
+                <button type="button" onClick={() => readGateAudio(studyGate.ex, 0.95)} className="p-1.5 rounded-lg bg-cyan-500/25 border border-cyan-300/45 text-cyan-100 cursor-pointer" aria-label="Đọc lại câu hỏi"><Volume2 className="w-4 h-4" /></button>
+                <button type="button" onClick={() => setStudyGate(null)} className="p-1.5 rounded-lg bg-white/10 text-slate-300 cursor-pointer" aria-label="Đóng"><X className="w-4 h-4" /></button>
               </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-950/80 border border-white/15 p-3.5 space-y-1">
-              {studyGate.ex.visualEmoji && <div className="text-3xl text-center">{studyGate.ex.visualEmoji}</div>}
-              <div className="text-sm sm:text-base font-black text-white leading-snug">{studyGate.ex.prompt}</div>
-              {studyGate.ex.promptSub && <div className="text-xs text-cyan-200/90">{studyGate.ex.promptSub}</div>}
+            <div className="uni-q-prompt-box rounded-2xl bg-slate-950/80 border border-white/15 space-y-1 shrink-0">
+              {studyGate.ex.visualEmoji && <div className="uni-q-emoji text-2xl sm:text-3xl text-center leading-none">{studyGate.ex.visualEmoji}</div>}
+              <div className="uni-q-prompt-text font-black text-white">{studyGate.ex.prompt}</div>
+              {studyGate.ex.promptSub && <div className="text-[11px] text-cyan-200/90 leading-snug">{studyGate.ex.promptSub}</div>}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="uni-q-options shrink-0">
               {studyGate.ex.options.slice(0, 4).map((opt, idx) => (
                 <button
                   key={`${opt.id}_${idx}`}
                   type="button"
                   disabled={Boolean(studyGate.feedback)}
                   onClick={() => handleAnswerStudyGate(opt)}
-                  className={`p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer transition ${
+                  className={`uni-q-btn rounded-xl border text-left font-bold cursor-pointer transition ${
                     studyGate.feedback
                       ? opt.isCorrect
                         ? 'bg-emerald-600/40 border-emerald-300 text-emerald-100'
@@ -1176,20 +1153,20 @@ export default function KnowledgeGardenGame({
                   }`}
                 >
                   <div>{String.fromCharCode(65 + idx)}. {opt.label}</div>
-                  {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5">{opt.sub}</div>}
+                  {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5 truncate">{opt.sub}</div>}
                 </button>
               ))}
             </div>
 
             {studyGate.feedback && (
-              <div className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+              <div className={`uni-q-feedback rounded-xl border font-bold shrink-0 ${
                 studyGate.feedback.ok
                   ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
                   : 'bg-rose-950/90 border-rose-400 text-rose-100'
               }`}>
                 <div>{studyGate.feedback.ok ? studyGate.feedback.answerDisplay : `❌ Chưa đúng! Đáp án: ${studyGate.feedback.answerDisplay} — thử câu khác nhé!`}</div>
                 {studyGate.feedback.explanationVi && (
-                  <div className="text-[11px] font-normal opacity-90 mt-0.5">{studyGate.feedback.explanationVi}</div>
+                  <div className="text-[10.5px] font-normal opacity-90 mt-0.5 truncate">{studyGate.feedback.explanationVi}</div>
                 )}
               </div>
             )}
@@ -1201,11 +1178,11 @@ export default function KnowledgeGardenGame({
       {rewardModal && (
         <div
           data-garden-reward-modal="true"
-          className="fixed inset-0 z-[99990] bg-slate-950/90 flex items-center justify-center p-3"
+          className="uni-q-backdrop"
           onClick={() => setRewardModal(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-b from-[#173028] to-[#11152c] p-5 space-y-3 text-center shadow-2xl text-white"
+            className="uni-q-frame max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-b from-[#173028] to-[#11152c] text-center shadow-2xl text-white"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[10.5px] font-black uppercase">

@@ -224,5 +224,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v92'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v93'"));
 });
