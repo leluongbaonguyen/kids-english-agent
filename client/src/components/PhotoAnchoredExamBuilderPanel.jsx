@@ -230,15 +230,17 @@ export default function PhotoAnchoredExamBuilderPanel({
               Bài tập #{drillIdx + 1} / {drillSummary.total} · Đúng: <span className="text-emerald-300 font-mono">{drillSummary.correct}</span>/{drillSummary.answered}
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePlayAudio(curDrillQ)}
-                data-exam-touch-btn="true"
-                className="px-3 py-1.5 rounded-lg bg-[#8B1E24] hover:bg-[#a6262e] border border-[#F5D38A]/50 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-                <span>Nghe Hội Thoại</span>
-              </button>
+              {curDrillQ.skill === 'listening' && curDrillQ.audioText && (
+                <button
+                  type="button"
+                  onClick={() => handlePlayAudio(curDrillQ)}
+                  data-exam-touch-btn="true"
+                  className="px-3 py-1.5 rounded-lg bg-[#8B1E24] hover:bg-[#a6262e] border border-[#F5D38A]/50 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>Nghe Hội Thoại</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveDrill(null)}
@@ -292,10 +294,20 @@ export default function PhotoAnchoredExamBuilderPanel({
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-              {/* Left: Full 16:9 Zero-Crop Photo */}
+              {/* Left: Full 16:9 Zero-Crop Photo + Optional Reading Passage */}
               <div className="space-y-2">
                 <ExamVisualArtwork visual={curDrillQ.visual} compact={false} paperMode={false} />
-                {curPicked !== undefined && curDrillQ.audioText && (
+                {(curDrillQ.passageZh || curDrillQ.passageEn) && (
+                  <div className="rounded-xl border border-amber-500/35 bg-[#1b1526] p-3 space-y-1 text-xs">
+                    <div className="font-extrabold text-amber-300">
+                      {isZh ? '📖 阅读材料 · Văn bản đọc hiểu:' : '📖 Reading Excerpt:'}
+                    </div>
+                    <div className="whitespace-pre-line text-slate-100 leading-relaxed" style={isZh ? { fontFamily: 'var(--font-zh)' } : undefined}>
+                      {curDrillQ.passageZh || curDrillQ.passageEn}
+                    </div>
+                  </div>
+                )}
+                {curPicked !== undefined && curDrillQ.skill === 'listening' && curDrillQ.audioText && (
                   <div className="rounded-xl border border-sky-500/30 bg-[#10192b] p-3 space-y-1 text-xs">
                     <div className="font-extrabold text-sky-300">🎧 Nội dung hội thoại / Script:</div>
                     <div className="whitespace-pre-line text-slate-100 leading-relaxed">
@@ -319,18 +331,22 @@ export default function PhotoAnchoredExamBuilderPanel({
                   </div>
                 </div>
 
-                {/* 4 Even Options */}
+                {/* Canonical Option Objects A-D (safe fallback for strings) */}
                 <div className="grid grid-cols-1 gap-2">
                   {(curDrillQ.options || []).map((opt, oi) => {
                     const isPicked = curPicked === oi;
                     const isRight = oi === curDrillQ.correctIndex;
                     const revealed = curPicked !== undefined;
+                    const optText = typeof opt === 'string' ? opt : (opt?.text || '');
+                    const optPinyin = typeof opt === 'object' ? (opt?.pinyin || '') : '';
+                    const optVi = typeof opt === 'object' ? (opt?.vi || '') : '';
+                    const letter = (typeof opt === 'object' && opt?.id) ? opt.id : String.fromCharCode(65 + oi);
                     let cls = 'bg-[#1D182C] border-white/15 text-slate-100 hover:border-[#F5D38A]/70';
                     if (revealed && isRight) cls = 'bg-emerald-950/90 border-emerald-400 text-emerald-100';
                     else if (revealed && isPicked && !isRight) cls = 'bg-rose-950/90 border-rose-400 text-rose-100';
                     return (
                       <button
-                        key={oi}
+                        key={letter || oi}
                         type="button"
                         data-exam-touch-btn="true"
                         disabled={revealed}
@@ -338,9 +354,16 @@ export default function PhotoAnchoredExamBuilderPanel({
                         className={`w-full px-3.5 py-2.5 rounded-xl border-2 text-left text-xs sm:text-sm font-bold flex items-center gap-2.5 transition-colors cursor-pointer disabled:cursor-default ${cls}`}
                       >
                         <span className="h-6 w-6 rounded-full bg-black/30 border border-white/25 flex items-center justify-center text-[11px] font-black shrink-0">
-                          {String.fromCharCode(65 + oi)}
+                          {letter}
                         </span>
-                        <span className="flex-1 leading-snug">{opt}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="leading-snug" style={isZh ? { fontFamily: 'var(--font-zh)' } : undefined}>{optText}</div>
+                          {((isZh && hskLevel <= 2 && optPinyin) || (revealed && (optPinyin || optVi))) && (
+                            <div className="text-[11px] font-semibold text-amber-200/90 mt-0.5 leading-snug">
+                              {optPinyin}{revealed && optVi ? `${optPinyin ? ' · ' : ''}${optVi}` : ''}
+                            </div>
+                          )}
+                        </div>
                         {revealed && isRight && <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />}
                         {revealed && isPicked && !isRight && <XCircle className="h-4 w-4 text-rose-300 shrink-0" />}
                       </button>
@@ -354,7 +377,7 @@ export default function PhotoAnchoredExamBuilderPanel({
                     <div className={`font-black ${curPicked === curDrillQ.correctIndex ? 'text-emerald-300' : 'text-rose-300'}`}>
                       {curPicked === curDrillQ.correctIndex ? '✅ Chính xác tuyệt đối!' : `❌ Chưa đúng — Đáp án đúng là ${String.fromCharCode(65 + curDrillQ.correctIndex)}`}
                     </div>
-                    <div className="text-slate-100 whitespace-pre-line leading-relaxed">{curDrillQ.explanationVi}</div>
+                    <div className="text-slate-100 whitespace-pre-line leading-relaxed">{curDrillQ.explanation || curDrillQ.explanationVi}</div>
                     {Array.isArray(curDrillQ.vocabHighlights) && curDrillQ.vocabHighlights.length > 0 && (
                       <div className="grid grid-cols-2 gap-1.5 pt-1">
                         {curDrillQ.vocabHighlights.slice(0, 4).map((v, vi) => (
@@ -606,7 +629,13 @@ export default function PhotoAnchoredExamBuilderPanel({
                 👑 Chuỗi 10 Đề Phủ Trọn 1.000 Ảnh Thực Tế (10 × 100 = 1.000 Câu · 0 Lặp Xuyên Suốt)
               </div>
               <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-200">
-                100% phương án {isZh ? 'Chữ Hán (汉字)' : 'Tiếng Anh'} chuẩn thi thật
+                {isZh
+                  ? `Cấu trúc CTI HSK ${hskLevel === 7 ? '7–9' : hskLevel} · 100% Chữ Hán (汉字)`
+                  : enTrack === 'toeic'
+                  ? 'ETS TOEIC 7-Part (P1–P7) · 100% EN'
+                  : enTrack === 'ielts'
+                  ? 'Cambridge IELTS 4-Skill · 100% EN'
+                  : 'MOET VSTEP B1–C1 · 100% EN'}
               </span>
             </div>
             <div data-even-grid="true" className="grid grid-cols-2 md:grid-cols-5 gap-2">

@@ -21,11 +21,11 @@ import {
   hashVisualSeed
 } from './examUniqueVisualEngine.js';
 
-const NOISY_CAPTION_TOKENS_RE = /\b(panoramio|flickr|wikimedia|commons|dsc\w*|img\w*|pxl\w*|eb\d+|kp\s*\d+|dod\s*\d+|ema\s*\d+|lrt\s*\d+|tmb|depozit[aá]ř|gmina|krzywda|hierden|kasteel|essenburgh|surroundings|suppple|bnk|b\s*&\s*w|hdr|jpeg|jpg|webp|png)\b|[~`^]+|\(\s*\d{4}\s*\)|\[\s*\d+\s*\]|\b(19|20)\d{2}[-./]\d{2}(?:[-./]\d{2})?\b|\b(19|20)\d{2}\b|\b\d{4,}\b|\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{5,}\b/gi;
+const NOISY_CAPTION_TOKENS_RE = /\b(panoramio|flickr|wikimedia|commons|mystery|untitled|unknown|unidentified|unnamed|no\s+title|placeholder|dsc\w*|img\w*|pxl\w*|eb\d+|kp\s*\d+|dod\s*\d+|ema\s*\d+|lrt\s*\d+|tmb|depozit[aá]ř|gmina|krzywda|hierden|kasteel|essenburgh|surroundings|suppple|bnk|b\s*&\s*w|hdr|jpeg|jpg|webp|png)\b|[~`^]+|\(\s*\d{4}\s*\)|\[\s*\d+\s*\]|\b(19|20)\d{2}[-./]\d{2}(?:[-./]\d{2})?\b|\b(19|20)\d{2}\b|\b\d{4,}\b|\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{5,}\b/gi;
 
 /**
  * Clean raw Wikimedia captions & fall back to exact crisp bilingual domain/micro-concept labels
- * whenever a raw filename looks noisy or non-descriptive.
+ * whenever a raw filename looks noisy, vague ("Mystery Building"), or non-descriptive.
  */
 export function sanitizePhotoCaption(rawCaption = '', domain = 'general_life', keywords = [], lang = 'vi') {
   const pal = EXAM_DOMAIN_PALETTES[domain] || EXAM_DOMAIN_PALETTES.general_life;
@@ -38,12 +38,14 @@ export function sanitizePhotoCaption(rawCaption = '', domain = 'general_life', k
     .replace(/\s{2,}/g, ' ')
     .trim();
 
-  // Detect noisy/gibberish or overly numeric/foreign-code captions
+  // Detect noisy/gibberish, overly numeric/foreign-code captions, or lone vague nouns ("Building")
   const letters = (s.match(/[A-Za-zÀ-ỹ]/g) || []).length;
+  const words = s ? s.split(/\s+/).filter(Boolean) : [];
+  const isLoneGenericNoun = words.length === 1 && /^(building|photo|image|picture|scene|view|place|object|thing|hall|room|house|interior|exterior)$/i.test(words[0]);
   const hasWeirdCluster = /[bcdfghjklmnpqrstvwxz]{5,}/i.test(s) && !/school|hospital|station|street|church|bridge|spring|flight/i.test(s);
-  if (s.length < 6 || letters < 5 || hasWeirdCluster || s.split(' ').length > 12) {
+  if (s.length < 6 || letters < 5 || isLoneGenericNoun || hasWeirdCluster || words.length > 12) {
     const cleanKw = (keywords || [])
-      .filter((k) => k && k.length >= 4 && !/^(img|dsc|pxl|jpoghg|eb|dod|panoramio|flickr|gmina|krzywda)$/i.test(k))
+      .filter((k) => k && k.length >= 4 && !/^(img|dsc|pxl|jpoghg|eb|dod|panoramio|flickr|gmina|krzywda|mystery|untitled|unknown)$/i.test(k))
       .slice(0, 3)
       .map((k) => k.charAt(0).toUpperCase() + k.slice(1))
       .join(' · ');
@@ -1113,12 +1115,29 @@ const DOMAIN_SCENARIOS = {
 };
 
 /**
- * Deterministic Fisher-Yates shuffle that tracks the updated correct option index.
+ * Normalize an option candidate into canonical `{ id, text, pinyin?, vi? }` object shape.
+ * NEVER returns a bare string — guarantees EnglishProExamSuite, HskCbtQuestionBody,
+ * examResultAnalytics & examWordExporter ALWAYS render crisp non-empty A–D buttons!
  */
-function shuffleOptionsWithCorrect(correct, wrongs, seed) {
+function toOptionObj(raw, id) {
+  if (raw && typeof raw === 'object') {
+    const obj = { id, text: String(raw.text || '').trim() };
+    if (raw.pinyin) obj.pinyin = String(raw.pinyin).trim();
+    if (raw.vi) obj.vi = String(raw.vi).trim();
+    return obj;
+  }
+  return { id, text: String(raw || '').trim() };
+}
+
+/**
+ * Deterministic Fisher-Yates shuffle returning canonical `{ id: 'A'..'D', text, pinyin?, vi? }[]`
+ * AND the exact updated `correctIndex`.
+ */
+function shuffleOptionsWithCorrect(correct, wrongs, seed, optionCount = 4) {
+  const maxWrongs = Math.max(1, optionCount - 1);
   const items = [
-    { text: correct, isRight: true },
-    ...wrongs.slice(0, 3).map((w) => ({ text: w, isRight: false }))
+    { val: correct, isRight: true },
+    ...wrongs.slice(0, maxWrongs).map((w) => ({ val: w, isRight: false }))
   ];
   let s = seed >>> 0;
   const nextRand = () => {
@@ -1130,9 +1149,210 @@ function shuffleOptionsWithCorrect(correct, wrongs, seed) {
     [items[i], items[j]] = [items[j], items[i]];
   }
   return {
-    options: items.map((x) => x.text),
+    options: items.map((x, idx) => toOptionObj(x.val, String.fromCharCode(65 + idx))),
     correctIndex: items.findIndex((x) => x.isRight)
   };
+}
+
+const DOMAIN_KEYS = Object.keys(DOMAIN_SCENARIOS);
+const EN_ACCENTS = ['UK', 'US', 'AU'];
+
+function getAltScenario(domain, seed, offset = 1) {
+  const curIdx = Math.max(0, DOMAIN_KEYS.indexOf(domain));
+  const pickIdx = (curIdx + 1 + ((seed + offset) % Math.max(1, DOMAIN_KEYS.length - 1))) % DOMAIN_KEYS.length;
+  const key = DOMAIN_KEYS[pickIdx] === domain ? DOMAIN_KEYS[(pickIdx + 1) % DOMAIN_KEYS.length] : DOMAIN_KEYS[pickIdx];
+  return { key, sc: DOMAIN_SCENARIOS[key] || DOMAIN_SCENARIOS.general_life };
+}
+
+function deterministicShuffleArray(arr, seed) {
+  const out = [...arr];
+  let s = seed >>> 0;
+  const nextRand = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Compute authentic exam section blueprint slots matching official CTI 3.0 (HSK 1–9),
+ * Cambridge IELTS, ETS TOEIC 7-Part, and MOET VSTEP B1–C1 distributions!
+ */
+function buildExamSlotPlan({ lang = 'zh', level = 3, track = 'toeic', count = 20, objectiveOnly = false }) {
+  const slots = [];
+  const allocate = (weights) => {
+    const sumW = weights.reduce((a, b) => a + b.w, 0);
+    let assigned = 0;
+    const raw = weights.map((item) => {
+      const exact = (item.w / sumW) * count;
+      const base = Math.floor(exact);
+      assigned += base;
+      return { ...item, base, frac: exact - base };
+    });
+    raw.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < count - assigned; i += 1) {
+      raw[i % raw.length].base += 1;
+    }
+    const ordered = weights.map((w) => raw.find((r) => r.kind === w.kind));
+    for (const r of ordered) {
+      for (let i = 0; i < r.base; i += 1) {
+        slots.push({ kind: r.kind, skill: r.skill, orderRank: r.orderRank });
+      }
+    }
+    return slots;
+  };
+
+  if (lang === 'zh') {
+    const lv = Math.min(7, Math.max(1, Number(level) || 3));
+    if (objectiveOnly) {
+      return allocate([
+        { kind: 'zh_listen_tf', skill: 'listening', w: lv <= 4 ? 22 : 10, orderRank: 1 },
+        { kind: 'zh_listen_mcq', skill: 'listening', w: lv <= 4 ? 28 : 35, orderRank: 2 },
+        { kind: 'zh_read_cloze', skill: 'reading', w: 25, orderRank: 3 },
+        { kind: 'zh_read_infer', skill: 'reading', w: lv >= 6 ? 15 : 25, orderRank: 4 },
+        ...(lv >= 6 ? [{ kind: 'zh_error_spot', skill: 'reading', w: 15, orderRank: 5 }] : [])
+      ]);
+    }
+    if (lv === 1) {
+      return allocate([
+        { kind: 'zh_listen_tf', skill: 'listening', w: 28, orderRank: 1 },
+        { kind: 'zh_listen_mcq', skill: 'listening', w: 24, orderRank: 2 },
+        { kind: 'zh_read_cloze', skill: 'reading', w: 24, orderRank: 3 },
+        { kind: 'zh_read_infer', skill: 'reading', w: 24, orderRank: 4 }
+      ]);
+    }
+    if (lv === 2) {
+      return allocate([
+        { kind: 'zh_listen_tf', skill: 'listening', w: 20, orderRank: 1 },
+        { kind: 'zh_listen_mcq', skill: 'listening', w: 22, orderRank: 2 },
+        { kind: 'zh_read_cloze', skill: 'reading', w: 22, orderRank: 3 },
+        { kind: 'zh_read_infer', skill: 'reading', w: 18, orderRank: 4 },
+        { kind: 'zh_word_order', skill: 'writing', w: 18, orderRank: 5 }
+      ]);
+    }
+    if (lv <= 5) {
+      return allocate([
+        ...(lv <= 4 ? [{ kind: 'zh_listen_tf', skill: 'listening', w: 12, orderRank: 1 }] : []),
+        { kind: 'zh_listen_mcq', skill: 'listening', w: lv <= 4 ? 24 : 34, orderRank: 2 },
+        { kind: 'zh_read_cloze', skill: 'reading', w: 20, orderRank: 3 },
+        { kind: 'zh_read_infer', skill: 'reading', w: 20, orderRank: 4 },
+        { kind: 'zh_word_order', skill: 'writing', w: 10, orderRank: 5 },
+        ...(lv >= 4 ? [{ kind: 'zh_writing_prompt', skill: 'writing', w: 6, orderRank: 6 }] : []),
+        { kind: 'zh_speaking_hskk', skill: 'speaking', w: 8, orderRank: 7 }
+      ]);
+    }
+    if (lv === 6) {
+      return allocate([
+        { kind: 'zh_listen_mcq', skill: 'listening', w: 30, orderRank: 1 },
+        { kind: 'zh_error_spot', skill: 'reading', w: 20, orderRank: 2 },
+        { kind: 'zh_read_cloze', skill: 'reading', w: 15, orderRank: 3 },
+        { kind: 'zh_read_infer', skill: 'reading', w: 20, orderRank: 4 },
+        { kind: 'zh_writing_prompt', skill: 'writing', w: 8, orderRank: 5 },
+        { kind: 'zh_speaking_hskk', skill: 'speaking', w: 7, orderRank: 6 }
+      ]);
+    }
+    // HSK 7–9 (一卷三级: Listening + Reading + Error Spot + Writing + Translation + Speaking)
+    return allocate([
+      { kind: 'zh_listen_mcq', skill: 'listening', w: 24, orderRank: 1 },
+      { kind: 'zh_error_spot', skill: 'reading', w: 16, orderRank: 2 },
+      { kind: 'zh_read_cloze', skill: 'reading', w: 14, orderRank: 3 },
+      { kind: 'zh_read_infer', skill: 'reading', w: 20, orderRank: 4 },
+      { kind: 'zh_writing_prompt', skill: 'writing', w: 9, orderRank: 5 },
+      { kind: 'zh_translation', skill: 'translation', w: 9, orderRank: 6 },
+      { kind: 'zh_speaking_hskk', skill: 'speaking', w: 8, orderRank: 7 }
+    ]);
+  }
+
+  // ENGLISH — Official Track Structures
+  const tr = track === 'ielts' || track === 'vstep' ? track : 'toeic';
+  if (objectiveOnly) {
+    if (tr === 'ielts') {
+      return allocate([
+        { kind: 'en_listen_p1_4', skill: 'listening', w: 35, orderRank: 1 },
+        { kind: 'en_read_tfng', skill: 'reading', w: 25, orderRank: 2 },
+        { kind: 'en_read_cloze', skill: 'reading', w: 20, orderRank: 3 },
+        { kind: 'en_read_passage_mcq', skill: 'reading', w: 20, orderRank: 4 }
+      ]);
+    }
+    if (tr === 'toeic') {
+      return allocate([
+        { kind: 'en_toeic_p1', skill: 'listening', w: 20, orderRank: 1 },
+        { kind: 'en_toeic_p2', skill: 'listening', w: 12, orderRank: 2 },
+        { kind: 'en_toeic_p3', skill: 'listening', w: 14, orderRank: 3 },
+        { kind: 'en_toeic_p4', skill: 'listening', w: 10, orderRank: 4 },
+        { kind: 'en_toeic_p5', skill: 'reading', w: 18, orderRank: 5 },
+        { kind: 'en_toeic_p6', skill: 'reading', w: 12, orderRank: 6 },
+        { kind: 'en_toeic_p7', skill: 'reading', w: 14, orderRank: 7 }
+      ]);
+    }
+    return allocate([
+      { kind: 'en_listen_p1_4', skill: 'listening', w: 35, orderRank: 1 },
+      { kind: 'en_read_cloze', skill: 'reading', w: 30, orderRank: 2 },
+      { kind: 'en_read_passage_mcq', skill: 'reading', w: 35, orderRank: 3 }
+    ]);
+  }
+
+  if (tr === 'toeic') {
+    return allocate([
+      { kind: 'en_toeic_p1', skill: 'listening', w: 16, orderRank: 1 },
+      { kind: 'en_toeic_p2', skill: 'listening', w: 12, orderRank: 2 },
+      { kind: 'en_toeic_p3', skill: 'listening', w: 14, orderRank: 3 },
+      { kind: 'en_toeic_p4', skill: 'listening', w: 10, orderRank: 4 },
+      { kind: 'en_toeic_p5', skill: 'reading', w: 18, orderRank: 5 },
+      { kind: 'en_toeic_p6', skill: 'reading', w: 14, orderRank: 6 },
+      { kind: 'en_toeic_p7', skill: 'reading', w: 16, orderRank: 7 }
+    ]);
+  }
+  if (tr === 'ielts') {
+    return allocate([
+      { kind: 'en_listen_p1_4', skill: 'listening', w: 28, orderRank: 1 },
+      { kind: 'en_read_tfng', skill: 'reading', w: 20, orderRank: 2 },
+      { kind: 'en_read_passage_mcq', skill: 'reading', w: 20, orderRank: 3 },
+      { kind: 'en_read_cloze', skill: 'reading', w: 14, orderRank: 4 },
+      { kind: 'en_writing_task', skill: 'writing', w: 9, orderRank: 5 },
+      { kind: 'en_speaking_cue', skill: 'speaking', w: 9, orderRank: 6 }
+    ]);
+  }
+  // VSTEP B1–C1
+  return allocate([
+    { kind: 'en_listen_p1_4', skill: 'listening', w: 30, orderRank: 1 },
+    { kind: 'en_read_passage_mcq', skill: 'reading', w: 30, orderRank: 2 },
+    { kind: 'en_read_cloze', skill: 'reading', w: 20, orderRank: 3 },
+    { kind: 'en_writing_task', skill: 'writing', w: 10, orderRank: 4 },
+    { kind: 'en_speaking_cue', skill: 'speaking', w: 10, orderRank: 5 }
+  ]);
+}
+
+function summarizeSectionBreakdown(questions = []) {
+  const counts = {};
+  for (const q of questions) {
+    const sk = q.skill || 'reading';
+    counts[sk] = (counts[sk] || 0) + 1;
+  }
+  return counts;
+}
+
+function computeProportionalTimers(questions = [], lang = 'en') {
+  const counts = summarizeSectionBreakdown(questions);
+  const perQ = {
+    listening: lang === 'zh' ? 40 : 45,
+    reading: lang === 'zh' ? 45 : 55,
+    writing: lang === 'zh' ? 180 : 210,
+    translation: 150,
+    speaking: 120
+  };
+  const budgetSec = {};
+  let totalSec = 0;
+  for (const [sk, n] of Object.entries(counts)) {
+    const sec = Math.max(180, n * (perQ[sk] || 45));
+    budgetSec[sk] = sec;
+    totalSec += sec;
+  }
+  return { budgetSec, totalSec, secPerQuestionTarget: lang === 'zh' ? 48 : 55 };
 }
 
 /**
@@ -1222,9 +1442,18 @@ function selectUniquePhotos({ domainFilter = 'all', count = 20, seed = 1 }) {
 }
 
 /**
- * Build a 100% photo-anchored question item for EITHER HSK (`lang: 'zh'`) OR English (`lang: 'en'`)!
+ * Build a 100% photo-anchored, official-exam-structure question item for HSK 1–9 (CTI 3.0)
+ * OR English (Cambridge IELTS / ETS TOEIC 7-Part / MOET VSTEP B1–C1).
+ *
+ * Strict Guarantees:
+ *  - Every objective `options` entry is a canonical `{ id, text, pinyin?, vi? }` object (NEVER bare strings!).
+ *  - HSK `opt.text` = 100% Simplified Chinese (`汉字`), pure `opt.pinyin`, `opt.vi` hidden until after answer/submit.
+ *  - English `opt.text` = 100% English.
+ *  - Audio (`audioText`, `audioTurns`, `dialogueTurns`, `transcript`) is ONLY attached to `listening` questions,
+ *    so Reading / Writing / Translation items NEVER show a stray Listening Audio player bar!
+ *  - `explanation` (primary) and `explanationVi` (mirror) are both populated on every question.
  */
-function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 'toeic', seed = 1, examId = 'photo_exam' }) {
+function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 'toeic', slot = null, seed = 1, examId = 'photo_exam' }) {
   const domain = photo.d || 'general_life';
   const scenario = DOMAIN_SCENARIOS[domain] || DOMAIN_SCENARIOS.general_life;
   const pal = EXAM_DOMAIN_PALETTES[domain] || EXAM_DOMAIN_PALETTES.general_life;
@@ -1232,7 +1461,9 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
   const cleanCapVi = sanitizePhotoCaption(photo.c, domain, photo.k, 'vi');
   const cleanCapEn = sanitizePhotoCaption(photo.c, domain, photo.k, 'en');
   const qSeed = hashVisualSeed(`${examId}:${seed}:${photo.id}:${idx}`);
-  const taskMode = idx % 4; // 0: dialogue listening, 1: scene reading/inference, 2: vocabulary meaning, 3: practical judgment
+  const alt1 = getAltScenario(domain, qSeed, 1).sc;
+  const alt2 = getAltScenario(domain, qSeed, 3).sc;
+  const alt3 = getAltScenario(domain, qSeed, 7).sc;
 
   const visual = {
     type: 'scene',
@@ -1249,138 +1480,651 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
   };
 
   if (lang === 'zh') {
+    const lv = Math.min(7, Math.max(1, Number(level) || 3));
+    const kind = slot?.kind || (['zh_listen_tf', 'zh_listen_mcq', 'zh_read_cloze', 'zh_read_infer'][idx % 4]);
     const zq = scenario.zhQ;
-    let promptZh = zq.promptZh;
-    let promptVi = zq.promptVi;
-    let correct = zq.correct;
-    let wrong = zq.wrong;
-    let exp = zq.exp;
-    let skill = taskMode === 0 || taskMode === 3 ? 'listening' : 'reading';
-    let section = skill === 'listening'
-      ? `一、听力 · 看图听对话 (${micro.tagVi})`
-      : `二、阅读 · 看图理解 (${micro.tagVi})`;
+    const baseVocab = scenario.vocab;
+    const fullDialogueZh = zq.dialogue.map((t) => `${t.speaker}：${t.zh}`).join('\n');
+    const fullDialoguePy = zq.dialogue.map((t) => `${t.speaker}：${t.zh}（${t.py}）`).join('\n');
+    const basePassageZh = zq.dialogue.map((t) => `${t.speaker}：${t.zh}`).join('\n');
+    const basePassagePy = zq.dialogue.map((t) => `${t.speaker}：${t.py}`).join('\n');
+    const expTail = `\nNgữ pháp trọng tâm: ${scenario.grammarZh} · Chủ đề: ${pal.labelVi} (${scenario.zhPlace}).`;
 
-    if (taskMode === 1) {
-      promptZh = `请仔细观察图片「${micro.zh || scenario.zhPlace}」场景，下列哪项描述最符合图片与真实语境？`;
-      promptVi = `Quan sát kỹ ảnh "${micro.tagVi}", mô tả nào khớp nhất với hình ảnh & ngữ cảnh thực tế?`;
-      correct = `此图呈现的是「${scenario.zhPlace}」场景，关键表达为：${scenario.vocab[0].zh}、${scenario.vocab[1].zh}`;
-      wrong = [
-        '此图正在极端暴风雪的海底进行珊瑚研究',
-        '此图是医院急诊室里医生正在给病人拔牙',
-        '此图是货运仓库里叉车正在装运汽车轮胎'
-      ].filter((w) => {
-        if (domain === 'ocean_ecology' && w.includes('珊瑚')) return false;
-        if ((domain === 'hospital_clinic' || domain === 'dental_clinic') && w.includes('医院')) return false;
-        if (domain === 'warehouse_coldchain' && w.includes('仓库')) return false;
-        return true;
-      });
-      while (wrong.length < 3) wrong.push('此图与日常生活、学习或工作场景完全无关');
-      exp = `Hình ảnh thuộc chủ đề **${pal.labelVi}** (${scenario.zhPlace} · ${scenario.pyPlace}). Bộ từ trọng tâm gồm: ${scenario.vocab.map((v) => `${v.zh} (${v.py}: ${v.vi})`).join(', ')}.`;
-    } else if (taskMode === 2) {
-      const targetV = scenario.vocab[idx % scenario.vocab.length];
-      const otherVs = scenario.vocab.filter((v) => v.zh !== targetV.zh);
-      const fullZh = zq.dialogue.map((t) => t.zh).join(' ');
-      const dialogueWithBlank = fullZh.includes(targetV.zh)
-        ? fullZh.replace(targetV.zh, '（　　　）')
-        : `在「${scenario.zhPlace}」场景对话中，大家最常提到的是（　　　）。`;
-      promptZh = `请结合图片语境，选择最恰当的中文词语填入括号：\n${dialogueWithBlank}`;
-      promptVi = `Quan sát ảnh "${micro.tagVi}", chọn từ tiếng Trung chuẩn xác nhất điền vào chỗ trống:`;
-      correct = targetV.zh;
-      wrong = [
-        ...otherVs.slice(0, 2).map((v) => v.zh),
-        domain === 'train_station' ? '登机口' : '检票口'
-      ];
-      exp = `Từ chuẩn điền vào ngữ cảnh **${scenario.viPlace}** là **${targetV.zh}** (${targetV.py}) = **${targetV.vi}** (${targetV.en}).`;
+    // 1. HSK Listening Part 1: True / False (对 / 错)
+    if (kind === 'zh_listen_tf') {
+      const isTrue = (qSeed % 2) === 0;
+      const statementZh = isTrue
+        ? `这段对话发生在「${scenario.zhPlace}」场景，核心词包含「${baseVocab[0].zh}」。`
+        : `这段对话发生在「${alt1.zhPlace}」场景，和「${baseVocab[0].zh}」完全无关。`;
+      const statementPy = isTrue
+        ? `Zhè duàn duìhuà fāshēng zài ${scenario.pyPlace} chǎngjǐng, héxīn cí bāokuò ${baseVocab[0].py}.`
+        : `Zhè duàn duìhuà fāshēng zài ${alt1.pyPlace} chǎngjǐng, hé ${baseVocab[0].py} wánquán wúguān.`;
+      const explanation = isTrue
+        ? `Đáp án **对 (Đúng)** vì hình ảnh và đoạn hội thoại thực tế đều diễn ra tại **${scenario.zhPlace}** (${pal.labelVi}) với từ trọng tâm **${baseVocab[0].zh}** (${baseVocab[0].py}: ${baseVocab[0].vi}).${expTail}`
+        : `Đáp án **错 (Sai)** vì câu nhận định nói bối cảnh là **${alt1.zhPlace}** (${alt1.viPlace}), mâu thuẫn hoàn toàn với ảnh thật **${scenario.zhPlace}** (${pal.labelVi}).${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'listening',
+        type: 'true_false',
+        section: `一、听力 · 第一部分 · 听后判断对错 (${micro.tagVi})`,
+        promptZh: `请看图片并听录音判断对错：\n${statementZh}`,
+        promptPinyin: lv <= 2 ? statementPy : undefined,
+        promptVi: `Xem ảnh "${micro.tagVi}" và nghe hội thoại, chọn 对 (Đúng) hoặc 错 (Sai).`,
+        prompt: statementZh,
+        audioIntroZh: '第一部分，听对话和陈述，判断对错。',
+        audioText: fullDialogueZh,
+        transcriptZh: fullDialoguePy,
+        dialogueTurns: zq.dialogue,
+        options: [
+          { id: 'A', text: '对', pinyin: 'duì', vi: 'Đúng' },
+          { id: 'B', text: '错', pinyin: 'cuò', vi: 'Sai' }
+        ],
+        correctIndex: isTrue ? 0 : 1,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Trong HSK 1–4 Phần 1, luôn đối chiếu danh từ chỉ địa điểm và hành động trong câu khẳng định với bối cảnh bức ảnh.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
     }
 
-    const { options, correctIndex } = shuffleOptionsWithCorrect(correct, wrong, qSeed);
+    // 2. HSK Listening Part 2–3: Dialogue MCQ (4 Chinese options)
+    if (kind === 'zh_listen_mcq') {
+      const { options, correctIndex } = shuffleOptionsWithCorrect(zq.correct, zq.wrong, qSeed, 4);
+      const explanation = `${zq.exp}${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'listening',
+        type: 'mcq',
+        section: lv >= 6
+          ? `一、听力 · 学术访谈与情境理解 (${micro.tagVi})`
+          : `一、听力 · 第二部分 · 短对话理解 (${micro.tagVi})`,
+        promptZh: zq.promptZh,
+        promptPinyin: lv <= 2 ? `${scenario.pyPlace} · ${baseVocab.slice(0, 2).map((v) => v.py).join(' / ')}` : undefined,
+        promptVi: zq.promptVi,
+        prompt: zq.promptZh,
+        audioIntroZh: lv >= 6 ? '听长对话或访谈，选择最恰当的答案。' : '听对话，结合图片选择正确答案。',
+        audioText: fullDialogueZh,
+        transcriptZh: fullDialoguePy,
+        dialogueTurns: zq.dialogue,
+        options,
+        correctIndex,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Nghe kỹ lượt đáp thứ 2 của nhân vật (đặc biệt các từ chuyển ý: 但是, 不过, 改到, 建议) để tránh bẫy thông tin ban đầu.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 3. HSK Reading: Contextual Cloze (选词填空 — NO listening audio bar!)
+    if (kind === 'zh_read_cloze') {
+      const targetV = baseVocab[idx % baseVocab.length];
+      const otherVs = [
+        ...baseVocab.filter((v) => v.zh !== targetV.zh),
+        alt1.vocab[0],
+        alt2.vocab[0]
+      ];
+      const joinedZh = zq.dialogue.map((t) => `${t.speaker}：${t.zh}`).join('\n');
+      const passageZh = joinedZh.includes(targetV.zh)
+        ? joinedZh.replace(targetV.zh, '（　　　）')
+        : `${joinedZh}\n补充句：在「${scenario.zhPlace}」情境中最关键的词语是（　　　）。`;
+      const { options, correctIndex } = shuffleOptionsWithCorrect(
+        { text: targetV.zh, pinyin: targetV.py, vi: targetV.vi },
+        otherVs.slice(0, 3).map((v) => ({ text: v.zh, pinyin: v.py, vi: v.vi })),
+        qSeed,
+        4
+      );
+      const explanation = `Từ chuẩn điền vào ngữ cảnh **${scenario.viPlace}** là **${targetV.zh}** (${targetV.py}) = **${targetV.vi}** (${targetV.en}). Các phương án còn lại lệch nghĩa hoặc không khớp vị trí ngữ pháp.${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'reading',
+        type: 'mcq',
+        section: `二、阅读 · 选词填空 (${micro.tagVi})`,
+        passageZh,
+        passagePinyin: lv <= 2 ? basePassagePy : undefined,
+        promptZh: `根据图片与对话语境，选择最恰当的词语填入括号：`,
+        promptVi: `Dựa vào ảnh "${micro.tagVi}" và đoạn văn, chọn từ chữ Hán phù hợp nhất điền vào ngoặc:`,
+        prompt: `选词填空：${passageZh}`,
+        options,
+        correctIndex,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Xác định từ loại (danh/động/tính từ) trước và sau dấu ngoặc, sau đó đối chiếu với các từ khóa trong ảnh.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 4. HSK 6 / 7–9 Reading: Error Spotting (选句辨误 / 语病 — NO audio bar!)
+    if (kind === 'zh_error_spot') {
+      const flawedSentence = `通过观察「${scenario.zhPlace}」的真实情况，使我们更加重视「${baseVocab[0].zh}」和「${baseVocab[1].zh}」。`;
+      const clean1 = `在「${scenario.zhPlace}」场景中，大家特别关心「${baseVocab[0].zh}」的相关规定。`;
+      const clean2 = `只要提前了解「${baseVocab[1].zh}」，在「${scenario.zhPlace}」办理事情就更顺利。`;
+      const clean3 = `这组对话清楚地体现了「${scenario.zhPlace}」日常沟通里的核心表达。`;
+      const { options, correctIndex } = shuffleOptionsWithCorrect(
+        { text: flawedSentence, vi: 'Lỗi thiếu chủ ngữ (通过……使……)' },
+        [
+          { text: clean1, vi: 'Câu chuẩn ngữ pháp' },
+          { text: clean2, vi: 'Câu chuẩn ngữ pháp' },
+          { text: clean3, vi: 'Câu chuẩn ngữ pháp' }
+        ],
+        qSeed,
+        4
+      );
+      const explanation = `Câu sai ngữ pháp (语病) là **${String.fromCharCode(65 + correctIndex)}**: cấu trúc **「通过……，使……」** làm mất chủ ngữ của cả câu! Cần bỏ 「通过」 hoặc bỏ 「使」 để khôi phục chủ ngữ rõ ràng.${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'reading',
+        type: 'error_spot',
+        section: `二、阅读 · 选句辨误 / 语病 (${micro.tagVi})`,
+        promptZh: `下面四个句子中，哪一个存在语法错误（语病）？`,
+        promptVi: `Trong 4 câu chữ Hán dưới đây, câu nào mắc lỗi ngữ pháp (语病)?`,
+        prompt: '找出有语病的句子',
+        options,
+        correctIndex,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Cấu trúc 「通过/由于/在……中 + 使/让……」 là bẫy thiếu chủ ngữ kinh điển nhất của đề thi HSK 6–9.',
+        grammarPoint: '避免「通过……使……」造成缺主语',
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 5. HSK Writing: Word Order (连词成句)
+    if (kind === 'zh_word_order') {
+      const sentenceParts = [
+        '我们',
+        `在${scenario.zhPlace}`,
+        '经常使用',
+        `「${baseVocab[0].zh}」`
+      ];
+      const tokens = deterministicShuffleArray(sentenceParts, qSeed);
+      const correctAnswer = sentenceParts.join('');
+      const explanation = `Trật tự chuẩn tiếng Trung: **Chủ ngữ (我们) + Địa điểm (在${scenario.zhPlace}) + Động từ (经常使用) + Tân ngữ (「${baseVocab[0].zh}」)** → **${correctAnswer}**.${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'writing',
+        type: 'word_order',
+        section: `三、书写 · 连词成句 (${micro.tagVi})`,
+        promptZh: `请结合图片「${scenario.zhPlace}」，将下列词语连成一句通顺的中文：`,
+        promptVi: `Kết hợp ảnh "${micro.tagVi}", bấm ghép các thẻ từ theo đúng trật tự ngữ pháp:`,
+        prompt: tokens.join(' / '),
+        tokens,
+        correctAnswer,
+        acceptedAnswers: [correctAnswer, correctAnswer.replace(/[「」]/g, '')],
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Luôn xếp theo khung vàng: Ai + Ở đâu/Khi nào + Làm gì + Cái gì.',
+        grammarPoint: '主语 + 地点状语 + 谓语 + 宾语',
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 6. HSK Writing: Picture Composition / Summary (看图写话 / 缩写)
+    if (kind === 'zh_writing_prompt') {
+      const minChars = lv >= 7 ? 100 : lv >= 6 ? 80 : 35;
+      const req = baseVocab.slice(0, 3).map((v) => v.zh);
+      const sampleAnswer = `这张照片展示的是「${scenario.zhPlace}」的真实场景。在日常沟通中，大家常常会用到「${req.join('」「')}」等关键词。${zq.dialogue.map((t) => t.zh).join('')} 因此，提前掌握相关表达不仅能让交流更顺畅，也能在实际生活中避免误会。`;
+      const explanation = `Bài viết cần tối thiểu **${minChars} chữ Hán**, lồng ghép đủ 3 từ khóa bắt buộc **${req.join(', ')}** và phản ánh đúng bối cảnh ảnh **${pal.labelVi}**.${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'writing',
+        type: 'writing',
+        section: lv >= 6 ? `三、书写 · 缩写与主题论述 (${micro.tagVi})` : `三、书写 · 看图用词造段 (${micro.tagVi})`,
+        promptZh: `请根据图片「${micro.zh || scenario.zhPlace}」写一段不少于 ${minChars} 字的短文，并自然使用以下全部指定词语：${req.join('、')}。`,
+        promptVi: `Viết đoạn văn tiếng Trung tối thiểu ${minChars} chữ dựa trên bức ảnh "${micro.tagVi}", dùng đủ từ khóa: ${req.join(', ')}.`,
+        prompt: `看图写话（${minChars}字）：${req.join('、')}`,
+        minChars,
+        requiredWords: req,
+        sampleAnswer,
+        sampleVi: `Bức ảnh thể hiện khung cảnh thực tế tại ${scenario.viPlace}, vận dụng trọn vẹn các từ khóa ${req.join(', ')} theo mạch nhân quả rõ ràng.`,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Mở đầu mô tả ảnh bằng 1 câu định vị bối cảnh, giữa bài triển khai hành động + từ khóa bắt buộc, kết câu nêu bài học/kết quả.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 7. HSK 7–9 Translation (翻译 · 中译越)
+    if (kind === 'zh_translation') {
+      const sourceZh = zq.dialogue.map((t) => `${t.speaker}：${t.zh}`).join(' ');
+      const sampleVi = zq.dialogue.map((t) => `${t.speaker}: ${t.vi}`).join(' ');
+      const explanation = `Bản dịch cần giữ trọn nghĩa gốc, xưng hô tự nhiên phù hợp bối cảnh **${pal.labelVi}** và chuyển tải chính xác thuật ngữ **${baseVocab.slice(0, 2).map((v) => `${v.zh} = ${v.vi}`).join(', ')}**.`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'translation',
+        type: 'translation',
+        targetLang: 'vi',
+        section: `四、翻译 · 汉越情境笔译 (${micro.tagVi})`,
+        passageZh: sourceZh,
+        promptZh: `请将左侧「${scenario.zhPlace}」情境对话准确翻译成自然流畅的越南语：`,
+        promptVi: `Dịch đoạn hội thoại ngữ cảnh "${micro.tagVi}" sang tiếng Việt chuẩn xác, tự nhiên:`,
+        prompt: sourceZh,
+        minChars: 14,
+        sampleAnswer: sampleVi,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Tách câu dài thành các vế rõ ràng, giữ nguyên số liệu/giờ giấc/điều kiện và chọn đại từ xưng hô lịch sự.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // 8. HSKK Speaking (口语 · 看图陈述)
+    if (kind === 'zh_speaking_hskk') {
+      const sampleAnswer = `我在这张图片里看到了一个典型的${scenario.zhPlace}场景。在这里，人们常常会交流有关${baseVocab[0].zh}和${baseVocab[1].zh}的问题。我觉得遵守相关规则并提前做好准备非常重要，这样可以节省时间，也让大家的体验更好。`;
+      const explanation = `Đạt điểm cao HSKK khi nói rõ: (1) ảnh chụp địa điểm **${scenario.zhPlace}**, (2) dùng ít nhất 2 từ vựng chủ đề (**${baseVocab[0].zh}**, **${baseVocab[1].zh}**), (3) kết luận bằng cảm nhận/lời khuyên.${expTail}`;
+      return {
+        id: `${examId}_q${idx + 1}`,
+        order: idx + 1,
+        skill: 'speaking',
+        type: 'speaking',
+        section: `五、口语 · HSKK 看图表达 (${micro.tagVi})`,
+        promptZh: `请结合图片「${micro.zh || scenario.zhPlace}」进行 45 秒口头陈述：描述画面、说明常见情境，并分享你的建议。`,
+        promptVi: `Trình bày nói tiếng Trung 45 giây về ảnh "${micro.tagVi}": mô tả bối cảnh, tình huống thường gặp và lời khuyên cá nhân.`,
+        prompt: `HSKK 看图说话：${scenario.zhPlace}`,
+        prepSec: 30,
+        speakSec: 45,
+        sampleAnswer,
+        sampleVi: `Tôi nhìn thấy một khung cảnh ${scenario.viPlace} điển hình. Tại đây mọi người thường trao đổi về ${baseVocab[0].vi} và ${baseVocab[1].vi}. Chuẩn bị trước và tuân thủ quy tắc giúp tiết kiệm thời gian và trải nghiệm tốt hơn.`,
+        explanation,
+        explanationVi: explanation,
+        examTipVi: 'Giữ nhịp nói ổn định, ưu tiên thanh 1–4 rõ ràng thay vì nói quá nhanh bị vấp.',
+        grammarPoint: scenario.grammarZh,
+        vocabHighlights: baseVocab,
+        microTagVi: micro.tagVi,
+        domain,
+        visual
+      };
+    }
+
+    // Default / HSK Reading Comprehension MCQ (NO listening audio bar!)
+    const { options, correctIndex } = shuffleOptionsWithCorrect(
+      { text: `此场景属于「${scenario.zhPlace}」，核心词汇为${baseVocab[0].zh}与${baseVocab[1].zh}`, vi: `Bối cảnh ${scenario.viPlace}` },
+      [
+        { text: `此场景描述的是「${alt1.zhPlace}」中的${alt1.vocab[0].zh}`, vi: `Bối cảnh ${alt1.viPlace}` },
+        { text: `此场景描述的是「${alt2.zhPlace}」中的${alt2.vocab[0].zh}`, vi: `Bối cảnh ${alt2.viPlace}` },
+        { text: `此场景描述的是「${alt3.zhPlace}」中的${alt3.vocab[0].zh}`, vi: `Bối cảnh ${alt3.viPlace}` }
+      ],
+      qSeed,
+      4
+    );
+    const explanation = `Hình ảnh và văn bản đọc cùng phản ánh chủ đề **${pal.labelVi}** (${scenario.zhPlace} · ${scenario.pyPlace}), với bộ từ vựng chuẩn: ${baseVocab.map((v) => `${v.zh} (${v.py}: ${v.vi})`).join(', ')}.${expTail}`;
     return {
       id: `${examId}_q${idx + 1}`,
       order: idx + 1,
-      skill,
+      skill: 'reading',
       type: 'mcq',
-      section,
-      promptZh,
-      promptVi,
-      prompt: promptZh,
-      audioText: zq.dialogue.map((t) => `${t.speaker}：${t.zh}`).join('\n'),
-      transcriptZh: zq.dialogue.map((t) => `${t.speaker}：${t.zh}（${t.py}）`).join('\n'),
-      dialogueTurns: zq.dialogue,
+      section: `二、阅读 · 看图与短文理解 (${micro.tagVi})`,
+      passageZh: basePassageZh,
+      passagePinyin: lv <= 2 ? basePassagePy : undefined,
+      promptZh: `结合图片与上方阅读材料，下列哪一项陈述最准确？`,
+      promptVi: `Kết hợp ảnh "${micro.tagVi}" và đoạn đọc bên trái, nhận định nào chính xác nhất?`,
+      prompt: `看图与短文理解（${scenario.zhPlace}）`,
       options,
       correctIndex,
-      explanationVi: `${exp}\n📌 Ngữ pháp trọng tâm: ${scenario.grammarZh}`,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Loại trừ ngay 3 đáp án đề cập sai địa điểm/từ khóa không xuất hiện trong ảnh và bài đọc.',
       grammarPoint: scenario.grammarZh,
-      vocabHighlights: scenario.vocab,
+      vocabHighlights: baseVocab,
       microTagVi: micro.tagVi,
       domain,
       visual
     };
   }
 
-  // ENGLISH (IELTS / TOEIC / VSTEP) — 100% photo-anchored
+  // =========================================================================
+  // ENGLISH — CAMBRIDGE IELTS / ETS TOEIC 7-PART / MOET VSTEP B1–C1
+  // =========================================================================
+  const tr = track === 'ielts' || track === 'vstep' ? track : 'toeic';
+  const kind = slot?.kind || (['en_listen_p1_4', 'en_read_passage_mcq', 'en_read_cloze', 'en_toeic_p1'][idx % 4]);
   const eq = scenario.enQ;
-  let promptEn = eq.promptEn;
-  let promptVi = `Quan sát ảnh "${micro.tagEn}" và chọn đáp án đúng nhất với ý nghĩa tình huống.`;
-  let correct = eq.correct;
-  let wrong = eq.wrong;
-  let exp = eq.exp;
-  let skill = taskMode === 0 || taskMode === 3 ? 'listening' : 'reading';
-  let section = skill === 'listening'
-    ? `Listening · Photo & Dialogue (${micro.tagEn})`
-    : `Reading · Scene Inference (${micro.tagEn})`;
+  const accent = EN_ACCENTS[qSeed % EN_ACCENTS.length];
+  const vocabList = scenario.vocab.map((v) => ({ term: v.en, vi: v.vi, meaning: v.vi, zh: v.zh, py: v.py }));
+  const dialogueTranscript = eq.dialogue.map((t) => `${t.speaker}: ${t.text}`).join('\n');
+  const dialogueAudioText = eq.dialogue.map((t) => `${t.speaker}: ${t.text}`).join(' ');
+  const expTailEn = `\nNgữ pháp & Cấu trúc: ${scenario.grammarEn} · Chủ đề: ${pal.labelVi}.`;
 
-  if (taskMode === 1) {
-    promptEn = `Look closely at the photograph ("${micro.tagEn}"). Which statement best reflects the setting and its typical real-world function?`;
-    promptVi = `Quan sát kỹ bức ảnh (${micro.tagVi}), nhận định nào phản ánh đúng bối cảnh & chức năng thực tế nhất?`;
-    correct = `It depicts a ${scenario.enPlace} context associated with "${scenario.vocab[0].en}" and "${scenario.vocab[1].en}".`;
-    wrong = [
-      'It shows an underwater coral reef conservation dive with scuba tanks.',
-      'It depicts a courtroom trial hearing with a wooden judge gavel.',
-      'It shows a warehouse cold-chain dock monitoring frozen cargo pallets.'
-    ].filter((w) => {
-      if (domain === 'ocean_ecology' && w.includes('coral')) return false;
-      if (domain === 'cyber_law' && w.includes('courtroom')) return false;
-      if (domain === 'warehouse_coldchain' && w.includes('warehouse')) return false;
-      return true;
-    });
-    while (wrong.length < 3) wrong.push('It depicts an unrelated volcanic eruption scene.');
-    exp = `Bức ảnh phản ánh trực tiếp bối cảnh **${micro.tagEn}** (${pal.labelVi}), gắn liền với cụm từ khóa **${scenario.vocab.map((v) => v.en).join(', ')}**.`;
-  } else if (taskMode === 2) {
-    const targetV = scenario.vocab[idx % scenario.vocab.length];
-    const otherVs = scenario.vocab.filter((v) => v.en !== targetV.en);
-    const fullText = eq.dialogue.map((t) => t.text).join(' ');
-    const targetRe = new RegExp(`\\b${targetV.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-    const blanked = targetRe.test(fullText)
-      ? fullText.replace(targetRe, '___________')
-      : `In this ${scenario.enPlace} context, speakers commonly refer to the key concept: "___________".`;
-    promptEn = `Look at the photograph ("${micro.tagEn}") and choose the best English word or phrase to complete the statement:\n\n"${blanked}"`;
-    promptVi = `Quan sát ảnh "${micro.tagVi}", chọn từ/cụm từ tiếng Anh đúng nhất để hoàn thiện câu:`;
-    correct = targetV.en;
-    wrong = [
-      ...otherVs.slice(0, 2).map((v) => v.en),
-      domain === 'airport_gate' ? 'fitting room' : 'boarding gate'
-    ];
-    exp = `Từ chuẩn là **${targetV.en}** (${targetV.vi} · tiếng Trung: ${targetV.zh} · ${targetV.py}), khớp trực tiếp với bối cảnh **${pal.labelVi}**.`;
+  // TOEIC Part 1: Photographs (4 concise English statements A–D!)
+  if (kind === 'en_toeic_p1') {
+    const correctStmt = `This photograph illustrates a ${scenario.enPlace} environment where "${scenario.vocab[0].en}" and "${scenario.vocab[1].en}" are directly relevant.`;
+    const { options, correctIndex } = shuffleOptionsWithCorrect(
+      correctStmt,
+      [
+        `This scene shows a ${alt1.enPlace} area centered on "${alt1.vocab[0].en}".`,
+        `This view focuses on a ${alt2.enPlace} setting involving "${alt2.vocab[0].en}".`,
+        `This picture captures a ${alt3.enPlace} operation featuring "${alt3.vocab[0].en}".`
+      ],
+      qSeed,
+      4
+    );
+    const audioTurns = options.map((o) => ({ speaker: `Statement ${o.id}`, gender: o.id === 'B' || o.id === 'D' ? 'male' : 'female', text: o.text }));
+    const explanation = `Đáp án **${String.fromCharCode(65 + correctIndex)}** mô tả đúng khung cảnh thực tế **${micro.tagEn}** (${pal.labelVi}) gắn liền với **${scenario.vocab[0].en}** (${scenario.vocab[0].vi}) và **${scenario.vocab[1].en}** (${scenario.vocab[1].vi}).${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'listening',
+      type: 'mcq',
+      accent,
+      section: `Part 1 · Photographs (${micro.tagEn})`,
+      promptEn: 'Listen to the four statements and choose the one that best describes the photograph.',
+      promptVi: `Nghe 4 câu mô tả A–D và chọn câu miêu tả sát nhất với bức ảnh "${micro.tagVi}".`,
+      prompt: 'TOEIC Part 1 — Select the best description of the photograph.',
+      audioIntroEn: `Part 1. Look at photograph number ${idx + 1}. Listen to the four statements.`,
+      audioText: audioTurns.map((t) => `${t.speaker}. ${t.text}`).join(' '),
+      transcript: audioTurns.map((t) => `(${t.speaker}) ${t.text}`).join('\n'),
+      audioTurns,
+      options,
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Trong TOEIC Part 1, loại ngay các câu mô tả sai bối cảnh, sai vật thể chính hoặc hành động không diễn ra trong ảnh.',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
   }
 
-  const { options, correctIndex } = shuffleOptionsWithCorrect(correct, wrong, qSeed);
+  // TOEIC Part 2: Question–Response (EXACTLY 3 options A–C!)
+  if (kind === 'en_toeic_p2') {
+    const qLine = `Excuse me, could you clarify the main detail about "${scenario.vocab[0].en}" here in the ${scenario.enPlace}?`;
+    const correctResp = `Certainly — ${eq.correct.charAt(0).toLowerCase()}${eq.correct.slice(1)}.`;
+    const { options, correctIndex } = shuffleOptionsWithCorrect(
+      correctResp,
+      [
+        `No, we moved the ${alt1.vocab[0].en} shipment yesterday evening.`,
+        `I bought a brand-new umbrella at the ${alt2.enPlace} instead.`
+      ],
+      qSeed,
+      3
+    );
+    const audioTurns = [
+      { speaker: 'Question', gender: 'male', text: qLine },
+      ...options.map((o) => ({ speaker: `Option ${o.id}`, gender: 'female', text: o.text }))
+    ];
+    const explanation = `Trong TOEIC Part 2 (chỉ 3 lựa chọn A–C), phương án **${String.fromCharCode(65 + correctIndex)}** trả lời trực diện vào bối cảnh **${micro.tagEn}** (${scenario.vocab[0].en}: ${scenario.vocab[0].vi}).${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'listening',
+      type: 'mcq',
+      accent,
+      section: `Part 2 · Question–Response (${micro.tagEn})`,
+      promptEn: 'Listen to the question and the three responses (A–C). Choose the best response.',
+      promptVi: `Nghe câu hỏi và 3 lời đáp A–C chuẩn TOEIC Part 2 (${micro.tagVi}).`,
+      prompt: 'TOEIC Part 2 — Choose the best response (A, B, or C).',
+      audioIntroEn: 'Part 2. Question and response. Listen carefully to the three options.',
+      audioText: `${qLine} ${options.map((o) => `${o.id}. ${o.text}`).join(' ')}`,
+      transcript: `Q: ${qLine}\n${options.map((o) => `${o.id}: ${o.text}`).join('\n')}`,
+      audioTurns,
+      options,
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Cảnh giác bẫy lặp từ đồng âm và câu trả lời lệch chủ đề (lạc sang địa điểm khác).',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // Listening Conversations / Talks (TOEIC P3/P4, IELTS L1–4, VSTEP L1–3)
+  if (kind === 'en_toeic_p3' || kind === 'en_toeic_p4' || kind === 'en_listen_p1_4') {
+    const { options, correctIndex } = shuffleOptionsWithCorrect(eq.correct, eq.wrong, qSeed, 4);
+    const secTitle = kind === 'en_toeic_p3'
+      ? `Part 3 · Short Conversations (${micro.tagEn})`
+      : kind === 'en_toeic_p4'
+      ? `Part 4 · Short Talks & Announcements (${micro.tagEn})`
+      : tr === 'ielts'
+      ? `Listening · Part ${(idx % 4) + 1} (${accent} · ${micro.tagEn})`
+      : `Listening · Part ${(idx % 3) + 1} (${accent} · ${micro.tagEn})`;
+    const explanation = `${eq.exp}${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'listening',
+      type: 'mcq',
+      accent,
+      section: secTitle,
+      promptEn: eq.promptEn,
+      promptVi: `Nghe hội thoại/thông báo giọng ${accent} gắn với ảnh "${micro.tagVi}" và chọn đáp án đúng.`,
+      prompt: eq.promptEn,
+      audioIntroEn: `Listen to the recording related to ${scenario.enPlace}.`,
+      audioText: dialogueAudioText,
+      transcript: dialogueTranscript,
+      audioTurns: eq.dialogue,
+      options,
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Đọc câu hỏi trước khi phát audio để bắt đúng paraphrase (từ đồng nghĩa) của đáp án đúng.',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // IELTS Reading: TRUE / FALSE / NOT GIVEN (NO audio bar!)
+  if (kind === 'en_read_tfng') {
+    const mode = qSeed % 3; // 0: TRUE, 1: FALSE, 2: NOT GIVEN
+    const passageEn = `Field Context — ${micro.tagEn}\n\n${dialogueTranscript}\n\nKey operational concepts observed in this ${scenario.enPlace} environment include "${scenario.vocab[0].en}", "${scenario.vocab[1].en}", and "${scenario.vocab[2].en}".`;
+    const statement = mode === 0
+      ? `The situation confirms that ${eq.correct.charAt(0).toLowerCase()}${eq.correct.slice(1)}.`
+      : mode === 1
+      ? `The speakers strictly deny any connection to a ${scenario.enPlace} setting or "${scenario.vocab[0].en}".`
+      : `The excerpt specifies the exact annual budget spent on advertising this ${scenario.enPlace} worldwide.`;
+    const correctIndex = mode; // 0=TRUE, 1=FALSE, 2=NOT GIVEN
+    const ansName = ['TRUE', 'FALSE', 'NOT GIVEN'][mode];
+    const explanation = mode === 0
+      ? `Đáp án **${ansName}** — nội dung bài đọc xác nhận trực tiếp: ${eq.exp}${expTailEn}`
+      : mode === 1
+      ? `Đáp án **${ansName}** — câu nhận định **trái ngược hoàn toàn** với bối cảnh **${scenario.enPlace}** và từ khóa "${scenario.vocab[0].en}" trong bài.${expTailEn}`
+      : `Đáp án **${ansName}** — đoạn đọc **không hề đề cập** đến ngân sách quảng cáo toàn cầu hằng năm.${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'reading',
+      type: 'tfng',
+      section: `Reading · TRUE / FALSE / NOT GIVEN (${micro.tagEn})`,
+      passageTitle: `${micro.tagEn} — Official Reading Excerpt`,
+      passageEn,
+      promptEn: `Do the following statements agree with the information given in the reading excerpt?\n\nStatement: "${statement}"`,
+      promptVi: `Đối chiếu nhận định với đoạn đọc bên trái (${micro.tagVi}): chọn TRUE, FALSE hoặc NOT GIVEN.`,
+      prompt: statement,
+      options: [
+        { id: 'A', text: 'TRUE' },
+        { id: 'B', text: 'FALSE' },
+        { id: 'C', text: 'NOT GIVEN' }
+      ],
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Phân biệt rõ FALSE (trái ngược trực tiếp thông tin có trong bài) và NOT GIVEN (bài hoàn toàn không nhắc tới).',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // Reading Cloze / TOEIC Part 5 / TOEIC Part 6 (NO audio bar!)
+  if (kind === 'en_toeic_p5' || kind === 'en_toeic_p6' || kind === 'en_read_cloze') {
+    const targetV = scenario.vocab[idx % scenario.vocab.length];
+    const otherVs = [
+      ...scenario.vocab.filter((v) => v.en !== targetV.en),
+      alt1.vocab[0],
+      alt2.vocab[0]
+    ];
+    const fullText = eq.dialogue.map((t) => t.text).join(' ');
+    const esc = targetV.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const targetRe = new RegExp(`\\b${esc}\\b`, 'i');
+    const blanked = targetRe.test(fullText)
+      ? fullText.replace(targetRe, '___________')
+      : `In a professional ${scenario.enPlace} context, staff must clearly confirm details regarding "___________".`;
+    const isP6 = kind === 'en_toeic_p6';
+    const { options, correctIndex } = shuffleOptionsWithCorrect(
+      targetV.en,
+      otherVs.slice(0, 3).map((v) => v.en),
+      qSeed,
+      4
+    );
+    const explanation = `Từ/cụm từ chuẩn là **${targetV.en}** (${targetV.vi} · 中文: ${targetV.zh} · ${targetV.py}), khớp trực tiếp với ngữ cảnh **${pal.labelVi}**.${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'reading',
+      type: 'mcq',
+      section: kind === 'en_toeic_p5'
+        ? `Part 5 · Incomplete Sentences (${micro.tagEn})`
+        : isP6
+        ? `Part 6 · Text Completion (${micro.tagEn})`
+        : `Reading · Contextual Vocabulary (${micro.tagEn})`,
+      ...(isP6 ? {
+        passageTitle: `Internal Memo — ${micro.tagEn}`,
+        passageEn: `MEMORANDUM\nSubject: ${micro.tagEn} Update\n\n${blanked}\n\nPlease review the attached photograph for operational reference.`
+      } : {}),
+      promptEn: isP6
+        ? 'Select the best word or phrase to complete the blank in the memo.'
+        : `Choose the best word or phrase to complete the sentence based on the photograph ("${micro.tagEn}"):\n\n"${blanked}"`,
+      promptVi: `Chọn từ/cụm từ tiếng Anh chính xác nhất điền vào chỗ trống (${micro.tagVi}).`,
+      prompt: blanked,
+      options,
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Quan sát từ đứng trước/sau chỗ trống (giới từ, mạo từ, tính từ) kết hợp chủ đề ảnh để loại nhanh 3 đáp án nhiễu.',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // English Writing Task (IELTS / VSTEP — NO audio bar!)
+  if (kind === 'en_writing_task') {
+    const minWords = tr === 'ielts' ? 120 : 100;
+    const reqVocab = scenario.vocab.slice(0, 3).map((v) => v.en);
+    const sampleAnswer = `The photograph illustrates a practical ${scenario.enPlace} scenario centered on ${reqVocab[0]} and ${reqVocab[1]}. First, clear communication regarding ${reqVocab[2]} helps participants avoid unnecessary delays and misunderstandings. For instance, ${eq.dialogue[0].text} In conclusion, paying close attention to contextual rules in any ${scenario.enPlace} setting leads to safer, smoother, and more professional outcomes.`;
+    const explanation = `Bài viết chuẩn cần đạt tối thiểu **${minWords} từ**, dùng đúng ngữ cảnh ảnh **${micro.tagEn}** và lồng ghép tự nhiên bộ từ khóa học thuật: **${reqVocab.join(', ')}**.${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'writing',
+      type: 'writing',
+      section: tr === 'ielts'
+        ? `Writing · Task Response (${micro.tagEn})`
+        : `Writing · Task 1 Email / Task 2 Short Essay (${micro.tagEn})`,
+      promptEn: `Study the photograph ("${micro.tagEn}") and write a clear, formal English response (minimum ${minWords} words) explaining what typically happens in this ${scenario.enPlace} setting and recommending two practical best practices. Include the key terms: ${reqVocab.join(', ')}.`,
+      promptVi: `Viết đoạn/bài tiếng Anh trang trọng tối thiểu ${minWords} từ mô tả bối cảnh ảnh "${micro.tagVi}" và đề xuất 2 lưu ý thực tế (chứa từ khóa: ${reqVocab.join(', ')}).`,
+      prompt: `Write ${minWords}+ words describing ${micro.tagEn}.`,
+      minWords,
+      targetVocabulary: reqVocab,
+      sampleAnswer,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Chia rõ 3 đoạn: Topic sentence → 2 ý dẫn chứng cụ thể → Câu kết luận ngắn gọn.',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // English Speaking Cue Card (IELTS / VSTEP — NO listening bar!)
+  if (kind === 'en_speaking_cue') {
+    const sampleAnswer = `In this photograph, we can see a ${scenario.enPlace} setting where ${scenario.vocab[0].en} and ${scenario.vocab[1].en} play an important role. Whenever people visit a place like this, they should stay attentive to instructions and manage their time wisely. Personally, I find that preparing ahead makes the entire experience far less stressful.`;
+    const explanation = `Trình bày mạch lạc đủ 3 ý: mô tả bối cảnh **${micro.tagEn}**, nêu tầm quan trọng của **${scenario.vocab[0].en}** / **${scenario.vocab[1].en}**, và chia sẻ trải nghiệm/lời khuyên cá nhân.${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'speaking',
+      type: 'speaking',
+      accent,
+      section: tr === 'ielts'
+        ? `Speaking · Part 2 Cue Card (${micro.tagEn})`
+        : `Speaking · Part 2/3 Situation & Mind-Map (${micro.tagEn})`,
+      promptEn: `Describe the ${scenario.enPlace} scene shown in the photograph ("${micro.tagEn}"). You should say:\n• what the setting is used for,\n• which details or rules matter most here,\n• and explain a helpful tip for someone visiting this place for the first time.`,
+      promptVi: `Luyện nói tiếng Anh 60–90 giây về ảnh "${micro.tagVi}" theo 3 gợi ý Cue Card.`,
+      prompt: `Describe ${micro.tagEn} and give practical advice.`,
+      prepSec: 45,
+      speakSec: 90,
+      sampleAnswer,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Dùng từ nối tự nhiên (First of all, In addition, Personally, For example) để kéo điểm Fluency & Coherence.',
+      grammarPoint: scenario.grammarEn,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // Default: Reading Passage Comprehension (TOEIC Part 7 / IELTS Reading / VSTEP Reading — NO audio bar!)
+  const { options, correctIndex } = shuffleOptionsWithCorrect(eq.correct, eq.wrong, qSeed, 4);
+  const secTitle = kind === 'en_toeic_p7'
+    ? `Part 7 · Single Passage Comprehension (${micro.tagEn})`
+    : `Reading · Passage Inference (${micro.tagEn})`;
+  const passageEn = `Context Brief — ${micro.tagEn}\n\n${dialogueTranscript}\n\nReference Notes: This excerpt reflects authentic communication in a ${scenario.enPlace} environment involving "${scenario.vocab[0].en}" and "${scenario.vocab[1].en}".`;
+  const explanation = `${eq.exp}${expTailEn}`;
   return {
     id: `${examId}_q${idx + 1}`,
     order: idx + 1,
-    skill,
+    skill: 'reading',
     type: 'mcq',
-    section,
-    promptEn,
-    promptVi,
-    prompt: promptEn,
-    audioText: eq.dialogue.map((t) => `${t.speaker}: ${t.text}`).join(' '),
-    transcript: eq.dialogue.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-    audioTurns: eq.dialogue,
+    section: secTitle,
+    passageTitle: `${micro.tagEn} — ${pal.labelEn}`,
+    passageEn,
+    promptEn: eq.promptEn,
+    promptVi: `Đọc văn bản bên trái kết hợp ảnh "${micro.tagVi}" và chọn đáp án chính xác nhất.`,
+    prompt: eq.promptEn,
     options,
     correctIndex,
-    explanationVi: `${exp}\n📌 Ngữ pháp trọng tâm: ${scenario.grammarEn}`,
+    explanation,
+    explanationVi: explanation,
+    examTipVi: 'Đọc câu hỏi trước rồi quét (scan) từ khóa đồng nghĩa trong đoạn đọc — không cần dịch từng chữ.',
     grammarPoint: scenario.grammarEn,
-    vocabHighlights: scenario.vocab.map((v) => ({ term: v.en, meaning: v.vi, zh: v.zh, py: v.py })),
+    vocabHighlights: vocabList,
     microTagVi: micro.tagVi,
     domain,
     visual
@@ -1388,7 +2132,26 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
 }
 
 /**
- * Build a complete CBT-ready HSK Exam powered by 100% unique real photos!
+ * Helper to generate a full structured photo exam question list ordered cleanly by official exam sections!
+ */
+function buildStructuredPhotoQuestions({ photos, lang, level, track, seed, examId, objectiveOnly = false }) {
+  const slots = buildExamSlotPlan({ lang, level, track, count: photos.length, objectiveOnly });
+  return photos.map((photo, idx) =>
+    buildSinglePhotoQuestion({
+      photo,
+      idx,
+      lang,
+      level,
+      track,
+      slot: slots[idx],
+      seed,
+      examId
+    })
+  );
+}
+
+/**
+ * Build a complete CBT-ready HSK Exam powered by 100% unique real photos & official CTI 3.0 structure!
  */
 export function buildPhotoAnchoredHskExam({
   domainFilter = 'all',
@@ -1402,31 +2165,36 @@ export function buildPhotoAnchoredHskExam({
   const domPal = domainFilter !== 'all' ? EXAM_DOMAIN_PALETTES[domainFilter] : null;
   const label = domPal ? domPal.labelVi : 'Tổng Hợp 32 Chủ Đề';
 
-  const questions = photos.map((photo, idx) =>
-    buildSinglePhotoQuestion({ photo, idx, lang: 'zh', level, seed, examId })
-  );
-  const listenSec = Math.max(300, questions.filter((q) => q.skill === 'listening').length * 45);
-  const readSec = Math.max(300, questions.filter((q) => q.skill !== 'listening').length * 45);
+  const questions = buildStructuredPhotoQuestions({
+    photos,
+    lang: 'zh',
+    level,
+    track: 'hsk',
+    seed,
+    examId,
+    objectiveOnly: false
+  });
+  const sectionTimers = computeProportionalTimers(questions, 'zh');
+  const sectionBreakdown = summarizeSectionBreakdown(questions);
 
   return {
     id: examId,
     level: Number(level) || 3,
     isPhotoAnchored: true,
     title: `Đề Thi Ảnh Thực Tế HSK ${level} · ${label} (${safeCount} câu)`,
-    subtitle: `100% ảnh thật độc bản từ kho 1.031 ảnh · Hội thoại đa vai & giải thích sát nghĩa từng tấm`,
+    subtitle: `Cấu trúc chuẩn CTI 3.0 · 100% ảnh thật độc bản từ kho 1.031 ảnh · Đáp án 100% chữ Hán`,
     maxScore: safeCount * 2,
     passScore: Math.round(safeCount * 1.2),
-    durationMinutes: Math.ceil((listenSec + readSec) / 60),
-    sectionTimers: {
-      budgetSec: { listening: listenSec, reading: readSec },
-      totalSec: listenSec + readSec
-    },
+    durationMinutes: Math.ceil(sectionTimers.totalSec / 60),
+    sectionBreakdown,
+    sectionTimers,
     questions
   };
 }
 
 /**
- * Build a complete CBT-ready English (IELTS / TOEIC / VSTEP) Exam powered by 100% unique real photos!
+ * Build a complete CBT-ready English (IELTS / TOEIC / VSTEP) Exam powered by 100% unique real photos
+ * & official exam section structures!
  */
 export function buildPhotoAnchoredEnglishExam({
   track = 'toeic',
@@ -1440,32 +2208,42 @@ export function buildPhotoAnchoredEnglishExam({
   const domPal = domainFilter !== 'all' ? EXAM_DOMAIN_PALETTES[domainFilter] : null;
   const label = domPal ? domPal.labelVi : 'Tổng Hợp 32 Chủ Đề';
 
-  const questions = photos.map((photo, idx) =>
-    buildSinglePhotoQuestion({ photo, idx, lang: 'en', track, seed, examId })
-  );
-  const listenSec = Math.max(300, questions.filter((q) => q.skill === 'listening').length * 45);
-  const readSec = Math.max(300, questions.filter((q) => q.skill !== 'listening').length * 45);
+  const questions = buildStructuredPhotoQuestions({
+    photos,
+    lang: 'en',
+    level: 3,
+    track,
+    seed,
+    examId,
+    objectiveOnly: false
+  });
+  const sectionTimers = computeProportionalTimers(questions, 'en');
+  const sectionBreakdown = summarizeSectionBreakdown(questions);
+
+  const structLabel = track === 'toeic'
+    ? 'ETS 7-Part (P1–P7)'
+    : track === 'ielts'
+    ? 'Cambridge 4-Skill (TFNG/Writing/Speaking)'
+    : 'MOET VSTEP B1–C1 (4 Kỹ Năng)';
 
   return {
     id: examId,
     track,
     code: `${track.toUpperCase()}-PHOTO`,
     targetBand: track === 'ielts' ? 'Band 6.5–8.0' : track === 'vstep' ? 'B1–C1' : 'TOEIC 650–900',
-    subFormat: `Photo-Anchored · ${label}`,
+    subFormat: `${structLabel} · ${label}`,
     isPhotoAnchored: true,
     title: `Đề Thi Ảnh Thực Tế ${track.toUpperCase()} · ${label} (${safeCount} câu)`,
-    subtitle: `100% ảnh thật độc bản từ kho 1.031 ảnh · Câu hỏi sát nghĩa 1-đối-1 & giải thích chi tiết`,
-    durationMinutes: Math.ceil((listenSec + readSec) / 60),
-    sectionTimers: {
-      budgetSec: { listening: listenSec, reading: readSec },
-      totalSec: listenSec + readSec
-    },
+    subtitle: `Cấu trúc ${structLabel} · 100% ảnh thật độc bản từ kho 1.031 ảnh · Đáp án 100% Tiếng Anh`,
+    durationMinutes: Math.ceil(sectionTimers.totalSec / 60),
+    sectionBreakdown,
+    sectionTimers,
     questions
   };
 }
 
 /**
- * Build an instant Interactive Photo Exercise Pack (inline quick-drill mode).
+ * Build an instant Interactive Photo Exercise Pack (inline quick-drill mode — auto-graded objective only).
  */
 export function buildPhotoAnchoredExercisePack({
   lang = 'zh',
@@ -1478,14 +2256,22 @@ export function buildPhotoAnchoredExercisePack({
   const safeCount = Math.max(6, Math.min(60, Number(count) || 20));
   const examId = `drill_${lang}_${domainFilter}_${safeCount}_s${seed}`;
   const photos = selectUniquePhotos({ domainFilter, count: safeCount, seed });
+  const questions = buildStructuredPhotoQuestions({
+    photos,
+    lang,
+    level,
+    track,
+    seed,
+    examId,
+    objectiveOnly: true
+  });
   return {
     id: examId,
     lang,
     domainFilter,
-    count: photos.length,
-    questions: photos.map((photo, idx) =>
-      buildSinglePhotoQuestion({ photo, idx, lang, level, track, seed, examId })
-    )
+    count: questions.length,
+    sectionBreakdown: summarizeSectionBreakdown(questions),
+    questions
   };
 }
 
@@ -1547,19 +2333,17 @@ export function buildMaster1000SeriesExam({
   const startNo = (safePart - 1) * 100 + 1;
   const endNo = safePart * 100;
   const examId = `master1000_${lang}_${lang === 'zh' ? `hsk${level}` : track}_p${String(safePart).padStart(2, '0')}`;
-  const questions = photos.map((photo, idx) =>
-    buildSinglePhotoQuestion({
-      photo,
-      idx,
-      lang,
-      level,
-      track,
-      seed: 1000 + safePart,
-      examId
-    })
-  );
-  const listenSec = Math.max(600, questions.filter((q) => q.skill === 'listening').length * 45);
-  const readSec = Math.max(600, questions.filter((q) => q.skill !== 'listening').length * 45);
+  const questions = buildStructuredPhotoQuestions({
+    photos,
+    lang,
+    level,
+    track,
+    seed: 1000 + safePart,
+    examId,
+    objectiveOnly: false
+  });
+  const sectionTimers = computeProportionalTimers(questions, lang);
+  const sectionBreakdown = summarizeSectionBreakdown(questions);
 
   return {
     id: examId,
@@ -1571,17 +2355,15 @@ export function buildMaster1000SeriesExam({
     isPhotoAnchored: true,
     isMaster1000Series: true,
     seriesPart: safePart,
+    sectionBreakdown,
     title: lang === 'zh'
       ? `Bộ 1.000 Ảnh · Đề HSK ${level} Số ${safePart}/10 (Ảnh #${startNo}–#${endNo})`
       : `Bộ 1.000 Ảnh · Đề ${track.toUpperCase()} Số ${safePart}/10 (Ảnh #${startNo}–#${endNo})`,
-    subtitle: `100 ảnh thật độc bản nằm trong chuỗi 10 × 100 = 1.000 ảnh (0 lặp xuyên suốt 10 đề) · 100% phương án ${lang === 'zh' ? 'tiếng Trung' : 'tiếng Anh'} chuẩn thi thật`,
+    subtitle: `100 ảnh thật độc bản (0 lặp xuyên suốt 10 đề) · Chuẩn cấu trúc ${lang === 'zh' ? `CTI HSK ${level}` : track.toUpperCase()} · 100% phương án ${lang === 'zh' ? 'tiếng Trung' : 'tiếng Anh'}`,
     maxScore: questions.length * 2,
     passScore: Math.round(questions.length * 1.2),
-    durationMinutes: Math.ceil((listenSec + readSec) / 60),
-    sectionTimers: {
-      budgetSec: { listening: listenSec, reading: readSec },
-      totalSec: listenSec + readSec
-    },
+    durationMinutes: Math.ceil(sectionTimers.totalSec / 60),
+    sectionTimers,
     questions
   };
 }

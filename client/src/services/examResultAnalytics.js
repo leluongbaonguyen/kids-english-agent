@@ -90,8 +90,9 @@ export function formatExamAnswerDisplay(question, response, isChinese = false) {
   if (Array.isArray(question?.options) && question.options.length > 0 && typeof response === 'number') {
     const opt = question.options[response];
     if (!opt) return String(response);
-    const letter = opt.id || String.fromCharCode(65 + response);
-    return `${letter}. ${opt.text || opt.label || ''}`.trim();
+    const letter = (typeof opt === 'object' && opt.id) ? opt.id : String.fromCharCode(65 + response);
+    const txt = typeof opt === 'string' ? opt : (opt.text || opt.label || '');
+    return `${letter}. ${txt}`.trim();
   }
   if (Array.isArray(response)) {
     return response.join(question?.type === 'sentence_order' ? ' → ' : isChinese ? '' : ' ');
@@ -110,8 +111,9 @@ export function formatCorrectAnswerDisplay(question) {
   if (Array.isArray(question.options) && question.options.length > 0 && question.correctIndex !== undefined) {
     const opt = question.options[Number(question.correctIndex)];
     if (opt) {
-      const letter = opt.id || String.fromCharCode(65 + Number(question.correctIndex));
-      return `${letter}. ${opt.text || opt.label || ''}`.trim();
+      const letter = (typeof opt === 'object' && opt.id) ? opt.id : String.fromCharCode(65 + Number(question.correctIndex));
+      const txt = typeof opt === 'string' ? opt : (opt.text || opt.label || '');
+      return `${letter}. ${txt}`.trim();
     }
   }
   return String(

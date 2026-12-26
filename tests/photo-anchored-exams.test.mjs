@@ -43,53 +43,106 @@ test('sanitizePhotoCaption strips raw Wikimedia noise & detectMicroConcept extra
   const c2 = sanitizePhotoCaption('Tabla Belex pred Black Out - panoramio', 'bank_finance', ['bank', 'building'], 'vi');
   assert.ok(!/panoramio/i.test(c2), `Panoramio leaked: ${c2}`);
 
+  const c3 = sanitizePhotoCaption('Mystery Building', 'cyber_law', ['building', 'court'], 'en');
+  assert.ok(!/mystery/i.test(c3) && c3.trim() !== 'Building', `Vague Mystery Building caption leaked: ${c3}`);
+
   assert.equal(detectMicroConcept({ d: 'tea_house', c: 'GP1 Chun Mee OPA Sencha green tea', k: ['green', 'tea'] }).zh, '绿茶');
   assert.equal(detectMicroConcept({ d: 'train_station', c: 'Ticket booth machines at KLCC LRT', k: ['ticket', 'booth'] }).zh, '售票处');
   assert.equal(detectMicroConcept({ d: 'museum_heritage', c: 'Temple of Literature Hanoi', k: ['hanoi', 'literature'] }).zh, '河内文庙');
   assert.equal(detectMicroConcept({ d: 'cyber_law', c: 'Wooden courtroom gavel', k: ['gavel'] }).zh, '法槌');
 });
 
-test('100-question Photo-Anchored HSK & English exams have 100/100 UNIQUE real photos, balanced keys & valid explanations', () => {
-  const hsk = buildPhotoAnchoredHskExam({ domainFilter: 'all', level: 4, questionCount: 100, seed: 7 });
-  assert.equal(hsk.isPhotoAnchored, true);
-  assert.equal(hsk.questions.length, 100);
-  const hskUrls = new Set();
-  const hskKeyDist = [0, 0, 0, 0];
-  for (const q of hsk.questions) {
-    assert.ok(q.visual?.photoUrl && !hskUrls.has(q.visual.photoUrl), `Repeated photo in HSK exam: ${q.visual?.photoUrl}`);
-    hskUrls.add(q.visual.photoUrl);
-    assert.equal(q.options.length, 4);
-    assert.ok(q.correctIndex >= 0 && q.correctIndex <= 3);
-    hskKeyDist[q.correctIndex] += 1;
-    assert.ok(q.explanationVi.length > 20);
-    assert.ok(q.vocabHighlights.length >= 3);
-    assert.ok(q.dialogueTurns.length >= 2);
-  }
+test('100-question Photo-Anchored HSK & English exams have 100/100 UNIQUE real photos, canonical option objects, official exam structures & zero stray audio on reading (v72)', () => {
+  const assertCanonicalExam = (exam, label) => {
+    const keyDist = [0, 0, 0, 0];
+    let objMcqCount = 0;
+    for (const q of exam.questions) {
+      assert.ok(typeof q.explanation === 'string' && q.explanation.trim().length > 20, `Missing q.explanation in ${label} ${q.id}`);
+      if (q.skill !== 'listening') {
+        assert.ok(!q.audioText && !q.audioTurns && !q.dialogueTurns, `Stray listening audio attached to ${q.skill} item ${label} ${q.id}`);
+      } else {
+        assert.ok(Boolean(q.audioText), `Listening item missing audioText in ${label} ${q.id}`);
+      }
+      if (['mcq', 'true_false', 'tfng', 'error_spot'].includes(q.type)) {
+        assert.ok(Array.isArray(q.options) && q.options.length >= 2, `Missing options on ${label} ${q.id}`);
+        for (const o of q.options) {
+          assert.equal(typeof o, 'object', `Option MUST be an object (not bare string!) in ${label} ${q.id}`);
+          assert.ok(o !== null && typeof o.text === 'string' && o.text.trim().length > 0, `Blank option.text in ${label} ${q.id}`);
+          assert.ok(typeof o.id === 'string' && o.id.length === 1, `Missing option.id in ${label} ${q.id}`);
+        }
+        assert.ok(q.correctIndex >= 0 && q.correctIndex < q.options.length);
+        if (q.options.length === 4) {
+          keyDist[q.correctIndex] += 1;
+          objMcqCount += 1;
+        }
+      }
+    }
+    return { keyDist, objMcqCount };
+  };
+
+  // HSK 1, 2, 4, 6, 7-9 authentic structures
+  const hsk1 = buildPhotoAnchoredHskExam({ domainFilter: 'all', level: 1, questionCount: 40, seed: 2 });
+  assert.ok(hsk1.questions.some((q) => q.type === 'true_false'));
+  assert.ok(hsk1.questions.every((q) => q.skill === 'listening' || q.skill === 'reading'));
+  assertCanonicalExam(hsk1, 'hsk1');
+
+  const hsk4 = buildPhotoAnchoredHskExam({ domainFilter: 'all', level: 4, questionCount: 100, seed: 7 });
+  assert.equal(hsk4.isPhotoAnchored, true);
+  assert.equal(hsk4.questions.length, 100);
+  const hskUrls = new Set(hsk4.questions.map((q) => q.visual.photoUrl));
   assert.equal(hskUrls.size, 100);
-  // Balanced answer distribution (no all-A bias)
-  assert.ok(hskKeyDist.every((cnt) => cnt >= 10), `Unbalanced HSK answer keys: ${JSON.stringify(hskKeyDist)}`);
+  assert.ok(hsk4.questions.some((q) => q.type === 'true_false'));
+  assert.ok(hsk4.questions.some((q) => q.type === 'word_order'));
+  assert.ok(hsk4.questions.some((q) => q.type === 'writing'));
+  assert.ok(hsk4.questions.some((q) => q.type === 'speaking'));
+  const { keyDist: hskKeyDist } = assertCanonicalExam(hsk4, 'hsk4');
+  assert.ok(hskKeyDist.every((cnt) => cnt >= 5), `Unbalanced HSK4 4-option keys: ${JSON.stringify(hskKeyDist)}`);
+
+  const hsk7 = buildPhotoAnchoredHskExam({ domainFilter: 'all', level: 7, questionCount: 100, seed: 9 });
+  assert.ok(hsk7.questions.some((q) => q.type === 'error_spot'));
+  assert.ok(hsk7.questions.some((q) => q.type === 'translation'));
+  assert.ok(hsk7.questions.some((q) => q.type === 'writing'));
+  assert.ok(hsk7.questions.some((q) => q.type === 'speaking'));
+  assertCanonicalExam(hsk7, 'hsk7');
 
   // Different seed produces distinct photo set
   const hsk2 = buildPhotoAnchoredHskExam({ domainFilter: 'all', level: 4, questionCount: 100, seed: 8 });
   const overlap = hsk2.questions.filter((q) => hskUrls.has(q.visual.photoUrl)).length;
   assert.ok(overlap < 50, `Seed 7 vs 8 should rotate photos aggressively (overlap=${overlap}/100)`);
 
-  // English IELTS / TOEIC / VSTEP photo-anchored 100-question exam
+  // English IELTS / TOEIC / VSTEP photo-anchored 100-question official structures
   for (const track of ['ielts', 'toeic', 'vstep']) {
     const en = buildPhotoAnchoredEnglishExam({ track, domainFilter: 'all', questionCount: 100, seed: 3 });
     assert.equal(en.isPhotoAnchored, true);
     assert.equal(en.questions.length, 100);
     const urls = new Set(en.questions.map((q) => q.visual.photoUrl));
     assert.equal(urls.size, 100, `${track} photo-anchored exam must have 100 unique real photos`);
+    assertCanonicalExam(en, `en:${track}`);
+    if (track === 'toeic') {
+      assert.ok(en.questions.some((q) => q.section.startsWith('Part 1')));
+      assert.ok(en.questions.some((q) => q.section.startsWith('Part 2') && q.options.length === 3));
+      assert.ok(en.questions.some((q) => q.section.startsWith('Part 5')));
+      assert.ok(en.questions.some((q) => q.section.startsWith('Part 6')));
+      assert.ok(en.questions.some((q) => q.section.startsWith('Part 7')));
+    } else if (track === 'ielts') {
+      assert.ok(en.questions.some((q) => q.type === 'tfng' && q.options.length === 3));
+      assert.ok(en.questions.some((q) => q.type === 'writing'));
+      assert.ok(en.questions.some((q) => q.type === 'speaking'));
+    } else {
+      assert.ok(en.questions.some((q) => q.type === 'writing'));
+      assert.ok(en.questions.some((q) => q.type === 'speaking'));
+    }
   }
 
-  // Domain-focused exercise pack keeps 100% of questions inside that exact domain when <=32
+  // Domain-focused exercise pack keeps 100% of questions inside that exact domain & objective only
   const teaDrill = buildPhotoAnchoredExercisePack({ lang: 'zh', domainFilter: 'tea_house', count: 20, seed: 2 });
   assert.equal(teaDrill.questions.length, 20);
   assert.ok(teaDrill.questions.every((q) => q.domain === 'tea_house' && q.visual.semanticDomain === 'tea_house'));
+  assert.ok(teaDrill.questions.every((q) => ['mcq', 'true_false', 'tfng', 'error_spot'].includes(q.type)));
+  assertCanonicalExam(teaDrill, 'teaDrill');
 });
 
-test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites with zero-lag & SW v68', () => {
+test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites with zero-lag & SW v72', () => {
   const panelSrc = readText('client/src/components/PhotoAnchoredExamBuilderPanel.jsx');
   const hskSrc = readText('client/src/components/HskExamSuite.jsx');
   const enSrc = readText('client/src/components/EnglishProExamSuite.jsx');
@@ -99,7 +152,8 @@ test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites w
   assert.ok(!panelSrc.includes('grid-cols-3'), 'Panel must keep strictly even responsive grids');
   assert.ok(hskSrc.includes('PhotoAnchoredExamBuilderPanel') && hskSrc.includes('!exam.isPhotoAnchored'));
   assert.ok(enSrc.includes('PhotoAnchoredExamBuilderPanel') && enSrc.includes('examObj?.isPhotoAnchored'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v71'"));
+  assert.ok(enSrc.includes("question.skill === 'listening'") && enSrc.includes('optText'));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v72'"));
 });
 
 test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Pinyin spoilers (v70)', async () => {
@@ -144,6 +198,20 @@ test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Piny
     const ex = buildMaster1000SeriesExam({ part: p, lang: 'zh', level: 4 });
     assert.equal(ex.questions.length, 100);
     assertZeroVi(`master1000:zh:p${p}`, ex);
+    const enTrack = p % 3 === 0 ? 'vstep' : p % 3 === 1 ? 'ielts' : 'toeic';
+    const exEn = buildMaster1000SeriesExam({ part: p, lang: 'en', track: enTrack });
+    assert.equal(exEn.questions.length, 100);
+    assertZeroVi(`master1000:en:${enTrack}:p${p}`, exEn);
+    for (const q of [...ex.questions, ...exEn.questions]) {
+      if (['mcq', 'true_false', 'tfng', 'error_spot'].includes(q.type)) {
+        for (const o of q.options || []) {
+          assert.ok(typeof o === 'object' && o !== null && typeof o.text === 'string' && o.text.trim().length > 0, `Blank or string option in master1000 ${q.id}`);
+        }
+      }
+      if (q.skill !== 'listening') {
+        assert.ok(!q.audioText && !q.audioTurns && !q.dialogueTurns, `Stray audio on ${q.skill} ${q.id}`);
+      }
+    }
     for (const q of ex.questions) {
       assert.ok(q.visual?.photoUrl && !allSeriesUrls.has(q.visual.photoUrl), `Overlap across master series at part ${p}: ${q.visual?.photoUrl}`);
       allSeriesUrls.add(q.visual.photoUrl);
@@ -153,7 +221,7 @@ test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Piny
 
   // Confirm HskCbtQuestionBody hides opt.vi before answer/submit & keeps left pane sticky
   const bodySrc = readText('client/src/components/HskCbtQuestionBody.jsx');
-  assert.ok(bodySrc.includes("(submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi"));
+  assert.ok(bodySrc.includes("(submitted || (examMode === 'practice' && answer !== undefined)) && optVi"));
   assert.ok(bodySrc.includes('lg:sticky lg:top-4'));
 
   // Confirm cbt-exams.json bypasses 24h HTTP caching (root cause of stale Vietnamese options in open app windows!)

@@ -91,7 +91,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
   const audioSource = extractAudioSourceText(question, 'zh');
   const shouldShowAudio =
     Boolean(audioSource) &&
-    (question.skill === 'listening' || question.audioText || qType === 'speaking');
+    (question.skill === 'listening' || qType === 'speaking');
 
   const resolvedVisual = inferHskVisualArtwork(question, qIdx, level, isStrictExam);
 
@@ -481,12 +481,15 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         {(qType === 'mcq' || qType === 'matching' || qType === 'true_false' || qType === 'error_spot') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && (question.options?.[0]?.text?.length || 0) > 34) ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 34) ? '' : 'sm:grid-cols-2'} gap-2.5`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
               const isCorrect = oIdx === question.correctIndex;
-              const letter = String.fromCharCode(65 + oIdx);
+              const optText = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
+              const optPinyin = typeof opt === 'object' ? (opt?.pinyin || '') : '';
+              const optVi = typeof opt === 'object' ? (opt?.vi || '') : '';
+              const letter = (typeof opt === 'object' && opt?.id) ? opt.id : String.fromCharCode(65 + oIdx);
               let cls = paperMode
                 ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
                 : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
@@ -509,7 +512,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
 
               return (
                 <button
-                  key={opt.id || oIdx}
+                  key={(typeof opt === 'object' && opt?.id) ? opt.id : oIdx}
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
@@ -520,12 +523,12 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] sm:text-[16px] font-extrabold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
-                      {opt.text}
+                      {optText}
                     </div>
-                    {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (opt.pinyin || ((submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi)) && (
+                    {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (optPinyin || ((submitted || (examMode === 'practice' && answer !== undefined)) && optVi)) && (
                       <div className={`text-xs font-semibold mt-0.5 leading-snug ${paperMode ? 'text-[#7A1C22]' : 'text-amber-200'}`}>
-                        {opt.pinyin ? `${opt.pinyin}` : ''}
-                        {(submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi ? `${opt.pinyin ? ' · ' : ''}${opt.vi}` : ''}
+                        {optPinyin ? `${optPinyin}` : ''}
+                        {(submitted || (examMode === 'practice' && answer !== undefined)) && optVi ? `${optPinyin ? ' · ' : ''}${optVi}` : ''}
                       </div>
                     )}
                   </div>
@@ -1049,10 +1052,10 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         )}
 
         {/* Instant Explanation */}
-        {isPracticeInstant && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1">
+        {isPracticeInstant && (question.explanation || question.explanationVi) && (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1 whitespace-pre-line">
             <div className="font-extrabold text-amber-900">Giải Thích Chi Tiết:</div>
-            <div>{question.explanation}</div>
+            <div>{question.explanation || question.explanationVi}</div>
           </div>
         )}
       </div>

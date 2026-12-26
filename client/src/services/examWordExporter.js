@@ -347,6 +347,10 @@ function getTranscriptTextBlock(q, isChinese = false) {
 }
 
 function getOptionLabel(opt, idx) {
+  if (typeof opt === 'string') {
+    const letter = String.fromCharCode(65 + idx);
+    return `${letter}. ${opt}`;
+  }
   const letter = opt?.id || String.fromCharCode(65 + idx);
   return `${letter}. ${opt?.text || opt?.label || String(opt || '')}`;
 }

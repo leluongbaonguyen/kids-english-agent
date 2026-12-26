@@ -421,9 +421,11 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
     }
   };
 
-  const hasAudio = Boolean(
-    (Array.isArray(question.audioTurns) && question.audioTurns.length > 0) || question.audioText
-  );
+  const hasAudio =
+    question.skill === 'listening' &&
+    Boolean(
+      (Array.isArray(question.audioTurns) && question.audioTurns.length > 0) || question.audioText
+    );
   const resolvedEnVisual = (question.visual && (question.visual.uniqueId || ['bar_chart', 'line_chart', 'table_matrix', 'business_doc', 'mind_map', 'process_flow'].includes(question.visual.type)))
     ? question.visual
     : compileUniqueVisualForQuestion({
@@ -553,12 +555,13 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         {(qType === 'mcq' || qType === 'tfng' || qType === 'ynng' || qType === 'matching') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${(question.options || []).length === 3 || (question.options?.[0]?.text?.length || 0) > 46 ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${(question.options || []).length === 3 || ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 46 ? '' : 'sm:grid-cols-2'} gap-2.5`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
               const isCorrect = oIdx === question.correctIndex;
-              const letter = opt.id || String.fromCharCode(65 + oIdx);
+              const optText = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
+              const letter = (typeof opt === 'object' && opt?.id) ? opt.id : String.fromCharCode(65 + oIdx);
               let cls = paperMode
                 ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
                 : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
@@ -581,7 +584,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 
               return (
                 <button
-                  key={opt.id || oIdx}
+                  key={(typeof opt === 'object' && opt?.id) ? opt.id : oIdx}
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
@@ -590,7 +593,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                   <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
-                  <span className="text-[14.5px] sm:text-[15.5px] font-bold leading-snug flex-1">{opt.text}</span>
+                  <span className="text-[14.5px] sm:text-[15.5px] font-bold leading-snug flex-1">{optText}</span>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
                     <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   )}
@@ -942,10 +945,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         )}
 
         {/* Explanation */}
-        {isPracticeInstant && question.explanation && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1">
+        {isPracticeInstant && (question.explanation || question.explanationVi) && (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1 whitespace-pre-line">
             <div className="font-extrabold text-amber-900">Giải Thích Chi Tiết:</div>
-            <div>{question.explanation}</div>
+            <div>{question.explanation || question.explanationVi}</div>
           </div>
         )}
       </div>
@@ -2001,7 +2004,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   )}
                 </div>
 
-                <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={Boolean(currentQ.audioTurns?.length || currentQ.audioText)} />
+                <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={currentQ.skill === 'listening' && Boolean(currentQ.audioTurns?.length || currentQ.audioText)} />
               </CoVietCornerFrame>
 
               {/* Official Question Navigator Sidebar (Smart Filter + 24-cell Paged) */}
