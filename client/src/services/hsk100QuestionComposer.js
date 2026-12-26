@@ -14,6 +14,7 @@
 
 import { loadHsk30Level } from './hsk30VocabService.js';
 import { getTierBlueprint, buildOfficialHskSectionTimers } from '../constants/hskCbtBlueprints.js';
+import { assignUniqueVisualsToExam } from './examUniqueVisualEngine.js';
 
 export const HSK_TARGET_QUESTIONS = 100;
 
@@ -695,7 +696,7 @@ export async function expandHskExamTo100(baseExam, options = {}) {
   const originalQs = Array.isArray(baseExam.questions) ? baseExam.questions : [];
   if (originalQs.length >= HSK_TARGET_QUESTIONS) {
     const timers = buildOfficialHskSectionTimers(baseExam.level, originalQs);
-    return { ...baseExam, sectionTimers: timers };
+    return assignUniqueVisualsToExam({ ...baseExam, sectionTimers: timers }, 'zh');
   }
 
   const lv = Math.min(7, Math.max(1, Number(baseExam.level) || 2));
@@ -905,7 +906,7 @@ export async function expandHskExamTo100(baseExam, options = {}) {
   const finalQuestions = chosen.slice(0, HSK_TARGET_QUESTIONS);
   const sectionTimers = buildOfficialHskSectionTimers(lv, finalQuestions);
 
-  return {
+  return assignUniqueVisualsToExam({
     ...baseExam,
     durationMinutes: Math.round(sectionTimers.totalSec / 60),
     officialDurationMinutes: bp.officialDurationMin,
@@ -913,5 +914,5 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     totalQuestions: finalQuestions.length,
     is100Expanded: true,
     questions: finalQuestions
-  };
+  }, 'zh');
 }

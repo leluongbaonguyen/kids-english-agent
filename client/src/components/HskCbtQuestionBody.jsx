@@ -30,7 +30,8 @@ import {
 } from '../services/speechCaptureEngine.js';
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
-import ExamVisualArtwork, { EXAM_SCENE_PHOTO_MAP } from './ExamVisualArtwork.jsx';
+import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import { compileUniqueVisualForQuestion } from '../services/examUniqueVisualEngine.js';
 import { CoVietDialogueCard, CoVietRedSeal } from './CoVietExamDecor.jsx';
 import { countCjkChars } from '../constants/hskCbtBlueprints.js';
 
@@ -45,54 +46,17 @@ export function playQuestionAudio(input = '', slow = false) {
   });
 }
 
-function inferHskVisualArtwork(question, level) {
-  if (question?.visual) {
-    const v = question.visual;
-    if (v.type && v.type !== 'scene') return v;
-    if (v.clockTime || v.photoUrl || EXAM_SCENE_PHOTO_MAP[v.sceneKey]) return v;
-    return null;
+function inferHskVisualArtwork(question, qIdx, level, isStrictExam = false) {
+  if (question?.visual && question.visual.uniqueId && question.visual.type === 'editorial_vector') {
+    return question.visual;
   }
-
-  const text = `${question?.audioText || ''} ${question?.promptZh || ''} ${question?.passageZh || ''}`;
-
-  let sceneKey = '';
-  let clockTime = '';
-  let priceTag = '';
-
-  // Strict exact-match ONLY: NEVER slap an unrelated classroom drawing on unmatched questions!
-  if (/医院|医生|生病|发烧|感冒|吃药/.test(text)) sceneKey = 'hospital';
-  else if (/下雨|雨伞|大雨/.test(text)) sceneKey = 'rain';
-  else if (/高铁|火车|火车站|动车|地铁站/.test(text)) sceneKey = 'train';
-  else if (/机场|飞机|护照|机票|航班|登机/.test(text)) sceneKey = 'airport';
-  else if (/咖啡|绿茶|奶茶|餐厅|饭馆|面包|甜点/.test(text)) sceneKey = 'cafe';
-  else if (/西瓜|苹果|香蕉|水果|水果店|斤/.test(text)) sceneKey = 'market';
-  else if (/商店|毛衣|皮鞋|衣服|裙子|打折|商场/.test(text)) sceneKey = 'shop';
-  else if (/图书馆|看书|借书|中文书|书店/.test(text)) sceneKey = 'library';
-  else if (/爬山|山顶|登山|远足|风景/.test(text)) sceneKey = 'mountain';
-  else if (/办公室|开会|会议室|公司报告/.test(text)) sceneKey = 'office';
-  else if (/仓库|快递箱|物流|货架/.test(text)) sceneKey = 'warehouse';
-
-  const timeMatch = text.match(/(\d{1,2}:\d{2})/);
-  if (timeMatch) clockTime = timeMatch[1];
-  else if (/九点半/.test(text)) clockTime = '09:30';
-  else if (/十点一刻/.test(text)) clockTime = '10:15';
-  else if (/七点半/.test(text)) clockTime = '07:30';
-  else if (/八点半/.test(text)) clockTime = '08:30';
-  else if (/八点/.test(text)) clockTime = '08:00';
-
-  const priceMatch = text.match(/(\d+)\s*(?:块|元)/);
-  if (priceMatch) priceTag = `¥ ${priceMatch[1]}`;
-
-  if (!sceneKey && !clockTime) return null;
-
-  return {
-    type: 'scene',
-    sceneKey: sceneKey || undefined,
-    clockTime: clockTime || undefined,
-    priceTag: priceTag || undefined,
-    badge: `HSK ${level === 7 ? '7–9' : level} · 图示`,
-    caption: question.section || 'HSK Standard Photographic Reference'
-  };
+  return compileUniqueVisualForQuestion({
+    question,
+    qIdx,
+    examId: `hsk_lv${level}`,
+    lang: 'zh',
+    isStrictExam
+  });
 }
 
 export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
@@ -129,7 +93,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
     Boolean(audioSource) &&
     (question.skill === 'listening' || question.audioText || qType === 'speaking');
 
-  const resolvedVisual = inferHskVisualArtwork(question, level);
+  const resolvedVisual = inferHskVisualArtwork(question, qIdx, level, isStrictExam);
 
   const textSizeCls =
     fontScale === 'lg'
@@ -376,7 +340,14 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               : 'space-y-2.5 min-w-0'
           }
         >
-          {resolvedVisual && <ExamVisualArtwork visual={resolvedVisual} compact={true} paperMode={paperMode} />}
+          {resolvedVisual && (
+            <ExamVisualArtwork
+              visual={resolvedVisual}
+              compact={true}
+              paperMode={paperMode}
+              strictMask={isStrictExam && question.skill === 'listening'}
+            />
+          )}
 
           {shouldShowDialogueCard && (
             <CoVietDialogueCard

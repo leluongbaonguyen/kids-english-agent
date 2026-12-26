@@ -10,6 +10,7 @@
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 import { ENGLISH_THEORY_QUIZ_BANK } from '../data/englishTheoryEncyclopedia.js';
 import { buildOfficialEnglishSectionTimers } from '../constants/englishExamsBlueprint.js';
+import { assignUniqueVisualsToExam } from './examUniqueVisualEngine.js';
 
 export const ENGLISH_TARGET_QUESTIONS = 100;
 
@@ -558,12 +559,12 @@ export function expandEnglishExamTo100(baseExam, rng) {
   const finalQuestions = chosen.slice(0, ENGLISH_TARGET_QUESTIONS);
   const sectionTimers = buildOfficialEnglishSectionTimers(track, finalQuestions);
 
-  return {
+  return assignUniqueVisualsToExam({
     ...baseExam,
     durationMinutes: Math.round(sectionTimers.totalSec / 60),
     sectionTimers,
     totalQuestions: finalQuestions.length,
     is100Questions: true,
     questions: finalQuestions
-  };
+  }, 'en');
 }

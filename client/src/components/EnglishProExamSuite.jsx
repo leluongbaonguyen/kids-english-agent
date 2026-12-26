@@ -68,6 +68,7 @@ import {
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
 import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import { compileUniqueVisualForQuestion } from '../services/examUniqueVisualEngine.js';
 import {
   CoVietMeanderStrip,
   CoVietRedSeal,
@@ -422,7 +423,16 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   const hasAudio = Boolean(
     (Array.isArray(question.audioTurns) && question.audioTurns.length > 0) || question.audioText
   );
-  const hasLeftPane = Boolean(question.passageEn || question.visual);
+  const resolvedEnVisual = (question.visual && (question.visual.uniqueId || ['bar_chart', 'line_chart', 'table_matrix', 'business_doc', 'mind_map', 'process_flow'].includes(question.visual.type)))
+    ? question.visual
+    : compileUniqueVisualForQuestion({
+        question,
+        qIdx,
+        examId: `en_${track}`,
+        lang: 'en',
+        isStrictExam
+      });
+  const hasLeftPane = Boolean(question.passageEn || resolvedEnVisual);
 
   const panelCls = paperMode
     ? 'bg-[#FFFDF8] border-[#D4BC8B] text-[#1A120B]'
@@ -445,7 +455,14 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               : 'space-y-2.5 min-w-0'
           }
         >
-          {question.visual && <ExamVisualArtwork visual={question.visual} compact={true} paperMode={paperMode} />}
+          {resolvedEnVisual && (
+            <ExamVisualArtwork
+              visual={resolvedEnVisual}
+              compact={true}
+              paperMode={paperMode}
+              strictMask={isStrictExam && question.skill === 'listening'}
+            />
+          )}
           {question.passageEn && (
             <div className={`rounded-xl border p-4 sm:p-5 space-y-2.5 shadow-sm ${panelCls}`}>
               <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
