@@ -202,10 +202,13 @@ test('Account isolation, cross-system links, zero-lag CSS & SW v56 invariants ho
   }
 
   assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('data-even-grid="true"'));
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('IELTS · COMPUTER-DELIVERED TEST'));
+  assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('汉语水平考试 ·'));
+  assert.ok(readText('client/src/components/ExamVisualArtwork.jsx').includes('DrawnClockFace'));
   assert.ok(readText('client/src/components/PageLocationBar.jsx').includes("'english_exams':"));
   assert.ok(readText('client/src/components/KidsEnglishDashboard.jsx').includes("activeTab === 'english_exams'"));
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes("data-exam-center-spotlight=\"true\""));
   assert.ok(readText('client/src/components/SystemVerticalSidebar.jsx').includes("id: 'english_exams'"));
   assert.ok(readText('client/src/components/AppLauncherDrawer.jsx').includes("id: 'english_exams'"));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v56'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v57'"));
 });

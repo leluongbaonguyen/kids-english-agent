@@ -19,6 +19,8 @@ test('Universal Even & Equal-Geometry Layout CSS is globally imported, balanced,
   const noComments = evenCss.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!noComments.includes('backdrop-filter'), 'universalEvenLayout.css must never add backdrop-filter overhead');
   assert.ok(!noComments.includes('infinite'), 'universalEvenLayout.css must never add infinite CSS animations');
+  assert.ok(!noComments.includes(':has('), 'universalEvenLayout.css must NEVER use expensive :has() selectors that freeze Blink style recalc');
+  assert.ok(!noComments.includes('[class*='), 'universalEvenLayout.css must NEVER use wildcard [class*=] attribute substring scans');
 
   let depth = 0;
   let minDepth = 0;

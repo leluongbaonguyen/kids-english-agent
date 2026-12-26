@@ -1,13 +1,10 @@
 /**
- * englishExamContentBank.js — Deterministic High-Authenticity Exam Composer for
- * 500 IELTS + 500 TOEIC (Topic-Organized) + 500 VSTEP (MOET B1–C1) = 1,500 Unique CBT Exams.
+ * englishExamContentBank.js — Authentic Multi-Passage Exam Composer for
+ * 500 IELTS (Cambridge Academic & GT) + 500 TOEIC (ETS 7-Part, 25 Topics) + 500 VSTEP (MOET B1–C1).
  *
- * Every generated exam is 100% deterministic by exam ID, zero-duplicate, richly contextualized
- * to its Topic & official format, and bundled with:
- *  - Multi-speaker native English listening scripts (UK / US / AU / IE voice casting)
- *  - Crisp visual artworks, statistical SVG charts, workplace scenes, official emails/invoices & mind-maps
- *  - Authentic question types (MCQ, TFNG, YNNG, Gap-Fill, Writing Task 1/2, Speaking Part 1/2/3)
- *  - Ultra-detailed Vietnamese grammar/strategy explanations & clickable academic vocabulary!
+ * Pure authentic English exam wording inside passages, prompts & audio scripts;
+ * crisp publication-grade visual artworks/charts/business documents/mind-maps;
+ * rich Vietnamese exam-hall explanations & academic vocabulary notes.
  */
 
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
@@ -19,7 +16,7 @@ registerSubsystem({
   id: 'english_pro_1500_exam_engine',
   name: 'Kho 1,500 Đề Thi IELTS · TOEIC · VSTEP CBT',
   category: 'data',
-  estMemoryMB: 1.4,
+  estMemoryMB: 1.8,
   canHibernate: true,
   initialState: 'sleeping',
   onSleep: () => {
@@ -27,7 +24,6 @@ registerSubsystem({
   }
 });
 
-// Deterministic fast PRNG (Mulberry32)
 function createRng(seed) {
   let a = Number(seed) >>> 0;
   return function next() {
@@ -64,370 +60,469 @@ function shuffleWithCorrect(rng, options, correctIdx) {
 }
 
 // =========================================================================
-// SHARED CURATED POOLS (Authentic Academic, Workplace & MOET Scenarios)
+// 1. AUTHENTIC CAMBRIDGE-STYLE IELTS READING PASSAGE BANK (6 REAL PASSAGES)
 // =========================================================================
-
-const CITIES = ['London', 'Melbourne', 'Toronto', 'Singapore', 'Edinburgh', 'Bristol', 'Auckland', 'Seattle', 'Dublin', 'Sydney', 'Hanoi', 'Ho Chi Minh City', 'Da Nang', 'Cambridge', 'Manchester'];
-const ORG_NAMES = ['Meridian Institute', 'Northstar Logistics', 'Pacific Health Centre', 'GreenBridge Council', 'Vanguard Analytics', 'Harbourview Hotel', 'Crestline University', 'Apex Engineering', 'Horizon Mobility', 'Solstice Energy'];
-const PERSON_F = ['Claire Bennett', 'Hannah Patel', 'Sophia Reynolds', 'Rachel Brooks', 'Emily Tran', 'Olivia Grant', 'Nadia Chen', 'Chloe Walker'];
-const PERSON_M = ['Daniel Foster', 'Marcus Reid', 'Liam Henderson', 'David Nguyen', 'Oliver Clarke', 'Thomas Wright', 'Ethan Cole', 'Samuel Morris'];
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['March', 'April', 'May', 'June', 'September', 'October', 'November'];
-
-const IELTS_PART1_SCENARIOS = [
+const IELTS_READING_PASSAGES = [
   {
-    sceneKey: 'library',
-    title: 'University Library & Research Pass Registration',
-    intro: 'Section One. You will hear a student calling a university library desk to register for an extended research pass.',
-    build: (rng, meta) => {
-      const fee = pick(rng, [18, 24, 32, 45]);
-      const day = pick(rng, DAYS.slice(0, 5));
-      const room = pick(rng, ['Room 204', 'Room 312', 'East Wing 108', 'Floor 4 Desk']);
-      const code = pick(rng, ['LIB-482', 'RES-719', 'EDU-305', 'CAM-614']);
-      const f = pick(rng, PERSON_F);
-      const m = pick(rng, PERSON_M);
+    title: 'Urban Microclimates and the Rise of Vegetated Rooftops',
+    passage: [
+      'A. Across densely built metropolitan areas, asphalt roads and dark bitumen roofs absorb solar radiation throughout the afternoon and release it slowly after sunset. This phenomenon, known as the urban heat island effect, regularly leaves city centers between three and five degrees Celsius warmer at night than surrounding rural landscapes. As summer heatwaves intensify, municipal engineers have turned to vegetated rooftops—often termed green roofs—as a passive thermal barrier.',
+      'B. Extensive green roofs employ shallow substrate layers of six to fifteen centimetres planted with drought-tolerant sedums that require minimal irrigation. By contrast, intensive roofs resemble elevated parks capable of supporting shrubs and small trees, though they demand reinforced structural slabs and scheduled maintenance. Field measurements in Zurich and Singapore indicate that even lightweight extensive installations can reduce rooftop surface temperatures by up to 30 degrees Celsius during peak solar hours while retaining nearly half of seasonal rainfall.',
+      'C. Critics nonetheless caution that green roofs cannot single-handedly neutralize regional warming. Upfront retrofitting costs on older commercial buildings remain substantial, and poorly drained membranes risk water seepage if waterproofing layers are hastily installed. Urban climatologists therefore advocate integrating rooftop vegetation with street-level tree canopies, reflective pavements, and permeable plazas so cooling gains compound across entire districts.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · Questions 1–4 (TRUE / FALSE / NOT GIVEN)',
+        promptEn: 'Do the following statements agree with the information given in the Reading Passage?\n\nStatement: Intensive green roofs generally require less structural reinforcement than extensive green roofs.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn B nêu rõ: mái xanh chuyên sâu (intensive roofs) đòi hỏi sàn kết cấu gia cường ("demand reinforced structural slabs") và bảo trì định kỳ, trái ngược với loại nhẹ extensive → FALSE.',
+        examTipVi: 'Cẩn thận bẫy đảo ngược hai đối tượng so sánh (intensive vs extensive) trong IELTS Reading.',
+        vocabHighlights: [
+          { term: 'urban heat island', ipa: '/ˈɜːbən hiːt ˈaɪlənd/', vi: 'hiệu ứng đảo nhiệt đô thị' },
+          { term: 'drought-tolerant', ipa: '/draʊt ˈtɒlərənt/', vi: 'chịu hạn tốt' },
+          { term: 'structural reinforcement', ipa: '/ˌriːɪnˈfɔːsmənt/', vi: 'gia cường kết cấu' }
+        ]
+      },
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Homeowners in Zurich receive a direct government tax rebate for installing sedum rooftops.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 2,
+        explanation: 'Bài đọc chỉ nhắc đến kết quả đo thực địa tại Zurich và Singapore, hoàn toàn KHÔNG đề cập đến chính sách hoàn thuế (tax rebate) cho chủ nhà → NOT GIVEN.',
+        examTipVi: 'Khi địa danh (Zurich) xuất hiện trong bài nhưng chi tiết thuế/chính sách không được nhắc tới, chọn NOT GIVEN.'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE 1 · Matching Headings',
+        promptEn: 'Choose the most suitable heading for Paragraph C:',
+        options: [
+          { id: 'A', text: 'Limitations of green roofs and the case for a combined urban strategy' },
+          { id: 'B', text: 'Why waterproofing membranes have eliminated retrofitting expenses' },
+          { id: 'C', text: 'A historical comparison of Swiss and Singaporean building codes' },
+          { id: 'D', text: 'How asphalt roads cool metropolitan centers overnight' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn C phân tích hạn chế (chi phí cải tạo, nguy cơ thấm nếu chống thấm kém) rồi đề xuất kết hợp nhiều giải pháp làm mát đô thị ("integrating rooftop vegetation with street-level tree canopies...").',
+        examTipVi: 'Đọc câu mở đoạn ("Critics nonetheless caution...") + câu chốt ("therefore advocate...") để bắt đúng ý chính toàn đoạn.'
+      },
+      {
+        type: 'gap_fill',
+        section: 'READING PASSAGE 1 · Summary Completion',
+        promptEn: 'Complete the summary below. Choose ONE WORD ONLY from Paragraph B for the answer.\n\nLightweight extensive roofs can lower rooftop surface heat substantially while capturing almost 50% of seasonal ____________.',
+        correctAnswer: 'rainfall',
+        acceptedAnswers: ['rainfall'],
+        hintVi: 'Tìm danh từ đi ngay sau "nearly half of seasonal" ở cuối đoạn B.',
+        explanation: 'Đoạn B: "retaining nearly half of seasonal rainfall" ("capturing almost 50%" = paraphrase của "retaining nearly half"). Đáp án: rainfall.',
+        examTipVi: 'Lưu ý giới hạn ONE WORD ONLY — chép chính xác đúng dạng từ trong bài đọc.'
+      }
+    ]
+  },
+  {
+    title: 'Sleep Architecture and Long-Term Memory Consolidation',
+    passage: [
+      'A. For much of the twentieth century, sleep was dismissed as an idle biological intermission during which the brain simply powered down. Advances in electroencephalography (EEG) overturned that view, demonstrating that the sleeping brain cycles methodically through distinct electrical stages every ninety minutes—alternating between non-rapid eye movement (NREM) slow-wave sleep and rapid eye movement (REM) dreaming.',
+      'B. Neuroscientists now regard deep slow-wave sleep as the primary window for transferring newly acquired facts from temporary storage in the hippocampus to permanent networks across the neocortex. During these slow electrical oscillations, brief bursts of neural activity called sleep spindles synchronize memory replay. Experimental studies show that students who sleep eight hours after learning complex vocabulary retain roughly 40 percent more material forty-eight hours later than peers deprived of slow-wave cycles.',
+      'C. REM sleep, which dominates the final two hours of a full night, plays a complementary yet distinct role: rather than merely stabilizing isolated facts, it weaves distant concepts together, fostering creative problem-solving and emotional regulation. Consequently, cutting sleep short by waking two hours early disproportionately sacrifices REM activity, explaining why chronically sleep-deprived adults struggle with nuanced decision-making even when they feel alert after coffee.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Modern EEG research confirmed the twentieth-century assumption that the brain becomes largely inactive during sleep.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn A nói rõ EEG đã lật ngược ("overturned") quan niệm cũ rằng não chỉ tắt nghỉ → mâu thuẫn trực tiếp → FALSE.',
+        examTipVi: 'Chú ý các động từ phủ định quan niệm cũ như "overturned", "refuted", "challenged".',
+        vocabHighlights: [
+          { term: 'overturn a view', ipa: '/ˌəʊvəˈtɜːn/', vi: 'lật ngược quan điểm' },
+          { term: 'memory consolidation', ipa: '/kənˌsɒlɪˈdeɪʃn/', vi: 'sự củng cố trí nhớ' },
+          { term: 'disproportionately', ipa: '/ˌdɪsprəˈpɔːʃənətli/', vi: 'một cách mất cân đối' }
+        ]
+      },
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Caffeine consumption directly increases the duration of sleep spindles during NREM stages.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 2,
+        explanation: 'Đoạn C chỉ nhắc cà phê tạo cảm giác tỉnh táo tạm thời dù vẫn khó ra quyết định tinh tế, KHÔNG nói cà phê làm tăng hay giảm thời lượng sleep spindles → NOT GIVEN.',
+        examTipVi: 'Không tự suy luận kiến thức y học ngoài văn bản trong IELTS Reading.'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE 1 · Multiple Choice',
+        promptEn: 'According to Paragraph C, why does waking up two hours earlier than usual noticeably impair creative judgment?',
+        options: [
+          { id: 'A', text: 'Because REM sleep—which integrates distant ideas—is concentrated in the final two hours' },
+          { id: 'B', text: 'Because the hippocampus ceases functioning completely before dawn' },
+          { id: 'C', text: 'Because NREM cycles only begin after eight continuous hours of rest' },
+          { id: 'D', text: 'Because coffee blocks all electrical oscillations in the neocortex' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn C nêu rõ giấc ngủ REM chiếm ưu thế trong 2 giờ cuối đêm và giúp kết nối ý tưởng sáng tạo; dậy sớm 2 giờ làm mất phần lớn giai đoạn REM này.',
+        examTipVi: 'Tìm cụm nhân quả "Consequently, ..." để định vị trực tiếp đáp án câu hỏi Why.'
+      },
+      {
+        type: 'gap_fill',
+        section: 'READING PASSAGE 1 · Summary Completion',
+        promptEn: 'Complete the note using ONE WORD ONLY from Paragraph B.\n\nDeep slow-wave sleep moves newly learned information from the hippocampus into lasting neural networks throughout the ____________.',
+        correctAnswer: 'neocortex',
+        acceptedAnswers: ['neocortex'],
+        hintVi: 'Tìm tên vùng não lưu trữ dài hạn đi sau "permanent networks across the" ở đoạn B.',
+        explanation: 'Đoạn B: "from temporary storage in the hippocampus to permanent networks across the neocortex." Đáp án: neocortex.',
+        examTipVi: 'Kiểm tra chính tả chuẩn xác từng ký tự khi chép thuật ngữ khoa học từ bài đọc.'
+      }
+    ]
+  },
+  {
+    title: 'John Harrison and the Quest for Maritime Longitude',
+    passage: [
+      'A. Throughout the seventeenth and early eighteenth centuries, oceanic navigators could determine their north–south latitude with reasonable accuracy by measuring the angle of the sun or the North Star above the horizon. Determining east–west longitude at sea, however, remained a lethal puzzle. Without knowing exact longitude, merchant vessels and naval fleets routinely miscalculated distances by hundreds of kilometres, resulting in catastrophic shipwrecks along rocky coastlines.',
+      'B. In 1714, the British Parliament passed the Longitude Act, offering a £20,000 prize to anyone who could devise a practical method accurate within half a degree after a transatlantic voyage. Leading astronomers insisted the solution lay in complex lunar-distance tables requiring painstaking celestial observations. Yet a self-taught Yorkshire carpenter named John Harrison pursued an unconventional mechanical route: building a marine chronometer capable of keeping London time faithfully despite violent pitching, salt humidity, and tropical temperature swings.',
+      'C. After three decades of heavy experimental sea clocks, Harrison unveiled his fourth design, H4, in 1759—a remarkably compact silver watch just thirteen centimetres wide. On its 1761 Atlantic trial to Jamaica, H4 lost only five seconds over eighty-one days, corresponding to an error of barely one nautical mile. Although conservative members of the Board of Longitude initially resisted awarding a craftsman over established astronomers, H4 laid the engineering foundation for modern precision navigation.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Early eighteenth-century sailors found measuring latitude far harder than calculating longitude.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn A khẳng định ngược lại: thủy thủ đo vĩ độ (latitude) khá chính xác, còn kinh độ (longitude) mới là bài toán nan giải → FALSE.',
+        examTipVi: 'Kiểm tra kỹ chiều so sánh "harder than / easier than" giữa hai khái niệm.'
+      },
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: John Harrison received formal university training in horology before moving to London.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn B mô tả ông là thợ mộc tự học ("a self-taught Yorkshire carpenter"), trái ngược với "formal university training" → FALSE.',
+        examTipVi: 'Cụm "self-taught" (tự học) là tín hiệu mâu thuẫn trực tiếp với "formal training".'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE 1 · Multiple Choice',
+        promptEn: 'What distinguished Harrison’s H4 timepiece from his earlier prototypes?',
+        options: [
+          { id: 'A', text: 'It was far smaller and achieved extraordinary accuracy across an Atlantic crossing' },
+          { id: 'B', text: 'It relied on lunar-distance tables printed by the Board of Longitude' },
+          { id: 'C', text: 'It could only operate in cold northern climates without humidity' },
+          { id: 'D', text: 'It was immediately celebrated without debate by every astronomer on the Board' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn C: sau 3 thập kỷ làm đồng hồ biển nặng nề, H4 chỉ rộng 13 cm ("remarkably compact") và chỉ sai 5 giây sau 81 ngày vượt Đại Tây Dương.',
+        examTipVi: 'Đối chiếu các từ tuyệt đối như "only / without debate" để loại nhanh đáp án nhiễu.'
+      },
+      {
+        type: 'gap_fill',
+        section: 'READING PASSAGE 1 · Summary Completion',
+        promptEn: 'Complete the sentence using ONE WORD ONLY from Paragraph B.\n\nHarrison aimed to construct a sea timepiece that kept accurate home time despite rolling waves, salt humidity, and shifting ____________.',
+        correctAnswer: 'temperature',
+        acceptedAnswers: ['temperature', 'temperatures'],
+        hintVi: 'Tìm danh từ đứng trước "swings" ở cuối đoạn B.',
+        explanation: 'Đoạn B: "despite violent pitching, salt humidity, and tropical temperature swings." Đáp án: temperature.',
+        examTipVi: 'Cụm đồng nghĩa: "rolling waves" = "violent pitching"; "shifting" = "swings".'
+      }
+    ]
+  },
+  {
+    title: 'Biophilic Design in Contemporary Clinical Environments',
+    passage: [
+      'A. For decades, hospital architecture prioritized sterile efficiency above sensory comfort: windowless corridors, fluorescent glare, and harsh acoustic tiles dominated clinical wards. Yet a landmark 1984 study by environmental psychologist Roger Ulrich challenged this orthodoxy after discovering that surgical patients assigned rooms overlooking leafy trees required fewer strong analgesics and recovered nearly a full day faster than comparable patients facing a blank brick wall.',
+      'B. Contemporary biophilic hospital design extends far beyond potted plants in lobbies. Architects now orient patient wings to maximize circadian daylight, incorporate natural timber textures treated with antimicrobial sealants, and integrate sheltered courtyard gardens accessible to wheelchairs. Acoustic engineers simultaneously lower alarm reverberation by pairing curved ceiling baffles with sound-absorbing mineral panels, reducing cortisol spikes among both patients and night-shift nurses.',
+      'C. Hospital administrators initially questioned whether biophilic construction inflated capital budgets unjustifiably. Post-occupancy audits across Scandinavia and Canada, however, revealed that modest construction premiums of two to four percent were typically recouped within three years through shorter average lengths of stay, lower staff burnout turnover, and decreased daytime lighting energy consumption.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: In Ulrich’s 1984 study, patients with views of trees needed less powerful pain medication than those facing a brick wall.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn A: "required fewer strong analgesics" — "analgesics" đồng nghĩa chính xác với "pain medication" → TRUE.',
+        examTipVi: 'Học thuật ngữ Paraphrase IELTS Y tế: analgesics = painkillers / pain medication.'
+      },
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE 1 · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Every Scandinavian hospital built since 2020 is legally required to include an indoor waterfall.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 2,
+        explanation: 'Đoạn C chỉ nói về kiểm toán hậu sử dụng tại Scandinavia và Canada, không hề nhắc quy định pháp lý hay thác nước trong nhà → NOT GIVEN.',
+        examTipVi: 'Từ tuyệt đối "Every ... legally required" mà không thấy xuất hiện trong bài thường là NOT GIVEN.'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE 1 · Matching Headings',
+        promptEn: 'Which heading best describes Paragraph C?',
+        options: [
+          { id: 'A', text: 'How initial building premiums are offset by long-term operational savings' },
+          { id: 'B', text: 'Why acoustic baffles failed to reduce nurse fatigue' },
+          { id: 'C', text: 'Early architectural regulations in nineteenth-century Europe' },
+          { id: 'D', text: 'Eliminating natural timber from clinical interiors' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn C giải thích chi phí đầu tư tăng nhẹ 2–4% thường thu hồi vốn trong 3 năm nhờ giảm thời gian nằm viện, giảm nghỉ việc của điều dưỡng và tiết kiệm điện chiếu sáng.',
+        examTipVi: 'Động từ "recouped" (thu hồi vốn) được paraphrase thành "offset by operational savings".'
+      },
+      {
+        type: 'gap_fill',
+        section: 'READING PASSAGE 1 · Summary Completion',
+        promptEn: 'Complete the note using ONE WORD ONLY from Paragraph B.\n\nReducing echo from medical alarms helps prevent stress hormone spikes among patients and night-shift ____________.',
+        correctAnswer: 'nurses',
+        acceptedAnswers: ['nurses'],
+        hintVi: 'Tìm danh từ chỉ nhân viên y tế ca đêm ở câu cuối đoạn B.',
+        explanation: 'Đoạn B: "reducing cortisol spikes among both patients and night-shift nurses." ("stress hormone" = cortisol). Đáp án: nurses.',
+        examTipVi: 'Luôn kiểm tra số ít/số nhiều theo cấu trúc song song ("patients and ... nurses").'
+      }
+    ]
+  }
+];
+
+// =========================================================================
+// 2. AUTHENTIC IELTS LISTENING DIALOGUES & LECTURES
+// =========================================================================
+const IELTS_LISTENING_SETS = [
+  {
+    sceneKey: 'school',
+    part1Intro: 'Part 1. You will hear a student calling a university archive desk to register for a research pass.',
+    buildPart1: (rng) => {
+      const fee = pick(rng, [18, 24, 32]);
+      const day = pick(rng, ['Tuesday', 'Wednesday', 'Thursday']);
+      const room = pick(rng, ['Room 204', 'Room 312', 'East Wing 108']);
+      const code = pick(rng, ['LIB-482', 'RES-719', 'CAM-614']);
       const audioTurns = [
-        { speaker: 'Receptionist', gender: 'female', accent: 'UK', text: `Good morning, ${pick(rng, ORG_NAMES)} Library Services, ${f.split(' ')[0]} speaking. How can I help you today?` },
-        { speaker: 'Student', gender: 'male', accent: 'AU', text: `Hi, my name is ${m}. I'm working on my ${meta.topicName.toLowerCase()} project and I'd like to apply for an extended weekend archive pass.` },
-        { speaker: 'Receptionist', gender: 'female', accent: 'UK', text: `Certainly. Standard membership is free, while the archive pass costs ${fee} pounds per semester—not fifty as listed on last year's leaflet.` },
-        { speaker: 'Student', gender: 'male', accent: 'AU', text: `That's very reasonable. When is the orientation workshop for new pass holders?` },
-        { speaker: 'Receptionist', gender: 'female', accent: 'UK', text: `We usually hold it on Mondays, but this week it's been moved to ${day} at 2:30 p.m. in ${room}. Please quote reference code ${code} at the entrance.` }
+        { speaker: 'Librarian', gender: 'female', accent: 'UK', text: 'Good morning, University Archive Services, Claire speaking. How can I help you?' },
+        { speaker: 'Student', gender: 'male', accent: 'AU', text: 'Hello, I’m preparing my dissertation and would like to apply for a weekend archive pass.' },
+        { speaker: 'Librarian', gender: 'female', accent: 'UK', text: `Certainly. General membership is free, while the archive pass is ${fee} pounds per term—not fifty pounds as printed on last year’s brochure.` },
+        { speaker: 'Student', gender: 'male', accent: 'AU', text: 'That’s fine. When is the mandatory induction session?' },
+        { speaker: 'Librarian', gender: 'female', accent: 'UK', text: `Normally it’s on Mondays, but this week it has been moved to ${day} at 2:30 p.m. in ${room}. Please bring reference code ${code}.` }
       ];
-      const transcriptVi = `Nhân viên thư viện thông báo thẻ lưu trữ mở rộng có phí £${fee}/kỳ (không phải £50 như tờ rơi cũ). Buổi hướng dẫn tuần này chuyển sang thứ ${day} lúc 14:30 tại ${room}, mã tham chiếu ${code}.`;
       return {
         audioTurns,
-        transcriptVi,
+        transcriptVi: `Phí thẻ kho lưu trữ là £${fee}/kỳ (không phải £50 trên tờ rơi cũ). Buổi hướng dẫn tuần này dời từ Thứ Hai sang ${day} lúc 14:30 tại ${room}, mã ${code}.`,
         q1: {
-          promptEn: 'How much does the extended archive pass cost per semester?',
+          section: 'PART 1 · Questions 1–2 (Choose the correct letter, A, B, C or D)',
+          promptEn: 'How much is the weekend archive pass per term?',
           options: [
-            { text: `£${fee}` },
-            { text: '£50' },
-            { text: `£${fee + 12}` },
-            { text: 'Free of charge' }
+            { id: 'A', text: `£${fee}` },
+            { id: 'B', text: '£50' },
+            { id: 'C', text: `£${fee + 10}` },
+            { id: 'D', text: 'Free for all postgraduates' }
           ],
           correctIndex: 0,
-          explanation: `Nhân viên nói rõ: "the archive pass costs ${fee} pounds per semester — not fifty as listed on last year's leaflet". Bẫy IELTS kinh điển là con số cũ (£50) bị phủ định ngay sau đó.`,
-          examTipVi: 'IELTS Listening Part 1 luôn chèn thông tin cũ hoặc tự sửa lại (distractor). Hãy nghe hết câu sau từ "not / actually / moved to".',
-          vocabHighlights: [
-            { term: 'archive pass', ipa: '/ˈɑːkaɪv pɑːs/', vi: 'thẻ truy cập kho lưu trữ' },
-            { term: 'per semester', ipa: '/pɜː sɪˈmestə/', vi: 'mỗi học kỳ' },
-            { term: 'leaflet', ipa: '/ˈliːflət/', vi: 'tờ rơi thông tin' }
-          ]
+          explanation: `Nhân viên nói rõ phí mới là £${fee} và phủ định con số £50 trên tờ rơi cũ ("not fifty pounds as printed on last year's brochure").`,
+          examTipVi: 'Bẫy tự sửa số tiền kinh điển trong IELTS Listening Part 1.'
         },
         q2: {
           type: 'gap_fill',
-          promptEn: `Complete the note below (WRITE ONE WORD AND/OR A NUMBER):\n• Orientation day this week: _____________\n• Reference code: ${code}`,
+          section: 'PART 1 · Form Completion (WRITE ONE WORD ONLY)',
+          promptEn: `Complete the registration note below.\n\n• Induction day this week: _____________\n• Venue: ${room}\n• Reference Code: ${code}`,
           correctAnswer: day,
           acceptedAnswers: [day, day.toLowerCase()],
-          hintVi: 'Nghe kỹ ngày mới được dời lịch tuần này (không phải Monday!).',
-          explanation: `Thứ Hai là lịch thường lệ, nhưng tuần này được đổi sang ${day} ("moved to ${day} at 2:30 p.m.").`,
-          examTipVi: 'Với dạng Form/Note Completion của IELTS, luôn kiểm tra giới hạn từ (ONE WORD AND/OR A NUMBER) và chính tả chuẩn.',
-          vocabHighlights: [
-            { term: 'orientation workshop', ipa: '/ˌɔːriənˈteɪʃn/', vi: 'buổi tập huấn định hướng' },
-            { term: 'quote a reference code', ipa: '/kwəʊt/', vi: 'đọc mã tham chiếu' }
-          ]
+          hintVi: 'Nghe kỹ ngày mới sau cụm "has been moved to".',
+          explanation: `Thứ Hai là lịch thường lệ nhưng tuần này đã chuyển sang ${day}.`,
+          examTipVi: 'Kiểm tra chính tả tên các ngày trong tuần (Tuesday / Wednesday / Thursday).'
         }
       };
     }
   },
   {
     sceneKey: 'airport',
-    title: 'Conference Travel & Shuttle Transfer Inquiry',
-    intro: 'Section One. You will hear a delegate phoning a conference coordinator regarding hotel transfer arrangements.',
-    build: (rng, meta) => {
-      const gate = pick(rng, ['Gate 4', 'Exit B', 'Terminal 2', 'Platform 6']);
-      const price = pick(rng, [14, 19, 22, 27]);
-      const mins = pick(rng, [25, 35, 40]);
-      const org = pick(rng, ORG_NAMES);
+    part1Intro: 'Part 1. You will hear a conference delegate phoning an airport shuttle coordinator.',
+    buildPart1: (rng) => {
+      const fee = pick(rng, [14, 19, 22]);
+      const mins = pick(rng, [20, 25, 35]);
+      const gate = pick(rng, ['Exit B', 'Gate 4', 'Bay 6']);
       const audioTurns = [
-        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: `Hello, ${org} Annual Symposium on ${meta.topicName}. How may I assist you?` },
-        { speaker: 'Delegate', gender: 'male', accent: 'US', text: `Hi! My flight arrives at noon, and I wanted to check where the complimentary conference shuttle picks up passengers.` },
-        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: `Oh, the shuttle is only free for keynote speakers. For regular delegates, there's a flat ticket fee of ${price} dollars, and buses depart every ${mins} minutes from ${gate}.` },
-        { speaker: 'Delegate', gender: 'male', accent: 'US', text: `Got it—${price} dollars from ${gate}. Do I need to book online in advance?` },
-        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: `Online booking closed yesterday, so just tap your contactless card when you board the coach.` }
+        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: 'Hello, International Symposium Transport Desk. How may I assist you?' },
+        { speaker: 'Delegate', gender: 'male', accent: 'US', text: 'Hi, my flight lands at midday and I’d like to check the complimentary shuttle service to the conference hotel.' },
+        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: `Actually, the shuttle is only complimentary for keynote speakers. Regular delegates pay a flat fare of ${fee} dollars, and coaches leave every ${mins} minutes from ${gate}.` },
+        { speaker: 'Delegate', gender: 'male', accent: 'US', text: 'Should I reserve a seat on the website before I board?' },
+        { speaker: 'Coordinator', gender: 'female', accent: 'UK', text: 'Online bookings closed yesterday evening, so simply tap a contactless bank card as you board the coach.' }
       ];
       return {
         audioTurns,
-        transcriptVi: `Xe buýt hội thảo miễn phí chỉ cho diễn giả chính; đại biểu thường trả phí cố định $${price}, xe chạy mỗi ${mins} phút từ ${gate} và thanh toán thẻ không chạm khi lên xe.`,
+        transcriptVi: `Xe đưa đón chỉ miễn phí cho diễn giả chính; đại biểu thường trả $${fee} bằng thẻ không chạm khi lên xe (đặt online đã đóng hôm qua). Xe khởi hành mỗi ${mins} phút tại ${gate}.`,
         q1: {
-          promptEn: 'How should regular delegates pay for the conference shuttle?',
+          section: 'PART 1 · Questions 1–2 (Multiple Choice)',
+          promptEn: 'How should regular delegates pay for the airport shuttle?',
           options: [
-            { text: `By contactless card when boarding ($${price})` },
-            { text: 'It is completely free for all delegates' },
-            { text: 'Through the online portal before arrival' },
-            { text: 'By cash at the hotel reception desk' }
+            { id: 'A', text: `By tapping a contactless card when boarding ($${fee})` },
+            { id: 'B', text: 'No payment is required for any conference attendee' },
+            { id: 'C', text: 'By reserving through the symposium website' },
+            { id: 'D', text: 'By paying cash at the hotel front desk' }
           ],
           correctIndex: 0,
-          explanation: `Điều phối viên đính chính: xe chỉ miễn phí cho keynote speakers, đại biểu trả $${price} bằng thẻ không chạm khi lên xe ("tap your contactless card when you board") vì cổng đăng ký online đã đóng hôm qua.`,
-          examTipVi: 'Chú ý đối tượng áp dụng ("only free for keynote speakers" vs "regular delegates") — bẫy phân loại cực phổ biến trong IELTS.',
-          vocabHighlights: [
-            { term: 'complimentary', ipa: '/ˌkɒmplɪˈmentri/', vi: 'miễn phí (ưu đãi)' },
-            { term: 'keynote speaker', ipa: '/ˈkiːnəʊt/', vi: 'diễn giả chính' },
-            { term: 'contactless card', ipa: '/ˈkɒntæktləs/', vi: 'thẻ thanh toán không chạm' }
-          ]
+          explanation: `Điều phối viên nói rõ đặt online đã đóng và đại biểu trả $${fee} bằng thẻ không chạm ngay khi lên xe.`,
+          examTipVi: 'Phân biệt đối tượng áp dụng ("keynote speakers" vs "regular delegates").'
         },
         q2: {
           type: 'gap_fill',
-          promptEn: `Complete the travel summary (NO MORE THAN TWO WORDS AND/OR A NUMBER):\n• Departure interval: every _______ minutes\n• Pick-up point: ${gate}`,
+          section: 'PART 1 · Note Completion (WRITE A NUMBER ONLY)',
+          promptEn: `Complete the travel details below.\n\n• Coach departure frequency: every _______ minutes\n• Boarding point: ${gate}`,
           correctAnswer: String(mins),
           acceptedAnswers: [String(mins), `${mins} minutes`],
-          hintVi: 'Nghe con số khoảng cách phút giữa hai chuyến xe buýt.',
-          explanation: `Audio nêu rõ: "buses depart every ${mins} minutes from ${gate}".`,
-          examTipVi: 'Cẩn thận khi ô trống đã có sẵn chữ "minutes" phía sau — chỉ cần điền con số chính xác.',
-          vocabHighlights: [
-            { term: 'symposium', ipa: '/sɪmˈpəʊziəm/', vi: 'hội nghị chuyên đề' },
-            { term: 'depart', ipa: '/dɪˈpɑːt/', vi: 'khởi hành' }
-          ]
+          hintVi: 'Điền con số phút giữa hai chuyến xe buýt.',
+          explanation: `Audio: "coaches leave every ${mins} minutes from ${gate}".`,
+          examTipVi: 'Khi sau ô trống đã có sẵn chữ "minutes", chỉ cần nhập con số.'
         }
       };
     }
   }
 ];
 
-const IELTS_PART3_4_LECTURES = [
+const IELTS_PART4_LECTURES = [
   {
-    intro: 'Section Four. You will hear part of a university lecture analyzing long-term structural shifts and empirical evidence.',
-    build: (rng, meta) => {
-      const pctRise = pick(rng, [34, 42, 48, 56]);
-      const sampleN = pick(rng, ['3,200', '4,800', '6,500', '8,400']);
-      const city = pick(rng, CITIES);
-      const prof = pick(rng, PERSON_M);
-      const audioTurns = [
-        { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `Today we examine recent longitudinal data in ${meta.topicName}. Between 2019 and 2025, researchers in ${city} tracked ${sampleN} participants across urban and suburban districts.` },
-        { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `Contrary to popular headlines claiming that cost was the primary barrier, our regression analysis revealed that infrastructure reliability mattered far more. Adoption rose by ${pctRise} percent once transparent feedback loops were introduced.` },
-        { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `However, a cautionary note is essential: short-term pilot projects often overstate gains unless local communities co-design the rollout from the very beginning.` }
-      ];
-      return {
-        audioTurns,
-        transcriptVi: `Giảng viên trình bày nghiên cứu dọc giai đoạn 2019–2025 tại ${city} với ${sampleN} người tham gia về ${meta.topicVi}. Trái với báo chí cho rằng chi phí là rào cản lớn nhất, độ tin cậy hạ tầng mới là yếu tố quyết định; tỷ lệ áp dụng tăng ${pctRise}% khi có cơ chế phản hồi minh bạch, song dự án thí điểm ngắn hạn dễ thổi phồng hiệu quả nếu thiếu cộng đồng đồng thiết kế.`,
-        q1: {
-          promptEn: 'According to the lecturer, what was the MOST decisive factor behind adoption?',
-          options: [
-            { text: 'Infrastructure reliability rather than initial cost' },
-            { text: 'Aggressive media headlines and advertising' },
-            { text: 'Reducing upfront prices to zero' },
-            { text: 'Restricting participation to suburban districts' }
-          ],
-          correctIndex: 0,
-          explanation: `Giảng viên dùng cụm tương phản kinh điển "Contrary to popular headlines claiming that cost was the primary barrier, our regression analysis revealed that infrastructure reliability mattered far more."`,
-          examTipVi: 'IELTS Listening Part 4 hay kiểm tra quan điểm tác giả sau các tín hiệu chuyển ý: "Contrary to...", "However...", "In reality...".',
-          vocabHighlights: [
-            { term: 'longitudinal data', ipa: '/ˌlɒndʒɪˈtjuːdɪnl/', vi: 'dữ liệu theo dõi dài hạn' },
-            { term: 'regression analysis', ipa: '/rɪˈɡreʃn/', vi: 'phân tích hồi quy' },
-            { term: 'overstate gains', ipa: '/ˌəʊvəˈsteɪt/', vi: 'thổi phồng lợi ích' }
-          ]
-        },
-        q2: {
-          promptEn: 'Why does the lecturer urge caution regarding short-term pilot projects?',
-          options: [
-            { text: 'They may exaggerate benefits if communities are excluded from early design' },
-            { text: 'They always require more than ten years to evaluate' },
-            { text: 'They lack sufficient participants in major cities' },
-            { text: 'They prohibit transparent feedback mechanisms' }
-          ],
-          correctIndex: 0,
-          explanation: `Câu kết luận: "short-term pilot projects often overstate gains unless local communities co-design the rollout from the very beginning" — "overstate gains" được paraphrase thành "exaggerate benefits"!`,
-          examTipVi: 'Chìa khóa Band 7.5–9.0 là nhận diện Paraphrasing: "overstate gains" = "exaggerate benefits"; "from the very beginning" = "early design".',
-          vocabHighlights: [
-            { term: 'cautionary note', ipa: '/ˈkɔːʃənri/', vi: 'lưu ý thận trọng' },
-            { term: 'co-design the rollout', ipa: '/ˈrəʊlaʊt/', vi: 'đồng thiết kế quá trình triển khai' }
-          ]
-        }
-      };
+    intro: 'Part 4. You will hear part of a marine biology lecture on coral reef acoustics.',
+    audioTurns: [
+      { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: 'When people picture a healthy coral reef, they usually focus on colour and movement. Yet acoustically, thriving reefs are among the loudest habitats in the ocean, filled with snapping shrimp and fish vocalisations.' },
+      { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: 'Juvenile fish drifting in the open sea actually use this biological chorus as a navigational beacon to locate suitable shelter. When a reef bleaches and degrades, it falls eerily silent—preventing young fish from settling and slowing natural recovery.' },
+      { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: 'In a recent Great Barrier Reef trial, researchers placed underwater loudspeakers on dead coral patches to broadcast recordings of healthy reefs. Within six weeks, fish settlement doubled compared with silent control patches, though scientists emphasize acoustic enrichment works only alongside pollution control and cooler ocean temperatures.' }
+    ],
+    transcriptVi: 'Rạn san hô khỏe mạnh phát ra âm thanh sống động giúp cá con ngoài khơi định hướng về trú ẩn. Thử nghiệm phát loa dưới nước tiếng rạn khỏe mạnh giúp lượng cá con quay lại gấp đôi sau 6 tuần, nhưng các nhà khoa học nhấn mạnh chỉ hiệu quả khi kết hợp kiểm soát ô nhiễm và nhiệt độ biển.',
+    q1: {
+      section: 'PART 4 · Academic Lecture (Choose the correct letter, A, B, C or D)',
+      promptEn: 'Why does the silence of a degraded coral reef hinder its natural recovery?',
+      options: [
+        { id: 'A', text: 'Juvenile fish lose the acoustic cues needed to locate and settle on the reef' },
+        { id: 'B', text: 'Snapping shrimp migrate exclusively to cold polar waters' },
+        { id: 'C', text: 'Underwater loudspeakers frighten away adult predators' },
+        { id: 'D', text: 'Coral polyps require silence in order to absorb sunlight' }
+      ],
+      correctIndex: 0,
+      explanation: 'Cá con dùng âm thanh sinh học của rạn san hô như hải đăng định vị ("navigational beacon"); khi rạn suy thoái và im lặng, cá con không tìm về định cư.',
+      examTipVi: 'IELTS Part 4 luôn kiểm tra mối quan hệ nhân-quả trong bài giảng học thuật.'
+    },
+    q2: {
+      section: 'PART 4 · Academic Lecture (Speaker’s Caveat)',
+      promptEn: 'What limitation do scientists highlight regarding underwater acoustic playback?',
+      options: [
+        { id: 'A', text: 'It must be paired with water-quality protection and climate mitigation' },
+        { id: 'B', text: 'It failed to increase fish settlement during the six-week trial' },
+        { id: 'C', text: 'It permanently replaces the need for live coral conservation' },
+        { id: 'D', text: 'It is prohibited across all areas of the Great Barrier Reef' }
+      ],
+      correctIndex: 0,
+      explanation: 'Câu cuối: "scientists emphasize acoustic enrichment works only alongside pollution control and cooler ocean temperatures."',
+      examTipVi: 'Chú ý cụm hạn chế sau "though scientists emphasize..." ở cuối bài giảng.'
     }
   },
   {
-    intro: 'Section Three. You will hear two postgraduate students discussing their research methodology with their academic tutor.',
-    build: (rng, meta) => {
-      const f = pick(rng, PERSON_F);
-      const m = pick(rng, PERSON_M);
-      const audioTurns = [
-        { speaker: 'Tutor', gender: 'female', accent: 'AU', text: `So ${m.split(' ')[0]} and ${f.split(' ')[0]}, how is your literature review on ${meta.topicName} progressing?` },
-        { speaker: 'Student A', gender: 'male', accent: 'UK', text: `We've gathered over forty peer-reviewed articles, though I'm worried our survey questionnaire is still too broad to yield actionable conclusions.` },
-        { speaker: 'Student B', gender: 'female', accent: 'US', text: `I actually thought the questionnaire was fine at first, until I ran a trial with ten volunteers—half of them misinterpreted question six!` },
-        { speaker: 'Tutor', gender: 'female', accent: 'AU', text: `That trial saved you weeks of wasted data. Narrow your scope to two measurable variables and pilot-test the revised wording before Friday.` }
-      ];
-      return {
-        audioTurns,
-        transcriptVi: `Hai học viên trao đổi với giảng viên hướng dẫn về bài tổng quan tài liệu chủ đề ${meta.topicVi}. Bạn nữ ban đầu nghĩ bảng khảo sát ổn cho tới khi thử nghiệm với 10 tình nguyện viên thì một nửa hiểu nhầm câu số 6. Giảng viên khuyên thu hẹp phạm vi còn 2 biến đo lường được và kiểm thử lại trước thứ Sáu.`,
-        q1: {
-          promptEn: 'What made Student B change her mind about the survey questionnaire?',
-          options: [
-            { text: 'A small trial showed half the volunteers misunderstood a question' },
-            { text: 'She discovered forty new peer-reviewed articles' },
-            { text: 'The tutor rejected her literature review completely' },
-            { text: 'Volunteers refused to finish the questionnaire before Friday' }
-          ],
-          correctIndex: 0,
-          explanation: `Bạn nữ nói rõ: "I actually thought the questionnaire was fine at first, until I ran a trial with ten volunteers—half of them misinterpreted question six!" ("misinterpreted" = "misunderstood").`,
-          examTipVi: 'IELTS Part 3 kiểm tra sự đồng thuận và thay đổi thái độ giữa các sinh viên ("at first... until...").',
-          vocabHighlights: [
-            { term: 'peer-reviewed', ipa: '/pɪə rɪˈvjuːd/', vi: 'đã qua bình duyệt khoa học' },
-            { term: 'actionable conclusions', ipa: '/ˈækʃənəbl/', vi: 'kết luận có tính ứng dụng cao' },
-            { term: 'misinterpret', ipa: '/ˌmɪsɪnˈtɜːprɪt/', vi: 'hiểu sai ý' }
-          ]
-        },
-        q2: {
-          promptEn: 'What does the tutor recommend they do next?',
-          options: [
-            { text: 'Focus on two measurable variables and re-test the revised wording' },
-            { text: 'Replace the survey with forty more journal summaries' },
-            { text: 'Extend the research deadline by several weeks' },
-            { text: 'Remove all volunteer trials from the final appendix' }
-          ],
-          correctIndex: 0,
-          explanation: `Giảng viên kết luận: "Narrow your scope to two measurable variables and pilot-test the revised wording before Friday."`,
-          examTipVi: 'Câu hỏi "What does X recommend/agree to do next?" thường xuất hiện ở lượt nói cuối của giảng viên.',
-          vocabHighlights: [
-            { term: 'narrow your scope', ipa: '/skəʊp/', vi: 'thu hẹp phạm vi nghiên cứu' },
-            { term: 'measurable variable', ipa: '/ˈmeʒərəbl ˈveəriəbl/', vi: 'biến số có thể đo lường' }
-          ]
-        }
-      };
+    intro: 'Part 3. You will hear two postgraduate students reviewing their urban transport survey with a tutor.',
+    audioTurns: [
+      { speaker: 'Tutor', gender: 'female', accent: 'AU', text: 'So Liam and Hannah, how is your field survey on commuter cycling lanes coming along?' },
+      { speaker: 'Liam', gender: 'male', accent: 'UK', text: 'We collected over three hundred responses, though I suspect our questionnaire asked too many open-ended questions to code consistently.' },
+      { speaker: 'Hannah', gender: 'female', accent: 'US', text: 'Honestly, I defended the open questions at first—until I tested the form with twelve office workers and half of them skipped page three completely.' },
+      { speaker: 'Tutor', gender: 'female', accent: 'AU', text: 'That pilot saved you weeks of messy data. Convert section three into a five-point rating scale and run one quick verification check before Friday.' }
+    ],
+    transcriptVi: 'Hai học viên trao đổi với giảng viên về khảo sát làn xe đạp đi làm. Ban đầu Hannah bảo vệ các câu hỏi mở cho đến khi thử nghiệm với 12 nhân viên văn phòng thì một nửa bỏ trống trang 3. Giảng viên khuyên chuyển sang thang điểm 5 bậc và kiểm thử lại trước thứ Sáu.',
+    q1: {
+      section: 'PART 3 · Academic Discussion (Attitude Change)',
+      promptEn: 'What convinced Hannah to revise the survey questionnaire?',
+      options: [
+        { id: 'A', text: 'Half of the pilot respondents left the third page unanswered' },
+        { id: 'B', text: 'Liam refused to code any of the three hundred responses' },
+        { id: 'C', text: 'The tutor cancelled the commuter cycling project' },
+        { id: 'D', text: 'Office workers complained the rating scale was too short' }
+      ],
+      correctIndex: 0,
+      explanation: 'Hannah nói: "I defended the open questions at first—until I tested the form with twelve office workers and half of them skipped page three completely."',
+      examTipVi: 'Bắt tín hiệu đổi ý "at first — until..." trong IELTS Listening Part 3.'
+    },
+    q2: {
+      section: 'PART 3 · Academic Discussion (Next Action)',
+      promptEn: 'What does the tutor instruct the students to do before Friday?',
+      options: [
+        { id: 'A', text: 'Replace section three with a five-point scale and verify it briefly' },
+        { id: 'B', text: 'Discard all three hundred responses and change research topics' },
+        { id: 'C', text: 'Add twelve more open-ended questions to page three' },
+        { id: 'D', text: 'Submit the uncoded raw forms without further testing' }
+      ],
+      correctIndex: 0,
+      explanation: 'Giảng viên chốt: "Convert section three into a five-point rating scale and run one quick verification check before Friday."',
+      examTipVi: 'Hành động tiếp theo thường nằm ở lượt chốt của người hướng dẫn (Tutor).'
     }
   }
 ];
 
-function buildIeltsReadingPassage(rng, meta, idx) {
-  const yearStart = pick(rng, [2016, 2017, 2018]);
-  const yearEnd = yearStart + 8;
-  const pct = pick(rng, [28, 35, 44, 52]);
-  const city = pick(rng, CITIES);
-  const inst = pick(rng, ORG_NAMES);
-
-  const passage = [
-    `[Paragraph A] Over the past decade, global investment in ${meta.topicName} has expanded dramatically, yet measurable outcomes vary sharply across regions. Between ${yearStart} and ${yearEnd}, a comparative study coordinated by ${inst} in ${city} examined why seemingly identical policies succeeded in some municipalities while stalling in others.`,
-    `[Paragraph B] Conventional wisdom often attributes success solely to generous public funding. However, the researchers found that financial scale accounted for less than one-third of performance differences. Instead, institutions that paired transparent performance benchmarks with continuous practitioner training achieved ${pct}% higher long-term retention than peers relying exclusively on top-down mandates.`,
-    `[Paragraph C] Critics argue that standardized metrics risk encouraging short-term compliance over genuine innovation. In response, the ${inst} team proposed a hybrid governance model: national agencies establish clear baseline safeguards, while regional teams retain autonomy to adapt workflows to local cultural and economic realities.`
-  ].join('\n\n');
-
-  const qTfng = {
-    id: `${meta.id}-r-${idx}-1`,
-    skill: 'reading',
-    section: 'Reading Passage · True / False / Not Given',
-    type: 'tfng',
-    passageEn: passage,
-    promptEn: `Statement: According to the ${inst} study, public funding alone explained more than half of the performance gap between regions.`,
-    options: [
-      { id: 'A', text: 'TRUE (Khớp thông tin bài đọc)' },
-      { id: 'B', text: 'FALSE (Trái ngược trực tiếp với bài đọc)' },
-      { id: 'C', text: 'NOT GIVEN (Bài đọc không đề cập)' }
-    ],
-    correctIndex: 1,
-    explanation: `Đoạn B khẳng định: "financial scale accounted for less than one-third of performance differences" (quy mô tài chính chỉ chiếm chưa tới 1/3, tức <33%). Nhận định nói "more than half" (>50%) mâu thuẫn trực tiếp → FALSE.`,
-    examTipVi: 'Phân biệt FALSE (mâu thuẫn trực tiếp dữ kiện bài đọc) và NOT GIVEN (không có cơ sở để xác nhận đúng hay sai).',
-    vocabHighlights: [
-      { term: 'conventional wisdom', ipa: '/kənˈvenʃənl/', vi: 'quan niệm thông thường' },
-      { term: 'account for', ipa: '/əˈkaʊnt fɔː/', vi: 'chiếm tỷ trọng / lý giải cho' },
-      { term: 'top-down mandate', ipa: '/ˈmændeɪt/', vi: 'mệnh lệnh áp đặt từ trên xuống' }
-    ]
-  };
-
-  const qNotGiven = {
-    id: `${meta.id}-r-${idx}-2`,
-    skill: 'reading',
-    section: 'Reading Passage · True / False / Not Given',
-    type: 'tfng',
-    passageEn: passage,
-    promptEn: `Statement: Most regional directors in ${city} were dissatisfied with the salary structure introduced during the study.`,
-    options: [
-      { id: 'A', text: 'TRUE (Khớp thông tin bài đọc)' },
-      { id: 'B', text: 'FALSE (Trái ngược trực tiếp với bài đọc)' },
-      { id: 'C', text: 'NOT GIVEN (Bài đọc không đề cập)' }
-    ],
-    correctIndex: 2,
-    explanation: `Bài đọc phân tích ngân sách, đào tạo và mô hình quản trị lai, hoàn toàn KHÔNG đề cập đến mức độ hài lòng về lương (salary structure) của các giám đốc khu vực → NOT GIVEN.`,
-    examTipVi: 'Đừng tự suy diễn theo kiến thức ngoài bài! Nếu đối tượng so sánh (salary structure) không xuất hiện trong đoạn văn → chọn NOT GIVEN.',
-    vocabHighlights: [
-      { term: 'hybrid governance', ipa: '/ˈhaɪbrɪd ˈɡʌvənəns/', vi: 'mô hình quản trị kết hợp' },
-      { term: 'baseline safeguard', ipa: '/ˈseɪfɡɑːd/', vi: 'tiêu chuẩn an toàn nền tảng' }
-    ]
-  };
-
-  const qHeading = {
-    id: `${meta.id}-r-${idx}-3`,
-    skill: 'reading',
-    section: 'Reading Passage · Matching Headings & Main Idea',
-    type: 'mcq',
-    passageEn: passage,
-    promptEn: 'Which heading BEST summarizes Paragraph C?',
-    options: [
-      { text: 'Balancing national standards with local flexibility' },
-      { text: 'Why standardized metrics must be abolished permanently' },
-      { text: 'Historical timeline of municipal budgets since 1990' },
-      { text: 'How private investors replaced public research agencies' }
-    ],
-    correctIndex: 0,
-    explanation: `Đoạn C nêu lo ngại về thước đo cứng nhắc rồi đề xuất mô hình kết hợp ("national agencies establish clear baseline safeguards, while regional teams retain autonomy to adapt") → Cân bằng chuẩn quốc gia và sự linh hoạt địa phương.`,
-    examTipVi: 'Với Matching Headings, luôn đọc câu mở đoạn + câu giải pháp ở cuối đoạn thay vì mắc bẫy chi tiết nhỏ ở giữa.',
-    vocabHighlights: [
-      { term: 'retain autonomy', ipa: '/ɔːˈtɒnəmi/', vi: 'giữ quyền tự chủ' },
-      { term: 'short-term compliance', ipa: '/kəmˈplaɪəns/', vi: 'sự tuân thủ mang tính đối phó ngắn hạn' }
-    ]
-  };
-
-  const qGap = {
-    id: `${meta.id}-r-${idx}-4`,
-    skill: 'reading',
-    section: 'Reading Passage · Summary Completion',
-    type: 'gap_fill',
-    passageEn: passage,
-    promptEn: 'Complete the summary using ONE WORD from Paragraph B:\nInstitutions combining transparent benchmarks with ongoing practitioner ____________ achieved much stronger long-term retention.',
-    correctAnswer: 'training',
-    acceptedAnswers: ['training'],
-    hintVi: 'Tìm danh từ đi ngay sau "continuous practitioner" ở đoạn B (chỉ điền 1 từ chính xác từ bài đọc).',
-    explanation: `Đoạn B: "continuous practitioner training" ("ongoing" = paraphrase của "continuous"). Đáp án chính xác: training.`,
-    examTipVi: 'Summary Completion luôn dùng từ đồng nghĩa (ongoing = continuous) ngay trước chỗ trống để chỉ đường tới đúng từ trong bài.',
-    vocabHighlights: [
-      { term: 'practitioner', ipa: '/prækˈtɪʃənə/', vi: 'người hành nghề chuyên môn' },
-      { term: 'retention', ipa: '/rɪˈtenʃn/', vi: 'mức độ duy trì bền vững' }
-    ]
-  };
-
-  return [qTfng, qNotGiven, qHeading, qGap];
-}
-
 function buildIeltsWritingTasks(rng, meta) {
   const isGeneral = meta.subFormat === 'General Training';
-  const v1 = 32 + Math.floor(rng() * 18);
-  const v2 = 44 + Math.floor(rng() * 20);
-  const v3 = 58 + Math.floor(rng() * 22);
-  const b1 = 68 - Math.floor(rng() * 16);
-  const b2 = 54 - Math.floor(rng() * 14);
-  const b3 = 38 - Math.floor(rng() * 12);
+  const v1 = 28 + Math.floor(rng() * 14);
+  const v2 = 44 + Math.floor(rng() * 16);
+  const v3 = 62 + Math.floor(rng() * 18);
+  const b1 = 72 - Math.floor(rng() * 12);
+  const b2 = 54 - Math.floor(rng() * 12);
+  const b3 = 36 - Math.floor(rng() * 10);
 
   const chartVisual = isGeneral
     ? {
         type: 'business_doc',
-        docKind: 'IELTS GENERAL TRAINING · TASK 1 SITUATION BRIEF',
+        docKind: 'IELTS GENERAL TRAINING · WRITING TASK 1',
         refCode: meta.id.toUpperCase(),
         metaRows: [
-          { k: 'Context', v: meta.topicName },
-          { k: 'Tone', v: 'Formal / Semi-formal Letter' },
-          { k: 'Minimum Length', v: '150 words (20 minutes)' },
-          { k: 'Weight', v: '1/3 of Writing Band Score' }
+          { k: 'Task Type', v: 'Formal / Semi-formal Letter' },
+          { k: 'Topic Area', v: meta.topicName },
+          { k: 'Minimum Length', v: '150 words (Recommended: 20 mins)' },
+          { k: 'Weighting', v: '1/3 of Writing Band Score' }
         ],
-        body: `You recently participated in a community initiative related to ${meta.topicName} organized by your local council. While you appreciated the effort, you noticed two practical problems that reduced its impact.\n\nWrite a letter to the event coordinator. In your letter:\n• describe what you enjoyed about the initiative\n• explain the two problems you observed\n• suggest realistic improvements for future sessions.`
+        body: `You recently attended a municipal public forum on ${meta.topicName.toLowerCase()}. Although the speakers were knowledgeable, two organisational issues reduced the usefulness of the event.\n\nWrite a letter to the forum coordinator. In your letter:\n• describe what you found valuable about the forum\n• explain the two organisational problems you noticed\n• suggest practical improvements for the next session.`
       }
-    : rng() > 0.5
+    : rng() > 0.45
     ? {
         type: 'line_chart',
-        headerLabel: `IELTS Academic Writing Task 1 · Trend Data (${meta.topicName})`,
-        title: `Adoption Rate in ${meta.topicName} (2020–2026)`,
-        unit: '% of Organizations',
+        headerLabel: `Figure 1 — IELTS Academic Writing Task 1 (${meta.topicName})`,
+        title: `Figure 1: Sector Adoption Trends in ${meta.topicName} (2020–2026)`,
+        unit: '% of Surveyed Institutions',
         labels: ['2020', '2023', '2026'],
         series: [
-          { name: 'Digital / Modern Model', values: [v1, v2, v3] },
-          { name: 'Traditional Approach', values: [b1, b2, b3] }
+          { name: 'Modern / Digital Practice', values: [v1, v2, v3] },
+          { name: 'Conventional Model', values: [b1, b2, b3] }
         ]
       }
     : {
         type: 'bar_chart',
-        headerLabel: `IELTS Academic Writing Task 1 · Comparative Survey (${meta.topicName})`,
-        title: `Public Engagement in ${meta.topicName} by Age Group`,
-        unit: '% Participation',
-        series1Label: '2021 (%)',
-        series2Label: '2026 (%)',
+        headerLabel: `Figure 1 — IELTS Academic Writing Task 1 (${meta.topicName})`,
+        title: `Figure 1: Participation in ${meta.topicName} by Age Cohort`,
+        unit: '% of Respondents',
+        series1Label: '2021 Survey (%)',
+        series2Label: '2026 Survey (%)',
         data: [
           { label: 'Ages 18–29', value: v1, value2: v3 },
           { label: 'Ages 30–49', value: Math.round((v1 + v2) / 2), value2: v2 + 12 },
@@ -439,236 +534,199 @@ function buildIeltsWritingTasks(rng, meta) {
     id: `${meta.id}-w-1`,
     skill: 'writing',
     weight: 1,
-    section: isGeneral ? 'Writing Task 1 · Formal Letter (≥150 words)' : 'Writing Task 1 · Data Report (≥150 words)',
+    section: isGeneral ? 'WRITING TASK 1 · Letter (Minimum 150 words · 20 mins)' : 'WRITING TASK 1 · Academic Data Report (Minimum 150 words · 20 mins)',
     type: 'writing',
     minWords: 150,
     visual: chartVisual,
     promptEn: isGeneral
-      ? `Write a letter of at least 150 words to the coordinator regarding the recent ${meta.topicName} initiative, addressing all three bullet points clearly.`
-      : `The chart illustrates key shifts in ${meta.topicName} over the surveyed period. Summarize the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.`,
-    targetVocabulary: isGeneral
-      ? ['appreciate', 'however', 'recommend', 'sincerely']
-      : ['overall', 'steadily', 'whereas', 'significantly'],
+      ? `You should spend about 20 minutes on this task.\nWrite a letter of at least 150 words to the forum coordinator addressing all three bullet points clearly.`
+      : `You should spend about 20 minutes on this task.\nThe chart illustrates shifts in ${meta.topicName.toLowerCase()} across the surveyed period. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.\nWrite at least 150 words.`,
+    targetVocabulary: isGeneral ? ['appreciate', 'however', 'recommend', 'faithfully'] : ['overall', 'steadily', 'whereas', 'surpassed'],
     sampleAnswer: isGeneral
-      ? `Dear Coordinator,\n\nI am writing to share constructive feedback regarding last weekend's ${meta.topicName.toLowerCase()} initiative. Overall, I truly appreciated the welcoming atmosphere and the informative keynote talks, which gave residents practical ideas they could apply immediately.\n\nHowever, two logistical issues limited the session's effectiveness. First, the registration queue exceeded forty minutes because only one desk was staffed. Second, the printed materials lacked clear visual diagrams for older attendees.\n\nFor future events, I would strongly recommend introducing QR-code pre-check-in and distributing concise bilingual summaries in advance. Implementing these modest adjustments would significantly enhance participation across the whole community.\n\nYours faithfully,\nAlex Nguyen`
-      : `The chart compares shifts in ${meta.topicName.toLowerCase()} across the surveyed timeframe. Overall, there was a pronounced upward trajectory in modern engagement, whereas reliance on traditional methods declined steadily.\n\nAt the outset of the period, traditional models still dominated at ${b1}%, well ahead of modern adoption at ${v1}%. However, by the midpoint of the survey, the gap narrowed significantly as digital adoption climbed to ${v2}% while conventional approaches fell to ${b2}%.\n\nBy the final year, the pattern had completely reversed: modern participation peaked at ${v3}%, surpassing the traditional figure of ${b3}% by a substantial margin. This crossover underscores a decisive structural shift toward more adaptive practices in the sector.`,
-    explanation: 'Band 8.0+ Task 1 cần có: (1) Paraphrase đề mở bài, (2) Đoạn Overview nêu xu hướng tổng quát KHÔNG chèn số liệu vụn, (3) 2 đoạn Body so sánh đối chiếu số liệu nổi bật bằng ngôn ngữ miêu tả xu hướng chuẩn (pronounced upward trajectory, whereas, surpass by a substantial margin).',
-    examTipVi: 'BẮT BUỘC có đoạn "Overall, ..." để đạt Task Achievement từ Band 7.0 trở lên!'
+      ? `Dear Coordinator,\n\nI am writing to provide feedback following last Saturday’s public forum on ${meta.topicName.toLowerCase()}. Overall, I greatly appreciated the clarity of the keynote presentations and the opportunity to hear directly from field practitioners.\n\nHowever, two practical issues limited the session’s impact. First, check-in took nearly forty minutes because only a single registration desk was operating. Second, the printed handout lacked legible charts for attendees seated toward the rear of the hall.\n\nFor future forums, I would recommend introducing QR-code check-in lanes and emailing high-resolution slide summaries twenty-four hours in advance. These modest adjustments would make the programme considerably more accessible.\n\nYours faithfully,\nMinh Nguyen`
+      : `The chart compares changes in ${meta.topicName.toLowerCase()} over the surveyed timeframe. Overall, modern adoption rose steadily throughout the period, whereas reliance on conventional approaches contracted markedly.\n\nAt the beginning of the survey, conventional models clearly led at ${b1}%, substantially above modern practices at ${v1}%. By the midpoint, however, the gap narrowed sharply as modern adoption advanced to ${v2}% while traditional reliance fell to ${b2}%.\n\nBy the final year, the ranking had reversed completely: modern engagement reached a peak of ${v3}%, having surpassed the traditional share of ${b3}% by a decisive margin. Taken together, the figures confirm a structural transition across the sector.`,
+    explanation: 'Band 8.0+ Task 1 cần đủ 4 phần rõ ràng: (1) Paraphrase đề bài, (2) Đoạn Overview bắt đầu bằng "Overall, ..." tóm xu hướng lớn không chèn số vụn, (3) Body 1 mô tả giai đoạn đầu & điểm giao cắt, (4) Body 2 chốt giai đoạn cuối kèm ngôn ngữ so sánh học thuật.',
+    examTipVi: 'Tuyệt đối không bỏ đoạn Overview — thiếu Overview sẽ bị trần điểm Task Achievement ở Band 5.0–6.0!'
   };
 
   const task2 = {
     id: `${meta.id}-w-2`,
     skill: 'writing',
     weight: 2,
-    section: 'Writing Task 2 · Academic Essay (≥250 words · 2/3 Weight)',
+    section: 'WRITING TASK 2 · Discursive Essay (Minimum 250 words · 40 mins)',
     type: 'writing',
     minWords: 250,
-    promptEn: `In the field of ${meta.topicName}, some commentators argue that rapid technological innovation creates more long-term problems than it solves, while others believe it is the only viable path to sustainable progress.\n\nDiscuss both views and give your own opinion. Write at least 250 words.`,
+    promptEn: `You should spend about 40 minutes on this task.\n\nIn the field of ${meta.topicName}, some argue that rapid automation and digital tools create more long-term risks than benefits, whereas others contend they are essential for sustainable progress.\n\nDiscuss both these views and give your own opinion.\nGive reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words.`,
     targetVocabulary: ['furthermore', 'nevertheless', 'sustainable', 'consequently', 'perspective'],
-    sampleAnswer: `Rapid innovation in ${meta.topicName.toLowerCase()} has sparked intense debate worldwide. While critics warn that accelerated transformation can widen inequality and disrupt established standards, I firmly believe that carefully regulated innovation remains indispensable for sustainable progress.\n\nOn the one hand, skepticism toward unchecked technological change is understandable. When organizations adopt new tools prematurely without adequate governance, vulnerable workers may face sudden displacement and privacy risks can escalate. Furthermore, over-reliance on automated systems can erode foundational human judgment if training fails to keep pace with technical upgrades.\n\nNevertheless, rejecting innovation altogether would be far costlier in the long run. Modern challenges in ${meta.topicName.toLowerCase()}—ranging from resource efficiency to global accessibility—simply cannot be resolved through legacy methods alone. Empirical evidence consistently demonstrates that when transparent regulations and lifelong education accompany technological adoption, productivity rises while environmental footprints shrink.\n\nIn conclusion, from my perspective, the central issue is not whether innovation itself is beneficial, but how thoughtfully societies govern it. Consequently, combining robust ethical safeguards with inclusive public investment enables communities to capture the immense benefits of progress while minimizing unintended harm.`,
-    explanation: 'Cấu trúc chuẩn Band 8.0+ Discuss Both Views + Opinion: Mở bài paraphrase + Thesis statement rõ ràng; Thân bài 1 phân tích mặt trái (On the one hand... Furthermore...); Thân bài 2 bảo vệ quan điểm cá nhân (Nevertheless... Empirical evidence...); Kết bài tổng hợp & chốt giải pháp.',
-    examTipVi: 'Writing Task 2 chiếm 2/3 tổng điểm Writing — hãy dành ít nhất 40 phút, chia đúng 4 đoạn mạch lạc và tránh viết tắt informal.'
+    sampleAnswer: `Rapid technological change in ${meta.topicName.toLowerCase()} has prompted vigorous public debate. While critics warn that unchecked automation can widen inequality and weaken human oversight, I believe that responsibly governed innovation remains indispensable for sustainable progress.\n\nOn the one hand, caution regarding accelerated digital adoption is well founded. When organisations deploy automated platforms faster than staff can retrain, routine roles face abrupt displacement and data privacy vulnerabilities multiply. Furthermore, excessive dependence on opaque algorithms can diminish critical human judgement during atypical emergencies.\n\nNevertheless, rejecting technological progress altogether would impose even steeper long-term costs. Contemporary demands in ${meta.topicName.toLowerCase()}—from resource efficiency to equitable public access—exceed the capacity of legacy workflows alone. Evidence from leading research centres consistently indicates that when transparent accountability standards accompany innovation, productivity improves while environmental waste declines.\n\nIn conclusion, from my perspective, the decisive question is not whether modern tools should be used, but how thoughtfully institutions regulate them. Consequently, pairing robust ethical safeguards with continuous workforce education allows societies to capture durable gains while containing unintended harm.`,
+    explanation: 'Bài mẫu Band 8.5 đáp ứng đủ 4 tiêu chí Cambridge: trả lời trọn vẹn cả 2 luồng quan điểm + quan điểm cá nhân rõ ngay từ mở bài, phân đoạn mạch lạc, từ vựng C1 chính xác theo collocation ("well founded", "abrupt displacement", "opaque algorithms").',
+    examTipVi: 'Task 2 chiếm 2/3 tổng điểm Writing — hãy viết tối thiểu 265–300 từ và kiểm tra lại thì & sự hòa hợp chủ-vị.'
   };
 
   return [task1, task2];
 }
 
-function buildIeltsSpeakingTasks(rng, meta) {
+function buildIeltsSpeakingTasks(meta) {
   return [
     {
       id: `${meta.id}-sp-1`,
       skill: 'speaking',
-      section: 'Speaking Part 1 · Examiner Interview (4–5 mins)',
+      section: 'SPEAKING PART 1 · Introduction & Interview (4–5 mins)',
       type: 'speaking',
       prepSec: 15,
       speakSec: 45,
       accent: meta.accent,
-      audioText: `Examiner: Let's talk about ${meta.topicName}. How does this topic affect your daily routine or studies, and has your interest in it changed over the past few years?`,
-      promptEn: `Examiner Question: How does ${meta.topicName.toLowerCase()} connect to your daily life or study plans? Has your perspective changed recently?`,
-      sampleAnswer: `Actually, ${meta.topicName.toLowerCase()} plays a surprisingly central role in my weekly routine. Over the last couple of years, I have become much more conscious of how global trends shape everyday decisions, so I regularly read concise summaries and discuss practical case studies with my classmates.`,
-      explanation: 'IELTS Speaking Part 1 cần trả lời trực diện 2–4 câu, mở rộng bằng ví dụ thực tế cá nhân và dùng thì hiện tại hoàn thành ("have become") để ghi điểm Grammatical Range.',
-      examTipVi: 'Bấm ghi âm để AI Whisper chấm 5 trục phát âm chuẩn Anh-Anh / Anh-Mỹ ngay lập tức!'
+      audioText: `Examiner: Now let's talk about ${meta.topicName}. How does this subject touch your daily life or studies, and has your view of it changed over the past few years?`,
+      promptEn: `Examiner Question: How does ${meta.topicName.toLowerCase()} connect to your everyday routine or study goals? Has your perspective shifted recently?`,
+      sampleAnswer: `In fact, ${meta.topicName.toLowerCase()} influences my weekly routine far more than I used to realise. Over the past two years, I have started following evidence-based podcasts and applying small practical habits at home, which has made my approach much more deliberate.`,
+      explanation: 'Speaking Part 1 nên trả lời trực diện 2–4 câu, tránh học thuộc lòng máy móc, dùng thì hiện tại hoàn thành ("have started") để mở rộng Grammatical Range.',
+      examTipVi: 'Bấm ghi âm để hệ thống AI Whisper chấm 5 trục phát âm chuẩn Anh-Anh / Anh-Mỹ ngay lập tức.'
     },
     {
       id: `${meta.id}-sp-2`,
       skill: 'speaking',
-      section: 'Speaking Part 2 · Cue Card Long Turn (1m prep + 2m talk)',
+      section: 'SPEAKING PART 2 · Individual Long Turn (1 min prep + 2 mins talk)',
       type: 'speaking',
       prepSec: 60,
       speakSec: 120,
       accent: meta.accent,
       visual: {
         type: 'business_doc',
-        docKind: 'IELTS SPEAKING PART 2 · OFFICIAL CUE CARD',
+        docKind: 'IELTS SPEAKING · PART 2 CANDIDATE TASK CARD',
         refCode: `${meta.id.toUpperCase()}-P2`,
         metaRows: [
-          { k: 'Preparation Time', v: '1 minute (make brief notes)' },
-          { k: 'Speaking Time', v: '1.5 to 2 minutes uninterrupted' }
+          { k: 'Preparation', v: '1 minute (notes allowed)' },
+          { k: 'Speaking Time', v: '1 to 2 minutes uninterrupted' }
         ],
-        body: `Describe an inspiring project, article, or real-life experience related to ${meta.topicName} that left a lasting impression on you.\n\nYou should say:\n• when and where you encountered it\n• what made its approach distinctive\n• how people around you reacted to it\nand explain why you still remember it vividly today.`
+        body: `Describe a memorable project, book, or real-life experience connected to ${meta.topicName} that changed the way you think.\n\nYou should say:\n• when and where you encountered it\n• what made it stand out from similar examples\n• how other people around you responded to it\nand explain why it left such a lasting impression on you.`
       },
-      audioText: `Examiner: Here is your topic card. You have one minute to prepare, and then you will speak for up to two minutes about a memorable project or experience related to ${meta.topicName}.`,
-      promptEn: `Speak for 1–2 minutes covering all four prompts on the Cue Card about ${meta.topicName}.`,
-      sampleAnswer: `I would like to talk about an eye-opening community workshop on ${meta.topicName.toLowerCase()} that I attended last autumn at our local innovation hub. What truly set it apart was how practical and hands-on every session felt—instead of listening to dry theory, participants collaborated in small teams to solve realistic scenarios. Everyone in my group was genuinely energized, and several attendees ended up launching a follow-up club together. It left such a lasting impression on me because it proved that complex global challenges become far less intimidating when people tackle them creatively step by step.`,
-      explanation: 'Mẹo đạt Band 7.5+ Part 2: Dùng cấu trúc kể chuyện có dấu mốc (Setting → What set it apart → Reactions → Lasting impact) và chèn idiom tự nhiên ("eye-opening", "set it apart", "hands-on").',
-      examTipVi: 'Dùng nút "Đếm giờ chuẩn bị (60s)" rồi bấm ghi âm nói liền mạch 60–120 giây như thi thật!'
+      audioText: `Examiner: Here is your topic card. You have one minute to prepare your notes, and then I would like you to speak for one to two minutes.`,
+      promptEn: `Speak for 1–2 minutes covering all four prompts on the Candidate Task Card.`,
+      sampleAnswer: `I would like to describe a community workshop on ${meta.topicName.toLowerCase()} that I attended last autumn at our city innovation centre. What truly set it apart was its hands-on structure: instead of sitting through passive lectures, small groups analysed real local case studies and pitched practical solutions. My teammates were genuinely energised by how concrete the feedback was, and two of them later launched a campus club around the same theme. It left a lasting impression on me because it showed that daunting global problems become manageable when broken down collaboratively.`,
+      explanation: 'Bài mẫu Band 8.0 Part 2 đi đủ 4 ý trên Cue Card, chuyển mạch mượt ("What truly set it apart...", "It left a lasting impression on me because...") và có từ vựng tự nhiên ("hands-on", "daunting", "collaboratively").',
+      examTipVi: 'Dùng đồng hồ chuẩn bị 60 giây ghi 4 từ khóa chính rồi nói liền mạch ít nhất 90 giây.'
     }
   ];
 }
 
 // =========================================================================
-// TOEIC ETS 7-PART CURATED CONTENT POOLS (TOPIC-ALIGNED)
+// 3. AUTHENTIC ETS TOEIC 7-PART CURATED POOLS
 // =========================================================================
-
 const TOEIC_PART1_PHOTOS = [
   {
     sceneKey: 'office',
-    caption: 'Team Reviewing Charts in Glass Conference Room',
-    elements: ['💻 Laptops open on table', '📊 Chart displayed on screen', '👥 Three colleagues seated', '☕ Coffee cups nearby'],
+    caption: 'Conference Room Data Briefing',
     audioTurns: [
-      { speaker: 'Announcer', gender: 'male', accent: 'US', text: 'Look at the picture marked Number One. (A) The colleagues are packing up their briefcases. (B) Several people are seated around a conference table reviewing data. (C) A technician is repairing a broken projector. (D) The meeting room is completely unoccupied.' }
+      { speaker: 'Narrator', gender: 'male', accent: 'US', text: 'Number 1. Look at the picture marked Number 1 in your test book. (A) The colleagues are packing up their briefcases. (B) Several people are seated around a conference table reviewing charts. (C) A technician is replacing a light fixture. (D) The meeting room is completely vacant.' }
     ],
     options: [
-      { text: '(A) Colleagues packing briefcases' },
-      { text: '(B) People seated around a conference table reviewing data' },
-      { text: '(C) Technician repairing a projector' },
-      { text: '(D) Meeting room completely unoccupied' }
+      { text: '(A) Colleagues are packing up their briefcases.' },
+      { text: '(B) Several people are seated around a conference table reviewing charts.' },
+      { text: '(C) A technician is replacing a light fixture.' },
+      { text: '(D) The meeting room is completely vacant.' }
     ],
     correctIndex: 1,
-    explanation: 'Đáp án (B) mô tả đúng trạng thái đang ngồi quanh bàn họp xem dữ liệu ("seated around a conference table reviewing data"). (A), (C), (D) đều sai hành động/trạng thái.'
+    explanation: 'Đáp án (B) mô tả chính xác trạng thái và hành động trong ảnh: nhiều đồng nghiệp đang ngồi quanh bàn họp xem biểu đồ.'
   },
   {
     sceneKey: 'warehouse',
-    caption: 'Logistics Supervisor Inspecting Stacked Cartons',
-    elements: ['📦 Boxes stacked on shelves', '📋 Supervisor holding clipboard', '🦺 High-visibility vest', '🚜 Forklift parked nearby'],
+    caption: 'Warehouse Inventory Inspection',
     audioTurns: [
-      { speaker: 'Announcer', gender: 'female', accent: 'UK', text: 'Look at the picture marked Number Two. (A) A worker is checking inventory with a clipboard. (B) Boxes are being loaded onto a cargo ship. (C) Customers are paying at a retail counter. (D) Shelves have been completely emptied.' }
+      { speaker: 'Narrator', gender: 'female', accent: 'UK', text: 'Number 2. Look at the picture marked Number 2. (A) A supervisor is inspecting stacked cartons with a clipboard. (B) Boxes are being loaded onto a passenger train. (C) Customers are dining at an outdoor terrace. (D) All shelving units have been cleared out.' }
     ],
     options: [
-      { text: '(A) Worker checking inventory with a clipboard' },
-      { text: '(B) Boxes loaded onto a cargo ship' },
-      { text: '(C) Customers paying at a counter' },
-      { text: '(D) Shelves completely emptied' }
+      { text: '(A) A supervisor is inspecting stacked cartons with a clipboard.' },
+      { text: '(B) Boxes are being loaded onto a passenger train.' },
+      { text: '(C) Customers are dining at an outdoor terrace.' },
+      { text: '(D) All shelving units have been cleared out.' }
     ],
     correctIndex: 0,
-    explanation: 'Đáp án (A): Nhân viên đang kiểm kê hàng hóa bằng bảng kẹp tài liệu ("checking inventory with a clipboard").'
+    explanation: 'Đáp án (A): Giám sát kho mặc áo bảo hộ đang cầm bảng kẹp tài liệu kiểm kê các thùng hàng xếp trên kệ.'
   },
   {
     sceneKey: 'airport',
-    caption: 'Travelers Checking Departure Board at Terminal',
-    elements: ['🛫 Flight schedule screen', '🧳 Rolling luggage cases', '🎫 Boarding passes in hand', '🏢 Bright modern terminal'],
+    caption: 'Airport Terminal Departures Board',
     audioTurns: [
-      { speaker: 'Announcer', gender: 'male', accent: 'AU', text: 'Look at the picture marked Number Three. (A) Passengers are boarding a ferry at the harbor. (B) Travelers are looking up at an electronic flight display. (C) Security guards are closing the terminal doors. (D) Luggage is scattered across an empty road.' }
+      { speaker: 'Narrator', gender: 'male', accent: 'AU', text: 'Number 3. Look at the picture marked Number 3. (A) A ferry is docking along a wooden pier. (B) Flight information is displayed on an electronic terminal board. (C) Mechanics are repainting an aircraft wing. (D) Suitcases are stacked beside a kitchen counter.' }
     ],
     options: [
-      { text: '(A) Boarding a ferry at harbor' },
-      { text: '(B) Looking up at an electronic flight display' },
-      { text: '(C) Guards closing terminal doors' },
-      { text: '(D) Luggage scattered across a road' }
+      { text: '(A) A ferry is docking along a wooden pier.' },
+      { text: '(B) Flight information is displayed on an electronic terminal board.' },
+      { text: '(C) Mechanics are repainting an aircraft wing.' },
+      { text: '(D) Suitcases are stacked beside a kitchen counter.' }
     ],
     correctIndex: 1,
-    explanation: 'Đáp án (B): Hành khách đang nhìn lên bảng điện tử thông báo chuyến bay ("electronic flight display").'
+    explanation: 'Đáp án (B): Bảng điện tử nhà ga hiển thị lịch bay ("electronic terminal board") cạnh cửa kính nhìn ra máy bay.'
   },
   {
     sceneKey: 'cafe',
-    caption: 'Barista Serving Fresh Coffee at Counter',
-    elements: ['☕ Espresso machine steaming', '🥐 Pastries under glass case', '👩‍🍳 Barista handing a cup', '🧾 Menu board overhead'],
+    caption: 'Espresso Counter & Steaming Cup',
     audioTurns: [
-      { speaker: 'Announcer', gender: 'female', accent: 'US', text: 'Look at the picture marked Number Four. (A) A server is handing a beverage across the counter. (B) Diners are clearing dishes from outdoor benches. (C) A chef is painting the menu wall. (D) All pastries have been sold out.' }
+      { speaker: 'Narrator', gender: 'female', accent: 'US', text: 'Number 4. Look at the picture marked Number 4. (A) A hot beverage and pastry have been placed on a wooden counter. (B) Workers are paving a pedestrian bridge. (C) Library books are being returned to a cart. (D) Chairs have been stacked upside down on the floor.' }
     ],
     options: [
-      { text: '(A) Server handing a beverage across the counter' },
-      { text: '(B) Diners clearing outdoor benches' },
-      { text: '(C) Chef painting the menu wall' },
-      { text: '(D) All pastries sold out' }
+      { text: '(A) A hot beverage and pastry have been placed on a wooden counter.' },
+      { text: '(B) Workers are paving a pedestrian bridge.' },
+      { text: '(C) Library books are being returned to a cart.' },
+      { text: '(D) Chairs have been stacked upside down on the floor.' }
     ],
     correctIndex: 0,
-    explanation: 'Đáp án (A): Nhân viên đang đưa đồ uống qua quầy ("handing a beverage across the counter").'
+    explanation: 'Đáp án (A): Đồ uống nóng đang bốc khói và bánh đặt trên quầy gỗ cạnh máy pha cà phê.'
+  },
+  {
+    sceneKey: 'train',
+    caption: 'High-Speed Rail Station Platform',
+    audioTurns: [
+      { speaker: 'Narrator', gender: 'male', accent: 'UK', text: 'Number 5. Look at the picture marked Number 5. (A) A high-speed train is positioned along a covered station platform. (B) Bicycles are parked inside a hospital corridor. (C) Cargo containers are floating across a river. (D) The railway tracks are blocked by fallen trees.' }
+    ],
+    options: [
+      { text: '(A) A high-speed train is positioned along a covered station platform.' },
+      { text: '(B) Bicycles are parked inside a hospital corridor.' },
+      { text: '(C) Cargo containers are floating across a river.' },
+      { text: '(D) The railway tracks are blocked by fallen trees.' }
+    ],
+    correctIndex: 0,
+    explanation: 'Đáp án (A): Đoàn tàu cao tốc đang đỗ dọc sân ga có mái che ("along a covered station platform").'
+  },
+  {
+    sceneKey: 'hospital',
+    caption: 'Medical Clinic & Physician with Chart',
+    audioTurns: [
+      { speaker: 'Narrator', gender: 'female', accent: 'US', text: 'Number 6. Look at the picture marked Number 6. (A) A physician wearing a stethoscope is holding a patient file near a clinic. (B) Chefs are chopping vegetables inside a restaurant. (C) Construction workers are demolishing a glass tower. (D) Shoppers are examining fruit beneath a striped awning.' }
+    ],
+    options: [
+      { text: '(A) A physician wearing a stethoscope is holding a patient file near a clinic.' },
+      { text: '(B) Chefs are chopping vegetables inside a restaurant.' },
+      { text: '(C) Construction workers are demolishing a glass tower.' },
+      { text: '(D) Shoppers are examining fruit beneath a striped awning.' }
+    ],
+    correctIndex: 0,
+    explanation: 'Đáp án (A): Bác sĩ đeo ống nghe cầm hồ sơ bệnh án trước tòa nhà bệnh viện có biểu tượng chữ thập đỏ.'
   }
 ];
 
 const TOEIC_PART2_QR = [
-  {
-    script: 'Woman: When will the revised quarterly budget be finalized?\nMan: (A) By Thursday afternoon at the latest.\n(B) In the accounting department upstairs.\n(C) Yes, the budget was very affordable.',
-    correctIndex: 0,
-    explanation: 'Câu hỏi "When" hỏi thời điểm → Đáp án (A) "By Thursday afternoon at the latest" (Chậm nhất chiều thứ Năm). (B) trả lời nơi chốn, (C) lặp từ bẫy "budget".'
-  },
-  {
-    script: 'Man: Could you review the vendor contract before I send it to Legal?\nWoman: (A) The legal office moved last month.\n(B) Sure, email me the latest draft right now.\n(C) No, I have never visited that vendor.',
-    correctIndex: 1,
-    explanation: 'Câu yêu cầu lịch sự "Could you review...?" → Đáp án (B) đồng ý thực tế ("Sure, email me the latest draft right now"). (A) và (C) là bẫy lặp từ (legal / vendor).'
-  },
-  {
-    script: 'Woman: Who is leading the onboarding session for our new analysts?\nMan: (A) It starts promptly at nine thirty.\n(B) Actually, Marcus from Training volunteered to host it.\n(C) About fifteen new hires attended.',
-    correctIndex: 1,
-    explanation: 'Câu hỏi "Who" hỏi người phụ trách → Đáp án (B) nêu rõ tên và bộ phận ("Marcus from Training").'
-  },
-  {
-    script: 'Man: Why was the warehouse inspection rescheduled?\nWoman: (A) Because the safety auditor was delayed by snow.\n(B) Next to the main loading dock.\n(C) I inspected the schedule twice.',
-    correctIndex: 0,
-    explanation: 'Câu hỏi "Why" hỏi nguyên nhân → Đáp án (A) đưa ra lý do trực tiếp ("Because the safety auditor was delayed by snow").'
-  },
-  {
-    script: 'Woman: Haven’t we already ordered toner cartridges for the third-floor printer?\nMan: (A) Let me check the procurement log to be certain.\n(B) The third floor has wonderful lighting.\n(C) Print thirty copies in color, please.',
-    correctIndex: 0,
-    explanation: 'Bẫy TOEIC Part 2 siêu hay: câu trả lời gián tiếp "Let me check..." (Để tôi kiểm tra sổ mua sắm cho chắc) luôn là đáp án đúng tự nhiên trong môi trường công sở!'
-  },
-  {
-    script: 'Man: Should we book the downtown auditorium or host the seminar virtually?\nWoman: (A) A hybrid format would reach far more clients.\n(B) Yes, I attended the downtown concert.\n(C) The auditorium seats five hundred.',
-    correctIndex: 0,
-    explanation: 'Câu hỏi lựa chọn "A or B?" không nhất thiết chọn A hoặc B — phương án thứ ba hợp lý ("A hybrid format...") là đáp án ETS chuẩn chỉnh!'
-  }
+  { script: 'Woman: When will the revised quarterly budget be approved?\nMan: (A) By Thursday afternoon at the latest.\n(B) In the accounting office on floor four.\n(C) Yes, the revised figures look affordable.', correctIndex: 0, explanation: 'Câu hỏi "When" hỏi mốc thời gian → (A) "By Thursday afternoon at the latest".' },
+  { script: 'Man: Could you look over the vendor agreement before I send it to Legal?\nWoman: (A) The legal office relocated last spring.\n(B) Sure, forward me the latest version right now.\n(C) No, I have never met that vendor.', correctIndex: 1, explanation: 'Câu nhờ vả lịch sự "Could you...?" → (B) nhận lời thực tế ("forward me the latest version").' },
+  { script: 'Woman: Who is facilitating the onboarding workshop for new analysts?\nMan: (A) It begins promptly at nine thirty.\n(B) Actually, Marcus from Training offered to lead it.\n(C) Nearly twenty new hires registered.', correctIndex: 1, explanation: 'Câu hỏi "Who" → (B) nêu rõ người phụ trách ("Marcus from Training").' },
+  { script: 'Man: Why was the safety audit postponed until next Tuesday?\nWoman: (A) Because the external inspector’s flight was cancelled.\n(B) Right beside the loading dock.\n(C) I audited the schedule yesterday.', correctIndex: 0, explanation: 'Câu hỏi "Why" → (A) nêu nguyên nhân trực tiếp ("Because the external inspector\'s flight was cancelled").' },
+  { script: 'Woman: Haven’t we already ordered replacement cartridges for the third-floor printer?\nMan: (A) Let me double-check the procurement spreadsheet.\n(B) The third floor gets plenty of sunlight.\n(C) Print thirty copies in colour, please.', correctIndex: 0, explanation: 'Câu trả lời gián tiếp chuẩn ETS Part 2: "Let me double-check..." (Để tôi kiểm tra lại bảng mua sắm).' },
+  { script: 'Man: Should we rent the downtown auditorium or stream the seminar online?\nWoman: (A) A hybrid format would reach far more regional clients.\n(B) Yes, I enjoyed the downtown symphony.\n(C) The auditorium holds five hundred seats.', correctIndex: 0, explanation: 'Câu hỏi lựa chọn "A or B?" → phương án kết hợp thứ ba (A) "A hybrid format..." là đáp án chuẩn công sở.' },
+  { script: 'Woman: How did the product demonstration go with the Singapore buyers?\nMan: (A) By express courier tomorrow morning.\n(B) Even better than expected—they requested a formal quote.\n(C) Yes, they are based in Singapore.', correctIndex: 1, explanation: '"How did X go?" hỏi kết quả diễn ra thế nào → (B) "Tốt hơn mong đợi — họ đã yêu cầu báo giá chính thức".' },
+  { script: 'Man: Where should I store these extra promotional brochures?\nWoman: (A) Leave them in the supply cabinet behind reception.\n(B) We printed five hundred copies.\n(C) The promotion ends on Friday.', correctIndex: 0, explanation: 'Câu hỏi "Where" → (A) chỉ đúng vị trí tủ vật tư sau quầy lễ tân.' }
 ];
 
 const TOEIC_PART5_GRAMMAR = [
-  {
-    prompt: 'All travel reimbursement forms must be submitted to Finance _______ five business days of returning from a trip.',
-    options: [{ text: 'within' }, { text: 'between' }, { text: 'among' }, { text: 'during' }],
-    correctIndex: 0,
-    explanation: 'Cụm giới từ thời hạn chuẩn TOEIC: "within + khoảng thời gian" (trong vòng 5 ngày làm việc). "during" đi với danh từ sự kiện (during the trip), không đi với số lượng ngày.'
-  },
-  {
-    prompt: 'Ms. Rivera was promoted to Regional Director because she _______ exceeded every quarterly sales target for three years.',
-    options: [{ text: 'consistent' }, { text: 'consistently' }, { text: 'consistency' }, { text: 'consist' }],
-    correctIndex: 1,
-    explanation: 'Trước động từ thường "exceeded" cần một Trạng từ (Adverb) để bổ nghĩa → "consistently" (một cách nhất quán).'
-  },
-  {
-    prompt: '_______ the unexpected port congestion, our logistics partners delivered all priority orders ahead of schedule.',
-    options: [{ text: 'Despite' }, { text: 'Although' }, { text: 'Whereas' }, { text: 'Unless' }],
-    correctIndex: 0,
-    explanation: 'Phía sau là Cụm danh từ ("the unexpected port congestion"), không có động từ chia thì → bắt buộc dùng giới từ nhượng bộ "Despite" (Although/Whereas/Unless cần mệnh đề S+V).'
-  },
-  {
-    prompt: 'The software update will install automatically tonight; _______, employees should save all open documents before leaving.',
-    options: [{ text: 'therefore' }, { text: 'however' }, { text: 'instead' }, { text: 'otherwise' }],
-    correctIndex: 0,
-    explanation: 'Quan hệ nguyên nhân – kết quả sau dấu chấm phẩy: bản cập nhật tự cài tối nay; DO ĐÓ ("therefore") nhân viên nên lưu toàn bộ tài liệu trước khi về.'
-  },
-  {
-    prompt: 'Had the procurement team _______ the supplier’s revised quotation earlier, the factory could have avoided the two-day delay.',
-    options: [{ text: 'approved' }, { text: 'approve' }, { text: 'approving' }, { text: 'approval' }],
-    correctIndex: 0,
-    explanation: 'Đảo ngữ câu điều kiện loại 3 chuẩn TOEIC 800+: "Had + S + V3/ed, S + could have + V3/ed" → "approved".'
-  },
-  {
-    prompt: 'Every attendee who registers before October 15 will receive a _______ digital copy of the conference proceedings.',
-    options: [{ text: 'complimentary' }, { text: 'compliment' }, { text: 'complementing' }, { text: 'complimented' }],
-    correctIndex: 0,
-    explanation: 'Trước cụm danh từ "digital copy" cần tính từ mang nghĩa "miễn phí" → "complimentary" (từ vựng tủ TOEIC Part 5!).'
-  },
-  {
-    prompt: 'Neither the branch managers nor the operations director _______ notified about the temporary security badge change.',
-    options: [{ text: 'was' }, { text: 'were' }, { text: 'have' }, { text: 'are' }],
-    correctIndex: 0,
-    explanation: 'Quy tắc hòa hợp chủ-vị với "Neither A nor B": động từ chia theo chủ ngữ gần nhất B ("the operations director" — số ít) → "was".'
-  },
-  {
-    prompt: 'The marketing analytics dashboard allows executives _______ real-time customer feedback across twelve international markets.',
-    options: [{ text: 'to monitor' }, { text: 'monitoring' }, { text: 'monitored' }, { text: 'monitor' }],
-    correctIndex: 0,
-    explanation: 'Cấu trúc cố định: "allow + somebody + to V" (cho phép ai đó làm gì) → "to monitor".'
-  }
+  { prompt: 'All travel expense reports must be submitted to Accounting _______ five business days of returning from a trip.', options: [{ text: 'within' }, { text: 'between' }, { text: 'among' }, { text: 'during' }], correctIndex: 0, explanation: 'Cụm giới từ thời hạn chuẩn ETS: "within + khoảng thời gian" (trong vòng 5 ngày làm việc).' },
+  { prompt: 'Ms. Rivera earned a promotion to Regional Director because she _______ surpassed quarterly revenue goals for three consecutive years.', options: [{ text: 'consistent' }, { text: 'consistently' }, { text: 'consistency' }, { text: 'consist' }], correctIndex: 1, explanation: 'Bổ nghĩa cho động từ thường "surpassed" cần Trạng từ → "consistently".' },
+  { prompt: '_______ severe port congestion last month, our freight partners delivered every priority shipment ahead of schedule.', options: [{ text: 'Despite' }, { text: 'Although' }, { text: 'Whereas' }, { text: 'Unless' }], correctIndex: 0, explanation: 'Sau chỗ trống là Cụm danh từ ("severe port congestion") không có V chia thì → dùng "Despite".' },
+  { prompt: 'The security patch will restart workstations automatically at midnight; _______, staff should save all open files before departing.', options: [{ text: 'therefore' }, { text: 'however' }, { text: 'instead' }, { text: 'otherwise' }], correctIndex: 0, explanation: 'Quan hệ nguyên nhân – hệ quả sau dấu chấm phẩy → "therefore" (do đó).' },
+  { prompt: 'Had the procurement committee _______ the revised quotation earlier, the plant could have avoided a costly production halt.', options: [{ text: 'approved' }, { text: 'approve' }, { text: 'approving' }, { text: 'approval' }], correctIndex: 0, explanation: 'Đảo ngữ câu điều kiện loại 3 chuẩn TOEIC 800+: "Had + S + V3/ed, S + could have + V3/ed" → "approved".' },
+  { prompt: 'Attendees who register prior to October 15 will receive a _______ digital copy of the keynote proceedings.', options: [{ text: 'complimentary' }, { text: 'compliment' }, { text: 'complementing' }, { text: 'complimented' }], correctIndex: 0, explanation: 'Tính từ mang nghĩa "miễn phí" trước cụm danh từ "digital copy" → "complimentary".' },
+  { prompt: 'Neither the regional supervisors nor the operations director _______ informed about the temporary parking gate closure.', options: [{ text: 'was' }, { text: 'were' }, { text: 'have' }, { text: 'are' }], correctIndex: 0, explanation: '"Neither A nor B" chia động từ theo chủ ngữ gần nhất B ("the operations director" — số ít) → "was".' },
+  { prompt: 'The new analytics suite enables branch managers _______ live inventory levels across fourteen distribution hubs.', options: [{ text: 'to monitor' }, { text: 'monitoring' }, { text: 'monitored' }, { text: 'monitor' }], correctIndex: 0, explanation: 'Cấu trúc cố định: "enable + somebody + to V" → "to monitor".' },
+  { prompt: 'Please inspect the delivery manifest carefully before signing to verify that the quantities match the _______ purchase order.', options: [{ text: 'original' }, { text: 'originally' }, { text: 'originate' }, { text: 'origin' }], correctIndex: 0, explanation: 'Trước danh từ ghép "purchase order" cần Tính từ → "original" (đơn đặt hàng gốc).' },
+  { prompt: 'The architectural firm relocated its headquarters to a larger waterfront building _______ accommodate its growing engineering division.', options: [{ text: 'in order to' }, { text: 'so that' }, { text: 'because of' }, { text: 'even though' }], correctIndex: 0, explanation: 'Phía sau là động từ nguyên mẫu "accommodate" → dùng cụm chỉ mục đích "in order to + V".' }
 ];
 
 function buildToeicExamQuestions(rng, meta, fullLength = false) {
@@ -679,219 +737,213 @@ function buildToeicExamQuestions(rng, meta, fullLength = false) {
     qs.push({
       id: `${meta.id}-p1-${i + 1}`,
       skill: 'listening',
-      section: `Part 1 · Photographs (Mô tả tranh — ${meta.topicVi})`,
+      section: `PART 1 · PHOTOGRAPHS — Directions: Select the statement that best describes the picture`,
       type: 'mcq',
       visual: {
         type: 'scene',
         sceneKey: ph.sceneKey,
-        badge: `TOEIC PART 1 · PHOTO #${i + 1}`,
-        caption: ph.caption,
-        subCaption: `Topic: ${meta.topicName}`,
-        elements: ph.elements
+        badge: `PART 1 · PHOTOGRAPH ${i + 1}`,
+        caption: ph.caption
       },
       audioTurns: ph.audioTurns,
       transcript: ph.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      promptEn: 'Listen to the four statements and select the ONE statement that best describes what you see in the photograph.',
+      promptEn: `Listen to the four statements (A)–(D) and mark the ONE statement that best describes what you see in Photograph ${i + 1}.`,
       options: shuf.options,
       correctIndex: shuf.correctIndex,
       explanation: ph.explanation,
-      examTipVi: 'Mẹo TOEIC Part 1: Tập trung vào động từ V-ing (hành động người) và bị động being + V3 (trạng thái đồ vật).'
+      examTipVi: 'TOEIC Part 1: Nghe thật kỹ động từ chính (is holding / are seated / is displayed) và loại ngay phương án chứa đồ vật không xuất hiện trong ảnh.'
     });
   });
 
-  // Part 2: Question-Response
   const p2Items = pickManyUnique(rng, TOEIC_PART2_QR, fullLength ? 5 : 3);
   p2Items.forEach((item, i) => {
     qs.push({
       id: `${meta.id}-p2-${i + 1}`,
       skill: 'listening',
-      section: 'Part 2 · Question-Response (Hỏi – Đáp phản xạ ETS)',
+      section: 'PART 2 · QUESTION–RESPONSE — Mark the best response (A), (B), or (C)',
       type: 'mcq',
       audioText: item.script,
       transcript: item.script,
-      promptEn: 'Listen to the question and three spoken responses. Mark the best response (A), (B), or (C).',
+      promptEn: 'You will hear a question or statement and three responses spoken in English. Select the best response.',
       options: [
-        { id: 'A', text: 'Response (A)' },
-        { id: 'B', text: 'Response (B)' },
-        { id: 'C', text: 'Response (C)' }
+        { id: 'A', text: 'Mark your answer (A)' },
+        { id: 'B', text: 'Mark your answer (B)' },
+        { id: 'C', text: 'Mark your answer (C)' }
       ],
       correctIndex: item.correctIndex,
       explanation: item.explanation,
-      examTipVi: 'Mẹo TOEIC Part 2: Bắt 2 từ đầu câu hỏi (When/Who/Why/Could you) và loại ngay đáp án lặp từ đồng âm!'
+      examTipVi: 'Bắt 2 từ đầu câu hỏi (When / Who / Why / How / Could you) và cảnh giác với đáp án lặp lại từ phát âm giống hệt câu hỏi.'
     });
   });
 
-  // Part 3: Short Workplace Conversation (Topic-contextualized!)
-  const org = pick(rng, ORG_NAMES);
-  const f = pick(rng, PERSON_F);
-  const m = pick(rng, PERSON_M);
+  // Part 3: Workplace Conversation
   const discount = pick(rng, [15, 20, 25]);
-  const day = pick(rng, DAYS.slice(0, 5));
+  const day = pick(rng, ['Wednesday', 'Thursday', 'Friday']);
   const p3Turns = [
-    { speaker: 'Woman', gender: 'female', accent: 'US', text: `Hi ${m.split(' ')[0]}, did you see the client inquiry about our upcoming ${meta.topicName.toLowerCase()} package at ${org}?` },
-    { speaker: 'Man', gender: 'male', accent: 'UK', text: `Yes, I reviewed it this morning. They want to upgrade to the premium tier, provided we can offer a ${discount} percent corporate discount and complete onboarding by ${day}.` },
-    { speaker: 'Woman', gender: 'female', accent: 'US', text: `Finance already approved the ${discount} percent tier for annual contracts. I'll send them the signed proposal right after lunch so our engineers can start tomorrow.` }
+    { speaker: 'Woman', gender: 'female', accent: 'US', text: `Hi Daniel, did you review the client inquiry regarding our ${meta.topicName.toLowerCase()} enterprise plan?` },
+    { speaker: 'Man', gender: 'male', accent: 'UK', text: `Yes, I went through it this morning. They’re ready to sign an annual contract provided we grant a ${discount} percent volume discount and finish setup by ${day}.` },
+    { speaker: 'Woman', gender: 'female', accent: 'US', text: `Finance already pre-approved the ${discount} percent bracket for annual subscriptions. I’ll email the countersigned agreement right after lunch so Engineering can begin tomorrow.` }
   ];
   qs.push(
     {
       id: `${meta.id}-p3-1`,
       skill: 'listening',
-      section: `Part 3 · Workplace Conversation (${meta.topicName})`,
+      section: 'PART 3 · SHORT CONVERSATIONS — Workplace Dialogue',
       type: 'mcq',
       audioTurns: p3Turns,
       transcript: p3Turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      transcriptVi: `Hai đồng nghiệp tại ${org} trao đổi yêu cầu nâng cấp gói ${meta.topicVi}: khách hàng muốn giảm ${discount}% cho doanh nghiệp và hoàn tất triển khai trước thứ ${day}. Phòng Tài chính đã duyệt mức giảm cho hợp đồng năm; cô ấy sẽ gửi đề xuất ngay sau bữa trưa.`,
-      promptEn: 'What condition did the client request for upgrading to the premium tier?',
+      transcriptVi: `Khách hàng đồng ý ký hợp đồng năm với điều kiện giảm ${discount}% theo khối lượng và hoàn tất cài đặt trước thứ ${day}. Phòng Tài chính đã duyệt mức giảm, người nữ sẽ gửi hợp đồng ký sẵn ngay sau bữa trưa.`,
+      promptEn: 'What condition does the client require before signing the annual contract?',
       options: [
-        { id: 'A', text: `A ${discount}% corporate discount and onboarding by ${day}` },
-        { id: 'B', text: 'A six-month free trial with no annual contract' },
-        { id: 'C', text: 'Replacing the engineering team next quarter' },
-        { id: 'D', text: 'Relocating the meeting to another branch' }
+        { id: 'A', text: `A ${discount}% volume discount and setup completed by ${day}` },
+        { id: 'B', text: 'A complimentary six-month pilot with no contract' },
+        { id: 'C', text: 'Replacing the engineering lead prior to launch' },
+        { id: 'D', text: 'Relocating the briefing to the London branch' }
       ],
       correctIndex: 0,
-      explanation: `Người nam nêu rõ điều kiện: "provided we can offer a ${discount} percent corporate discount and complete onboarding by ${day}."`,
-      examTipVi: 'Cụm điều kiện "provided (that)..." = "if..." — cực hay xuất hiện trong TOEIC Part 3!'
+      explanation: `Người nam nêu rõ điều kiện sau "provided": mức chiết khấu ${discount}% và hoàn tất cài đặt trước ${day}.`,
+      examTipVi: 'Trong TOEIC Part 3, liên từ "provided (that)" có nghĩa là "miễn là / với điều kiện là".'
     },
     {
       id: `${meta.id}-p3-2`,
       skill: 'listening',
-      section: `Part 3 · Workplace Conversation (${meta.topicName})`,
+      section: 'PART 3 · SHORT CONVERSATIONS — Next Step',
       type: 'mcq',
       audioTurns: p3Turns,
       transcript: p3Turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      promptEn: 'What will the woman most likely do right after lunch?',
+      promptEn: 'What will the woman most likely do immediately after lunch?',
       options: [
-        { id: 'A', text: 'Send the signed proposal to the client' },
-        { id: 'B', text: 'Ask Finance to cancel the annual discount' },
-        { id: 'C', text: 'Delay the engineering kickoff until next month' },
-        { id: 'D', text: 'Interview a new client manager' }
+        { id: 'A', text: 'Email the countersigned agreement to the client' },
+        { id: 'B', text: 'Ask Finance to withdraw the corporate discount' },
+        { id: 'C', text: 'Postpone engineering onboarding until next quarter' },
+        { id: 'D', text: 'Schedule interviews for additional sales staff' }
       ],
       correctIndex: 0,
-      explanation: `Lượt cuối của người nữ: "I'll send them the signed proposal right after lunch..."`,
-      examTipVi: 'Câu hỏi "What will the man/woman do next?" luôn nằm ở 1–2 câu cuối hội thoại.'
+      explanation: 'Lượt nói cuối: "I’ll email the countersigned agreement right after lunch..."',
+      examTipVi: 'Câu hỏi "What will the woman/man do next?" thường nằm trong câu cuối của đoạn hội thoại.'
     }
   );
 
-  // Part 4: Short Talk / Announcement with Graphic Schedule
-  const gateRoom = pick(rng, ['Grand Hall B', 'Conference Suite 305', 'Innovation Lab 2A']);
+  // Part 4: Talk + Graphic Schedule
+  const newRoom = pick(rng, ['Grand Hall B', 'Conference Suite 305', 'Innovation Lab 2A']);
   const p4Turns = [
-    { speaker: 'Announcer', gender: 'female', accent: 'AU', text: `Attention all staff attending the ${meta.topicName} Briefing at ${org}. Due to an urgent audio-visual upgrade in Main Auditorium A, this afternoon's keynote has been relocated to ${gateRoom}.` },
-    { speaker: 'Announcer', gender: 'female', accent: 'AU', text: `Refreshments will still be served at 2:00 p.m., and slide decks are already available for download on the intranet portal. Please bring your employee ID badge for express check-in.` }
+    { speaker: 'Announcer', gender: 'female', accent: 'AU', text: `Attention all delegates attending today’s ${meta.topicName} Summit. Because of an urgent audio-visual upgrade in Main Auditorium A, the 2:30 p.m. keynote address has been relocated to ${newRoom}.` },
+    { speaker: 'Announcer', gender: 'female', accent: 'AU', text: 'Afternoon refreshments will still be served at 2:00 p.m. in the Atrium Lounge, and presentation slides are already posted on the internal portal. Please wear your staff badge for express entry.' }
   ];
   qs.push({
     id: `${meta.id}-p4-1`,
     skill: 'listening',
-    section: 'Part 4 · Office Announcement + Graphic Schedule',
+    section: 'PART 4 · SHORT TALKS — Graphic Information Tie-In',
     type: 'mcq',
     visual: {
       type: 'table_matrix',
-      title: `${org} — Afternoon Briefing Schedule`,
-      unit: 'Updated Today',
-      headers: ['Time', 'Session', 'Original Room', 'Status'],
+      title: `Summit Afternoon Schedule — ${meta.topicName}`,
+      unit: 'Notice Posted 13:00',
+      headers: ['Time', 'Session', 'Scheduled Venue', 'Remarks'],
       rows: [
         ['14:00', 'Networking & Refreshments', 'Atrium Lounge', 'On Schedule'],
-        ['14:30', `${meta.topicName} Keynote`, 'Main Auditorium A', 'Relocated (Listen)'],
-        ['16:00', 'Q&A Workshop', 'Boardroom C', 'Confirmed']
+        ['14:30', `${meta.topicName} Keynote`, 'Main Auditorium A', 'See Announcement'],
+        ['16:00', 'Panel Q&A', 'Boardroom C', 'Confirmed']
       ]
     },
     audioTurns: p4Turns,
     transcript: p4Turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-    promptEn: 'Look at the graphic. Where will the 14:30 keynote session now take place?',
+    promptEn: 'Look at the graphic. Where will the 14:30 keynote session now be held?',
     options: [
-      { id: 'A', text: gateRoom },
+      { id: 'A', text: newRoom },
       { id: 'B', text: 'Main Auditorium A' },
       { id: 'C', text: 'Atrium Lounge' },
       { id: 'D', text: 'Boardroom C' }
     ],
     correctIndex: 0,
-    explanation: `Thông báo nói rõ buổi Keynote lúc 14:30 bị dời khỏi Main Auditorium A sang ${gateRoom} vì nâng cấp thiết bị nghe nhìn.`,
-    examTipVi: 'Câu hỏi Graphic Part 4 luôn yêu cầu kết hợp thông tin trên bảng (14:30 Keynote) với thay đổi mới nhất trong băng ghi âm!'
+    explanation: `Thông báo dời phiên Keynote 14:30 từ Main Auditorium A sang ${newRoom} do nâng cấp hệ thống nghe nhìn.`,
+    examTipVi: 'Đối chiếu dòng bị thay đổi trên bảng (14:30 Keynote) với thông tin mới nhất trong băng ghi âm.'
   });
 
-  // Part 5: Incomplete Sentences (4–6 Grammar & Business Vocab Questions)
-  const p5List = pickManyUnique(rng, TOEIC_PART5_GRAMMAR, fullLength ? 7 : 4);
+  // Part 5: Incomplete Sentences
+  const p5List = pickManyUnique(rng, TOEIC_PART5_GRAMMAR, fullLength ? 8 : 5);
   p5List.forEach((g, i) => {
     const shuf = shuffleWithCorrect(rng, g.options, g.correctIndex);
     qs.push({
       id: `${meta.id}-p5-${i + 1}`,
       skill: 'reading',
-      section: 'Part 5 · Incomplete Sentences (Ngữ pháp & Từ vựng Công sở)',
+      section: 'PART 5 · INCOMPLETE SENTENCES — Grammar & Business Vocabulary',
       type: 'mcq',
       promptEn: g.prompt,
       options: shuf.options,
       correctIndex: shuf.correctIndex,
       explanation: g.explanation,
-      examTipVi: 'Mẹo TOEIC Part 5: Xác định từ loại cần điền (Danh/Động/Tính/Trạng) trước khi dịch nghĩa cả câu để tiết kiệm tối đa 20 giây/câu.'
+      examTipVi: 'Xác định chức năng từ loại trước (Danh/Động/Tính/Trạng/Giới từ) để chọn đáp án chính xác trong dưới 15 giây.'
     });
   });
 
-  // Part 6 & Part 7: Authentic Business Email & Memo Reading Comprehension (Single + Double Passage!)
-  const month = pick(rng, MONTHS);
-  const feeAmount = pick(rng, ['$1,250', '$1,890', '$2,400', '$3,150']);
+  // Part 6 & Part 7: Printed White-Paper Official Corporate Memo
+  const month = pick(rng, ['March', 'May', 'September', 'October']);
+  const budget = pick(rng, ['$1,450', '$1,890', '$2,400', '$3,200']);
   const docEmail = {
     type: 'business_doc',
-    docKind: 'TOEIC PART 6 & 7 · OFFICIAL CORPORATE MEMO & EMAIL',
-    refCode: `MEMO-${meta.examNumber}`,
+    docKind: 'INTERNAL MEMORANDUM — OPERATIONS DIVISION',
+    refCode: `MEMO-${String(meta.examNumber).padStart(3, '0')}`,
     metaRows: [
-      { k: 'From', v: `${f} <operations@${org.toLowerCase().replace(/\s+/g, '')}.com>` },
-      { k: 'To', v: `All ${meta.topicName} Team Leads` },
+      { k: 'To', v: `All ${meta.topicName} Department Leads` },
+      { k: 'From', v: 'Claire Bennett, Director of Operations' },
       { k: 'Date', v: `${month} 12` },
-      { k: 'Subject', v: `Q3 Upgrade Rollout & Budget Allocation (${feeAmount})` }
+      { k: 'Subject', v: `Q3 Workflow Upgrade & Allocation (${budget})` }
     ],
-    body: `Dear Colleagues,\n\nFollowing last week's performance audit in ${meta.topicName.toLowerCase()}, leadership has approved an additional ${feeAmount} per department to modernize our workflow tools starting ${month} 25.\n\n[Blank 1] Every team lead must submit an itemized equipment request through the internal portal no later than ${month} 18 so Procurement can consolidate bulk orders.\n\nPlease note that requests submitted after the deadline will be deferred to Q4. If your branch requires customized staff training before launch, contact ${m} in Learning & Development to reserve a workshop slot.\n\nBest regards,\n${f}\nDirector of Operations, ${org}`
+    body: `Dear Colleagues,\n\nFollowing last week’s operational review in ${meta.topicName.toLowerCase()}, executive leadership has approved an additional ${budget} per unit to modernize field equipment beginning ${month} 25.\n\n[Blank 1] Every department lead must upload an itemized request via the Procurement Portal no later than ${month} 18 so orders can be consolidated for bulk pricing.\n\nPlease be aware that requests received after the deadline will be deferred to Q4. If your branch requires tailored staff workshops prior to rollout, please contact Marcus Reid in Learning & Development to reserve a session.\n\nRegards,\nClaire Bennett`
   };
 
   qs.push(
     {
       id: `${meta.id}-p6-1`,
       skill: 'reading',
-      section: 'Part 6 · Text Completion (Hoàn chỉnh Email Công sở)',
+      section: 'PART 6 · TEXT COMPLETION — Sentence Insertion',
       type: 'mcq',
       visual: docEmail,
-      promptEn: 'Choose the best sentence to insert at [Blank 1] to maintain logical coherence in the memo:',
+      promptEn: 'Which sentence best fits in [Blank 1] of the memorandum?',
       options: [
-        { id: 'A', text: 'To ensure timely delivery, we are streamlining the approval steps this quarter.' },
-        { id: 'B', text: 'The cafeteria menu will be updated with seasonal salads next Tuesday.' },
-        { id: 'C', text: 'Last year’s holiday party attracted over two hundred guests.' },
-        { id: 'D', text: 'All international flights have been suspended until further notice.' }
+        { id: 'A', text: 'To prevent supply bottlenecks, we are streamlining equipment approvals this quarter.' },
+        { id: 'B', text: 'The ground-floor cafeteria will introduce seasonal soups next Tuesday.' },
+        { id: 'C', text: 'Last December’s charity dinner raised record donations from guests.' },
+        { id: 'D', text: 'All commuter rail lines have been suspended until further notice.' }
       ],
       correctIndex: 0,
-      explanation: `Câu chèn [Blank 1] phải nối mạch giữa câu phê duyệt ngân sách mua công cụ và câu nộp đề xuất mua sắm tập trung ("streamlining the approval steps" → "submit an itemized request").`,
-      examTipVi: 'Câu hỏi chèn câu Part 6 luôn liên kết chặt với câu NGAY TRƯỚC và NGAY SAU ô trống.'
+      explanation: 'Câu điền vào [Blank 1] kết nối mạch logic giữa việc phê duyệt ngân sách mua thiết bị và quy trình nộp đề xuất gộp đơn mua sắm.',
+      examTipVi: 'Câu chèn Part 6 luôn liên kết trực tiếp về chủ đề với câu ngay trước và câu ngay sau.'
     },
     {
       id: `${meta.id}-p7-1`,
       skill: 'reading',
-      section: `Part 7 · Reading Comprehension (${meta.topicName})`,
+      section: 'PART 7 · READING COMPREHENSION — Single Document',
       type: 'mcq',
       visual: docEmail,
-      promptEn: `What will happen if a team lead submits an equipment request on ${month} 20?`,
+      promptEn: `What will happen if a department submits its itemized request on ${month} 20?`,
       options: [
-        { id: 'A', text: 'The request will be postponed until the fourth quarter' },
-        { id: 'B', text: 'The department will receive double the budget allocation' },
-        { id: 'C', text: 'Procurement will deliver the tools by express courier' },
-        { id: 'D', text: `${m} will automatically approve the request` }
+        { id: 'A', text: 'The request will be postponed until the fourth quarter.' },
+        { id: 'B', text: 'The unit will receive double the approved allocation.' },
+        { id: 'C', text: 'Procurement will ship the equipment overnight.' },
+        { id: 'D', text: 'Marcus Reid will cancel the department’s Q3 review.' }
       ],
       correctIndex: 0,
-      explanation: `Hạn chót là ${month} 18 ("no later than ${month} 18"), và email nêu rõ: "requests submitted after the deadline will be deferred to Q4" ("deferred" = "postponed").`,
-      examTipVi: 'Từ đồng nghĩa tủ TOEIC Part 7: defer = postpone (hoãn lại); itemized = detailed (liệt kê chi tiết); consolidate = combine (gộp lại).'
+      explanation: `Hạn chót là ${month} 18; văn bản ghi rõ: "requests received after the deadline will be deferred to Q4" ("deferred" = "postponed").`,
+      examTipVi: 'Cặp từ đồng nghĩa tủ TOEIC Part 7: defer = postpone; prior to = before; tailored = customized.'
     },
     {
       id: `${meta.id}-p7-2`,
       skill: 'reading',
-      section: `Part 7 · Reading Comprehension (${meta.topicName})`,
+      section: 'PART 7 · READING COMPREHENSION — Detail Lookup',
       type: 'mcq',
       visual: docEmail,
-      promptEn: `Why should a branch contact ${m}?`,
+      promptEn: 'Why are branch leads advised to contact Marcus Reid?',
       options: [
-        { id: 'A', text: 'To schedule tailored staff training ahead of the rollout' },
-        { id: 'B', text: 'To dispute the Q3 performance audit findings' },
-        { id: 'C', text: 'To request a personal reimbursement' },
-        { id: 'D', text: 'To transfer funds to another branch' }
+        { id: 'A', text: 'To arrange customized staff training before the rollout' },
+        { id: 'B', text: 'To dispute the operational review results' },
+        { id: 'C', text: 'To request personal travel reimbursements' },
+        { id: 'D', text: 'To audit the bulk pricing contract' }
       ],
       correctIndex: 0,
-      explanation: `Đoạn cuối: "If your branch requires customized staff training before launch, contact ${m} in Learning & Development to reserve a workshop slot." ("customized" = "tailored"; "before launch" = "ahead of the rollout").`,
-      examTipVi: 'Quét nhanh tên riêng (${m}) trong văn bản để định vị chính xác câu chứa đáp án trong 5 giây!'
+      explanation: 'Đoạn cuối: "If your branch requires tailored staff workshops prior to rollout, please contact Marcus Reid..."',
+      examTipVi: 'Quét nhanh tên riêng (Marcus Reid) trong văn bản để chốt đáp án trong 5 giây.'
     }
   );
 
@@ -899,256 +951,228 @@ function buildToeicExamQuestions(rng, meta, fullLength = false) {
 }
 
 // =========================================================================
-// VSTEP MOET (B1 / B2 / C1) 4-SKILL EXAM COMPOSER
+// 4. AUTHENTIC VIETNAM MOET VSTEP.3-5 (B1 / B2 / C1) COMPOSER
 // =========================================================================
-
 function buildVstepExamQuestions(rng, meta) {
   const city = pick(rng, ['Hanoi', 'Ho Chi Minh City', 'Da Nang', 'Hue', 'Can Tho']);
-  const uni = pick(rng, ['Vietnam National University', 'University of Foreign Languages', 'National Economics University', 'Ho Chi Minh City University of Education']);
-  const f = pick(rng, PERSON_F);
-  const m = pick(rng, PERSON_M);
-  const pct = pick(rng, [38, 46, 54, 62]);
+  const uni = pick(rng, ['Vietnam National University', 'University of Foreign Languages', 'Ho Chi Minh City University of Education', 'National Economics University']);
+  const pct = pick(rng, [42, 48, 56, 64]);
 
-  // Listening Part 1: Short Announcement
   const l1Turns = [
-    { speaker: 'Announcer', gender: 'female', accent: 'UK', text: `Good afternoon, students of ${uni}. Please be advised that the seminar on ${meta.topicName}, originally scheduled for Friday morning in Hall 1, has been moved to Saturday at 8:30 a.m. in Lecture Theatre B2. Registration remains free, and e-certificates will be emailed to all attendees who sign the attendance sheet.` }
+    { speaker: 'Announcer', gender: 'female', accent: 'UK', text: `Good afternoon, students of ${uni}. Please note that the public seminar on ${meta.topicName}, originally scheduled for Friday morning in Hall A, has been moved to Saturday at 8:30 a.m. in Lecture Room B2. Admission remains free, and digital certificates will be emailed to all attendees who sign the attendance register.` }
   ];
-
-  // Listening Part 2: Conversation
   const l2Turns = [
-    { speaker: 'Student A', gender: 'male', accent: 'US', text: `Hey ${f.split(' ')[0]}, are you joining the volunteer campaign on ${meta.topicName.toLowerCase()} in ${city} this weekend?` },
-    { speaker: 'Student B', gender: 'female', accent: 'UK', text: `I really wanted to, because the topic directly connects to my graduation paper. Unfortunately, I have to help my cousin move apartments on Saturday morning, so I signed up for the Sunday afternoon shift instead.` },
-    { speaker: 'Student A', gender: 'male', accent: 'US', text: `Great! I'm on the Sunday afternoon team too—we're distributing bilingual guidebooks and interviewing local residents.` }
+    { speaker: 'Student A', gender: 'male', accent: 'US', text: `Hi Lan, are you joining the youth initiative on ${meta.topicName.toLowerCase()} in ${city} this weekend?` },
+    { speaker: 'Student B', gender: 'female', accent: 'UK', text: 'I really wanted to because it links directly to my graduation thesis. Unfortunately, I have to help my cousin move apartments on Saturday morning, so I signed up for the Sunday afternoon shift instead.' },
+    { speaker: 'Student A', gender: 'male', accent: 'US', text: 'That works out nicely—I’m on the Sunday afternoon team too, distributing bilingual handbooks.' }
   ];
-
-  // Listening Part 3: Academic Mini-Lecture
   const l3Turns = [
-    { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `In today's lecture on ${meta.topicName}, let us consider why public awareness campaigns often fall short of behavioral change. A 2025 survey across Southeast Asian universities showed that ${pct}% of young adults understood the issue thoroughly, yet fewer than a quarter altered their weekly habits.` },
-    { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `Psychologists refer to this phenomenon as the "value–action gap." Bridging it requires making sustainable choices convenient, socially visible, and financially rewarding rather than relying solely on fear-based warnings.` }
+    { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: `In today’s lecture on ${meta.topicName}, let us examine why awareness campaigns frequently fail to alter daily habits. A 2025 regional study across Southeast Asian campuses found that ${pct}% of students understood the issue well, yet fewer than a quarter adjusted their weekly routines.` },
+    { speaker: 'Lecturer', gender: 'male', accent: 'UK', text: 'Behavioural scientists call this discrepancy the value–action gap. Closing it depends on making constructive choices convenient, socially visible, and financially practical rather than relying exclusively on alarming warnings.' }
   ];
 
-  // VSTEP Reading Passage (Academic + Vietnam/Global context)
   const readingPassage = [
-    `Across rapidly developing cities such as ${city}, debates surrounding ${meta.topicName} have moved from specialist journals into everyday public conversation. Over the past five years, municipal planners and universities have jointly piloted community-centered initiatives aimed at turning policy goals into practical daily habits.`,
-    `One striking finding from these collaborations is that peer networks consistently outperform top-down posters in motivating young citizens. When students observe classmates adopting constructive practices—whether sharing verified information, conserving resources, or mentoring younger learners—participation spreads organically across campuses.`,
-    `Nevertheless, scholars caution against treating grassroots enthusiasm as a substitute for institutional investment. Without reliable infrastructure, clear incentives, and transparent evaluation, even the most energetic volunteer efforts tend to lose momentum after their first year. Long-term progress therefore depends on aligning community energy with sustained public support.`
+    `Across rapidly expanding Vietnamese cities such as ${city}, conversations about ${meta.topicName} have shifted from academic conferences into everyday civic life. Over the past five years, municipal planners and local universities have piloted community programmes designed to translate broad policy goals into achievable daily practices.`,
+    `One notable finding from these joint pilots is that peer influence consistently outperforms top-down posters in motivating young adults. When university students witness classmates adopting constructive habits—sharing verified resources, conserving utilities, or mentoring freshmen—participation expands naturally across dormitories and clubs.`,
+    `Nevertheless, policy researchers warn against treating volunteer enthusiasm as a substitute for sustained public investment. Without dependable infrastructure, transparent benchmarks, and long-term funding, even the most energetic campus initiatives tend to lose momentum after their first twelve months. Durable transformation therefore depends on uniting grassroots commitment with reliable institutional backing.`
   ].join('\n\n');
 
-  const qs = [
-    // Listening Part 1
+  return [
     {
       id: `${meta.id}-vl-1`,
       skill: 'listening',
-      section: 'VSTEP Listening Part 1 · Short Announcement (Nghe 1 lần)',
+      section: 'LISTENING · PART 1 — Short Announcement (Listen ONCE)',
       type: 'mcq',
       audioTurns: l1Turns,
       transcript: l1Turns[0].text,
-      promptEn: 'When and where will the seminar on ' + meta.topicName + ' take place?',
+      promptEn: `When and where will the ${meta.topicName} seminar take place?`,
       options: [
-        { id: 'A', text: 'Saturday at 8:30 a.m. in Lecture Theatre B2' },
-        { id: 'B', text: 'Friday morning in Hall 1' },
+        { id: 'A', text: 'Saturday at 8:30 a.m. in Lecture Room B2' },
+        { id: 'B', text: 'Friday morning in Hall A' },
         { id: 'C', text: 'Saturday afternoon online only' },
-        { id: 'D', text: 'Friday at 8:30 a.m. in Lecture Theatre B2' }
+        { id: 'D', text: 'Friday at 8:30 a.m. in Lecture Room B2' }
       ],
       correctIndex: 0,
-      explanation: `Thông báo dời lịch từ sáng thứ Sáu ở Hội trường 1 sang sáng thứ Bảy 8:30 tại Giảng đường B2 ("moved to Saturday at 8:30 a.m. in Lecture Theatre B2").`,
-      examTipVi: 'VSTEP Listening Part 1 gồm 8 thông báo ngắn, mỗi thông báo CHỈ nghe 1 lần — chú ý ngay các từ thay đổi lịch (moved to, rescheduled, cancelled).'
+      explanation: 'Thông báo đổi từ sáng thứ Sáu ở Hall A sang sáng thứ Bảy 8:30 tại Lecture Room B2 ("moved to Saturday at 8:30 a.m. in Lecture Room B2").',
+      examTipVi: 'VSTEP Listening chỉ phát đúng 1 lần — chú ý ngay các động từ dời lịch (moved to / rescheduled).'
     },
-    // Listening Part 2
     {
       id: `${meta.id}-vl-2`,
       skill: 'listening',
-      section: 'VSTEP Listening Part 2 · Conversation (Hội thoại thực tế)',
+      section: 'LISTENING · PART 2 — Campus Conversation',
       type: 'mcq',
       audioTurns: l2Turns,
       transcript: l2Turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      promptEn: 'Why did the woman choose the Sunday afternoon shift?',
+      promptEn: 'Why did Lan register for the Sunday afternoon shift?',
       options: [
-        { id: 'A', text: 'She has to help her cousin move on Saturday morning' },
-        { id: 'B', text: 'She is not interested in the campaign topic' },
-        { id: 'C', text: 'The Saturday shift was already completely full' },
-        { id: 'D', text: 'She needs to submit her graduation paper on Saturday' }
+        { id: 'A', text: 'She has to help her cousin move apartments on Saturday morning' },
+        { id: 'B', text: 'The topic is unrelated to her graduation thesis' },
+        { id: 'C', text: 'The Saturday morning shift had no remaining spots' },
+        { id: 'D', text: 'She needs to submit her bilingual handbook on Saturday' }
       ],
       correctIndex: 0,
-      explanation: `Bạn nữ giải thích rõ: "Unfortunately, I have to help my cousin move apartments on Saturday morning, so I signed up for the Sunday afternoon shift instead."`,
-      examTipVi: 'VSTEP Part 2 thường hỏi lý do từ chối/đổi lịch sau từ nối "Unfortunately / Actually / Because".'
+      explanation: 'Lan giải thích: "Unfortunately, I have to help my cousin move apartments on Saturday morning, so I signed up for the Sunday afternoon shift instead."',
+      examTipVi: 'Lý do thay đổi kế hoạch luôn xuất hiện ngay sau "Unfortunately / Because".'
     },
-    // Listening Part 3
     {
       id: `${meta.id}-vl-3`,
       skill: 'listening',
-      section: 'VSTEP Listening Part 3 · Academic Lecture (Bài giảng học thuật)',
+      section: 'LISTENING · PART 3 — Academic Mini-Lecture (B2–C1)',
       type: 'mcq',
       audioTurns: l3Turns,
       transcript: l3Turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
       promptEn: 'What does the lecturer mean by the "value–action gap"?',
       options: [
-        { id: 'A', text: 'People understand an issue well but still rarely change their daily behavior' },
-        { id: 'B', text: 'Young adults disagree with universities on financial rewards' },
-        { id: 'C', text: 'Fear-based warnings are the fastest way to change public habits' },
-        { id: 'D', text: 'Less than a quarter of students have heard of the topic' }
+        { id: 'A', text: 'People understand an issue well yet still rarely change their weekly habits' },
+        { id: 'B', text: 'Universities disagree with students over financial incentives' },
+        { id: 'C', text: 'Alarming warnings are the fastest way to change public behaviour' },
+        { id: 'D', text: 'Fewer than a quarter of students have heard of the topic' }
       ],
       correctIndex: 0,
-      explanation: `Bài giảng định nghĩa rõ: ${pct}% người trẻ hiểu rõ vấn đề nhưng chưa tới 1/4 thay đổi thói quen hàng tuần — khoảng cách giữa nhận thức (value) và hành động (action).`,
-      examTipVi: 'VSTEP Part 3 (phân loại B2→C1) chuyên hỏi định nghĩa thuật ngữ học thuật và thái độ giảng viên.'
+      explanation: `Bài giảng chỉ rõ ${pct}% sinh viên hiểu rõ vấn đề nhưng chưa tới 1/4 điều chỉnh thói quen hằng tuần — đó là khoảng cách giữa nhận thức và hành động.`,
+      examTipVi: 'VSTEP Part 3 phân loại B2→C1 bằng các câu định nghĩa thuật ngữ học thuật.'
     },
-
-    // Reading Passage (4 authentic VSTEP question types: Main Idea, Detail, Vocabulary-in-Context, Inference!)
     {
       id: `${meta.id}-vr-1`,
       skill: 'reading',
-      section: 'VSTEP Reading · Main Idea (Ý chính toàn bài)',
+      section: 'READING · PASSAGE 1 — Main Idea',
       type: 'mcq',
       passageEn: readingPassage,
-      promptEn: 'What is the main idea of the passage?',
+      promptEn: 'Which statement best expresses the main idea of the passage?',
       options: [
-        { id: 'A', text: `Lasting progress in ${meta.topicName.toLowerCase()} requires combining peer engagement with institutional support` },
-        { id: 'B', text: 'Top-down posters are the most effective tool for changing student habits' },
-        { id: 'C', text: 'Volunteer projects should replace government infrastructure completely' },
-        { id: 'D', text: `Universities in ${city} have ended all community collaborations` }
+        { id: 'A', text: `Lasting progress in ${meta.topicName.toLowerCase()} requires uniting community engagement with institutional investment` },
+        { id: 'B', text: 'Top-down posters remain more persuasive to students than peer networks' },
+        { id: 'C', text: 'Volunteer clubs can fully replace municipal infrastructure budgets' },
+        { id: 'D', text: `Universities in ${city} have discontinued all local pilot programmes` }
       ],
       correctIndex: 0,
-      explanation: `Đoạn 2 nhấn mạnh sức mạnh mạng lưới bạn bè (peer networks), đoạn 3 nhấn mạnh không thể thiếu đầu tư thể chế & hạ tầng, câu chốt tổng hợp cả hai yếu tố.`,
-      examTipVi: 'Câu Main Idea trong VSTEP Reading luôn bao quát cả đoạn 2 lẫn đoạn 3 (tránh chọn đáp án quá cực đoan kiểu "completely / only").'
+      explanation: 'Đoạn 2 nêu vai trò cộng đồng/bạn bè, đoạn 3 nêu vai trò hạ tầng & ngân sách thể chế, câu cuối tổng hợp sự kết hợp của cả hai.',
+      examTipVi: 'Đáp án Main Idea chuẩn VSTEP phải bao trùm đủ luận điểm của toàn bài.'
     },
     {
       id: `${meta.id}-vr-2`,
       skill: 'reading',
-      section: 'VSTEP Reading · Vocabulary in Context (Từ vựng theo ngữ cảnh)',
+      section: 'READING · PASSAGE 1 — Vocabulary in Context',
       type: 'mcq',
       passageEn: readingPassage,
       promptEn: 'The phrase "lose momentum" in Paragraph 3 is closest in meaning to:',
       options: [
         { id: 'A', text: 'gradually weaken and slow down' },
-        { id: 'B', text: 'expand rapidly into new regions' },
-        { id: 'C', text: 'secure immediate public funding' },
-        { id: 'D', text: 'become officially mandatory' }
+        { id: 'B', text: 'expand rapidly across provinces' },
+        { id: 'C', text: 'secure permanent government funding' },
+        { id: 'D', text: 'become legally compulsory' }
       ],
       correctIndex: 0,
-      explanation: `Trong câu "even the most energetic volunteer efforts tend to lose momentum after their first year" → mất đà, suy yếu dần ("gradually weaken and slow down").`,
-      examTipVi: 'Dạng "closest in meaning" là mỏ điểm dễ ăn của VSTEP: thay thử 4 đáp án vào câu gốc để kiểm tra logic tương phản ("even the most energetic...").'
+      explanation: 'Trong ngữ cảnh thiếu hạ tầng hỗ trợ, nỗ lực tình nguyện dù nhiệt huyết cũng mất đà và yếu dần ("gradually weaken and slow down").',
+      examTipVi: 'Thay lần lượt 4 phương án vào câu gốc để kiểm tra tính logic với từ nối "even the most energetic...".'
     },
     {
       id: `${meta.id}-vr-3`,
       skill: 'reading',
-      section: 'VSTEP Reading · Inference (Suy luận B2–C1)',
+      section: 'READING · PASSAGE 1 — Inference (B2–C1)',
       type: 'mcq',
       passageEn: readingPassage,
       promptEn: 'What can be inferred about top-down promotional posters from Paragraph 2?',
       options: [
-        { id: 'A', text: 'They are less persuasive to young people than seeing peers act' },
-        { id: 'B', text: 'They are completely illegal on university campuses' },
-        { id: 'C', text: 'They cost more than municipal infrastructure projects' },
-        { id: 'D', text: 'They guarantee organic participation within one week' }
+        { id: 'A', text: 'They are less effective at motivating young citizens than peer influence' },
+        { id: 'B', text: 'They have been banned inside university dormitories' },
+        { id: 'C', text: 'They cost more to print than building municipal infrastructure' },
+        { id: 'D', text: 'They guarantee full student participation within one month' }
       ],
       correctIndex: 0,
-      explanation: `Đoạn 2: "peer networks consistently outperform top-down posters in motivating young citizens" → áp phích áp đặt kém thuyết phục hơn ảnh hưởng từ bạn bè đồng trang lứa.`,
-      examTipVi: 'Từ khóa "outperform X" = hoạt động hiệu quả hơn X → suy ra X kém hiệu quả hơn.'
+      explanation: 'Đoạn 2: "peer influence consistently outperforms top-down posters" → suy ra áp phích áp đặt kém hiệu quả hơn ảnh hưởng đồng trang lứa.',
+      examTipVi: 'Cụm "A outperforms B" luôn suy ra B kém hiệu quả hơn A.'
     },
-
-    // Writing Task 1 (Letter / Email — 1/3 weight, >=120 words)
     {
       id: `${meta.id}-vw-1`,
       skill: 'writing',
       weight: 1,
-      section: 'VSTEP Writing Task 1 · Interactive Email / Letter (≥120 từ · Trọng số 1/3)',
+      section: 'WRITING · TASK 1 — Interactive Email (Minimum 120 words · 1/3 Weight)',
       type: 'writing',
       minWords: 120,
       visual: {
         type: 'business_doc',
-        docKind: 'VSTEP WRITING TASK 1 · OFFICIAL PROMPT EMAIL',
+        docKind: 'VSTEP.3-5 WRITING TASK 1 · INCOMING EMAIL',
         refCode: `${meta.id.toUpperCase()}-T1`,
         metaRows: [
-          { k: 'From', v: `English Pen-friend (${f.split(' ')[0]})` },
-          { k: 'Subject', v: `Your thoughts on ${meta.topicName} in Vietnam?` },
+          { k: 'From', v: 'Alex <alex.student@campus.edu>' },
+          { k: 'Subject', v: `Quick questions about ${meta.topicName} in Vietnam` },
           { k: 'Requirement', v: 'Write at least 120 words (20 minutes)' }
         ],
-        body: `Hi there,\n\nI'm preparing a short presentation for my college club about ${meta.topicName.toLowerCase()} in Vietnam. Could you tell me:\n1. How important is this issue among young people in your city?\n2. What is one practical initiative or habit you have personally tried?\n3. What advice would you give to international students visiting Vietnam?\n\nLooking forward to your reply!\nWarmly, ${f.split(' ')[0]}`
+        body: `Hi there,\n\nI’m preparing a short talk for my college society about ${meta.topicName.toLowerCase()} in Vietnam. Could you help me with three quick questions?\n1. How much attention do young people in your city pay to this topic?\n2. What is one practical habit or project you have personally tried?\n3. What advice would you give to exchange students visiting Vietnam?\n\nThanks so much—looking forward to your reply!\nBest, Alex`
       },
-      promptEn: `Read the email from ${f.split(' ')[0]} and write a natural, well-structured reply of at least 120 words answering ALL three questions.`,
+      promptEn: 'Read the email from your friend Alex and write a reply of at least 120 words answering ALL three questions.',
       targetVocabulary: ['delighted', 'personally', 'initiative', 'recommend'],
-      sampleAnswer: `Dear ${f.split(' ')[0]},\n\nI was delighted to hear from you and excited to learn about your upcoming club presentation! Here in ${city}, ${meta.topicName.toLowerCase()} has become a major talking point among university students, especially through youth clubs and campus workshops.\n\nPersonally, I recently joined a weekend community initiative focused on sharing practical, easy-to-follow tips with local families. Not only did it help me build teamwork skills, but it also showed me how small everyday actions truly add up.\n\nIf international students visit Vietnam, I would strongly recommend attending a local university exchange event and observing how communities blend modern innovation with traditional hospitality. Please let me know if you need any photos or statistics for your slides!\n\nBest wishes,\nMinh`,
-      explanation: 'VSTEP Writing Task 1 (1/3 điểm): Trả lời ĐỦ 3 câu hỏi gợi ý, giữ đúng văn phong thân mật (informal/semi-formal) với bạn bè, dùng cấu trúc đảo ngữ ("Not only did it...") để kéo điểm lên B2–C1!',
-      examTipVi: 'Thiếu 1 trong 3 ý hỏi của bức thư sẽ bị trừ nặng tiêu chí Task Fulfillment!'
+      sampleAnswer: `Dear Alex,\n\nI was delighted to hear from you and glad to help with your upcoming society talk! Here in ${city}, ${meta.topicName.toLowerCase()} has attracted growing attention among university students through campus forums and youth clubs.\n\nPersonally, I joined a weekend campus initiative last semester where we shared concise practical guides with local families. Not only did it sharpen my teamwork skills, but it also showed me how small everyday actions build real momentum.\n\nFor exchange students visiting Vietnam, I would strongly recommend joining a university cultural club early on—it is the easiest way to see how communities combine modern ideas with warm hospitality. Let me know if you need any extra notes for your slides!\n\nWarm regards,\nMinh`,
+      explanation: 'VSTEP Writing Task 1 (trọng số 1/3): Trả lời đủ 3 câu hỏi, văn phong thân thiện tự nhiên với bạn bè, kết hợp cấu trúc đảo ngữ ("Not only did it...") để kéo điểm lên B2–C1.',
+      examTipVi: 'Kiểm tra đủ 3 ý hỏi trước khi chuyển sang Task 2.'
     },
-
-    // Writing Task 2 (Argumentative Essay — 2/3 weight, >=250 words)
     {
       id: `${meta.id}-vw-2`,
       skill: 'writing',
       weight: 2,
-      section: 'VSTEP Writing Task 2 · Essay (≥250 từ · Trọng số 2/3)',
+      section: 'WRITING · TASK 2 — Academic Essay (Minimum 250 words · 2/3 Weight)',
       type: 'writing',
       minWords: 250,
-      promptEn: `Many experts observe that rapid changes in ${meta.topicName.toLowerCase()} bring both remarkable opportunities and serious challenges for young people today.\n\nWrite an essay of at least 250 words discussing the main benefits and drawbacks of this trend, and propose practical measures for individuals and schools.`,
+      promptEn: `Rapid changes in ${meta.topicName.toLowerCase()} bring both valuable opportunities and significant challenges for young people today.\n\nWrite an essay of at least 250 words discussing the main benefits and drawbacks of this trend, and suggesting practical measures for individuals and schools.`,
       targetVocabulary: ['moreover', 'drawback', 'consequently', 'practical', 'sustainable'],
-      sampleAnswer: `In recent decades, developments in ${meta.topicName.toLowerCase()} have reshaped how young people learn, collaborate, and prepare for future careers. While this transformation generates undeniable advantages, it also introduces notable challenges that require proactive responses from both individuals and educational institutions.\n\nOn the positive side, modern advances broaden access to knowledge and empower learners to solve real-world problems efficiently. Students today can connect with international mentors, analyze reliable data in seconds, and participate in global communities regardless of geographical boundaries. Moreover, early exposure to contemporary practices fosters critical thinking and adaptability—two qualities highly prized in today's dynamic workforce.\n\nHowever, several drawbacks warrant careful attention. Rapid shifts can create pressure and widen disparities between well-funded urban schools and under-resourced regions. Without structured guidance, learners may feel overwhelmed by conflicting information or prioritize speed over deep understanding.\n\nTo maximize the benefits while curbing these risks, coordinated action is essential. Schools should embed hands-on project learning and digital literacy into the core curriculum, while students ought to cultivate disciplined self-reflection and verify sources critically. Consequently, combining institutional support with personal responsibility will ensure sustainable growth for the next generation.`,
-      explanation: 'VSTEP Writing Task 2 chiếm 2/3 tổng điểm Writing! Mẫu bài đạt C1 nhờ mở bài rõ ràng, 2 thân bài cân đối (Benefits + Drawbacks), 1 đoạn giải pháp cụ thể (Measures), từ nối học thuật phong phú và chính xác.',
-      examTipVi: 'Hãy viết ít nhất 260–300 từ (tránh dưới 250 từ bị phạt điểm độ dài) và chừa 3 phút cuối soát lỗi thì & chủ-vị.'
+      sampleAnswer: `In recent years, developments in ${meta.topicName.toLowerCase()} have reshaped how young people study, collaborate, and plan their careers. While this shift brings undeniable opportunities, it also introduces practical challenges that call for thoughtful action from both schools and individuals.\n\nOn the positive side, modern advances widen access to reliable knowledge and equip learners to tackle real-world issues efficiently. Students can now exchange ideas with international peers, verify research data rapidly, and join collaborative projects across borders. Moreover, early exposure to contemporary methods cultivates critical thinking and adaptability—qualities highly valued in modern workplaces.\n\nHowever, several drawbacks deserve careful attention. Rapid transformation can heighten pressure and widen gaps between well-funded urban institutions and under-resourced schools. Without clear mentorship, learners may feel overwhelmed by conflicting advice or favour speed over genuine depth.\n\nTo capture the advantages while reducing these risks, coordinated effort is essential. Universities should integrate hands-on community projects into core courses, while students ought to develop disciplined habits of source verification and self-reflection. Consequently, pairing institutional guidance with personal responsibility will foster sustainable progress for the next generation.`,
+      explanation: 'VSTEP Writing Task 2 (trọng số 2/3): Đủ 4 đoạn cân đối (Mở bài · Lợi ích · Hạn chế · Giải pháp + Kết luận), đạt chuẩn từ vựng & mạch lạc B2–C1.',
+      examTipVi: 'Viết ít nhất 260 từ (dưới 250 từ bị trừ nặng điểm độ dài theo quy chế MOET).'
     },
-
-    // Speaking Part 2: Solution Discussion (Unique signature of Vietnam VSTEP!)
     {
       id: `${meta.id}-vsp-2`,
       skill: 'speaking',
-      section: 'VSTEP Speaking Part 2 · Solution Discussion (Thảo luận giải pháp — 3 lựa chọn)',
+      section: 'SPEAKING · PART 2 — Solution Discussion (1 min prep + 2 mins talk)',
       type: 'speaking',
       prepSec: 60,
       speakSec: 120,
       accent: 'UK',
       visual: {
         type: 'process_flow',
-        headerLabel: 'VSTEP Speaking Part 2 · Chọn 1 Giải Pháp Tối Ưu & Lý Giải',
-        title: `Situation: Organizing a Youth Activity on ${meta.topicName}`,
+        headerLabel: 'VSTEP SPEAKING PART 2 · SOLUTION DISCUSSION OPTIONS',
+        title: `Situation: Raising Student Engagement in ${meta.topicName}`,
         steps: [
-          { title: 'Option A: Workshop', detail: 'Interactive hands-on lab' },
-          { title: 'Option B: Online Hub', detail: 'Short video & quiz campaign' },
-          { title: 'Option C: Field Trip', detail: 'Site visit & expert talk' },
-          { title: 'Your Verdict', detail: 'Pick 1 + refute other 2' }
+          { title: 'Option A: Workshop', detail: 'Hands-on campus lab' },
+          { title: 'Option B: Online Hub', detail: 'Short video campaign' },
+          { title: 'Option C: Field Trip', detail: 'Site visit & expert Q&A' },
+          { title: 'Final Verdict', detail: 'Choose 1 & justify' }
         ]
       },
-      audioText: `Examiner: Situation. Your university club wants to raise awareness about ${meta.topicName}. Three options are suggested: hosting an interactive workshop, launching an online campaign, or organizing a field trip. Which option do you think is the best choice?`,
-      promptEn: `Choose the BEST option among (A) Interactive Workshop, (B) Online Campaign, and (C) Field Trip. Explain why you choose it and why the other two options are less suitable.`,
-      sampleAnswer: `If I were in charge of organizing this student activity on ${meta.topicName.toLowerCase()}, I would definitely opt for hosting an interactive workshop on campus. First of all, a hands-on workshop is cost-effective and allows students to ask questions directly and apply new skills immediately. Although an online campaign can reach a wider audience, people often scroll past social media posts without genuine engagement. Meanwhile, a field trip sounds exciting, yet transportation costs and tight academic schedules would exclude many students. Therefore, an interactive workshop strikes the best balance between depth, accessibility, and budget.`,
-      explanation: 'Công thức ăn trọn điểm B2–C1 cho VSTEP Speaking Part 2: (1) Nêu tình huống & chọn 1 phương án ngay câu đầu; (2) Đưa 2 lý do ủng hộ có ví dụ; (3) Giải thích ngắn gọn tại sao KHÔNG chọn 2 phương án còn lại (nhượng bộ "Although...").',
-      examTipVi: 'BẮT BUỘC nhận xét cả 2 phương án không chọn để đạt điểm tiêu chí Task Fulfillment bậc B2–C1!'
+      audioText: `Examiner: Situation. Your university club wants to organise an activity on ${meta.topicName}. Three options are proposed: hosting an interactive campus workshop, running an online campaign, or arranging a field trip. Which option do you think is the best choice?`,
+      promptEn: 'Choose the BEST option among (A) Interactive Workshop, (B) Online Campaign, and (C) Field Trip. Explain your choice and why the other two options are less suitable.',
+      sampleAnswer: `If I were responsible for organising this club activity on ${meta.topicName.toLowerCase()}, I would definitely choose an interactive campus workshop. Firstly, a hands-on workshop is affordable and gives participants direct feedback while they practise real skills. Although an online campaign reaches more screens, viewers often scroll past posts without lasting engagement. Likewise, a field trip sounds memorable, yet transport expenses and busy exam schedules would prevent many students from attending. Therefore, an interactive workshop offers the strongest balance of depth, budget, and accessibility.`,
+      explanation: 'Mấu chốt đạt B2–C1 VSTEP Speaking Part 2: chọn rõ 1 phương án + nêu 2 lý do ủng hộ + phân tích lý do KHÔNG chọn 2 phương án còn lại.',
+      examTipVi: 'Nhất định phải đề cập cả 2 phương án bị loại (dùng "Although..." / "Likewise...") để trọn điểm Task Fulfillment.'
     },
-
-    // Speaking Part 3: Topic Development with Official Visual Mind-Map!
     {
       id: `${meta.id}-vsp-3`,
       skill: 'speaking',
-      section: 'VSTEP Speaking Part 3 · Topic Development + Mind-Map (Phát triển chủ đề)',
+      section: 'SPEAKING · PART 3 — Topic Development + Mind-Map (1 min prep + 3 mins talk)',
       type: 'speaking',
       prepSec: 60,
       speakSec: 180,
       accent: 'UK',
       visual: {
         type: 'mind_map',
-        headerLabel: `VSTEP Speaking Part 3 · Sơ Đồ Tư Duy (${meta.topicVi})`,
+        headerLabel: `VSTEP SPEAKING PART 3 · OFFICIAL MIND-MAP (${meta.topicName})`,
         centerTopic: meta.topicName,
         branches: [
           'Practical Skill Growth',
           'Community & Global Impact',
-          'Long-term Cost Savings',
-          'Your Own Idea (+ Follow-up)'
+          'Long-Term Efficiency',
+          '[Your own idea]'
         ]
       },
-      audioText: `Examiner: In Part Three, you will develop the topic: Why ${meta.topicName} matters for modern society. You may use the three ideas in the mind-map and add your own idea. Follow-up question: How can young people contribute effectively?`,
-      promptEn: `Develop the topic using the visual Mind-Map ("${meta.topicName}") plus your own idea, then answer the follow-up question: "What role should universities play in supporting this effort?"`,
-      sampleAnswer: `There is no denying that ${meta.topicName.toLowerCase()} plays an increasingly vital role in shaping modern society. To begin with, engaging with this field accelerates practical skill growth, equipping students with analytical habits they can transfer to any workplace. Secondly, it creates measurable community and global impact by connecting local actions to international standards. Another crucial benefit is long-term cost efficiency, since preventive planning consistently saves resources down the road. Beyond these three points, I would also add personal fulfillment—contributing to meaningful progress builds confidence and purpose. Regarding universities, they should integrate real-world community projects into credit courses so students learn by doing rather than memorizing theory alone.`,
-      explanation: 'VSTEP Speaking Part 3 (phân loại C1): Triển khai mượt cả 3 nhánh Mind-Map + 1 ý riêng bằng từ nối rõ (To begin with / Secondly / Another crucial benefit / Beyond these three points) rồi chốt câu hỏi mở rộng (Follow-up).',
-      examTipVi: 'Sử dụng sơ đồ Mind-Map trực quan ngay phía trên để giữ mạch nói tự tin suốt 2–3 phút mà không bị bí ý!'
+      audioText: `Examiner: In Part Three, please develop the topic: Why ${meta.topicName} matters for modern society. You may use the ideas in the diagram and add your own idea. Follow-up question: What role should universities play?`,
+      promptEn: `Develop the topic using the Mind-Map ("${meta.topicName}") plus your own idea, then answer the follow-up question: "How should universities support students in this area?"`,
+      sampleAnswer: `There is little doubt that ${meta.topicName.toLowerCase()} plays a vital role in contemporary society. To begin with, engaging with it fosters practical skill growth, equipping students with analytical habits transferable to any career. Secondly, it generates measurable community and global impact by linking local action to international standards. A third benefit is long-term efficiency, since proactive planning consistently reduces waste down the line. Beyond these three points, I would add personal fulfilment—contributing to constructive change builds confidence and purpose. Regarding universities, they should weave applied community projects into credit courses so learners experience real impact alongside theory.`,
+      explanation: 'VSTEP Speaking Part 3 (phân loại C1): Bám mượt 3 nhánh Mind-Map + 1 ý riêng bằng từ nối rõ ràng (To begin with / Secondly / A third benefit / Beyond these three points) rồi trả lời câu hỏi mở rộng.',
+      examTipVi: 'Nhìn trực tiếp Sơ đồ Mind-Map bên trái để giữ mạch nói tự nhiên suốt 2–3 phút.'
     }
   ];
-
-  return qs;
 }
 
-/**
- * Build a complete, deterministic, topic-aligned CBT exam from any of the 1,500 catalog entries.
- * Cached cleanly via bounded LRU + registered in resourceLifecycleManager.
- */
 export function buildEnglishExamFromMeta(examMeta, { fullLength = false } = {}) {
   markSubsystemActive('english_pro_1500_exam_engine');
   if (!examMeta || !examMeta.id) return null;
@@ -1165,76 +1189,87 @@ export function buildEnglishExamFromMeta(examMeta, { fullLength = false } = {}) 
   let questions = [];
 
   if (examMeta.track === 'ielts') {
-    const p1 = pick(rng, IELTS_PART1_SCENARIOS).build(rng, examMeta);
-    const p34 = pick(rng, IELTS_PART3_4_LECTURES).build(rng, examMeta);
-    const readingQs = buildIeltsReadingPassage(rng, examMeta, 1);
+    const lSet = pick(rng, IELTS_LISTENING_SETS);
+    const p1 = lSet.buildPart1(rng);
+    const p4 = pick(rng, IELTS_PART4_LECTURES);
+    const rPassages = pickManyUnique(rng, IELTS_READING_PASSAGES, fullLength ? 2 : 1);
     const writingQs = buildIeltsWritingTasks(rng, examMeta);
-    const speakingQs = buildIeltsSpeakingTasks(rng, examMeta);
+    const speakingQs = buildIeltsSpeakingTasks(examMeta);
 
-    const l1 = {
-      id: `${examMeta.id}-l-1`,
-      skill: 'listening',
-      section: 'Listening Part 1 · Everyday Dialogue (Nghe 1 lần)',
-      type: 'mcq',
-      visual: {
-        type: 'scene',
-        sceneKey: pick(rng, ['library', 'airport', 'office', 'school']),
-        badge: `IELTS LISTENING PART 1 · ${examMeta.subFormat.toUpperCase()}`,
-        caption: p1.q1.promptEn.slice(0, 42),
-        subCaption: `Topic: ${examMeta.topicName}`,
-        elements: ['🎧 Multi-Accent UK/AU/US', '🔔 1 lượt nghe chuẩn thi thật', '📝 Chú ý bẫy sửa thông tin', '✅ Kiểm tra số & ngày']
+    const listeningQs = [
+      {
+        id: `${examMeta.id}-l-1`,
+        skill: 'listening',
+        type: 'mcq',
+        visual: {
+          type: 'scene',
+          sceneKey: lSet.sceneKey,
+          badge: `IELTS LISTENING · PART 1`,
+          caption: `${examMeta.subFormat} — Everyday Context`
+        },
+        audioIntroEn: lSet.part1Intro,
+        audioTurns: p1.audioTurns,
+        transcript: p1.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+        transcriptVi: p1.transcriptVi,
+        ...p1.q1
       },
-      audioIntroEn: 'Section One. You will hear a conversation between two speakers.',
-      audioTurns: p1.audioTurns,
-      transcript: p1.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      transcriptVi: p1.transcriptVi,
-      ...p1.q1
-    };
-    const l2 = {
-      id: `${examMeta.id}-l-2`,
-      skill: 'listening',
-      section: 'Listening Part 1 · Form / Note Completion',
-      audioTurns: p1.audioTurns,
-      transcript: p1.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      transcriptVi: p1.transcriptVi,
-      ...p1.q2
-    };
-    const l3 = {
-      id: `${examMeta.id}-l-3`,
-      skill: 'listening',
-      section: 'Listening Part 3/4 · Academic Discussion & Lecture',
-      type: 'mcq',
-      audioIntroEn: 'Section Four. Listen carefully and answer the academic questions.',
-      audioTurns: p34.audioTurns,
-      transcript: p34.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      transcriptVi: p34.transcriptVi,
-      ...p34.q1
-    };
-    const l4 = {
-      id: `${examMeta.id}-l-4`,
-      skill: 'listening',
-      section: 'Listening Part 3/4 · Paraphrase & Inference',
-      type: 'mcq',
-      audioTurns: p34.audioTurns,
-      transcript: p34.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      transcriptVi: p34.transcriptVi,
-      ...p34.q2
-    };
+      {
+        id: `${examMeta.id}-l-2`,
+        skill: 'listening',
+        audioTurns: p1.audioTurns,
+        transcript: p1.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+        transcriptVi: p1.transcriptVi,
+        ...p1.q2
+      },
+      {
+        id: `${examMeta.id}-l-3`,
+        skill: 'listening',
+        type: 'mcq',
+        audioIntroEn: p4.intro,
+        audioTurns: p4.audioTurns,
+        transcript: p4.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+        transcriptVi: p4.transcriptVi,
+        ...p4.q1
+      },
+      {
+        id: `${examMeta.id}-l-4`,
+        skill: 'listening',
+        type: 'mcq',
+        audioTurns: p4.audioTurns,
+        transcript: p4.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+        transcriptVi: p4.transcriptVi,
+        ...p4.q2
+      }
+    ];
 
-    questions = [l1, l2, l3, l4, ...readingQs, ...writingQs, ...speakingQs];
-    if (fullLength) {
-      const extraReading = buildIeltsReadingPassage(rng, examMeta, 2);
-      questions = [l1, l2, l3, l4, ...readingQs, ...extraReading, ...writingQs, ...speakingQs];
-    }
+    const readingQs = rPassages.flatMap((rp, pIdx) =>
+      rp.questions.map((rq, qIdx) => ({
+        ...rq,
+        id: `${examMeta.id}-r-${pIdx + 1}-${qIdx + 1}`,
+        skill: 'reading',
+        passageTitle: rp.title,
+        passageEn: rp.passage
+      }))
+    );
+
+    questions = [...listeningQs, ...readingQs, ...writingQs, ...speakingQs];
   } else if (examMeta.track === 'toeic') {
     questions = buildToeicExamQuestions(rng, examMeta, fullLength);
   } else {
     questions = buildVstepExamQuestions(rng, examMeta);
     if (fullLength) {
-      const extraRead = buildIeltsReadingPassage(rng, examMeta, 2)
-        .filter((q) => q.type === 'mcq')
-        .map((q, idx) => ({ ...q, id: `${examMeta.id}-vr-ext-${idx + 1}`, section: 'VSTEP Reading Passage 2 · Academic Comprehension' }));
-      questions = [...questions.slice(0, 6), ...extraRead, ...questions.slice(6)];
+      const extraPassage = pick(rng, IELTS_READING_PASSAGES);
+      const extraQs = extraPassage.questions
+        .filter((q) => q.type === 'mcq' || q.type === 'tfng')
+        .map((q, idx) => ({
+          ...q,
+          id: `${examMeta.id}-vr-ext-${idx + 1}`,
+          skill: 'reading',
+          section: 'READING · PASSAGE 2 — Academic Comprehension',
+          passageTitle: extraPassage.title,
+          passageEn: extraPassage.passage
+        }));
+      questions = [...questions.slice(0, 6), ...extraQs, ...questions.slice(6)];
     }
   }
 

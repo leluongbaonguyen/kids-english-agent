@@ -66,7 +66,9 @@
         </div>
         <div data-boot-title="true" style="font-size:15px;font-weight:800;letter-spacing:0.01em;color:#1e2438;">Đang mở Kids Academy Pro...</div>
         <div data-boot-sub="true" style="font-size:12px;font-weight:600;color:#5b6782;">Đang chuẩn bị không gian học &amp; linh vật của bạn</div>
+        <button id="kids-boot-recover-btn" type="button" onclick="if('caches' in window){caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}).finally(function(){location.replace(location.pathname+'?_r='+Date.now()+location.hash)})}else{location.reload()}" style="display:none;margin-top:6px;padding:9px 18px;border-radius:12px;border:1px solid #94a3b8;background:#0f172a;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">Làm mới ứng dụng (Xóa cache cũ)</button>
         <style>@keyframes kidsBootSpin{to{transform:rotate(360deg)}}</style>
+        <script>setTimeout(function(){var b=document.getElementById('kids-boot-recover-btn');if(b)b.style.display='inline-block';},6500);</script>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

@@ -19,15 +19,12 @@ import {
 } from '../services/examAudioStudio.js';
 
 /**
- * ExamAudioPlayerBar — Unified Studio CBT Listening Deck for HSK 1–9, IELTS, TOEIC & VSTEP.
- * - Live speaker turn indicator & progress bar (zero infinite animations, zero backdrop-filter)
- * - Official CTI / Cambridge / ETS / MOET bell chime toggle
- * - Strict exam play-count enforcement + speed lock in real Exam Mode
- * - 1-click Auto-Heal button calling `resetAudioSubsystemsAndHeal`
- * - Turn-by-turn clickable transcript (available in Practice & Post-Submit Review)
+ * ExamAudioPlayerBar — Official CBT Listening Console for CTI HSK 1–9, CD-IELTS, ETS TOEIC & MOET VSTEP.
+ * Renders cleanly on official white exam paper (`paperMode = true`) or dark mode (`paperMode = false`).
+ * Zero backdrop-filter, zero infinite CSS loops.
  */
 const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
-  lang = 'zh', // 'zh' | 'en'
+  lang = 'zh',
   input = '',
   transcript = '',
   transcriptVi = '',
@@ -40,12 +37,13 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
   onRecordPlay,
   submitted = false,
   resetKey = '',
-  titleLabel = ''
+  titleLabel = '',
+  paperMode = true
 }) {
   const [status, setStatus] = useState('idle'); // 'idle' | 'chime' | 'playing' | 'error'
   const [statusNote, setStatusNote] = useState('');
   const [activeTurnIdx, setActiveTurnIdx] = useState(-1);
-  const [speed, setSpeed] = useState(1.0); // 0.75 | 1.0 | 1.15
+  const [speed, setSpeed] = useState(1.0);
   const [chimeEnabled, setChimeEnabled] = useState(true);
   const [showTranscript, setShowTranscript] = useState(false);
   const [healing, setHealing] = useState(false);
@@ -121,7 +119,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
     if (healing) return;
     setHealing(true);
     setStatus('playing');
-    setStatusNote('Đang reset bộ phát âm & nạp lại giọng chuẩn...');
+    setStatusNote('Đang khôi phục bộ phát âm thanh...');
     try {
       await healAndReplayExamAudio({
         lang: isEn ? 'en' : 'zh',
@@ -145,63 +143,77 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
   const headerTitle =
     titleLabel ||
     (isEn
-      ? `Studio Listening Track · ${accent} Native (${turns.length} lượt thoại)`
-      : `Băng Ghi Âm Phòng Thi CTI · ${turns.length > 1 ? `${turns.length} lượt thoại Nam–Nữ` : 'Chuẩn Bắc Kinh'}`);
+      ? `LISTENING AUDIO TRACK · ${accent} Native (${turns.length} ${turns.length > 1 ? 'turns' : 'segment'})`
+      : `听力录音 · CTI Standard Audio (${turns.length > 1 ? `${turns.length} lượt thoại Nam–Nữ` : 'Giọng chuẩn Bắc Kinh'})`);
 
   return (
     <div
       data-exam-audio-deck="true"
-      className="rounded-2xl border border-sky-400/40 bg-gradient-to-br from-[#0b182c] via-[#0d1428] to-[#121226] p-3.5 sm:p-4 space-y-3 shadow-lg"
+      className={
+        paperMode
+          ? 'rounded-xl border border-slate-300 bg-slate-50 p-3.5 space-y-2.5 text-slate-900'
+          : 'rounded-xl border border-slate-700 bg-slate-900 p-3.5 space-y-2.5 text-slate-100'
+      }
     >
-      {/* Top Row: Studio Deck Header + Play Count + Chime Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border ${
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
             isPlaying
-              ? 'bg-emerald-400 text-slate-950 border-emerald-200'
-              : 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+              ? 'bg-emerald-600 text-white border-emerald-700'
+              : paperMode
+              ? 'bg-slate-900 text-white border-slate-900'
+              : 'bg-sky-600 text-white border-sky-500'
           }`}>
             {isPlaying ? <Radio className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
           </span>
           <div className="min-w-0">
-            <div className="text-xs font-black text-white truncate">{headerTitle}</div>
-            <div className="text-[10.5px] font-bold text-sky-300 truncate">
+            <div className={`text-xs font-extrabold tracking-tight truncate ${paperMode ? 'text-slate-900' : 'text-white'}`}>
+              {headerTitle}
+            </div>
+            <div className={`text-[11px] font-semibold truncate ${
+              status === 'error'
+                ? 'text-rose-600'
+                : paperMode
+                ? 'text-slate-600'
+                : 'text-sky-300'
+            }`}>
               {status === 'chime'
-                ? '🔔 Chuông hiệu phòng thi...'
+                ? 'Chuông hiệu phòng thi...'
                 : activeTurn
-                ? `🎙️ Đang phát (${activeTurnIdx + 1}/${turns.length}): ${activeTurn.speakerLabel}`
+                ? `Đang phát (${activeTurnIdx + 1}/${turns.length}): ${activeTurn.speakerLabel}`
                 : status === 'error'
-                ? `⚠️ ${statusNote || 'Lỗi phát âm — bấm Tự Sửa ngay'}`
+                ? statusNote || 'Lỗi phát âm — bấm Tự Sửa Âm'
                 : isStrictExam
-                ? `Chế độ thi thật · Nghe tối đa ${maxPlays} lần`
-                : 'Chế độ luyện tập · Nghe lại không giới hạn & chỉnh tốc độ'}
+                ? `Quy chế thi thật: nghe tối đa ${maxPlays} lần`
+                : 'Chế độ luyện tập: nghe lại không giới hạn'}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
           {isStrictExam ? (
-            <span className={`px-2.5 py-1 rounded-xl border text-[11px] font-mono-code font-black ${
+            <span className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-bold ${
               canReplay
-                ? 'bg-slate-900 text-cyan-200 border-cyan-400/40'
-                : 'bg-rose-950/70 text-rose-200 border-rose-400/50'
+                ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-sky-200 border-slate-600'
+                : 'bg-rose-50 text-rose-700 border-rose-300'
             }`}>
               Lượt nghe: {playCount}/{maxPlays}
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[10.5px] font-black">
-              🎧 Nghe Tự Do
+            <span className={`px-2.5 py-1 rounded-md border text-[11px] font-bold ${
+              paperMode ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
+            }`}>
+              Nghe tự do
             </span>
           )}
 
           <button
             type="button"
             onClick={() => setChimeEnabled((v) => !v)}
-            title={chimeEnabled ? 'Đang bật chuông phòng thi trước khi đọc' : 'Đang tắt chuông phòng thi'}
-            className={`px-2 py-1 rounded-xl border text-[10.5px] font-black cursor-pointer flex items-center gap-1 ${
+            className={`px-2 py-1 rounded-md border text-[11px] font-bold cursor-pointer flex items-center gap-1 ${
               chimeEnabled
-                ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
-                : 'bg-slate-900 border-slate-700 text-slate-400'
+                ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-amber-200 border-slate-600'
+                : paperMode ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-slate-950 text-slate-500 border-slate-800'
             }`}
           >
             {chimeEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
@@ -210,46 +222,41 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
         </div>
       </div>
 
-      {/* Interactive Controls + Progress Bar */}
+      {/* Controls */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={!isPlaying && !canReplay}
           onClick={() => handlePlay(null)}
-          className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow ${
+          className={`px-4 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition ${
             isPlaying
-              ? 'bg-rose-500 hover:bg-rose-400 text-white cursor-pointer'
+              ? 'bg-rose-700 hover:bg-rose-800 text-white cursor-pointer'
               : canReplay
-              ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:brightness-110 text-slate-950 cursor-pointer'
-              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+              ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
+              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
           }`}
         >
           {isPlaying ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-4 w-4" />}
-          <span>
-            {isPlaying
-              ? 'Dừng Phát'
-              : playCount > 0
-              ? 'Nghe Lại Audio'
-              : 'Phát Audio Đề Thi'}
-          </span>
+          <span>{isPlaying ? 'Dừng Audio' : playCount > 0 ? 'Nghe Lại' : 'Phát Audio Đề Thi'}</span>
         </button>
 
-        {/* Speed Selector */}
         {!speedLocked && (
-          <div className="flex items-center rounded-xl bg-slate-950 border border-slate-700 overflow-hidden text-[11px] font-black">
+          <div className={`flex items-center rounded-lg border overflow-hidden text-[11px] font-bold ${
+            paperMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'
+          }`}>
             {[
-              { val: 0.75, label: '🐢 0.75×' },
+              { val: 0.75, label: '0.75×' },
               { val: 1.0, label: '1.0×' },
-              { val: 1.15, label: '⚡ 1.15×' }
+              { val: 1.15, label: '1.15×' }
             ].map((sp) => (
               <button
                 key={sp.val}
                 type="button"
                 onClick={() => setSpeed(sp.val)}
-                className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
+                className={`px-2.5 py-1.5 cursor-pointer ${
                   speed === sp.val
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
+                    ? 'bg-slate-900 text-white'
+                    : paperMode ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300 hover:bg-slate-800'
                 }`}
               >
                 {sp.label}
@@ -258,100 +265,74 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
           </div>
         )}
 
-        {/* 1-Click Auto-Heal Audio Repair Button */}
         <button
           type="button"
           disabled={healing}
           onClick={handleAutoHeal}
-          title="Tự động sửa lỗi kẹt loa, chuyển tai nghe Bluetooth hoặc lỗi phát âm trình duyệt rồi phát lại"
-          className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-black flex items-center gap-1 cursor-pointer transition ${
+          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
             status === 'error'
-              ? 'bg-amber-400 text-slate-950 border-amber-200 shadow'
-              : 'bg-slate-900 hover:bg-amber-500/20 text-amber-200 border-amber-400/35'
+              ? 'bg-amber-500 text-slate-950 border-amber-600'
+              : paperMode
+              ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+              : 'bg-slate-800 hover:bg-slate-700 text-amber-200 border-slate-600'
           }`}
         >
           <Wrench className="h-3.5 w-3.5" />
           <span>{healing ? 'Đang sửa...' : 'Tự Sửa Âm'}</span>
         </button>
 
-        {/* Transcript Toggle (Hidden during strict exam until submitted) */}
         {(!isStrictExam || submitted) && (transcript || turns.length > 0) && (
           <button
             type="button"
             onClick={() => setShowTranscript((v) => !v)}
-            className="ml-auto px-2.5 py-1.5 rounded-xl bg-slate-900 hover:border-sky-400 border border-slate-700 text-slate-200 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+            className={`ml-auto px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+              paperMode
+                ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+            }`}
           >
             {showTranscript ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{showTranscript ? 'Ẩn lời thoại' : 'Xem lời thoại'}</span>
+            <span>{showTranscript ? 'Ẩn Tape Script' : 'Xem Tape Script'}</span>
           </button>
         )}
       </div>
 
-      {/* Turn-by-Turn Visual Progress Bar */}
-      <div className="space-y-1.5">
-        <div className="h-1.5 rounded-full bg-slate-900 overflow-hidden border border-white/5">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              status === 'error'
-                ? 'bg-rose-500'
-                : 'bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400'
-            }`}
-            style={{ width: `${isPlaying ? Math.max(12, progressPct) : playCount > 0 ? 100 : 0}%` }}
-          />
-        </div>
-
-        {turns.length > 1 && (
-          <div className="flex flex-wrap gap-1.5">
-            {turns.map((t, idx) => {
-              const active = idx === activeTurnIdx;
-              return (
-                <button
-                  key={`${t.speaker}-${idx}`}
-                  type="button"
-                  disabled={isStrictExam && !submitted}
-                  onClick={() => handlePlaySingleTurn(t, idx)}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-black border transition ${
-                    active
-                      ? 'bg-cyan-400 text-slate-950 border-white shadow'
-                      : 'bg-slate-950/80 text-slate-300 border-white/10 hover:border-sky-400/50'
-                  } ${isStrictExam && !submitted ? 'cursor-default' : 'cursor-pointer'}`}
-                >
-                  {idx + 1}. {t.speakerLabel}
-                </button>
-              );
-            })}
-          </div>
-        )}
+      {/* Linear Progress Track */}
+      <div className={`h-1.5 rounded-full overflow-hidden ${paperMode ? 'bg-slate-200' : 'bg-slate-800'}`}>
+        <div
+          className={`h-full transition-all duration-300 ${status === 'error' ? 'bg-rose-600' : 'bg-slate-900'}`}
+          style={{ width: `${isPlaying ? Math.max(12, progressPct) : playCount > 0 ? 100 : 0}%` }}
+        />
       </div>
 
-      {/* Detailed Interactive Transcript Drawer */}
+      {/* Interactive Tape Script */}
       {showTranscript && (!isStrictExam || submitted) && (
-        <div className="rounded-xl bg-slate-950/95 border border-sky-400/25 p-3 space-y-2 text-xs">
-          <div className="font-black text-sky-300 flex items-center justify-between">
-            <span>📝 Kịch Bản Audio Chi Tiết (Bấm từng câu để nghe lại)</span>
+        <div className={`rounded-lg border p-3 space-y-1.5 text-xs ${
+          paperMode ? 'bg-white border-slate-200 text-slate-800' : 'bg-slate-950 border-slate-700 text-slate-200'
+        }`}>
+          <div className="font-bold text-[11px] uppercase tracking-wider text-slate-500">
+            Audio Tape Script (Bấm từng câu để nghe lại)
           </div>
-          <div className="space-y-1.5">
-            {turns.map((t, idx) => (
-              <button
-                key={`tr-${idx}`}
-                type="button"
-                onClick={() => handlePlaySingleTurn(t, idx)}
-                className={`w-full text-left p-2 rounded-xl border transition cursor-pointer flex items-start gap-2 ${
-                  idx === activeTurnIdx
-                    ? 'bg-sky-500/20 border-sky-400 text-white'
-                    : 'bg-slate-900/80 border-white/5 hover:border-sky-400/40 text-slate-200'
-                }`}
-              >
-                <span className="px-1.5 py-0.5 rounded-md bg-slate-950 border border-sky-400/30 text-[10px] font-black text-sky-300 shrink-0 mt-0.5">
-                  {t.speakerLabel}
-                </span>
-                <span className="leading-relaxed font-medium">{isEn ? t.text : t.zh}</span>
-              </button>
-            ))}
-          </div>
+          {turns.map((t, idx) => (
+            <button
+              key={`tr-${idx}`}
+              type="button"
+              onClick={() => handlePlaySingleTurn(t, idx)}
+              className={`w-full text-left px-2.5 py-1.5 rounded-md border transition cursor-pointer flex items-start gap-2 ${
+                idx === activeTurnIdx
+                  ? 'bg-blue-50 border-blue-400 text-slate-900'
+                  : paperMode
+                  ? 'bg-slate-50 border-slate-200 hover:border-slate-400 text-slate-800'
+                  : 'bg-slate-900 border-slate-800 hover:border-slate-600 text-slate-200'
+              }`}
+            >
+              <span className="font-bold text-blue-800 shrink-0">{t.speakerLabel}:</span>
+              <span className="leading-relaxed">{isEn ? t.text : t.zh}</span>
+            </button>
+          ))}
           {transcriptVi && (
-            <div className="pt-2 border-t border-white/10 text-emerald-200/90 leading-relaxed">
-              🇻🇳 <strong>Dịch nghĩa:</strong> {transcriptVi}
+            <div className="pt-2 mt-1 border-t border-slate-200 text-slate-600 leading-relaxed">
+              <strong>Tóm tắt tiếng Việt:</strong> {transcriptVi}
             </div>
           )}
         </div>

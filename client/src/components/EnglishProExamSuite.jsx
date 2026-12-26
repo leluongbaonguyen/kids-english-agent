@@ -24,7 +24,7 @@ import {
   Lightbulb,
   Sliders,
   Globe,
-  Layers
+  FileText
 } from 'lucide-react';
 import {
   ENGLISH_TRACK_META,
@@ -48,10 +48,7 @@ import {
   clearEnglishWrongBook,
   buildEnglishWrongBookDrill
 } from '../services/englishExamStorageService.js';
-import {
-  speakEnglishInstant,
-  stopSpeaking
-} from '../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { playExamBellCue } from '../services/examAudioStudio.js';
 import {
   startUniversalSpeechCapture,
@@ -69,66 +66,82 @@ import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { saveAutopilotResume } from '../services/systemAutopilotEngine.js';
 
-const EXAMS_PER_PAGE = 16; // Strict multiple of 2 & 4 -> zero orphan cards on all breakpoints!
+const EXAMS_PER_PAGE = 16; // Strict multiple of 2 & 4 (zero orphan rows!)
+
+const TRACK_EXAM_CHROME = {
+  ielts: {
+    barBg: 'bg-[#1E293B] border-slate-700',
+    brandBadge: 'bg-[#BE123C] text-white',
+    brandText: 'IELTS · COMPUTER-DELIVERED TEST',
+    accentBtn: 'bg-[#BE123C] hover:bg-[#9F1239] text-white',
+    activeChip: 'bg-[#BE123C] text-white border-[#BE123C]',
+    certHeader: 'from-[#1E293B] to-[#334155]'
+  },
+  toeic: {
+    barBg: 'bg-[#0F294A] border-[#1E3A5F]',
+    brandBadge: 'bg-[#0284C7] text-white',
+    brandText: 'ETS TOEIC® · LISTENING & READING CBT',
+    accentBtn: 'bg-[#0F294A] hover:bg-[#1E3A5F] text-white',
+    activeChip: 'bg-[#0F294A] text-white border-[#0F294A]',
+    certHeader: 'from-[#0F294A] to-[#1E3A8A]'
+  },
+  vstep: {
+    barBg: 'bg-[#0B3B69] border-[#155E95]',
+    brandBadge: 'bg-[#047857] text-white',
+    brandText: 'MOET VSTEP.3-5 · BÀI THI TIẾNG ANH 6 BẬC',
+    accentBtn: 'bg-[#0B3B69] hover:bg-[#092d52] text-white',
+    activeChip: 'bg-[#0B3B69] text-white border-[#0B3B69]',
+    certHeader: 'from-[#0B3B69] to-[#065F46]'
+  }
+};
 
 const EnglishExamCard = memo(function EnglishExamCard({ exam, best, trackMeta, onSelect }) {
   return (
     <div
       data-exam-card="true"
-      className="rounded-3xl border border-white/10 hover:border-amber-400/60 bg-[#141024] p-4 flex flex-col justify-between gap-3 transition-colors shadow-lg"
+      className="rounded-2xl border border-slate-700/80 hover:border-amber-400/70 bg-[#121626] p-4 flex flex-col justify-between gap-3 transition-colors shadow-md"
     >
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-1.5">
-          <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black border ${trackMeta.badge}`}>
-            {exam.topicIcon} {trackMeta.code} · #{String(exam.examNumber).padStart(3, '0')}
+          <span className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-600 text-[10.5px] font-extrabold text-slate-100 font-mono">
+            {trackMeta.code} #{String(exam.examNumber).padStart(3, '0')}
           </span>
           {best ? (
-            <span
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
-                best.passed
-                  ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45'
-                  : 'bg-amber-500/20 text-amber-200 border-amber-400/45'
-              }`}
-            >
-              🏆 {best.headlineScore}
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${
+              best.passed
+                ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50'
+                : 'bg-amber-950/80 text-amber-200 border-amber-500/50'
+            }`}>
+              {best.headlineScore}
             </span>
           ) : (
-            <span className="text-[10px] font-bold text-slate-400">{exam.targetBand}</span>
+            <span className="text-[10.5px] font-bold text-slate-400">{exam.targetBand}</span>
           )}
         </div>
 
-        <h4 className="text-sm font-black text-white leading-snug line-clamp-2">{exam.title}</h4>
-        <p className="text-[11px] text-amber-200/90 font-semibold leading-snug line-clamp-2">{exam.subtitle}</p>
+        <h4 className="text-sm font-extrabold text-white leading-snug line-clamp-2">{exam.title}</h4>
+        <p className="text-[11.5px] text-slate-300 font-medium leading-snug line-clamp-2">{exam.subtitle}</p>
 
-        <div className="flex flex-wrap gap-1 pt-0.5">
-          <span className="px-1.5 py-0.5 rounded bg-slate-950 border border-white/10 text-[9.5px] font-bold text-cyan-200">
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold text-sky-200">
             {exam.subFormat}
           </span>
-          <span className="px-1.5 py-0.5 rounded bg-slate-950 border border-white/10 text-[9.5px] font-bold text-pink-200">
-            🎙️ {exam.accent}
+          <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-bold text-slate-300">
+            {exam.accent} Audio
           </span>
-          {(exam.skills || []).map((sk) => {
-            const sm = ENGLISH_SKILL_META[sk];
-            if (!sm) return null;
-            return (
-              <span key={sk} className={`px-1.5 py-0.5 rounded text-[9.5px] font-black border ${sm.bg} ${sm.color}`}>
-                {sm.icon}
-              </span>
-            );
-          })}
         </div>
       </div>
 
-      <div className="pt-2.5 border-t border-white/10 space-y-2">
-        <div className="flex items-center justify-between text-[10.5px] text-slate-400 font-bold">
-          <span>⏱️ {exam.durationMinutes}p CBT</span>
-          <span>🌐 {exam.topicVi}</span>
+      <div className="pt-2.5 border-t border-slate-800 space-y-2">
+        <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold">
+          <span>{exam.durationMinutes} phút CBT</span>
+          <span className="truncate max-w-[140px]">{exam.topicVi}</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => onSelect(exam, 'exam')}
-            className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 hover:brightness-110 text-slate-950 text-xs font-black flex items-center justify-center gap-1 cursor-pointer shadow"
+            className="px-2.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>Thi Thử</span>
@@ -136,7 +149,7 @@ const EnglishExamCard = memo(function EnglishExamCard({ exam, best, trackMeta, o
           <button
             type="button"
             onClick={() => onSelect(exam, 'practice')}
-            className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-500/35 text-xs font-black flex items-center justify-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Luyện Tập</span>
@@ -159,9 +172,11 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   maxAudioPlays,
   onRecordAudioPlay,
   track,
-  onOpenLongman
+  onOpenLongman,
+  paperMode = true
 }) {
   const qType = question.type || 'mcq';
+  const chrome = TRACK_EXAM_CHROME[track] || TRACK_EXAM_CHROME.ielts;
   const isStrictExam = examMode === 'exam' && !submitted;
   const isPracticeInstant =
     submitted ||
@@ -173,10 +188,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 
   const textSizeCls =
     fontScale === 'lg'
-      ? 'text-lg sm:text-xl leading-relaxed'
+      ? 'text-[17px] sm:text-[18.5px] leading-[1.85]'
       : fontScale === 'sm'
-      ? 'text-xs sm:text-sm leading-relaxed'
-      : 'text-sm sm:text-base leading-relaxed';
+      ? 'text-[13px] sm:text-[14px] leading-[1.7]'
+      : 'text-[14.5px] sm:text-[15.5px] leading-[1.8]';
 
   const [showSample, setShowSample] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -315,7 +330,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   const handleAutoScanMic = async () => {
     if (scanningMic) return;
     setScanningMic(true);
-    setScanMsg('Đang quét Micro (hãy nói "Hello testing" 2 giây)...');
+    setScanMsg('Đang quét Micro trên máy (hãy nói "Hello testing" 2 giây)...');
     setRecError('');
     try {
       const res = await scanAndSelectWorkingMic({
@@ -325,12 +340,12 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
       setMicDevices(updated);
       if (res?.ok && res.selectedDeviceId) {
         setSelectedMicId(res.selectedDeviceId);
-        setScanMsg(`✅ Đã chọn Micro tốt nhất: ${res.selectedLabel || 'Headset'}`);
+        setScanMsg(`Đã chọn Micro hoạt động tốt nhất: ${res.selectedLabel || 'Headset'}`);
       } else {
-        setScanMsg(res?.messageVi || '⚠️ Chưa phát hiện tín hiệu Micro.');
+        setScanMsg(res?.messageVi || 'Chưa phát hiện tín hiệu Micro.');
       }
     } catch {
-      setScanMsg('⚠️ Không thể quét Micro lúc này.');
+      setScanMsg('Không thể quét Micro lúc này.');
     } finally {
       setScanningMic(false);
     }
@@ -365,7 +380,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
       onChangeAnswer({
         ...prev,
         text: userText,
-        aiFeedback: 'Giám khảo AI trực tuyến hiện chưa sẵn sàng — hãy so sánh trực tiếp với bài mẫu Band 8.5 / C1 bên dưới.'
+        aiFeedback: 'Giám khảo AI trực tuyến tạm chưa kết nối — hãy đối chiếu trực tiếp với bài mẫu Band 8.5 / C1 bên dưới.'
       });
     } finally {
       setAiBusy(false);
@@ -373,34 +388,49 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   };
 
   const hasAudio = Boolean(
-    (Array.isArray(question.audioTurns) && question.audioTurns.length > 0) ||
-      question.audioText
+    (Array.isArray(question.audioTurns) && question.audioTurns.length > 0) || question.audioText
   );
   const hasLeftPane = Boolean(question.passageEn || question.visual);
 
+  const panelCls = paperMode
+    ? 'bg-white border-slate-300 text-slate-900'
+    : 'bg-slate-900 border-slate-700 text-slate-100';
+  const subPanelCls = paperMode
+    ? 'bg-slate-50 border-slate-300 text-slate-800'
+    : 'bg-slate-950 border-slate-700 text-slate-200';
+
   return (
-    <div className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-4'}>
-      {/* LEFT PANE: Visual Chart/Photo/Document/Mind-Map + Reading Passage */}
+    <div className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start' : 'space-y-4'}>
+      {/* LEFT PANE: OFFICIAL ACADEMIC READING PAPER / CHART / BUSINESS DOCUMENT */}
       {hasLeftPane && (
-        <div className="space-y-3 lg:sticky lg:top-20">
+        <div className="space-y-3.5 lg:sticky lg:top-20">
           {question.visual && <ExamVisualArtwork visual={question.visual} />}
           {question.passageEn && (
-            <div className="rounded-2xl border border-emerald-400/30 bg-slate-950/95 p-4 sm:p-5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                <span className="text-xs font-black uppercase text-emerald-300">
-                  📄 Official Reading Passage
-                </span>
+            <div className={`rounded-xl border p-5 sm:p-6 space-y-3 shadow-sm ${panelCls}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
+                <div className="space-y-0.5">
+                  <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                    Official Reading Text
+                  </div>
+                  {question.passageTitle && (
+                    <h4 className={`text-base sm:text-lg font-extrabold font-serif ${paperMode ? 'text-slate-900' : 'text-white'}`}>
+                      {question.passageTitle}
+                    </h4>
+                  )}
+                </div>
                 {!isStrictExam && (
                   <button
                     type="button"
                     onClick={() => speakEnglishInstant(question.passageEn.slice(0, 320), { accent: 'UK' })}
-                    className="px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/35 text-[10.5px] font-black cursor-pointer"
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer ${
+                      paperMode ? 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700' : 'bg-slate-800 border-slate-600 text-sky-200'
+                    }`}
                   >
-                    <Volume2 className="h-3 w-3 inline mr-1" /> Nghe đoạn đầu
+                    <Volume2 className="h-3 w-3 inline mr-1" /> Listen excerpt
                   </button>
                 )}
               </div>
-              <div className={`text-slate-100 font-medium whitespace-pre-line ${textSizeCls}`}>
+              <div className={`whitespace-pre-line font-serif ${textSizeCls}`}>
                 {question.passageEn}
               </div>
             </div>
@@ -408,7 +438,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         </div>
       )}
 
-      {/* RIGHT PANE: Studio Audio + Prompt + Interactive Response */}
+      {/* RIGHT PANE: OFFICIAL QUESTION SHEET */}
       <div className="space-y-4 min-w-0">
         {hasAudio && (
           <ExamAudioPlayerBar
@@ -424,30 +454,40 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
             onRecordPlay={onRecordAudioPlay}
             submitted={submitted}
             resetKey={`${question.id || qIdx}-${examMode}`}
+            paperMode={paperMode}
           />
         )}
 
-        {/* Question Prompt */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/95 border border-white/10 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-amber-300">
-            <span>Question {qIdx + 1} · {question.section}</span>
+        {/* Official Numbered Question Box */}
+        <div className={`rounded-xl border p-4 sm:p-5 space-y-2 ${panelCls}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`px-2.5 py-0.5 rounded text-xs font-extrabold shrink-0 ${chrome.brandBadge}`}>
+                Question {qIdx + 1}
+              </span>
+              <span className={`text-xs font-bold truncate ${paperMode ? 'text-slate-700' : 'text-slate-300'}`}>
+                {question.section}
+              </span>
+            </div>
             {!isStrictExam && question.promptEn && (
               <button
                 type="button"
                 onClick={() => speakEnglishInstant(question.promptEn, { accent: question.accent || 'UK' })}
-                className="px-2 py-0.5 rounded-lg bg-sky-500/15 hover:bg-sky-400 hover:text-slate-950 text-sky-200 border border-sky-400/35 text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1"
+                className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                  paperMode ? 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700' : 'bg-slate-800 border-slate-600 text-sky-200'
+                }`}
               >
                 <Volume2 className="h-3 w-3" />
-                <span>Đọc đề</span>
+                <span>Read</span>
               </button>
             )}
           </div>
-          <div className={`font-bold text-white whitespace-pre-line ${textSizeCls}`}>
+          <div className={`font-semibold whitespace-pre-line pt-1 ${textSizeCls}`}>
             {question.promptEn}
           </div>
         </div>
 
-        {/* 1. MCQ / TFNG / YNNG */}
+        {/* 1. MCQ / TFNG / YNNG — Classic Optical Radio Bubbles */}
         {(qType === 'mcq' || qType === 'tfng' || qType === 'ynng' || qType === 'matching') && (
           <div
             data-even-grid="true"
@@ -456,30 +496,44 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
               const isCorrect = oIdx === question.correctIndex;
-              let cls = 'border-slate-800 bg-slate-950/90 hover:border-amber-400/60 text-white';
+              const letter = opt.id || String.fromCharCode(65 + oIdx);
+              let cls = paperMode
+                ? 'border-slate-300 bg-white hover:border-slate-500 hover:bg-slate-50 text-slate-900'
+                : 'border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-100';
+              let badgeCls = paperMode
+                ? 'bg-slate-100 border-slate-300 text-slate-700'
+                : 'bg-slate-800 border-slate-600 text-slate-200';
+
               if (submitted || (examMode === 'practice' && answer !== undefined && answer !== null)) {
-                if (isCorrect) cls = 'border-emerald-400 bg-emerald-950/60 text-emerald-100';
-                else if (isSelected && !isCorrect) cls = 'border-rose-500 bg-rose-950/60 text-rose-100';
+                if (isCorrect) {
+                  cls = paperMode ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
+                  badgeCls = 'bg-emerald-600 border-emerald-700 text-white';
+                } else if (isSelected && !isCorrect) {
+                  cls = paperMode ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
+                  badgeCls = 'bg-rose-600 border-rose-700 text-white';
+                }
               } else if (isSelected) {
-                cls = 'border-amber-400 bg-amber-500/20 text-amber-100';
+                cls = paperMode ? 'border-slate-900 bg-blue-50 text-slate-950' : 'border-amber-400 bg-amber-500/15 text-white';
+                badgeCls = 'bg-slate-900 border-slate-900 text-white';
               }
+
               return (
                 <button
                   key={opt.id || oIdx}
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-3.5 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center font-black text-sm shrink-0">
-                    {opt.id || String.fromCharCode(65 + oIdx)}
+                  <span className={`w-8 h-8 rounded-full border flex items-center justify-center font-extrabold text-xs shrink-0 ${badgeCls}`}>
+                    {letter}
                   </span>
-                  <span className="text-sm font-bold leading-snug flex-1">{opt.text}</span>
+                  <span className="text-sm font-semibold leading-snug flex-1">{opt.text}</span>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
                   )}
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isSelected && !isCorrect && (
-                    <XCircle className="h-5 w-5 text-rose-400 shrink-0" />
+                    <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
                   )}
                 </button>
               );
@@ -487,11 +541,13 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
           </div>
         )}
 
-        {/* 2. GAP FILL (IELTS Form/Summary Completion) */}
+        {/* 2. GAP FILL */}
         {qType === 'gap_fill' && (
-          <div className="p-4 rounded-2xl border border-amber-400/35 bg-slate-950/95 space-y-2.5">
+          <div className={`p-4 rounded-xl border space-y-2.5 ${panelCls}`}>
             {question.hintVi && !isStrictExam && (
-              <div className="text-xs font-bold text-amber-200">💡 {question.hintVi}</div>
+              <div className={`text-xs font-semibold ${paperMode ? 'text-slate-600' : 'text-amber-200'}`}>
+                Gợi ý: {question.hintVi}
+              </div>
             )}
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -499,29 +555,33 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                 disabled={submitted}
                 value={typeof answer === 'string' ? answer : ''}
                 onChange={(e) => onChangeAnswer(e.target.value)}
-                placeholder="Type your exact English answer (check spelling)..."
-                className="flex-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none text-base font-black text-white placeholder-slate-500"
+                placeholder="Type your exact answer here..."
+                className={`flex-1 px-4 py-2.5 rounded-lg border-2 text-base font-bold focus:outline-none ${
+                  paperMode
+                    ? 'bg-white border-slate-400 focus:border-slate-900 text-slate-900 placeholder-slate-400'
+                    : 'bg-slate-950 border-slate-600 focus:border-amber-400 text-white placeholder-slate-500'
+                }`}
               />
               {submitted && (
-                <div className="px-3.5 py-2 rounded-xl bg-emerald-950/60 border border-emerald-400/50 text-xs font-black text-emerald-200 flex items-center">
-                  Key: <span className="text-white text-sm ml-1.5">{question.correctAnswer}</span>
+                <div className="px-3.5 py-2 rounded-lg bg-emerald-50 border border-emerald-400 text-xs font-bold text-emerald-900 flex items-center">
+                  Official Key: <strong className="text-sm ml-1.5">{question.correctAnswer}</strong>
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* 3. WRITING TASK 1 & TASK 2 */}
+        {/* 3. WRITING TASK 1 & TASK 2 — Clean Word-Processor Exam Sheet */}
         {qType === 'writing' && (() => {
           const curText = String(answer?.text ?? answer ?? '');
           const words = countEnglishWords(curText);
           const minW = Number(question.minWords) || 150;
           const vocabList = Array.isArray(question.targetVocabulary) ? question.targetVocabulary : [];
           return (
-            <div className="p-4 rounded-2xl border border-amber-400/35 bg-slate-950/95 space-y-3">
+            <div className={`p-4 rounded-xl border space-y-3 ${panelCls}`}>
               {vocabList.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-black text-amber-200">Từ nối / học thuật nên dùng:</span>
+                  <span className="text-xs font-bold">Academic Cohesive Devices:</span>
                   {vocabList.map((vw) => {
                     const hit = curText.toLowerCase().includes(vw.toLowerCase());
                     return (
@@ -529,13 +589,13 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                         key={vw}
                         type="button"
                         onClick={() => speakEnglishInstant(vw, { accent: 'UK' })}
-                        className={`px-2 py-0.5 rounded-lg text-xs font-black border cursor-pointer ${
+                        className={`px-2.5 py-0.5 rounded border text-xs font-bold cursor-pointer ${
                           hit
-                            ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
-                            : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-400'
+                            ? 'bg-emerald-600 text-white border-emerald-700'
+                            : paperMode ? 'bg-slate-100 text-slate-900 border-slate-300' : 'bg-slate-800 text-slate-200 border-slate-600'
                         }`}
                       >
-                        {hit ? '✓ ' : '🔊 '}{vw}
+                        {hit ? '✓ ' : ''}{vw}
                       </button>
                     );
                   })}
@@ -543,20 +603,24 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               )}
 
               <textarea
-                rows={minW >= 200 ? 9 : 6}
+                rows={minW >= 200 ? 10 : 7}
                 disabled={submitted}
                 value={curText}
                 onChange={(e) => {
                   const prev = typeof answer === 'object' && answer !== null ? answer : {};
                   onChangeAnswer({ ...prev, text: e.target.value });
                 }}
-                placeholder={`Write your formal English response here (target >= ${minW} words)...`}
-                className="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-amber-400 focus:outline-none text-sm sm:text-base text-white placeholder-slate-500 leading-relaxed"
+                placeholder={`Write your formal English response here (minimum ${minW} words)...`}
+                className={`w-full p-4 rounded-lg border-2 text-sm sm:text-[15px] leading-relaxed focus:outline-none ${
+                  paperMode
+                    ? 'bg-[#FFFDF9] border-slate-300 focus:border-slate-900 text-slate-900 placeholder-slate-400'
+                    : 'bg-slate-950 border-slate-700 focus:border-amber-400 text-white placeholder-slate-500'
+                }`}
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className={`font-black font-mono-code ${words >= minW ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  Word Count: {words} / min {minW} words
+                <span className={`font-extrabold font-mono ${words >= minW ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  Word Count: {words} / minimum {minW} words
                 </span>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -564,9 +628,9 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                     <button
                       type="button"
                       onClick={() => setShowSample((v) => !v)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
                     >
-                      {showSample ? 'Ẩn bài mẫu' : '📖 Bài mẫu Band 8.5 / C1'}
+                      {showSample ? 'Ẩn bài mẫu' : 'Model Answer (Band 8.5 / C1)'}
                     </button>
                   )}
 
@@ -575,64 +639,64 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                       type="button"
                       disabled={aiBusy}
                       onClick={askAiExaminer}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:brightness-110 text-white text-xs font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1 cursor-pointer disabled:opacity-50 ${chrome.accentBtn}`}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      <span>{aiBusy ? 'Giám khảo AI đang chấm...' : 'AI Chấm Band & Sửa Lỗi'}</span>
+                      <span>{aiBusy ? 'AI Examiner đang chấm...' : 'Giám Khảo AI Chấm Band'}</span>
                     </button>
                   )}
                 </div>
               </div>
 
               {answer?.aiFeedback && (
-                <div className="p-3 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/40 text-xs text-fuchsia-100 whitespace-pre-line leading-relaxed space-y-1">
-                  <div className="font-black text-fuchsia-300">🤖 Nhận xét {answer.aiProvider || 'AI Examiner'}:</div>
+                <div className={`p-3.5 rounded-lg border text-xs whitespace-pre-line leading-relaxed space-y-1 ${subPanelCls}`}>
+                  <div className="font-extrabold">Examiner Feedback ({answer.aiProvider || 'AI'}):</div>
                   <div>{answer.aiFeedback}</div>
                 </div>
               )}
 
               {(showSample || submitted) && question.sampleAnswer && (
-                <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-400/40 space-y-2 text-xs leading-relaxed">
+                <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-2 text-xs leading-relaxed">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-emerald-300">✨ Model Answer (Band 8.5 / C1):</span>
+                    <span className="font-extrabold text-emerald-900">Model Answer (Band 8.5 / C1 Standard):</span>
                     <button
                       type="button"
                       onClick={() => speakEnglishInstant(question.sampleAnswer.slice(0, 380), { accent: 'UK' })}
-                      className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 text-[10.5px] font-black cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      <Volume2 className="h-3 w-3 inline mr-1" /> Nghe bài mẫu
+                      <Volume2 className="h-3 w-3 inline mr-1" /> Listen Model
                     </button>
                   </div>
-                  <div className="text-white text-sm font-medium whitespace-pre-line">{question.sampleAnswer}</div>
+                  <div className="text-sm font-serif whitespace-pre-line leading-relaxed">{question.sampleAnswer}</div>
                 </div>
               )}
             </div>
           );
         })()}
 
-        {/* 4. SPEAKING STUDIO (IELTS Parts 1–3 & VSTEP Parts 1–3) */}
+        {/* 4. SPEAKING STUDIO */}
         {qType === 'speaking' && (() => {
           const cur = answer && typeof answer === 'object' ? answer : {};
           return (
-            <div className="p-4 rounded-2xl border border-rose-400/40 bg-slate-950/95 space-y-3">
-              <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-white/10 text-[11px]">
+            <div className={`p-4 rounded-xl border space-y-3 ${panelCls}`}>
+              <div className={`flex flex-wrap items-center gap-2 pb-2.5 border-b text-xs ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
                 <select
                   value={selectedMicId || 'auto'}
                   onChange={(e) => setSelectedMicId(setPreferredMicDeviceId(e.target.value))}
-                  className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+                  className={`flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                    paperMode ? 'bg-white border-slate-300 text-slate-900' : 'bg-slate-950 border-slate-700 text-white'
+                  }`}
                 >
-                  <option value="auto">🎙️ Tự chọn Micro tốt nhất (Khuyên dùng)</option>
+                  <option value="auto">Tự chọn Micro phần cứng tốt nhất (Khuyên dùng)</option>
                   {micDevices.map((d) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.isBluetoothHeadset ? '🎧 ' : d.isVirtual ? '⚠️ ' : '🎙️ '}{d.label}
-                    </option>
+                    <option key={d.deviceId} value={d.deviceId}>{d.label}</option>
                   ))}
                 </select>
                 <button
                   type="button"
                   disabled={scanningMic || recording}
                   onClick={handleAutoScanMic}
-                  className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-400/40 font-black flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-45"
                 >
                   <Search className="h-3.5 w-3.5" />
                   <span>{scanningMic ? 'Đang quét...' : 'Tự Tìm Mic Sống'}</span>
@@ -640,10 +704,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                 <button
                   type="button"
                   onClick={() => setRawMicModeState(setRawMicMode(!rawMicMode))}
-                  className={`px-2.5 py-1.5 rounded-xl border font-black flex items-center gap-1 cursor-pointer ${
-                    rawMicMode
-                      ? 'bg-amber-400 text-slate-950 border-amber-200'
-                      : 'bg-slate-900 text-slate-300 border-slate-700'
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                    rawMicMode ? 'bg-amber-500 text-slate-950 border-amber-600' : 'bg-slate-100 text-slate-700 border-slate-300'
                   }`}
                 >
                   <Sliders className="h-3.5 w-3.5" />
@@ -652,7 +714,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               </div>
 
               {scanMsg && (
-                <div className="p-2 rounded-xl bg-cyan-950/40 border border-cyan-400/35 text-xs text-cyan-100 font-bold">
+                <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold">
                   {scanMsg}
                 </div>
               )}
@@ -664,16 +726,16 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                       type="button"
                       disabled={submitted || scoringSpeech}
                       onClick={startSpeakingRecording}
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:brightness-110 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-45 shadow"
+                      className={`px-4 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-45 ${chrome.accentBtn}`}
                     >
                       <Mic className="h-4 w-4" />
-                      <span>{scoringSpeech ? '⏳ AI Whisper đang chấm 5 trục...' : `Ghi Âm & Chấm AI (${question.speakSec || 60}s)`}</span>
+                      <span>{scoringSpeech ? 'AI Whisper đang chấm 5 trục...' : `Ghi Âm & Chấm AI (${question.speakSec || 60}s)`}</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={stopSpeakingRecording}
-                      className="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow"
+                      className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Square className="h-3.5 w-3.5 fill-current" />
                       <span>Dừng &amp; Chấm ({timerSec}s)</span>
@@ -687,42 +749,42 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                         setTimerPhase('prep');
                         setTimerSec(question.prepSec || 60);
                       }}
-                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black cursor-pointer"
+                      className="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
                     >
-                      ⏳ Đếm giờ chuẩn bị ({question.prepSec || 60}s)
+                      Đếm giờ chuẩn bị ({question.prepSec || 60}s)
                     </button>
                   )}
                 </div>
 
                 {timerPhase === 'prep' && timerSec > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-xs font-mono-code font-black">
-                    Chuẩn bị: {timerSec}s
+                  <span className="px-2.5 py-1 rounded bg-slate-900 text-white text-xs font-mono font-bold">
+                    Prep: {timerSec}s
                   </span>
                 )}
               </div>
 
               {recording && (
-                <div className="p-3 rounded-xl bg-rose-950/35 border border-rose-400/45 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-black text-rose-200">
-                    <span>🎙️ Đang thu âm tiếng Anh ({question.accent || 'UK'} Native Whisper AI)...</span>
-                    <span className="font-mono-code text-amber-300">{Math.round(micLevel * 100)}%</span>
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-300 space-y-2 text-rose-950">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span>Recording ({question.accent || 'UK'} Whisper AI)...</span>
+                    <span className="font-mono">{Math.round(micLevel * 100)}%</span>
                   </div>
-                  <div className="flex items-end gap-1 h-8">
+                  <div className="flex items-end gap-1 h-7">
                     {micSpectrum.map((v, i) => (
                       <div
                         key={i}
-                        className="flex-1 rounded-t bg-gradient-to-t from-rose-500 to-amber-300"
+                        className="flex-1 rounded-t bg-slate-900"
                         style={{ height: `${Math.max(12, Math.min(100, Math.round((Number(v) || 0) * 100)))}%` }}
                       />
                     ))}
                   </div>
-                  {micInterim && <div className="text-xs text-cyan-200 font-bold">📝 Live: {micInterim}</div>}
+                  {micInterim && <div className="text-xs font-semibold">Live: {micInterim}</div>}
                 </div>
               )}
 
               {recError && (
-                <div className="p-2.5 rounded-xl bg-amber-950/40 border border-amber-400/40 text-xs text-amber-200">
-                  ⚠️ {recError}
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
+                  {recError}
                 </div>
               )}
 
@@ -735,11 +797,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                 />
               )}
 
-              {/* 4-Criteria Official IELTS / VSTEP Speaking Rubric */}
-              <div className="p-3 rounded-xl bg-slate-900/90 border border-white/10 space-y-2">
-                <div className="text-xs font-black text-rose-200">
-                  📊 4 Tiêu Chí Chuẩn Giám Khảo (1–5 điểm — Tự điền sau khi AI chấm):
-                </div>
+              <div className={`p-3 rounded-lg border space-y-2 ${subPanelCls}`}>
+                <div className="text-xs font-bold">Official Speaking Criteria (1–5):</div>
                 <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { key: 'fluency', label: 'Fluency & Coherence' },
@@ -747,8 +806,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                     { key: 'grammar', label: 'Grammar Range' },
                     { key: 'pronunciation', label: 'Pronunciation' }
                   ].map((crit) => (
-                    <div key={crit.key} className="p-2 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                      <div className="text-[10.5px] font-bold text-slate-300 truncate">{crit.label}</div>
+                    <div key={crit.key} className={`p-2 rounded-lg border space-y-1 ${panelCls}`}>
+                      <div className="text-[10.5px] font-bold truncate">{crit.label}</div>
                       <div className="flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map((sc) => (
                           <button
@@ -756,10 +815,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                             type="button"
                             disabled={submitted}
                             onClick={() => onChangeAnswer({ ...cur, [crit.key]: sc })}
-                            className={`flex-1 py-1 rounded-lg text-xs font-black border cursor-pointer ${
+                            className={`flex-1 py-1 rounded text-xs font-bold border cursor-pointer ${
                               Number(cur[crit.key]) === sc
-                                ? 'bg-rose-500 text-white border-rose-300'
-                                : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-slate-100 text-slate-700 border-slate-300'
                             }`}
                           >
                             {sc}
@@ -772,48 +831,47 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               </div>
 
               {(!isStrictExam || submitted) && question.sampleAnswer && (
-                <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-400/40 space-y-1.5 text-xs leading-relaxed">
+                <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-1.5 text-xs leading-relaxed">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-emerald-300">🎙️ Band 8.5 / C1 Sample Response:</span>
+                    <span className="font-extrabold text-emerald-900">Band 8.5 / C1 Sample Response:</span>
                     <button
                       type="button"
                       onClick={() => speakEnglishInstant(question.sampleAnswer, { accent: question.accent || 'UK' })}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[11px] font-black cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
                     >
-                      <Volume2 className="h-3 w-3 inline mr-1" /> Nghe Mẫu Bản Ngữ
+                      <Volume2 className="h-3 w-3 inline mr-1" /> Listen Sample
                     </button>
                   </div>
-                  <div className="text-white text-sm font-medium">{question.sampleAnswer}</div>
+                  <div className="text-sm font-serif">{question.sampleAnswer}</div>
                 </div>
               )}
             </div>
           );
         })()}
 
-        {/* Strategy Tip + Clickable Academic Vocabulary */}
+        {/* Strategy & Academic Vocab */}
         {!isStrictExam && (question.examTipVi || (question.vocabHighlights && question.vocabHighlights.length > 0)) && (
-          <div className="p-3 rounded-2xl bg-indigo-950/30 border border-indigo-400/30 space-y-2 text-xs">
+          <div className={`p-3.5 rounded-xl border space-y-2 text-xs ${subPanelCls}`}>
             {question.examTipVi && (
-              <div className="flex items-start gap-2 text-indigo-100 leading-relaxed">
-                <Lightbulb className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
-                <span><strong className="text-amber-300">Chiến thuật phòng thi:</strong> {question.examTipVi}</span>
+              <div className="flex items-start gap-2 leading-relaxed">
+                <Lightbulb className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <span><strong>Chiến thuật phòng thi:</strong> {question.examTipVi}</span>
               </div>
             )}
             {Array.isArray(question.vocabHighlights) && question.vocabHighlights.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
-                <span className="text-[10.5px] font-black text-cyan-300">📚 Từ học thuật (bấm nghe/tra):</span>
+              <div className={`flex flex-wrap items-center gap-1.5 pt-2 border-t ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
+                <span className="text-[11px] font-bold">Academic Vocab (click to hear):</span>
                 {question.vocabHighlights.map((vh, i) => (
                   <button
                     key={`${vh.term}-${i}`}
                     type="button"
-                    onClick={() => {
-                      speakEnglishInstant(vh.term, { accent: question.accent || 'UK' });
-                    }}
+                    onClick={() => speakEnglishInstant(vh.term, { accent: question.accent || 'UK' })}
                     onDoubleClick={() => onOpenLongman?.(vh.term.split(' ')[0])}
-                    className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-cyan-500/25 border border-cyan-400/35 text-[11px] font-bold text-white cursor-pointer"
-                    title="Bấm để nghe phát âm · Bấm đúp tra từ điển"
+                    className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
+                      paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-600 text-white'
+                    }`}
                   >
-                    🔊 {vh.term} {vh.ipa ? `${vh.ipa}` : ''} · {vh.vi}
+                    {vh.term} {vh.ipa ? `${vh.ipa}` : ''} · {vh.vi}
                   </button>
                 ))}
               </div>
@@ -821,10 +879,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
           </div>
         )}
 
-        {/* Instant Explanation */}
+        {/* Explanation */}
         {isPracticeInstant && question.explanation && (
-          <div className="p-3.5 rounded-2xl bg-amber-950/35 border border-amber-400/40 text-xs sm:text-sm text-amber-100 leading-relaxed space-y-1">
-            <div className="font-black text-amber-300">💡 Giải Thích Siêu Chi Tiết:</div>
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1">
+            <div className="font-extrabold text-amber-900">Giải Thích Chi Tiết:</div>
             <div>{question.explanation}</div>
           </div>
         )}
@@ -834,7 +892,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 });
 
 export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addToast }) {
-  const [hubTab, setHubTab] = useState('ielts'); // 'ielts' | 'toeic' | 'vstep' | 'analytics'
+  const [hubTab, setHubTab] = useState('ielts');
   const [searchQuery, setSearchQuery] = useState('');
   const [topicFilter, setTopicFilter] = useState('all');
   const [formatFilter, setFormatFilter] = useState('all');
@@ -845,10 +903,10 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [wrongBook, setWrongBook] = useState(() => loadEnglishWrongBook());
   const [wrongTrackFilter, setWrongTrackFilter] = useState('all');
 
-  // Pre-exam Lobby & Active Runner
-  const [preExamLobby, setPreExamLobby] = useState(null); // { meta, mode, fullLength }
+  const [preExamLobby, setPreExamLobby] = useState(null);
   const [activeExam, setActiveExam] = useState(null);
   const [examMode, setExamMode] = useState('practice');
+  const [paperMode, setPaperMode] = useState(true); // Official White Exam Paper default!
   const [currentQIdx, setCurrentQIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [flaggedMap, setFlaggedMap] = useState({});
@@ -880,7 +938,6 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   }, []);
 
   const bestByExamId = useMemo(() => getBestEnglishScoreById(history), [history]);
-
   const activeTrack = hubTab === 'toeic' || hubTab === 'vstep' ? hubTab : 'ielts';
   const activeTrackMeta = ENGLISH_TRACK_META[activeTrack];
   const fullTrackCatalog = useMemo(() => getEnglishExamCatalog(activeTrack), [activeTrack]);
@@ -935,8 +992,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       scrollToTop(true);
       return;
     }
-    const built = buildEnglishExamFromMeta(examMeta, { fullLength: false });
-    launchBuiltExam(built, 'practice');
+    launchBuiltExam(buildEnglishExamFromMeta(examMeta, { fullLength: false }), 'practice');
   }, [launchBuiltExam]);
 
   const handleSubmitExam = useCallback(() => {
@@ -955,7 +1011,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     setLastSummary({ ...summary, wrongAdded: rec.wrongAdded });
     setSubmitted(true);
     setConfirmWarn(false);
-    addToast?.(`🏆 Đã chấm xong: ${summary.headlineScore} (${summary.verdictLabel})`, 'success');
+    addToast?.(`Kết quả quy đổi: ${summary.headlineScore} (${summary.cefr})`, 'success');
     scrollToTop(true);
   }, [activeExam, submitted, answers, examMode, elapsedSec, addToast]);
 
@@ -1003,119 +1059,124 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
         `Câu hỏi: ${q.promptEn}`,
         q.options ? `Đáp án: ${q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o.text}`).join(' | ')}` : '',
         `Giải thích chuẩn: ${q.explanation}`,
-        'Phân tích thêm cấu trúc ngữ pháp ăn điểm, bẫy gây nhiễu (distractor) và 2 từ đồng nghĩa Paraphrase cần ghi nhớ.'
+        'Phân tích thêm cấu trúc ngữ pháp, bẫy gây nhiễu (distractor) và 2 từ đồng nghĩa Paraphrase cần ghi nhớ.'
       ].filter(Boolean).join('\n');
       const res = await askGlobalAiTutor({ query: prompt, mode: 'tutor', activeTab: 'english_exams' });
       setAiReviewMap((p) => ({ ...p, [key]: res?.reply || q.explanation }));
     } catch {
-      setAiReviewMap((p) => ({ ...p, [key]: 'AI trực tuyến tạm chưa kết nối — hãy xem giải thích chi tiết ngay phía trên.' }));
+      setAiReviewMap((p) => ({ ...p, [key]: 'AI trực tuyến tạm chưa kết nối — hãy xem giải thích chi tiết phía trên.' }));
     } finally {
       setAiReviewBusy(null);
     }
   };
 
   // =========================================================================
-  // PRE-EXAM OFFICIAL CBT LOBBY
+  // PRE-EXAM OFFICIAL CBT LOBBY (Crisp White Official Candidate Briefing)
   // =========================================================================
   if (preExamLobby && !activeExam) {
     const { meta, fullLength } = preExamLobby;
     const tMeta = ENGLISH_TRACK_META[meta.track];
+    const chrome = TRACK_EXAM_CHROME[meta.track] || TRACK_EXAM_CHROME.ielts;
     return (
-      <div className="max-w-3xl mx-auto rounded-[28px] border border-amber-400/45 bg-[#120e22] p-5 sm:p-7 shadow-2xl space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className={`px-3 py-1 rounded-full text-xs font-black border ${tMeta.badge}`}>
-            {tMeta.emoji} Phòng Chờ Thi CBT · {tMeta.code} ({tMeta.authority})
-          </span>
+      <div className="max-w-3xl mx-auto rounded-2xl border border-slate-300 bg-white text-slate-900 overflow-hidden shadow-2xl">
+        <div className={`px-6 py-4 text-white flex items-center justify-between gap-2 ${chrome.barBg}`}>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{chrome.brandText}</div>
+            <div className="text-base sm:text-lg font-extrabold mt-0.5">Candidate Instructions &amp; Room Check</div>
+          </div>
           <button
             type="button"
             onClick={() => setPreExamLobby(null)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer"
           >
-            ← Quay lại kho 1,500 đề
+            ← Quay lại kho đề
           </button>
         </div>
 
-        <div className="space-y-1.5">
-          <h2 className="text-xl sm:text-2xl font-black text-white">{meta.title}</h2>
-          <p className="text-xs sm:text-sm text-amber-200 font-semibold">{meta.subtitle}</p>
-        </div>
+        <div className="p-6 space-y-5">
+          <div className="space-y-1">
+            <h2 className="text-xl font-extrabold text-slate-900">{meta.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-600 font-medium">{meta.subtitle}</p>
+          </div>
 
-        <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="p-3 rounded-2xl bg-slate-950 border border-white/10 text-center">
-            <div className="text-lg font-black text-amber-300 font-mono-code">
-              {fullLength ? Math.min(90, meta.durationMinutes * 2) : meta.durationMinutes} phút
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div className="text-lg font-extrabold text-slate-900 font-mono">
+                {fullLength ? Math.min(90, meta.durationMinutes * 2) : meta.durationMinutes} min
+              </div>
+              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Time Allowed</div>
             </div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Đồng hồ CBT</div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div className="text-lg font-extrabold text-slate-900 font-mono">{tMeta.scaleLabel}</div>
+              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Official Scale</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div className="text-lg font-extrabold text-slate-900 font-mono">{meta.accent} / Mix</div>
+              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Audio Accent</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div className="text-lg font-extrabold text-slate-900 font-mono">1 Play</div>
+              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Strict Audio</div>
+            </div>
           </div>
-          <div className="p-3 rounded-2xl bg-slate-950 border border-white/10 text-center">
-            <div className="text-lg font-black text-cyan-300 font-mono-code">{tMeta.scaleLabel}</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Thang điểm chuẩn</div>
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-950 border border-white/10 text-center">
-            <div className="text-lg font-black text-emerald-300 font-mono-code">{meta.accent} / Mix</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Giọng bản ngữ</div>
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-950 border border-white/10 text-center">
-            <div className="text-lg font-black text-sky-300 font-mono-code">1 lần</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Nghe thi thật</div>
-          </div>
-        </div>
 
-        <div className="p-4 rounded-2xl bg-slate-950/90 border border-white/10 space-y-2.5 text-xs text-slate-200">
-          <div className="font-black text-white flex items-center gap-1.5">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            <span>Chọn độ dài &amp; quy chế phòng thi:</span>
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+            <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+              <span>Chọn độ dài bài thi CBT:</span>
+            </div>
+            <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: false }))}
+                className={`p-3 rounded-xl border-2 text-left cursor-pointer ${
+                  !fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
+                }`}
+              >
+                <div className="font-extrabold text-xs">Chuẩn Mô Phỏng CBT ({meta.durationMinutes} phút)</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Đầy đủ các phần thi, biểu đồ, audio &amp; quy đổi điểm ngay.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: true }))}
+                className={`p-3 rounded-xl border-2 text-left cursor-pointer ${
+                  fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
+                }`}
+              >
+                <div className="font-extrabold text-xs">Chuyên Sâu Mở Rộng ({Math.min(90, meta.durationMinutes * 2)} phút)</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Tăng cường thêm bài đọc học thuật, ngữ pháp &amp; câu nghe.</div>
+              </button>
+            </div>
           </div>
-          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
             <button
               type="button"
-              onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: false }))}
-              className={`p-3 rounded-2xl border-2 text-left cursor-pointer ${
-                !fullLength ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-slate-800 bg-slate-900 text-slate-300'
-              }`}
+              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
+              className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-extrabold cursor-pointer"
             >
-              <div className="font-black text-xs">⚡ Chuẩn Mô Phỏng CBT ({meta.durationMinutes} phút)</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Đủ tất cả kỹ năng, biểu đồ, audio &amp; chấm quy đổi Band/Điểm ngay.</div>
+              Chế độ Luyện Tập Tự Do
             </button>
             <button
               type="button"
-              onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: true }))}
-              className={`p-3 rounded-2xl border-2 text-left cursor-pointer ${
-                fullLength ? 'border-cyan-400 bg-cyan-500/15 text-white' : 'border-slate-800 bg-slate-900 text-slate-300'
-              }`}
+              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
+              className={`px-6 py-2.5 rounded-lg text-sm font-extrabold cursor-pointer shadow flex items-center gap-1.5 ${chrome.accentBtn}`}
             >
-              <div className="font-black text-xs">🏛️ Chuyên Sâu Mở Rộng ({Math.min(90, meta.durationMinutes * 2)} phút)</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Tăng cường thêm bài đọc học thuật, ngữ pháp Part 5 &amp; câu hỏi nghe.</div>
+              <Play className="h-4 w-4 fill-current" />
+              <span>Start Official Test</span>
             </button>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-200 text-xs font-black cursor-pointer"
-          >
-            🎓 Đổi sang Luyện Tập tự do
-          </button>
-          <button
-            type="button"
-            onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 hover:brightness-110 text-slate-950 text-sm font-black cursor-pointer shadow-lg flex items-center gap-1.5"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            <span>Vào Phòng Thi Ngay</span>
-          </button>
         </div>
       </div>
     );
   }
 
   // =========================================================================
-  // ACTIVE EXAM RUNNER & OFFICIAL CERTIFICATE SCORE REPORT
+  // ACTIVE EXAM RUNNER (100% AUTHENTIC CD-IELTS / ETS TOEIC / MOET VSTEP UI)
   // =========================================================================
   if (activeExam) {
     const tMeta = ENGLISH_TRACK_META[activeExam.track] || ENGLISH_TRACK_META.ielts;
+    const chrome = TRACK_EXAM_CHROME[activeExam.track] || TRACK_EXAM_CHROME.ielts;
     const questions = activeExam.questions || [];
     const currentQ = questions[currentQIdx];
 
@@ -1141,40 +1202,48 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
     return (
       <div className="space-y-4">
-        {/* Sticky CBT Top Control Bar */}
-        <div className="sticky top-2 z-30 rounded-3xl border border-amber-400/40 bg-[#0d0a1a] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xl">
+        {/* Official Examination Header Chrome (CD-IELTS / ETS TOEIC / MOET VSTEP) */}
+        <div className={`sticky top-2 z-30 rounded-2xl border p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xl text-white ${chrome.barBg}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => { stopSpeaking(); setActiveExam(null); }}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black flex items-center gap-1 cursor-pointer shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Kho 1,500 Đề</span>
+              <span>Kho Đề</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${tMeta.badge}`}>
-                  {tMeta.code}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${chrome.brandBadge}`}>
+                  {chrome.brandText}
                 </span>
-                <span className="text-[11px] font-bold text-cyan-300">
-                  {examMode === 'exam' ? '⏱️ Phòng Thi CBT Chuẩn' : '🎓 Luyện Tập Chi Tiết'}
+                <span className="text-[11px] font-semibold text-slate-300">
+                  {examMode === 'exam' ? 'Official Timed CBT' : 'Practice Mode'}
                 </span>
               </div>
-              <h3 className="text-xs sm:text-sm font-black text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
+              <h3 className="text-xs sm:text-sm font-extrabold text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
                 {activeExam.title}
               </h3>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="flex items-center rounded-xl bg-slate-900 border border-slate-700 overflow-hidden text-[11px] font-black">
+            <button
+              type="button"
+              onClick={() => setPaperMode((v) => !v)}
+              className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-[11px] font-bold cursor-pointer"
+            >
+              {paperMode ? 'Giấy Thi Trắng' : 'Nền Tối'}
+            </button>
+
+            <div className="flex items-center rounded-lg bg-black/25 border border-white/20 overflow-hidden text-[11px] font-bold">
               {['sm', 'md', 'lg'].map((sz) => (
                 <button
                   key={sz}
                   type="button"
                   onClick={() => setFontScale(sz)}
-                  className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:text-white'}`}
+                  className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-white text-slate-900' : 'text-slate-200 hover:text-white'}`}
                 >
                   {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
                 </button>
@@ -1182,10 +1251,10 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </div>
 
             {!submitted && (
-              <div className={`px-3 py-1.5 rounded-xl border font-mono-code font-black text-xs sm:text-sm flex items-center gap-1.5 ${
+              <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${
                 examMode === 'exam' && secondsLeft <= 120
-                  ? 'bg-rose-950/90 border-rose-400 text-rose-200'
-                  : 'bg-slate-900 border-slate-700 text-emerald-200'
+                  ? 'bg-rose-600 border-white text-white'
+                  : 'bg-black/30 border-white/25 text-amber-200'
               }`}>
                 <Clock className="h-3.5 w-3.5" />
                 <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
@@ -1202,10 +1271,10 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   }
                   handleSubmitExam();
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-110 text-slate-950 text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-black cursor-pointer shadow flex items-center gap-1"
               >
                 <Award className="h-3.5 w-3.5" />
-                <span>Nộp Bài ({answeredCount}/{questions.length})</span>
+                <span>Submit ({answeredCount}/{questions.length})</span>
               </button>
             )}
           </div>
@@ -1213,112 +1282,111 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
         {/* Incomplete Submit Warning */}
         {!submitted && confirmWarn && (
-          <div className="rounded-2xl border border-amber-400/60 bg-amber-950/50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-amber-100 font-bold">
-              <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0" />
+          <div className="rounded-xl border border-amber-400 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+            <div className="flex items-center gap-2 font-bold">
+              <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
               <span>Bạn mới làm <strong>{answeredCount}/{questions.length}</strong> câu. Xác nhận nộp bài &amp; quy đổi điểm ngay?</span>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setConfirmWarn(false)} className="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-black cursor-pointer">
+              <button type="button" onClick={() => setConfirmWarn(false)} className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold cursor-pointer">
                 Làm tiếp
               </button>
-              <button type="button" onClick={handleSubmitExam} className="px-3.5 py-1.5 rounded-xl bg-emerald-400 text-slate-950 font-black cursor-pointer">
-                Chấm điểm ngay
+              <button type="button" onClick={handleSubmitExam} className="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer">
+                Nộp &amp; Chấm điểm
               </button>
             </div>
           </div>
         )}
 
-        {/* OFFICIAL SCORE CERTIFICATE REPORT & REVIEW */}
+        {/* OFFICIAL SCORE REPORT CERTIFICATE (White Formal Document) */}
         {submitted && lastSummary && (
           <div className="space-y-4">
-            <div className={`rounded-3xl p-5 sm:p-6 border-2 shadow-2xl space-y-4 ${
-              lastSummary.passed
-                ? 'border-emerald-400 bg-gradient-to-br from-emerald-950/70 via-slate-900 to-cyan-950/40'
-                : 'border-amber-400 bg-gradient-to-br from-amber-950/60 via-slate-900 to-rose-950/40'
-            }`}>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs font-black uppercase tracking-wider text-amber-300">
-                    {tMeta.emoji} PHIẾU BÁO ĐIỂM CHUẨN {tMeta.code} · {tMeta.authority}
+            <div className="rounded-2xl border-2 border-slate-300 bg-white text-slate-900 overflow-hidden shadow-xl">
+              <div className={`px-6 py-4 bg-gradient-to-r text-white flex flex-wrap items-center justify-between gap-3 ${chrome.certHeader}`}>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-slate-300">
+                    OFFICIAL TEST REPORT FORM · {tMeta.authority}
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-white">
-                    Kết Quả Quy Đổi:{' '}
-                    <span className={lastSummary.verdictColor}>{lastSummary.headlineScore}</span>
-                    <span className="ml-2 px-2.5 py-0.5 rounded-xl bg-white/10 text-sm font-black text-cyan-200">
-                      CEFR {lastSummary.cefr}
-                    </span>
-                  </h2>
-                  <div className={`text-sm font-black ${lastSummary.verdictColor}`}>
-                    👑 {lastSummary.verdictLabel}
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    Đúng <strong className="text-white">{lastSummary.totalCorrect}/{lastSummary.totalQuestions}</strong> câu ({lastSummary.normalized100}%) ·
-                    Thời gian: <strong className="text-cyan-300">{formatTimer(elapsedSec)}</strong>
-                    {lastSummary.wrongAdded > 0 && (
-                      <span className="text-rose-300 font-bold"> · Đã lưu +{lastSummary.wrongAdded} câu sai vào Sổ Câu Sai &amp; Mistake Notebook Pro</span>
-                    )}
-                  </p>
+                  <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">{activeExam.title}</h2>
                 </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => launchBuiltExam(activeExam, examMode)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Thi Lại Đề Này</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openGlobalMistakeNotebook({ tab: 'questions' })}
-                    className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 text-xs font-black cursor-pointer"
-                  >
-                    📕 Mở Sổ Lỗi Sai Hệ Thống
-                  </button>
+                <div className="px-4 py-2 rounded-xl bg-white text-slate-900 text-right shadow">
+                  <div className="text-[10px] font-extrabold uppercase text-slate-500">OVERALL RESULT</div>
+                  <div className="text-xl sm:text-2xl font-black font-mono text-slate-900">
+                    {lastSummary.headlineScore} <span className="text-xs font-extrabold text-emerald-700">({lastSummary.cefr})</span>
+                  </div>
                 </div>
               </div>
 
-              <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-white/10">
-                {lastSummary.skills.map((s) => {
-                  const sm = ENGLISH_SKILL_META[s.skill] || ENGLISH_SKILL_META.reading;
-                  return (
-                    <div key={s.skill} className="p-3 rounded-2xl bg-slate-950/90 border border-white/10 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-black">
-                        <span className={sm.color}>{sm.icon} {sm.label}</span>
-                        <span className="text-white font-mono-code">{s.scoreDisplay}</span>
+              <div className="p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-extrabold text-slate-900">{lastSummary.verdictLabel}</div>
+                    <p className="text-xs text-slate-600">
+                      Correct: <strong>{lastSummary.totalCorrect}/{lastSummary.totalQuestions}</strong> ({lastSummary.normalized100}%) · Time: <strong>{formatTimer(elapsedSec)}</strong>
+                      {lastSummary.wrongAdded > 0 && (
+                        <span className="text-rose-700 font-bold"> · Đã lưu +{lastSummary.wrongAdded} câu sai vào Sổ Câu Sai</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => launchBuiltExam(activeExam, examMode)}
+                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Thi Lại Đề Này</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openGlobalMistakeNotebook({ tab: 'questions' })}
+                      className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
+                    >
+                      Mở Sổ Lỗi Sai Hệ Thống
+                    </button>
+                  </div>
+                </div>
+
+                <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-200">
+                  {lastSummary.skills.map((s) => {
+                    const sm = ENGLISH_SKILL_META[s.skill] || ENGLISH_SKILL_META.reading;
+                    return (
+                      <div key={s.skill} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-extrabold text-slate-900">
+                          <span>{sm.label}</span>
+                          <span className="font-mono text-slate-900">{s.scoreDisplay}</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div className="h-full rounded-full bg-slate-900" style={{ width: `${s.pct}%` }} />
+                        </div>
+                        <div className="text-[11px] text-slate-600">{s.correct}/{s.total} câu ({s.pct}%)</div>
                       </div>
-                      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                        <div className={`h-full rounded-full bg-gradient-to-r ${sm.bar}`} style={{ width: `${s.pct}%` }} />
-                      </div>
-                      <div className="text-[10.5px] text-slate-400">{s.correct}/{s.total} câu ({s.pct}%)</div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* Detailed Review */}
-            <div className="rounded-3xl border border-white/10 bg-[#141022] p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm sm:text-base font-black text-white">
-                  📋 Chữa Bài Siêu Chi Tiết, Transcript &amp; Phân Tích AI
+            {/* Detailed Review Sheet */}
+            <div className="rounded-2xl border border-slate-300 bg-white text-slate-900 p-5 space-y-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                  Answer Key Review, Audio Script &amp; Examiner Notes
                 </h3>
                 <div className="flex items-center gap-1.5">
                   {[
                     { id: 'all', label: `Tất cả (${questions.length})` },
                     { id: 'wrong', label: `Câu sai (${questions.length - lastSummary.totalCorrect})` },
-                    { id: 'flagged', label: `Đánh dấu 🚩 (${flaggedCount})` }
+                    { id: 'flagged', label: `Đánh dấu (${flaggedCount})` }
                   ].map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => setReviewFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-black border cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                         reviewFilter === f.id
-                          ? 'bg-amber-400 text-slate-950 border-white'
-                          : 'bg-slate-900 text-slate-300 border-slate-700'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-300'
                       }`}
                     >
                       {f.label}
@@ -1347,34 +1415,34 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   return (
                     <div
                       key={aiKey}
-                      className={`p-4 rounded-2xl border space-y-2 ${
-                        ev.correct ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/25 border-rose-500/45'
+                      className={`p-4 rounded-xl border space-y-2 ${
+                        ev.correct ? 'bg-emerald-50/50 border-emerald-300' : 'bg-rose-50/50 border-rose-300'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-black text-white">
-                          Question {idx + 1} · {q.section} {isFlagged ? '🚩' : ''}
+                        <span className="text-xs font-extrabold text-slate-900">
+                          Question {idx + 1} · {q.section}
                         </span>
-                        <span className={`text-xs font-black ${ev.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
-                          {ev.correct ? '✅ Đạt' : `❌ Cần xem lại ${ev.note ? `(${ev.note})` : ''}`}
+                        <span className={`text-xs font-extrabold ${ev.correct ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {ev.correct ? 'Đạt' : `Cần xem lại ${ev.note ? `(${ev.note})` : ''}`}
                         </span>
                       </div>
 
                       {q.transcript && (
-                        <div className="p-2.5 rounded-xl bg-sky-950/30 border border-sky-400/25 text-xs text-sky-100 whitespace-pre-line">
-                          🎧 <strong>Transcript:</strong> {q.transcript}
-                          {q.transcriptVi && <div className="text-emerald-200 mt-1">🇻🇳 {q.transcriptVi}</div>}
+                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-line">
+                          <strong>Audio Script:</strong> {q.transcript}
+                          {q.transcriptVi && <div className="text-slate-600 mt-1">{q.transcriptVi}</div>}
                         </div>
                       )}
 
-                      <div className="text-sm font-bold text-white whitespace-pre-line">{q.promptEn}</div>
-                      <div className="text-xs text-slate-200 space-y-0.5">
-                        <div>Bạn làm: <strong className={ev.correct ? 'text-emerald-300' : 'text-rose-300'}>{userDisp}</strong></div>
-                        {rightDisp && <div>Đáp án chuẩn / Mẫu: <strong className="text-emerald-300 whitespace-pre-line">{rightDisp}</strong></div>}
+                      <div className="text-sm font-bold text-slate-900 whitespace-pre-line">{q.promptEn}</div>
+                      <div className="text-xs text-slate-700 space-y-0.5">
+                        <div>Bài làm của bạn: <strong className={ev.correct ? 'text-emerald-700' : 'text-rose-700'}>{userDisp}</strong></div>
+                        {rightDisp && <div>Đáp án chuẩn / Mẫu: <strong className="text-emerald-800 whitespace-pre-line">{rightDisp}</strong></div>}
                       </div>
                       {q.explanation && (
-                        <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-amber-100 leading-relaxed">
-                          💡 <strong>Giải thích:</strong> {q.explanation}
+                        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+                          <strong>Giải thích:</strong> {q.explanation}
                         </div>
                       )}
 
@@ -1383,16 +1451,16 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                           type="button"
                           disabled={aiReviewBusy === aiKey}
                           onClick={() => askAiDeepReview(q, idx)}
-                          className="px-2.5 py-1 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-200 hover:text-white border border-fuchsia-400/35 text-[11px] font-black cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
                         >
                           <Sparkles className="h-3 w-3 inline mr-1" />
-                          {aiReviewBusy === aiKey ? 'Đang hỏi AI...' : 'Hỏi Giám Khảo AI Phân Tích Sâu'}
+                          {aiReviewBusy === aiKey ? 'Đang hỏi AI...' : 'Giám Khảo AI Phân Tích Sâu'}
                         </button>
                       </div>
 
                       {aiReviewMap[aiKey] && (
-                        <div className="p-3 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/40 text-xs text-fuchsia-100 whitespace-pre-line leading-relaxed">
-                          🤖 {aiReviewMap[aiKey]}
+                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-800 whitespace-pre-line leading-relaxed">
+                          {aiReviewMap[aiKey]}
                         </div>
                       )}
                     </div>
@@ -1403,9 +1471,10 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           </div>
         )}
 
-        {/* IN-PROGRESS CBT SPLIT-SCREEN WORKSPACE */}
+        {/* IN-PROGRESS CBT SPLIT-SCREEN EXAM PAPER */}
         {!submitted && currentQ && (
           <div className="space-y-3">
+            {/* Official Section Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
               {skillGroups.map((grp) => {
                 const sm = ENGLISH_SKILL_META[grp.skill] || ENGLISH_SKILL_META.reading;
@@ -1419,19 +1488,28 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     key={grp.skill}
                     type="button"
                     onClick={() => { stopSpeaking(); setCurrentQIdx(grp.firstIdx); }}
-                    className={`px-3 py-1.5 rounded-2xl border text-xs font-black shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                      active ? `${sm.bg} ${sm.color} shadow` : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                    className={`px-3.5 py-2 rounded-lg border text-xs font-extrabold shrink-0 cursor-pointer flex items-center gap-2 ${
+                      active
+                        ? chrome.activeChip
+                        : paperMode
+                        ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
                     }`}
                   >
-                    <span>{sm.icon} {sm.label}</span>
-                    <span className="font-mono-code text-[10.5px] opacity-85">{done}/{grp.indices.length}</span>
+                    <span>{sm.label}</span>
+                    <span className="font-mono text-[11px] opacity-85">{done}/{grp.indices.length}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_250px] gap-4 items-start">
-              <div className="rounded-3xl border border-white/15 bg-[#141022] p-4 sm:p-5 space-y-4 shadow-xl min-w-0">
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_256px] gap-4 items-start">
+              {/* Official Exam Paper Container */}
+              <div className={`rounded-2xl border p-4 sm:p-6 space-y-4 shadow-lg min-w-0 ${
+                paperMode
+                  ? 'bg-[#F8FAFC] border-slate-300 text-slate-900'
+                  : 'bg-[#111827] border-slate-700 text-slate-100'
+              }`}>
                 <EnglishQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -1447,30 +1525,33 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   }
                   track={activeExam.track}
                   onOpenLongman={onOpenLongman}
+                  paperMode={paperMode}
                 />
 
-                <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className={`pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={currentQIdx === 0}
                       onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
+                        paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-800 border-slate-600 text-white'
+                      }`}
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span>Câu Trước</span>
+                      <span>Previous</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setFlaggedMap((prev) => ({ ...prev, [currentQIdx]: !prev[currentQIdx] }))}
-                      className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1 ${
+                      className={`px-3 py-2 rounded-lg text-xs font-bold border cursor-pointer flex items-center gap-1 ${
                         flaggedMap[currentQIdx]
-                          ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400'
-                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-fuchsia-400/50'
+                          ? 'bg-amber-100 text-amber-900 border-amber-400'
+                          : paperMode ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' : 'bg-slate-800 text-slate-300 border-slate-700'
                       }`}
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      <span>{flaggedMap[currentQIdx] ? 'Đã đánh dấu 🚩' : 'Đánh dấu'}</span>
+                      <span>{flaggedMap[currentQIdx] ? 'Marked for Review' : 'Review'}</span>
                     </button>
                   </div>
 
@@ -1478,9 +1559,9 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     <button
                       type="button"
                       onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1)); }}
-                      className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer flex items-center gap-1"
+                      className={`px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer flex items-center gap-1 ${chrome.accentBtn}`}
                     >
-                      <span>Câu Tiếp Theo</span>
+                      <span>Next Question</span>
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   ) : (
@@ -1493,20 +1574,22 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                         }
                         handleSubmitExam();
                       }}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 text-xs font-black cursor-pointer shadow-lg flex items-center gap-1.5"
+                      className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5"
                     >
                       <Award className="h-4 w-4" />
-                      <span>Nộp Bài &amp; Quy Đổi Điểm</span>
+                      <span>Finish &amp; Score Exam</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Right Sidebar: Even 4/6 Question Palette */}
-              <aside className="rounded-3xl border border-white/10 bg-[#141022] p-4 space-y-3 xl:sticky xl:top-20">
-                <div className="flex items-center justify-between text-xs font-black text-white">
-                  <span>🗺️ Phiếu Câu Hỏi</span>
-                  <span className="font-mono-code text-cyan-300">{answeredCount}/{questions.length}</span>
+              {/* Official Question Navigator Sidebar */}
+              <aside className={`rounded-2xl border p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
+                paperMode ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#111827] border-slate-700 text-white'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span>Question Palette</span>
+                  <span className="font-mono text-slate-600">{answeredCount}/{questions.length}</span>
                 </div>
                 <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                   {questions.map((q, idx) => {
@@ -1519,25 +1602,25 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                         key={q.id || idx}
                         type="button"
                         onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                        className={`relative h-8 rounded-xl text-xs font-black cursor-pointer transition ${
+                        className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${
                           isCur
-                            ? 'bg-amber-400 text-slate-950 ring-2 ring-white'
+                            ? `${chrome.activeChip} ring-2 ring-amber-400`
                             : isAns
-                            ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/50'
-                            : 'bg-slate-900 text-slate-400 border border-slate-800 hover:border-cyan-400/50'
+                            ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
+                            : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
                         }`}
                       >
                         {idx + 1}
-                        {isFlag && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-fuchsia-400 border border-slate-950" />}
+                        {isFlag && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" />}
                       </button>
                     );
                   })}
                 </div>
-                <div className="pt-2 border-t border-white/10 grid grid-cols-2 gap-1.5 text-[10px] text-slate-400 font-bold">
-                  <div>🟨 Đang làm</div>
-                  <div>🟩 Đã làm</div>
-                  <div>🟪 Xem lại ({flaggedCount})</div>
-                  <div>⬛ Chưa làm</div>
+                <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
+                  <div>Đậm: Đang làm</div>
+                  <div>Xanh: Đã trả lời</div>
+                  <div>Chấm vàng: Xem lại ({flaggedCount})</div>
+                  <div>Trắng: Chưa làm</div>
                 </div>
               </aside>
             </div>
@@ -1548,18 +1631,17 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   }
 
   // =========================================================================
-  // MAIN LUXURY 1,500-EXAM INTERNATIONAL ENGLISH HUB
+  // EXECUTIVE PRESTIGE 1,500-EXAM INTERNATIONAL ENGLISH HUB
   // =========================================================================
   return (
     <div className="space-y-5">
-      {/* Royal Prestige Hero Banner */}
-      <div className="rounded-[28px] p-5 sm:p-6 border border-amber-400/45 bg-gradient-to-br from-[#0c1228] via-[#191233] to-[#281322] shadow-2xl space-y-4">
+      <div className="rounded-3xl p-5 sm:p-6 border border-slate-700 bg-gradient-to-br from-[#0e1525] via-[#131b2e] to-[#1a1f36] shadow-xl space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[11px] font-black uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold uppercase tracking-wider">
                 <Globe className="h-3.5 w-3.5" />
-                <span>Học Viện Khảo Thí Tiếng Anh Quốc Tế · Chuẩn CBT</span>
+                <span>International CBT Examination Center</span>
               </span>
               {onNavigateTab && (
                 <button
@@ -1568,58 +1650,58 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
                     onNavigateTab('chinese_dict');
                   }}
-                  className="px-3 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 text-[11px] font-black cursor-pointer transition"
+                  className="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[11px] font-bold cursor-pointer"
                 >
-                  🀄 Sang Phòng Thi HSK 1–9 CTI 3.0 →
+                  Phòng Thi HSK 1–9 CTI 3.0 →
                 </button>
               )}
               {onNavigateTab && (
                 <button
                   type="button"
                   onClick={() => onNavigateTab('english_theory')}
-                  className="px-3 py-1 rounded-full bg-cyan-500/20 hover:bg-cyan-500 text-cyan-200 hover:text-slate-950 border border-cyan-400/45 text-[11px] font-black cursor-pointer transition"
+                  className="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-[11px] font-bold cursor-pointer"
                 >
-                  📖 Lý Thuyết Anh A0–C2
+                  Lý Thuyết Anh A0–C2
                 </button>
               )}
             </div>
 
             <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading leading-tight">
-              KHO 1,500 BỘ ĐỀ THI TIẾNG ANH CHUẨN QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
+              TRUNG TÂM 1,500 BỘ ĐỀ THI CHUẨN QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Trọn bộ <strong className="text-rose-300">500 Đề IELTS (Band 0.0–9.0)</strong>, <strong className="text-cyan-300">500 Đề TOEIC ETS 7-Part theo 25 Topic (10–990đ)</strong> và <strong className="text-emerald-300">500 Đề VSTEP Bộ GD&amp;ĐT (B1/B2/C1)</strong> — trang bị <strong className="text-amber-300">Studio Audio đa giọng Anh–Mỹ–Úc</strong>, biểu đồ số liệu SVG, Email/Memo thực tế, sơ đồ Mind-Map, <strong className="text-pink-300">AI Whisper chấm nói 5 trục</strong> &amp; liên kết tự động với Sổ Lỗi Sai và Từ Điển.
+              Thiết kế mô phỏng sát thực tế phòng thi máy giấy trắng chuẩn <strong className="text-white">CD-IELTS (500 đề · Band 0–9)</strong>, <strong className="text-white">ETS TOEIC 7-Part theo 25 Topic (500 đề · 10–990đ)</strong> và <strong className="text-white">MOET VSTEP B1–C1 (500 đề · Thang 10)</strong> — kèm tranh vẽ vector, biểu đồ học thuật, tài liệu Email/Memo, Sơ đồ Mind-Map, Studio Audio đa giọng và AI Whisper chấm nói 5 trục.
             </p>
           </div>
 
           <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 min-w-[240px]">
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-amber-400/40 text-center">
-              <div className="text-lg sm:text-xl font-black text-amber-300 font-mono-code">{totals.total.toLocaleString('en-US')}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Tổng Bộ Đề</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+              <div className="text-lg sm:text-xl font-black text-amber-300 font-mono">{totals.total.toLocaleString('en-US')}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Tổng Bộ Đề</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-cyan-400/40 text-center">
-              <div className="text-lg sm:text-xl font-black text-cyan-300 font-mono-code">{totals.topicsCount}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Chủ Đề Topic</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+              <div className="text-lg sm:text-xl font-black text-sky-300 font-mono">{totals.topicsCount}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Chủ Đề Topic</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-emerald-400/40 text-center">
-              <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono-code">{history.length}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Lượt Đã Thi</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+              <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono">{history.length}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Lượt Đã Thi</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-950/90 border border-rose-400/40 text-center">
-              <div className="text-lg sm:text-xl font-black text-rose-300 font-mono-code">{wrongBook.length}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Sổ Câu Sai</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+              <div className="text-lg sm:text-xl font-black text-rose-300 font-mono">{wrongBook.length}</div>
+              <div className="text-[10px] text-slate-400 font-bold uppercase">Sổ Câu Sai</div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4 Even Master Track Switcher Tabs */}
+      {/* 4 Even Track Tabs */}
       <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {[
-          { id: 'ielts', icon: '🏆', label: 'IELTS Quốc Tế (500 Đề)', sub: 'Band 0–9 · Academic & GT', grad: 'from-rose-500 to-amber-500' },
-          { id: 'toeic', icon: '💼', label: 'TOEIC · Topic (500 Đề)', sub: 'ETS 7-Part · 25 Chủ Đề · 990đ', grad: 'from-cyan-400 to-indigo-500' },
-          { id: 'vstep', icon: '🇻🇳', label: 'VSTEP B1–C1 (500 Đề)', sub: 'Chuẩn Bộ GD&ĐT · Thang 10', grad: 'from-emerald-400 to-teal-500' },
-          { id: 'analytics', icon: '📊', label: `Lịch Sử & Sổ Sai (${history.length}/${wrongBook.length})`, sub: 'Phân tích tiến độ & luyện lỗi', grad: 'from-fuchsia-500 to-pink-500' }
+          { id: 'ielts', label: 'IELTS Quốc Tế (500 Đề)', sub: 'CD-IELTS · Band 0.0–9.0', activeCls: 'bg-[#BE123C] text-white border-rose-400' },
+          { id: 'toeic', label: 'TOEIC · Topic (500 Đề)', sub: 'ETS 7-Part · 25 Chủ Đề · 990đ', activeCls: 'bg-[#0F294A] text-white border-sky-400' },
+          { id: 'vstep', label: 'VSTEP B1–C1 (500 Đề)', sub: 'Chuẩn Bộ GD&ĐT · Thang 10.0', activeCls: 'bg-[#0B3B69] text-white border-emerald-400' },
+          { id: 'analytics', label: `Lịch Sử & Sổ Sai (${history.length}/${wrongBook.length})`, sub: 'Theo dõi Band/Điểm & ôn lỗi sai', activeCls: 'bg-slate-800 text-white border-amber-400' }
         ].map((t) => {
           const active = hubTab === t.id;
           return (
@@ -1627,17 +1709,14 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               key={t.id}
               type="button"
               onClick={() => setHubTab(t.id)}
-              className={`p-3 rounded-2xl border text-left cursor-pointer transition-colors ${
+              className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
                 active
-                  ? `bg-gradient-to-r ${t.grad} text-slate-950 border-white/80 shadow-lg`
-                  : 'bg-[#141024] text-slate-200 border-white/10 hover:border-amber-400/50'
+                  ? `${t.activeCls} shadow-lg`
+                  : 'bg-[#121626] text-slate-200 border-slate-700/80 hover:border-slate-500'
               }`}
             >
-              <div className="text-xs sm:text-sm font-black flex items-center gap-1.5">
-                <span>{t.icon}</span>
-                <span className="truncate">{t.label}</span>
-              </div>
-              <div className={`text-[10.5px] font-bold mt-0.5 truncate ${active ? 'text-slate-900' : 'text-slate-400'}`}>
+              <div className="text-xs sm:text-sm font-extrabold truncate">{t.label}</div>
+              <div className={`text-[11px] font-medium mt-0.5 truncate ${active ? 'text-white/85' : 'text-slate-400'}`}>
                 {t.sub}
               </div>
             </button>
@@ -1645,35 +1724,30 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
         })}
       </div>
 
-      {/* TRACK CATALOG VIEW (IELTS 500 | TOEIC/TOPIC 500 | VSTEP 500) */}
+      {/* TRACK CATALOG VIEW */}
       {hubTab !== 'analytics' && (
         <div className="space-y-4">
-          {/* Official Track Specification Strip + Random Quick-Launch */}
-          <div className="p-4 rounded-2xl border border-cyan-400/35 bg-slate-950/90 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl border border-slate-700 bg-[#121626] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="space-y-1">
-              <div className="text-sm font-black text-white">
-                {activeTrackMeta.emoji} {activeTrackMeta.name} · <span className="text-amber-300">{activeTrackMeta.scaleLabel}</span>
+              <div className="text-sm font-extrabold text-white">
+                {activeTrackMeta.name} · <span className="text-amber-300">{activeTrackMeta.scaleLabel}</span>
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">{activeTrackMeta.summary}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  const pool = filteredCatalog.length > 0 ? filteredCatalog : fullTrackCatalog;
-                  const chosen = pool[Math.floor(Math.random() * pool.length)];
-                  handleSelectExamCard(chosen, 'exam');
-                }}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 text-slate-950 text-xs font-black cursor-pointer shadow flex items-center gap-1.5"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-                <span>Chọn Ngẫu Nhiên 1 Đề Thi Ngay</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const pool = filteredCatalog.length > 0 ? filteredCatalog : fullTrackCatalog;
+                handleSelectExamCard(pool[Math.floor(Math.random() * pool.length)], 'exam');
+              }}
+              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5 shrink-0"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span>Bốc Ngẫu Nhiên 1 Đề Thi</span>
+            </button>
           </div>
 
-          {/* Search & Topic Filter Toolbar */}
-          <div className="rounded-3xl border border-white/10 bg-[#141024] p-4 space-y-3 shadow-lg">
+          <div className="rounded-2xl border border-slate-700 bg-[#121626] p-4 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
               <div className="relative md:col-span-2">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -1681,21 +1755,19 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Tìm số đề (001..500), chủ đề Topic (Environment, Finance, AI, Y tế...)...`}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
+                  placeholder="Tìm số đề (001..500), chủ đề Topic (Environment, Finance, AI, Y tế...)..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
                 />
               </div>
 
               <select
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value)}
-                className="px-3 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+                className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
               >
-                <option value="all">🌐 Tất Cả 25 Chủ Đề Topic (500 đề)</option>
+                <option value="all">Tất cả 25 Chủ Đề Topic (500 đề)</option>
                 {ENGLISH_TOPICS_25.map((tp) => (
-                  <option key={tp.id} value={tp.id}>
-                    {tp.icon} {tp.vi} ({tp.name})
-                  </option>
+                  <option key={tp.id} value={tp.id}>{tp.vi} ({tp.name})</option>
                 ))}
               </select>
 
@@ -1704,26 +1776,26 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   <select
                     value={formatFilter}
                     onChange={(e) => setFormatFilter(e.target.value)}
-                    className="px-2.5 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+                    className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
                   >
-                    <option value="all">📚 AC + GT</option>
-                    <option value="Academic">🎓 Academic</option>
-                    <option value="General Training">✈️ General</option>
+                    <option value="all">AC + GT</option>
+                    <option value="Academic">Academic</option>
+                    <option value="General Training">General</option>
                   </select>
                 ) : (
-                  <div className="px-2.5 py-2.5 rounded-2xl bg-slate-950/70 border border-slate-800 text-[11px] font-black text-cyan-300 flex items-center justify-center">
-                    <Layers className="h-3.5 w-3.5 mr-1" /> 500 Đề Chuẩn
+                  <div className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-300 flex items-center justify-center gap-1">
+                    <FileText className="h-3.5 w-3.5" /> 500 Đề
                   </div>
                 )}
 
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-2.5 py-2.5 rounded-2xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+                  className="px-2.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
                 >
-                  <option value="all">📋 Mọi Trạng Thái</option>
-                  <option value="todo">🆕 Chưa Làm</option>
-                  <option value="passed">🏆 Đã Đạt</option>
+                  <option value="all">Mọi Trạng Thái</option>
+                  <option value="todo">Chưa Làm</option>
+                  <option value="passed">Đã Đạt</option>
                 </select>
               </div>
             </div>
@@ -1741,15 +1813,14 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     setFormatFilter('all');
                     setStatusFilter('all');
                   }}
-                  className="text-cyan-300 hover:text-cyan-200 font-black cursor-pointer"
+                  className="text-sky-300 hover:text-sky-200 font-bold cursor-pointer"
                 >
-                  ↺ Đặt lại bộ lọc
+                  Đặt lại bộ lọc
                 </button>
               )}
             </div>
           </div>
 
-          {/* Strictly Even 16-Card Exam Grid (1 -> 2 -> 4 cols) */}
           <div
             id="english-exams-cards-top"
             data-even-grid="true"
@@ -1766,14 +1837,13 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             ))}
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex flex-wrap items-center justify-center gap-2 pt-2 pb-4">
               <button
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => { setCurrentPage(1); scrollToVocabCards('english-exams-cards-top', 88); }}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-slate-300 disabled:opacity-40 cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 disabled:opacity-40 cursor-pointer"
               >
                 « Đầu
               </button>
@@ -1781,19 +1851,19 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => { setCurrentPage((p) => Math.max(1, p - 1)); scrollToVocabCards('english-exams-cards-top', 88); }}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                className="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>Trang Trước</span>
               </button>
-              <span className="px-4 py-2 rounded-xl bg-slate-900 border border-amber-400/35 text-xs font-black text-amber-300 font-mono-code">
+              <span className="px-4 py-2 rounded-lg bg-slate-900 border border-amber-400/40 text-xs font-extrabold text-amber-300 font-mono">
                 Trang {safePage} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => { setCurrentPage((p) => Math.min(totalPages, p + 1)); scrollToVocabCards('english-exams-cards-top', 88); }}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                className="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
               >
                 <span>Trang Sau</span>
                 <ChevronRight className="h-4 w-4" />
@@ -1802,7 +1872,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => { setCurrentPage(totalPages); scrollToVocabCards('english-exams-cards-top', 88); }}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-slate-300 disabled:opacity-40 cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 disabled:opacity-40 cursor-pointer"
               >
                 Cuối »
               </button>
@@ -1811,28 +1881,27 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
         </div>
       )}
 
-      {/* ANALYTICS, HISTORY & WRONG BOOK TAB */}
+      {/* ANALYTICS & WRONG BOOK */}
       {hubTab === 'analytics' && (
         <div className="space-y-5">
-          {/* Wrong-Answer Notebook */}
-          <div className="rounded-3xl border border-rose-400/35 bg-[#141024] p-4 sm:p-5 space-y-4">
+          <div className="rounded-2xl border border-slate-700 bg-[#121626] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-black text-white">📕 Sổ Câu Sai Tiếng Anh Tự Động ({wrongBook.length})</h3>
-                <p className="text-xs text-slate-300">
-                  Mọi câu làm sai trong IELTS, TOEIC &amp; VSTEP đều tự đồng bộ về đây và sang Sổ Lỗi Sai Hệ Thống. Làm đúng lại sẽ tự xóa!
+                <h3 className="text-base font-extrabold text-white">Sổ Câu Sai Tiếng Anh Tự Động ({wrongBook.length})</h3>
+                <p className="text-xs text-slate-400">
+                  Đồng bộ 2 chiều với Sổ Lỗi Sai Hệ Thống. Làm đúng câu nào trong lượt luyện sẽ tự động xóa khỏi sổ.
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <select
                   value={wrongTrackFilter}
                   onChange={(e) => setWrongTrackFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white cursor-pointer"
                 >
                   <option value="all">Tất cả ({wrongBook.length})</option>
-                  <option value="ielts">🏆 IELTS</option>
-                  <option value="toeic">💼 TOEIC · Topic</option>
-                  <option value="vstep">🇻🇳 VSTEP</option>
+                  <option value="ielts">IELTS</option>
+                  <option value="toeic">TOEIC · Topic</option>
+                  <option value="vstep">VSTEP</option>
                 </select>
                 {wrongBook.length > 0 && (
                   <>
@@ -1843,14 +1912,14 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                         if (!filtered.length) return;
                         launchBuiltExam(buildEnglishWrongBookDrill(filtered, wrongTrackFilter.toUpperCase()), 'practice');
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-slate-950 text-xs font-black cursor-pointer shadow"
+                      className="px-3.5 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
                     >
-                      🔥 Luyện Lại Ngay
+                      Luyện Lại Ngay
                     </button>
                     <button
                       type="button"
                       onClick={() => setWrongBook(clearEnglishWrongBook(wrongTrackFilter))}
-                      className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-950/60 text-rose-300 border border-rose-500/35 text-xs font-black cursor-pointer"
+                      className="px-3 py-2 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-rose-300 border border-rose-500/40 text-xs font-bold cursor-pointer"
                     >
                       Xóa sổ
                     </button>
@@ -1860,68 +1929,65 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </div>
 
             {wrongBook.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Sổ câu sai đang trống — hoàn thành một bài thi IELTS, TOEIC hoặc VSTEP để theo dõi chi tiết từng điểm yếu!
-              </div>
+              <div className="py-8 text-center text-xs text-slate-400">Sổ câu sai đang trống.</div>
             ) : (
               <div className="space-y-2">
                 {(wrongTrackFilter === 'all' ? wrongBook : wrongBook.filter((w) => w.track === wrongTrackFilter)).slice(0, 20).map((w) => (
-                  <div key={w.key} className="p-3.5 rounded-2xl bg-slate-950/90 border border-white/10 space-y-1">
+                  <div key={w.key} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black text-cyan-300">
+                      <span className="text-xs font-bold text-sky-300">
                         {String(w.track).toUpperCase()} · {w.section} · Sai {w.wrongCount} lần
                       </span>
                       <button
                         type="button"
                         onClick={() => setWrongBook(removeEnglishWrongItem(w.key))}
-                        className="text-xs text-emerald-300 font-black cursor-pointer"
+                        className="text-xs text-emerald-300 font-bold cursor-pointer"
                       >
-                        ✓ Đã nhớ
+                        Đã nhớ
                       </button>
                     </div>
                     <div className="text-sm font-bold text-white">{w.question?.promptEn}</div>
-                    <div className="text-xs text-amber-100/90">💡 {w.question?.explanation}</div>
+                    <div className="text-xs text-slate-300">{w.question?.explanation}</div>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Attempt History */}
-          <div className="rounded-3xl border border-white/10 bg-[#141024] p-4 sm:p-5 space-y-3">
-            <h3 className="text-base font-black text-white flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-emerald-300" />
-              <span>Lịch Sử Thi Quốc Tế (Đồng Bộ Tài Khoản &amp; Cloud Vault)</span>
+          <div className="rounded-2xl border border-slate-700 bg-[#121626] p-5 space-y-3">
+            <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-emerald-400" />
+              <span>Lịch Sử Bài Thi Quốc Tế</span>
             </h3>
 
             {history.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
-                Chưa có lượt thi nào. Hãy chọn bất kỳ đề nào trong 1,500 đề IELTS / TOEIC / VSTEP để bắt đầu!
+                Chưa có lượt thi nào. Hãy chọn bất kỳ đề nào trong 1,500 đề IELTS / TOEIC / VSTEP để bắt đầu.
               </div>
             ) : (
               <div className="space-y-2.5">
                 {history.map((h) => (
-                  <div key={h.attemptId} className="p-3.5 rounded-2xl bg-slate-950/90 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div key={h.attemptId} className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${(ENGLISH_TRACK_META[h.track] || ENGLISH_TRACK_META.ielts).badge}`}>
-                          {String(h.track).toUpperCase()}
+                        <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-extrabold text-white uppercase">
+                          {h.track}
                         </span>
-                        <span className="text-xs sm:text-sm font-black text-white">{h.title}</span>
-                        <span className={`text-xs font-black ${h.passed ? 'text-emerald-300' : 'text-amber-300'}`}>
-                          🏆 {h.headlineScore} ({h.cefr})
+                        <span className="text-xs sm:text-sm font-bold text-white">{h.title}</span>
+                        <span className={`text-xs font-extrabold ${h.passed ? 'text-emerald-300' : 'text-amber-300'}`}>
+                          {h.headlineScore} ({h.cefr})
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
-                        <span>🕒 {new Date(h.at).toLocaleString('vi-VN')}</span>
-                        <span>⏱️ {formatTimer(h.elapsedSec)}</span>
-                        <span>✅ {h.totalCorrect}/{h.totalQuestions} câu</span>
+                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
+                        <span>{new Date(h.at).toLocaleString('vi-VN')}</span>
+                        <span>{formatTimer(h.elapsedSec)}</span>
+                        <span>{h.totalCorrect}/{h.totalQuestions} câu đúng</span>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setHistory(deleteEnglishCbtAttempt(h.attemptId))}
-                      className="p-2 rounded-xl bg-slate-900 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-800 cursor-pointer self-end sm:self-center"
+                      className="p-2 rounded-lg bg-slate-900 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-800 cursor-pointer self-end sm:self-center"
                       title="Xóa bản ghi"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

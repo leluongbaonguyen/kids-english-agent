@@ -216,6 +216,7 @@ export default function HskExamSuite({
   const [flaggedMap, setFlaggedMap] = useState({}); // { qIdx: true }
   const [audioPlays, setAudioPlays] = useState({}); // { qIdx: number }
   const [fontScale, setFontScale] = useState('md'); // 'sm' | 'md' | 'lg'
+  const [paperMode, setPaperMode] = useState(true); // Official CTI White Exam Paper default
   const [showPinyinHint, setShowPinyinHint] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [lastAttemptSummary, setLastAttemptSummary] = useState(null);
@@ -723,8 +724,8 @@ export default function HskExamSuite({
 
     return (
       <div className="space-y-4">
-        {/* Sticky CBT Top Control Bar */}
-        <div className="sticky top-2 z-30 rounded-3xl border border-amber-500/40 bg-[#0d0a18] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xl">
+        {/* Sticky Official CTI HSK CBT Top Exam Bar */}
+        <div className="sticky top-2 z-30 rounded-2xl border border-[#70161b] bg-gradient-to-r from-[#6f1319] via-[#8B1E24] to-[#1e293b] p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xl text-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -732,35 +733,45 @@ export default function HskExamSuite({
                 stopSpeaking();
                 setActiveExam(null);
               }}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-black flex items-center gap-1 cursor-pointer shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-black/25 hover:bg-black/40 border border-white/20 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Kho Đề</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-black border ${bp.badge}`}>
-                  {bp.code}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2 py-0.5 rounded bg-white text-[#8B1E24] text-[10.5px] font-black tracking-wide">
+                  汉语水平考试 · {bp.code}
                 </span>
-                <span className="text-[11px] font-bold text-cyan-300">
-                  {examMode === 'exam' ? '⏱️ Phòng Thi CBT Chuẩn' : '🎓 Luyện Tập'}
+                <span className="text-[11px] font-semibold text-amber-200">
+                  {examMode === 'exam' ? 'Chế độ Phòng Thi Máy CTI' : 'Chế độ Luyện Tập'}
                 </span>
               </div>
-              <h3 className="text-xs sm:text-sm font-black text-white truncate max-w-[260px] sm:max-w-md mt-0.5">
+              <h3 className="text-xs sm:text-sm font-extrabold text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
                 {activeExam.title}
               </h3>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Official White Exam Paper vs Dark Mode toggle */}
+            <button
+              type="button"
+              onClick={() => setPaperMode((v) => !v)}
+              className="px-2.5 py-1.5 rounded-lg bg-black/25 hover:bg-black/40 border border-white/25 text-white text-[11px] font-bold cursor-pointer"
+              title="Chuyển đổi giữa Giấy thi trắng chuẩn CTI và Nền tối"
+            >
+              {paperMode ? 'Giấy Thi Trắng' : 'Nền Tối'}
+            </button>
+
             {/* Font size buttons */}
-            <div className="flex items-center rounded-xl bg-slate-900 border border-slate-700 overflow-hidden text-[11px] font-black">
+            <div className="flex items-center rounded-lg bg-black/25 border border-white/20 overflow-hidden text-[11px] font-bold">
               {['sm', 'md', 'lg'].map((sz) => (
                 <button
                   key={sz}
                   type="button"
                   onClick={() => setFontScale(sz)}
-                  className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-pink-500 text-white' : 'text-slate-300 hover:text-white'}`}
+                  className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-white text-slate-900' : 'text-slate-200 hover:text-white'}`}
                 >
                   {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
                 </button>
@@ -773,21 +784,19 @@ export default function HskExamSuite({
               disabled={strictLockPinyin}
               onClick={() => setShowPinyinHint((v) => !v)}
               title={strictLockPinyin ? 'Chuẩn thi thật HSK 3–9 ẩn Pinyin trong giờ thi' : 'Bật/Tắt gợi ý Pinyin'}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${showPinyinHint && !strictLockPinyin
-                ? 'bg-pink-500/20 text-pink-200 border-pink-400/45'
-                : 'bg-slate-900 text-slate-400 border-slate-700'
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${showPinyinHint && !strictLockPinyin
+                ? 'bg-white/20 text-white border-white/40'
+                : 'bg-black/25 text-slate-300 border-white/15'
                 }`}
             >
-              {strictLockPinyin ? '🔒 Ẩn Pinyin (CBT)' : (showPinyinHint ? '👁️ Hiện Pinyin' : '🙈 Ẩn Pinyin')}
+              {strictLockPinyin ? 'Ẩn Pinyin (CBT)' : (showPinyinHint ? 'Hiện Pinyin' : 'Ẩn Pinyin')}
             </button>
 
             {/* Clock */}
             {!submitted && (
-              <div className={`px-3 py-1.5 rounded-xl border font-mono-code font-black text-xs sm:text-sm flex items-center gap-1.5 ${examMode === 'exam' && secondsLeft <= 60
-                ? 'bg-rose-950/90 border-rose-400 text-rose-200'
-                : examMode === 'exam' && secondsLeft <= 300
-                  ? 'bg-amber-950/80 border-amber-400 text-amber-200'
-                  : 'bg-slate-900 border-slate-700 text-emerald-200'
+              <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${examMode === 'exam' && secondsLeft <= 60
+                ? 'bg-rose-600 border-white text-white'
+                : 'bg-slate-950/75 border-white/25 text-amber-200'
                 }`}>
                 <Clock className="h-3.5 w-3.5" />
                 <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
@@ -804,10 +813,10 @@ export default function HskExamSuite({
                   }
                   handleSubmitExam();
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:brightness-110 text-slate-950 text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-[#8B1E24] text-xs font-black cursor-pointer shadow flex items-center gap-1"
               >
                 <Award className="h-3.5 w-3.5" />
-                <span>Nộp Bài ({answeredCount}/{questions.length})</span>
+                <span>交卷 · Nộp Bài ({answeredCount}/{questions.length})</span>
               </button>
             )}
           </div>
@@ -1080,11 +1089,15 @@ export default function HskExamSuite({
               })}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_250px] gap-4 items-start">
-              {/* Main Question Card */}
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_260px] gap-4 items-start">
+              {/* Main Official CTI Exam Paper Sheet */}
               <div
                 data-hsk-question-card="true"
-                className="uni-ornate-frame quiz-fit-card rounded-3xl border border-white/15 bg-[#141022] space-y-3.5 shadow-xl min-w-0"
+                className={`rounded-2xl border p-4 sm:p-6 space-y-4 shadow-lg min-w-0 ${
+                  paperMode
+                    ? 'bg-[#F8FAFC] border-slate-300 text-slate-900'
+                    : 'bg-[#111827] border-slate-700 text-slate-100'
+                }`}
               >
                 <HskCbtQuestionBody
                   question={currentQ}
@@ -1132,19 +1145,22 @@ export default function HskExamSuite({
                   onHidePassageNow={() =>
                     setMemoryTimers((prev) => ({ ...prev, [currentQIdx]: { left: 0, hidden: true } }))
                   }
+                  paperMode={paperMode}
                 />
 
                 {/* Question Bottom Controls */}
-                <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className={`pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={currentQIdx === 0}
                       onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-black disabled:opacity-40 cursor-pointer flex items-center gap-1"
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
+                        paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-white'
+                      }`}
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span>Câu Trước</span>
+                      <span>上一题 · Câu Trước</span>
                     </button>
 
                     <button
@@ -1152,13 +1168,13 @@ export default function HskExamSuite({
                       onClick={() =>
                         setFlaggedMap((prev) => ({ ...prev, [currentQIdx]: !prev[currentQIdx] }))
                       }
-                      className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer flex items-center gap-1 ${flaggedMap[currentQIdx]
-                        ? 'bg-fuchsia-500/25 text-fuchsia-200 border-fuchsia-400'
-                        : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-fuchsia-400/50'
+                      className={`px-3 py-2 rounded-lg text-xs font-bold border cursor-pointer flex items-center gap-1 ${flaggedMap[currentQIdx]
+                        ? 'bg-amber-100 text-amber-900 border-amber-400'
+                        : paperMode ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100' : 'bg-slate-800 text-slate-300 border-slate-700'
                         }`}
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      <span>{flaggedMap[currentQIdx] ? 'Đã đánh dấu 🚩' : 'Đánh dấu xem lại'}</span>
+                      <span>{flaggedMap[currentQIdx] ? 'Đã đánh dấu' : 'Đánh dấu'}</span>
                     </button>
                   </div>
 
@@ -1169,9 +1185,9 @@ export default function HskExamSuite({
                         stopSpeaking();
                         setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
                       }}
-                      className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer flex items-center gap-1"
+                      className="px-4 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#70161b] text-white text-xs font-extrabold cursor-pointer flex items-center gap-1"
                     >
-                      <span>Câu Tiếp Theo</span>
+                      <span>下一题 · Câu Tiếp Theo</span>
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   ) : (
@@ -1184,20 +1200,22 @@ export default function HskExamSuite({
                         }
                         handleSubmitExam();
                       }}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 text-xs font-black cursor-pointer shadow-lg flex items-center gap-1.5"
+                      className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5"
                     >
                       <Award className="h-4 w-4" />
-                      <span>Nộp Bài &amp; Chấm Điểm</span>
+                      <span>交卷 · Nộp Bài &amp; Chấm Điểm</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Right Sidebar: Question Navigator Palette (Phiếu Trả Lời CBT) */}
-              <aside className="rounded-3xl border border-white/10 bg-[#141022] p-4 space-y-3 xl:sticky xl:top-20">
-                <div className="flex items-center justify-between text-xs font-black text-white">
-                  <span>🗺️ Phiếu Câu Hỏi</span>
-                  <span className="font-mono-code text-cyan-300">{answeredCount}/{questions.length}</span>
+              {/* Right Sidebar: Official CTI Answer Sheet (答题卡) */}
+              <aside className={`rounded-2xl border p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
+                paperMode ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#111827] border-slate-700 text-white'
+              }`}>
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span>答题卡 · Phiếu Trả Lời</span>
+                  <span className="font-mono text-[#8B1E24]">{answeredCount}/{questions.length}</span>
                 </div>
 
                 <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
@@ -1213,27 +1231,27 @@ export default function HskExamSuite({
                         key={q.id || idx}
                         type="button"
                         onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                        className={`relative h-8 rounded-xl text-xs font-black cursor-pointer transition ${isCur
-                          ? 'bg-amber-400 text-slate-950 ring-2 ring-white'
+                        className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${isCur
+                          ? 'bg-[#8B1E24] text-white border-[#8B1E24] ring-2 ring-amber-400'
                           : isAns
-                            ? 'bg-emerald-500/30 text-emerald-100 border border-emerald-400/50'
-                            : 'bg-slate-900 text-slate-400 border border-slate-800 hover:border-cyan-400/50'
+                            ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
+                            : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
                           }`}
                       >
                         {idx + 1}
                         {isFlag && (
-                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-fuchsia-400 border border-slate-950" />
+                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" />
                         )}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="pt-2 border-t border-white/10 grid grid-cols-2 gap-1.5 text-[10px] text-slate-400 font-bold">
-                  <div>🟨 Đang làm</div>
-                  <div>🟩 Đã trả lời</div>
-                  <div>🟪 Cần xem lại ({flaggedCount})</div>
-                  <div>⬛ Chưa làm</div>
+                <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
+                  <div>Đỏ: Đang làm</div>
+                  <div>Xanh: Đã trả lời</div>
+                  <div>Chấm vàng: Xem lại ({flaggedCount})</div>
+                  <div>Trắng: Chưa làm</div>
                 </div>
               </aside>
             </div>
