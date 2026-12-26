@@ -83,7 +83,11 @@ export default function GameLevel100Bar({
             onClick={() => setPickerOpen(false)}
           >
             <div
-              className="quiz-fit-modal-frame uni-ornate-frame w-full max-w-2xl rounded-[24px] bg-[#121633] border border-cyan-400/40 p-3 sm:p-4 text-white space-y-3 shadow-2xl"
+              className="quiz-fit-modal-frame silk-modal-card uni-ornate-frame w-full max-w-2xl rounded-[26px] border border-sky-200/30 p-3.5 sm:p-5 text-white space-y-3"
+              style={{
+                background:
+                  'radial-gradient(circle at 12% 0%, rgba(125,211,252,0.14), transparent 46%), linear-gradient(164deg, rgba(22,20,54,0.98) 0%, rgba(12,16,38,0.99) 100%)'
+              }}
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}

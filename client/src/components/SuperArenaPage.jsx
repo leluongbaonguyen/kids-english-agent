@@ -86,6 +86,7 @@ const SuperBrainShowGame = lazyWithRetry(() => import('./games/SuperBrainShowGam
 const MonopolyArenaGame = lazyWithRetry(() => import('./games/MonopolyArenaGame.jsx'));
 const DinoRunnerArenaGame = lazyWithRetry(() => import('./games/DinoRunnerArenaGame.jsx'));
 const PlantZombieDefenseGame = lazyWithRetry(() => import('./games/PlantZombieDefenseGame.jsx'));
+const Game100ActionsStudio = lazyWithRetry(() => import('./games/Game100ActionsStudio.jsx'));
 
 const LANG_OPTIONS = [
   { id: 'both', label: '🌍 Song Ngữ Anh–Trung', short: '🌍 Song Ngữ', desc: '1,500 Anh + 1,500 Trung đa sắc thái' },
@@ -1672,6 +1673,15 @@ export default function SuperArenaPage() {
                     onStateUpdated={handleGameStateUpdated}
                   />
                 )}
+                <Game100ActionsStudio
+                  gameId={activeGame}
+                  tier={safeGameTier}
+                  langFilter={langFilter}
+                  arenaState={arenaState}
+                  onLevelPromoted={(res) => {
+                    if (res?.newLevel) handleGameStateUpdated?.();
+                  }}
+                />
               </Suspense>
             </div>
           </GameFullscreenContext.Provider>

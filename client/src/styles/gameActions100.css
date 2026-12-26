@@ -1,0 +1,91 @@
+/* ============================================================================
+   GAME 100-ACTION MASTERY STUDIO & MANDATORY QUIZ GATE STYLES (v97)
+   Zero backdrop-filter, zero resting infinite loops, 100% GPU transform/opacity!
+   ============================================================================ */
+
+@keyframes g100GentleShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 0, 0); }
+  40% { transform: translate3d(5px, 0, 0); }
+  65% { transform: translate3d(-3px, 0, 0); }
+  85% { transform: translate3d(2px, 0, 0); }
+}
+
+@keyframes g100CorrectPop {
+  0% { transform: scale(0.96); }
+  45% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+
+.g100-bar-shell {
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid rgba(251, 207, 232, 0.24);
+  background:
+    radial-gradient(circle at 8% 0%, rgba(167, 139, 250, 0.14), transparent 45%),
+    radial-gradient(circle at 92% 0%, rgba(56, 189, 248, 0.12), transparent 42%),
+    linear-gradient(160deg, rgba(20, 18, 48, 0.96) 0%, rgba(11, 15, 36, 0.97) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 26px rgba(4, 6, 20, 0.42);
+}
+
+.g100-studio-card {
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 20px);
+  border-radius: 26px;
+  border: 1px solid rgba(251, 207, 232, 0.28);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(244, 114, 182, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 0%, rgba(56, 189, 248, 0.13), transparent 44%),
+    linear-gradient(166deg, rgba(22, 18, 52, 0.98) 0%, rgba(11, 16, 38, 0.99) 100%);
+  box-shadow:
+    0 28px 72px rgba(3, 5, 20, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.g100-action-card {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(155deg, rgba(26, 24, 60, 0.88) 0%, rgba(14, 19, 44, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.g100-action-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(249, 168, 212, 0.45);
+}
+
+.g100-action-card.is-done {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: linear-gradient(155deg, rgba(16, 52, 46, 0.78) 0%, rgba(12, 26, 38, 0.92) 100%);
+}
+
+.g100-shake {
+  animation: g100GentleShake 340ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.g100-pop {
+  animation: g100CorrectPop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.g100-scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.g100-scroll-thin::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(249, 168, 212, 0.32);
+}
+
+.g100-scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}

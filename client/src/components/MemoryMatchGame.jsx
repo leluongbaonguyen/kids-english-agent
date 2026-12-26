@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useGameFullscreen } from '../utils/gameFullscreen.js';
 import GameLevel100Bar from './games/GameLevel100Bar.jsx';
+import Game100ActionsStudio from './games/Game100ActionsStudio.jsx';
 import { getGameLevelEngine } from '../services/gameLevelSystem.js';
 import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
 
@@ -1981,8 +1982,19 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
                 />
               </div>
               <p className="hidden md:block text-[11px] text-slate-300 font-medium mt-0.5">
-                1,500 từ vựng • 100 cấp độ (Cơ Bản → Địa Ngục 💀) • Phát âm bản ngữ AI
+                1,500 từ vựng • 100 cấp độ • 100 thao tác bắt buộc giải bài • Phát âm bản ngữ AI
               </p>
+              <div className="mt-1.5">
+                <Game100ActionsStudio
+                  gameId="memory_match"
+                  tier={gameLevel100}
+                  langFilter="both"
+                  compact
+                  onLevelPromoted={(res) => {
+                    if (res?.newLevel) setGameLevel100(res.newLevel);
+                  }}
+                />
+              </div>
             </div>
           </div>
 
