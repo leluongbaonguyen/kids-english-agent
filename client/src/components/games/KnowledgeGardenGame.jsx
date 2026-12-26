@@ -45,6 +45,7 @@ import {
 } from '../../services/garden500Catalog.js';
 import { awardLearningStars } from '../../services/learningProgressHub.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
+import '../../styles/gardenEstatePro.css';
 import {
   playClickSound,
   playMatchSound,
@@ -158,6 +159,15 @@ export default function KnowledgeGardenGame({
   });
   const [activeDrill, setActiveDrill] = useState(null);
   const [toast, setToast] = useState('');
+  const [actionFx, setActionFx] = useState(null); // { id, idx, kind, emoji, label }
+
+  const triggerPlotFx = (idx, kind, emoji, label = '') => {
+    const id = Date.now() + Math.random();
+    setActionFx({ id, idx, kind, emoji, label });
+    setTimeout(() => {
+      setActionFx((cur) => (cur?.id === id ? null : cur));
+    }, 1050);
+  };
 
   const coins = arenaState?.coins || 0;
   const chainMult = Number(Math.min(1.6, 1 + harvestChain * 0.15).toFixed(2));
@@ -233,6 +243,7 @@ export default function KnowledgeGardenGame({
       const next = plant500SpeciesOnPlot(idx, selectedSpecies.id);
       setEstate(next);
       playMatchSound();
+      triggerPlotFx(idx, 'plant', '🌱', `Gieo ${selectedSpecies.nameVi.split(' ')[0]}`);
       if (!farmEvent) spawnNextFarmEvent(next.plots, -1);
       const bio = computePlotBiodiversityBonus(next.plots, idx);
       notify(
@@ -256,6 +267,7 @@ export default function KnowledgeGardenGame({
         setHarvestChain(nextChain);
         setBurstKey((k) => k + 1);
         playHarvestChimeSound(nextChain);
+        triggerPlotFx(idx, 'harvest', '🌾', `+${finalXp} XP • +${finalStars}⭐`);
         syncStars(finalStars, 'garden_500_harvest', `Thu hoạch ${res.species.nameVi}`);
         spawnNextFarmEvent(res.state.plots, idx);
         notify(
@@ -273,6 +285,7 @@ export default function KnowledgeGardenGame({
       if (res.removed) {
         playMatchSound();
         setBurstKey((k) => k + 1);
+        triggerPlotFx(idx, 'weed', '✂️', `+${res.bonusCoins}🪙`);
         syncStars(2, 'garden_500_weed', `Nhổ cỏ ô ${plotCode(idx)}`);
         notify(`🌿 Đã nhổ sạch cỏ dại tại ô ${plotCode(idx)}! (+${res.bonusCoins}🪙 & +2⭐)`);
       } else {
@@ -286,6 +299,7 @@ export default function KnowledgeGardenGame({
       setEstate(next);
       playHarvestChimeSound(2);
       setBurstKey((k) => k + 1);
+      triggerPlotFx(idx, 'fertilize', '🧪', '×2 Thu Hoạch!');
       notify(`🧪 Đã bón phân hữu cơ ô ${plotCode(idx)}! Đất giàu dinh dưỡng (+1 giai đoạn & ×2 thu hoạch)!`);
       return;
     }
@@ -311,6 +325,7 @@ export default function KnowledgeGardenGame({
     setEstate(next);
     playHarvestChimeSound(1);
     setBurstKey((k) => k + 1);
+    triggerPlotFx(idx, 'water', '🚿', '💧 100%');
     syncStars(1, 'garden_500_water', `Tưới nước ô ${plotCode(idx)}`);
     notify(
       plot.hasWeed
@@ -638,91 +653,142 @@ export default function KnowledgeGardenGame({
         </div>
       )}
 
-      {/* 3D Isometric Raised-Bed Garden Grid (12 -> 24 Plots!) */}
-      <div className={`relative arena-reticle rounded-3xl border border-emerald-400/35 bg-gradient-to-br ${skyGrad} p-3 sm:p-5 overflow-hidden space-y-3`}>
-        <div className="absolute inset-x-0 top-0 h-24 overflow-hidden pointer-events-none">
-          <GardenWeatherSceneSvg weatherId={weather.id} />
+      {/* 4-SIDED FENCED 3D BOTANICAL GARDEN COURTYARD (12 -> 24 Plots!) */}
+      <div className="garden-estate-fence-outer mt-5" data-garden-fence="true">
+        <div className="garden-picket-rail-top" aria-hidden="true" />
+        <div className="garden-picket-rail-bottom" aria-hidden="true" />
+        <div className="garden-picket-rail-left" aria-hidden="true" />
+        <div className="garden-picket-rail-right" aria-hidden="true" />
+        <span className="garden-corner-pillar -top-3 -left-3" aria-hidden="true">🏮</span>
+        <span className="garden-corner-pillar -top-3 -right-3" aria-hidden="true">🏮</span>
+        <span className="garden-corner-pillar -bottom-3 -left-3" aria-hidden="true">🌻</span>
+        <span className="garden-corner-pillar -bottom-3 -right-3" aria-hidden="true">🌻</span>
+
+        <div className="garden-gate-arch">
+          <span>🌿</span>
+          <span>KHU VƯỜN THỰC VẬT 3D • {plots.length}/24 LUỐNG • {dailyAlert.discoveredCount}/500 LOÀI</span>
+          <span>{weather.emoji}</span>
         </div>
-        <CelebrationBurst burstKey={burstKey} />
 
-        <div data-even-grid="true" className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {plots.map((plot, idx) => {
-            const sp = GARDEN_500_MAP[plot.speciesId] || GARDEN_500_PLANTS[idx % GARDEN_500_PLANTS.length];
-            const hasBug = farmEvent?.idx === idx && farmEvent.kind === 'bug' && plot.growth > 0 && plot.growth < 4;
-            const hasButterfly = farmEvent?.idx === idx && farmEvent.kind === 'butterfly' && plot.growth > 0 && plot.growth < 4;
-            const isReady = plot.growth >= 4;
-            const moisture = Number(plot.moisture) || 0;
-            const isDry = moisture < 35 && plot.growth > 0;
-            const bio = computePlotBiodiversityBonus(plots, idx);
+        <div className="relative rounded-2xl overflow-hidden space-y-3 pt-6 pb-1">
+          <div className="absolute inset-x-0 top-0 h-24 overflow-hidden pointer-events-none opacity-85">
+            <GardenWeatherSceneSvg weatherId={weather.id} />
+          </div>
+          <CelebrationBurst burstKey={burstKey} />
 
-            return (
-              <button
-                key={plot.id || idx}
-                type="button"
-                onClick={() => handlePlotClick(plot, idx)}
-                className={`relative arena-tactile-btn rounded-2xl border-2 p-2.5 sm:p-3 flex flex-col items-center justify-between gap-1 cursor-pointer transition ${
-                  hasBug ? 'bg-rose-950/90 border-rose-400 text-white' :
-                  hasButterfly ? 'bg-fuchsia-950/85 border-fuchsia-300 text-white' :
-                  isReady ? 'bg-gradient-to-br from-amber-500/25 via-emerald-950/90 to-slate-950 border-amber-300 text-white' :
-                  isDry ? 'bg-gradient-to-br from-amber-950/85 to-stone-950 border-rose-400/75 text-white' :
-                  plot.growth > 0 ? 'bg-slate-950/85 border-emerald-400/40 text-white hover:border-emerald-300' :
-                    'bg-slate-950/80 border-white/15 text-slate-300'
-                }`}
-              >
-                <div className="w-full flex items-center justify-between text-[9.5px] font-black gap-1">
-                  <span className="text-slate-300">LUỐNG {plotCode(idx)}</span>
-                  {hasBug ? <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white">🐛 SÂU!</span> :
-                    hasButterfly ? <span className="px-1.5 py-0.5 rounded bg-fuchsia-400 text-slate-950">🦋 THỤ PHẤN!</span> :
-                    isReady ? <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">CHÍN RỘ</span> :
-                    isDry ? <span className="px-1.5 py-0.5 rounded bg-rose-500/90 text-white">KHÔ {moisture}%</span> :
-                    <span className="text-emerald-300">{plot.growth}/4</span>}
-                </div>
+          <div data-even-grid="true" className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {plots.map((plot, idx) => {
+              const sp = GARDEN_500_MAP[plot.speciesId] || GARDEN_500_PLANTS[idx % GARDEN_500_PLANTS.length];
+              const hasBug = farmEvent?.idx === idx && farmEvent.kind === 'bug' && plot.growth > 0 && plot.growth < 4;
+              const hasButterfly = farmEvent?.idx === idx && farmEvent.kind === 'butterfly' && plot.growth > 0 && plot.growth < 4;
+              const isReady = plot.growth >= 4;
+              const moisture = Number(plot.moisture) || 0;
+              const isDry = moisture < 35 && plot.growth > 0;
+              const bio = computePlotBiodiversityBonus(plots, idx);
+              const fxHere = actionFx?.idx === idx ? actionFx : null;
 
-                <GardenPlot3DSvg
-                  species={sp}
-                  growth={plot.growth}
-                  moisture={moisture}
-                  hasWeed={Boolean(plot.hasWeed)}
-                  fertilized={Boolean(plot.fertilized)}
-                  size={106}
-                />
-
-                <div className="w-full text-center min-w-0">
-                  <div className="text-[11px] sm:text-xs font-black truncate text-white">
-                    {plot.growth === 0 ? 'Đất Trống — Gieo Hạt' : sp.nameVi}
-                  </div>
-                  <div className="text-[9.5px] text-amber-200/85 truncate">
-                    {plot.growth === 0 ? `#${selectedSpecies.index} sẵn sàng` : `${sp.zoneEmoji} ${sp.zh} • ${sp.nameEn}`}
-                  </div>
-                </div>
-
-                {/* Soil Moisture Bar + Status Badges */}
-                {plot.growth > 0 && (
-                  <div className="w-full space-y-1">
-                    <div className="flex items-center justify-between text-[9px] font-bold">
-                      <span className={isDry ? 'text-rose-300' : 'text-cyan-300'}>💧 {moisture}%</span>
-                      <span className="flex items-center gap-1">
-                        {plot.hasWeed && <span className="text-lime-300">🌿 Cỏ</span>}
-                        {plot.fertilized && <span className="text-amber-300">🧪 ×2</span>}
+              return (
+                <button
+                  key={plot.id || idx}
+                  type="button"
+                  onClick={() => handlePlotClick(plot, idx)}
+                  className={`garden-plot-card arena-tactile-btn border-2 p-2.5 sm:p-3 flex flex-col items-center justify-between gap-1 cursor-pointer ${
+                    hasBug ? 'border-rose-400 text-white' :
+                    hasButterfly ? 'border-fuchsia-300 text-white' :
+                    isReady ? 'garden-plot-card-ripe border-amber-300 text-white' :
+                    isDry ? 'garden-plot-card-dry border-rose-400/80 text-white' :
+                    plot.growth > 0 ? 'border-emerald-300/55 text-white hover:border-amber-200' :
+                      'border-emerald-200/30 text-emerald-50 hover:border-emerald-200'
+                  }`}
+                >
+                  {/* Animated One-Shot Gardening Tool Overlay */}
+                  {fxHere && (
+                    <div
+                      key={fxHere.id}
+                      data-garden-action-fx="true"
+                      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                    >
+                      <span
+                        className={`gfx-ripple absolute top-[52%] left-1/2 w-24 h-24 rounded-full border-4 ${
+                          fxHere.kind === 'water' ? 'border-cyan-300' :
+                          fxHere.kind === 'harvest' ? 'border-amber-300' :
+                          fxHere.kind === 'weed' ? 'border-lime-300' :
+                          fxHere.kind === 'fertilize' ? 'border-yellow-300' :
+                          'border-emerald-300'
+                        }`}
+                      />
+                      <span className={`text-4xl drop-shadow ${
+                        fxHere.kind === 'water' ? 'gfx-tool-water' :
+                        fxHere.kind === 'weed' ? 'gfx-tool-weed' :
+                        `gfx-tool-${fxHere.kind}`
+                      }`}>
+                        {fxHere.emoji}
                       </span>
+                      {fxHere.label && (
+                        <span className="gfx-float-label absolute top-1/3 left-1/2 px-2 py-0.5 rounded-full bg-slate-950/90 border border-amber-300 text-[10.5px] font-black text-amber-200 whitespace-nowrap">
+                          {fxHere.label}
+                        </span>
+                      )}
                     </div>
-                    <SegmentedBar
-                      value={plot.growth}
-                      max={4}
-                      heightCls="h-1.5"
-                      activeCls={isReady ? 'bg-amber-400 border-yellow-200' : 'bg-emerald-400 border-emerald-200'}
+                  )}
+
+                  <div className="w-full flex items-center justify-between text-[9.5px] font-black gap-1">
+                    <span className="px-1.5 py-0.5 rounded bg-black/35 text-amber-100">LUỐNG {plotCode(idx)}</span>
+                    {hasBug ? <span className="px-1.5 py-0.5 rounded bg-rose-500 text-white">🐛 SÂU!</span> :
+                      hasButterfly ? <span className="px-1.5 py-0.5 rounded bg-fuchsia-400 text-slate-950">🦋 THỤ PHẤN!</span> :
+                      isReady ? <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">CHÍN RỘ</span> :
+                      isDry ? <span className="px-1.5 py-0.5 rounded bg-rose-500/90 text-white">KHÔ {moisture}%</span> :
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-950/75 text-emerald-200">{plot.growth}/4</span>}
+                  </div>
+
+                  <div className={fxHere ? 'gfx-bounce-once' : ''}>
+                    <GardenPlot3DSvg
+                      species={sp}
+                      growth={plot.growth}
+                      moisture={moisture}
+                      hasWeed={Boolean(plot.hasWeed)}
+                      fertilized={Boolean(plot.fertilized)}
+                      size={134}
                     />
                   </div>
-                )}
 
-                {bio.pct > 0 && plot.growth > 0 && (
-                  <span data-garden-synergy="true" className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/45 text-[9px] font-black text-emerald-200">
-                    <Leaf className="w-2.5 h-2.5" /> Cộng hưởng +{bio.pct}%
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                  <div className="w-full text-center min-w-0">
+                    <div className="text-[11px] sm:text-xs font-black truncate text-white drop-shadow">
+                      {plot.growth === 0 ? 'Đất Trống — Gieo Hạt' : sp.nameVi}
+                    </div>
+                    <div className="text-[9.5px] text-amber-200/90 truncate">
+                      {plot.growth === 0 ? `#${selectedSpecies.index} sẵn sàng` : `${sp.zoneEmoji} ${sp.zh} • ${sp.nameEn}`}
+                    </div>
+                  </div>
+
+                  {/* Soil Moisture Bar + Status Badges */}
+                  {plot.growth > 0 && (
+                    <div className="w-full space-y-1">
+                      <div className="flex items-center justify-between text-[9px] font-bold">
+                        <span className={isDry ? 'text-rose-200' : 'text-cyan-200'}>💧 {moisture}%</span>
+                        <span className="flex items-center gap-1">
+                          {plot.hasWeed && <span className="text-lime-200">🌿 Cỏ</span>}
+                          {plot.fertilized && <span className="text-amber-200">🧪 ×2</span>}
+                        </span>
+                      </div>
+                      <SegmentedBar
+                        value={plot.growth}
+                        max={4}
+                        heightCls="h-1.5"
+                        activeCls={isReady ? 'bg-amber-400 border-yellow-200' : 'bg-emerald-400 border-emerald-200'}
+                      />
+                    </div>
+                  )}
+
+                  {bio.pct > 0 && plot.growth > 0 && (
+                    <span data-garden-synergy="true" className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-950/75 border border-emerald-300/60 text-[9px] font-black text-emerald-100">
+                      <Leaf className="w-2.5 h-2.5" /> Cộng hưởng +{bio.pct}%
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

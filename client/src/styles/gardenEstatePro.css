@@ -1,0 +1,178 @@
+/* gardenEstatePro.css — Fenced 3D Botanical Garden Courtyard & One-Shot Gardening Tool FX (v89)
+ * Zero GPU blur filters, one-shot animations only — silky 60FPS on older phones & laptops!
+ */
+
+.garden-estate-fence-outer {
+  position: relative;
+  border-radius: 28px;
+  padding: 20px 18px 22px;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(254, 240, 138, 0.28), transparent 46%),
+    radial-gradient(circle at 84% 12%, rgba(56, 189, 248, 0.2), transparent 48%),
+    linear-gradient(180deg, #1b6b43 0%, #155336 45%, #0f3d28 100%);
+  border: 6px solid #78350f;
+  box-shadow:
+    inset 0 0 0 3px #f59e0b66,
+    inset 0 10px 26px rgba(2, 44, 34, 0.45),
+    0 14px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* 4-Sided White-Cream & Cedar Picket Fence Rails surrounding the entire courtyard */
+.garden-picket-rail-top,
+.garden-picket-rail-bottom {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  height: 16px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: repeat-x;
+  background-size: 28px 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16' viewBox='0 0 28 16'%3E%3Crect x='0' y='9' width='28' height='3' fill='%23b45309'/%3E%3Cpath d='M5 16 L5 6 L10 1 L15 6 L15 16 Z' fill='%23fef3c7' stroke='%2378350f' stroke-width='1.1'/%3E%3Cpath d='M10 1 L15 6 L15 16 L10 16 Z' fill='%23fde68a' opacity='0.6'/%3E%3C/svg%3E");
+}
+.garden-picket-rail-top {
+  top: -11px;
+}
+.garden-picket-rail-bottom {
+  bottom: -11px;
+  transform: scaleY(-1);
+}
+
+.garden-picket-rail-left,
+.garden-picket-rail-right {
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  width: 14px;
+  pointer-events: none;
+  z-index: 4;
+  background-repeat: repeat-y;
+  background-size: 14px 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='28' viewBox='0 0 14 28'%3E%3Crect x='6' y='0' width='3' height='28' fill='%23b45309'/%3E%3Crect x='1' y='5' width='12' height='10' rx='2' fill='%23fef3c7' stroke='%2378350f' stroke-width='1.1'/%3E%3Crect x='1' y='11' width='12' height='4' fill='%23fde68a' opacity='0.6'/%3E%3C/svg%3E");
+}
+.garden-picket-rail-left {
+  left: -10px;
+}
+.garden-picket-rail-right {
+  right: -10px;
+}
+
+.garden-corner-pillar {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #fde68a 0%, #b45309 55%, #78350f 100%);
+  border: 2px solid #451a03;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.garden-gate-arch {
+  position: relative;
+  z-index: 8;
+  margin: -34px auto 12px;
+  width: fit-content;
+  max-width: 92%;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #92400e 0%, #5c2808 100%);
+  border: 2.5px solid #fde68a;
+  color: #fef9c3;
+  font-weight: 900;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Lush meadow garden plot card */
+.garden-plot-card {
+  position: relative;
+  border-radius: 20px;
+  overflow: visible;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(74, 222, 128, 0.24), transparent 62%),
+    linear-gradient(180deg, #165e39 0%, #12482d 58%, #0d3221 100%);
+}
+.garden-plot-card:hover {
+  transform: translateY(-2px);
+}
+.garden-plot-card:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.garden-plot-card-ripe {
+  background:
+    radial-gradient(circle at 50% 36%, rgba(253, 224, 71, 0.34), transparent 60%),
+    linear-gradient(180deg, #2b6e30 0%, #1f5327 56%, #13381b 100%);
+}
+.garden-plot-card-dry {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(251, 146, 60, 0.22), transparent 60%),
+    linear-gradient(180deg, #5c3a21 0%, #442a18 58%, #2e1d11 100%);
+}
+
+/* One-Shot Interactive Gardening Action FX */
+@keyframes gfxWaterPour {
+  0% { transform: translate(18px, -24px) rotate(12deg) scale(0.75); opacity: 0; }
+  25% { transform: translate(2px, -16px) rotate(-36deg) scale(1.1); opacity: 1; }
+  75% { transform: translate(-2px, -14px) rotate(-42deg) scale(1.05); opacity: 1; }
+  100% { transform: translate(-10px, -26px) rotate(0deg) scale(0.8); opacity: 0; }
+}
+@keyframes gfxRipple {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0; }
+}
+@keyframes gfxSeedPop {
+  0% { transform: translateY(-24px) scale(0.8); opacity: 0; }
+  40% { transform: translateY(4px) scale(1.18); opacity: 1; }
+  70% { transform: translateY(-6px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(-14px) scale(0.92); opacity: 0; }
+}
+@keyframes gfxSnip {
+  0% { transform: translate(16px, -6px) rotate(-25deg) scale(0.85); opacity: 0; }
+  35% { transform: translate(0, 0) rotate(18deg) scale(1.2); opacity: 1; }
+  65% { transform: translate(-8px, -6px) rotate(-20deg) scale(1.1); opacity: 1; }
+  100% { transform: translate(-18px, -18px) rotate(10deg) scale(0.75); opacity: 0; }
+}
+@keyframes gfxFloatUp {
+  0% { transform: translate(-50%, 6px) scale(0.85); opacity: 0; }
+  20% { transform: translate(-50%, -8px) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -44px) scale(1); opacity: 0; }
+}
+@keyframes gfxPlantBounce {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.12, 0.88); }
+  60% { transform: scale(0.94, 1.09); }
+  100% { transform: scale(1, 1); }
+}
+
+.gfx-bounce-once {
+  animation: gfxPlantBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.gfx-tool-water {
+  animation: gfxWaterPour 0.85s ease-out forwards;
+}
+.gfx-tool-plant,
+.gfx-tool-fertilize,
+.gfx-tool-harvest {
+  animation: gfxSeedPop 0.82s ease-out forwards;
+}
+.gfx-tool-weed {
+  animation: gfxSnip 0.72s ease-out forwards;
+}
+.gfx-ripple {
+  animation: gfxRipple 0.75s ease-out forwards;
+}
+.gfx-float-label {
+  animation: gfxFloatUp 1.05s ease-out forwards;
+}

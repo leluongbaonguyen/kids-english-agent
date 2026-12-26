@@ -167,7 +167,13 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   assert.ok(garden.includes('data-garden-daily-alert="true"'));
   assert.ok(garden.includes('data-garden-500-catalog="true"'));
   assert.ok(garden.includes('data-launch-pvz-btn="true"'));
+  assert.ok(garden.includes('data-garden-fence="true"'));
+  assert.ok(garden.includes('data-garden-action-fx="true"'));
   assert.ok(!garden.includes('backdrop-blur'));
+
+  const gCss = readText('client/src/styles/gardenEstatePro.css');
+  assert.ok(!gCss.includes('backdrop-filter') && !gCss.includes('infinite'));
+  assert.ok(gCss.includes('garden-picket-rail-top') && gCss.includes('gfxWaterPour'));
 
   const pvz = readText('client/src/components/games/PlantZombieDefenseGame.jsx');
   assert.ok(pvz.includes('data-pvz-game="true"'));
@@ -199,5 +205,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v88'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v89'"));
 });
