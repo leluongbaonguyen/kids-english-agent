@@ -815,14 +815,18 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               )}
 
               {(showWritingSample || submitted) && question.sampleAnswer && (
-                <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-1.5 text-xs leading-relaxed">
+                <div className={`p-4 rounded-lg border space-y-1.5 text-xs leading-relaxed ${
+                  paperMode
+                    ? 'bg-emerald-50 border-emerald-300 text-slate-900'
+                    : 'bg-[#0F221C] border-emerald-500/45 text-emerald-50'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-emerald-900">参考范文 · Bài Mẫu Chuẩn Tham Khảo:</span>
+                    <span className={`font-extrabold ${paperMode ? 'text-emerald-900' : 'text-emerald-300'}`}>参考范文 · Bài Mẫu Chuẩn Tham Khảo:</span>
                     {!isViTarget && (
                       <button
                         type="button"
                         onClick={() => speakChineseWord(question.sampleAnswer, '', { zhMode: 'natural' })}
-                        className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
                       >
                         <Volume2 className="h-3 w-3 inline mr-1" /> Nghe bài mẫu
                       </button>
@@ -830,7 +834,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                   </div>
                   <div className="text-sm font-medium whitespace-pre-line" style={{ fontFamily: 'var(--font-zh)' }}>{question.sampleAnswer}</div>
                   {question.sampleVi && question.targetLang !== 'vi' && (
-                    <div className="text-emerald-900/90 pt-1.5 border-t border-emerald-200">{question.sampleVi}</div>
+                    <div className={`pt-1.5 border-t ${paperMode ? 'text-emerald-900/90 border-emerald-200' : 'text-emerald-200/90 border-emerald-500/25'}`}>{question.sampleVi}</div>
                   )}
                 </div>
               )}
@@ -1000,19 +1004,23 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               </div>
 
               {(!isStrictExam || submitted) && question.sampleAnswer && (
-                <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-1 text-xs leading-relaxed">
+                <div className={`p-3.5 rounded-lg border space-y-1 text-xs leading-relaxed ${
+                  paperMode
+                    ? 'bg-emerald-50 border-emerald-300 text-slate-900'
+                    : 'bg-[#0F221C] border-emerald-500/45 text-emerald-50'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-emerald-900">Câu trả lời mẫu HSKK:</span>
+                    <span className={`font-extrabold ${paperMode ? 'text-emerald-900' : 'text-emerald-300'}`}>Câu trả lời mẫu HSKK:</span>
                     <button
                       type="button"
                       onClick={() => speakChineseWord(question.sampleAnswer, '', { zhMode: 'natural' })}
-                      className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
                     >
                       <Volume2 className="h-3 w-3 inline mr-1" /> Nghe Mẫu
                     </button>
                   </div>
                   <div className="text-sm font-medium" style={{ fontFamily: 'var(--font-zh)' }}>{question.sampleAnswer}</div>
-                  {question.sampleVi && <div className="text-emerald-900/90">{question.sampleVi}</div>}
+                  {question.sampleVi && <div className={paperMode ? 'text-emerald-900/90' : 'text-emerald-200/90'}>{question.sampleVi}</div>}
                 </div>
               )}
             </div>

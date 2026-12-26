@@ -722,13 +722,17 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               )}
 
               {(showSample || submitted) && question.sampleAnswer && (
-                <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-2 text-xs leading-relaxed">
+                <div className={`p-4 rounded-lg border space-y-2 text-xs leading-relaxed ${
+                  paperMode
+                    ? 'bg-emerald-50 border-emerald-300 text-slate-900'
+                    : 'bg-[#0F221C] border-emerald-500/45 text-emerald-50'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-emerald-900">Model Answer (Band 8.5 / C1 Standard):</span>
+                    <span className={`font-extrabold ${paperMode ? 'text-emerald-900' : 'text-emerald-300'}`}>Model Answer (Band 8.5 / C1 Standard):</span>
                     <button
                       type="button"
                       onClick={() => speakEnglishInstant(question.sampleAnswer.slice(0, 380), { accent: 'UK' })}
-                      className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
                     >
                       <Volume2 className="h-3 w-3 inline mr-1" /> Listen Model
                     </button>
@@ -897,13 +901,17 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               </div>
 
               {(!isStrictExam || submitted) && question.sampleAnswer && (
-                <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-300 text-slate-900 space-y-1.5 text-xs leading-relaxed">
+                <div className={`p-3.5 rounded-lg border space-y-1.5 text-xs leading-relaxed ${
+                  paperMode
+                    ? 'bg-emerald-50 border-emerald-300 text-slate-900'
+                    : 'bg-[#0F221C] border-emerald-500/45 text-emerald-50'
+                }`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-emerald-900">Band 8.5 / C1 Sample Response:</span>
+                    <span className={`font-extrabold ${paperMode ? 'text-emerald-900' : 'text-emerald-300'}`}>Band 8.5 / C1 Sample Response:</span>
                     <button
                       type="button"
                       onClick={() => speakEnglishInstant(question.sampleAnswer, { accent: question.accent || 'UK' })}
-                      className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
                     >
                       <Volume2 className="h-3 w-3 inline mr-1" /> Listen Sample
                     </button>
@@ -1556,124 +1564,127 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   };
 
   // =========================================================================
-  // PRE-EXAM OFFICIAL CBT LOBBY (Crisp White Official Candidate Briefing)
+  // PRE-EXAM OFFICIAL CBT LOBBY (High-Contrast Cosmic Dark Heritage Briefing)
   // =========================================================================
   if (preExamLobby && !activeExam) {
     const { meta, fullLength } = preExamLobby;
     const tMeta = ENGLISH_TRACK_META[meta.track];
     const chrome = TRACK_EXAM_CHROME[meta.track] || TRACK_EXAM_CHROME.ielts;
     return (
-      <div className="max-w-3xl mx-auto rounded-2xl border border-slate-300 bg-white text-slate-900 overflow-hidden shadow-2xl">
-        <div className={`px-6 py-4 text-white flex items-center justify-between gap-2 ${chrome.barBg}`}>
+      <div
+        data-coviet-paper="dark"
+        className="max-w-3xl mx-auto rounded-2xl border-2 border-[#C99B3B]/60 bg-[#141020] text-[#FAF3E3] overflow-hidden shadow-2xl"
+      >
+        <div className={`px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2 border-b border-[#C99B3B]/35 ${chrome.barBg}`}>
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{chrome.brandText}</div>
-            <div className="text-base sm:text-lg font-extrabold mt-0.5">Candidate Instructions &amp; Room Check</div>
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#F5D38A]">{chrome.brandText}</div>
+            <div className="text-base sm:text-lg font-black text-white mt-0.5">Candidate Instructions &amp; Room Check</div>
           </div>
           <button
             type="button"
             onClick={() => setPreExamLobby(null)}
-            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer"
+            className="h-9 px-3.5 rounded-xl bg-black/35 hover:bg-black/55 border border-white/25 text-xs font-extrabold text-white cursor-pointer"
           >
             ← Quay lại kho đề
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
-          <div className="space-y-1">
-            <h2 className="text-xl font-extrabold text-slate-900">{meta.title}</h2>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium">{meta.subtitle}</p>
+        <div className="p-5 sm:p-6 space-y-5 bg-[#141020]">
+          <div className="space-y-1.5">
+            <h2 className="text-lg sm:text-xl font-black text-[#F5D38A] leading-snug">{meta.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-200 font-medium">{meta.subtitle}</p>
           </div>
 
-          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">100 câu</div>
-              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Khác nhau 100%</div>
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-3 rounded-xl bg-[#1D172E] border border-[#594626] text-center">
+              <div className="text-base sm:text-lg font-black text-white font-mono whitespace-nowrap">100 câu</div>
+              <div className="text-[10px] text-amber-200/85 font-extrabold uppercase mt-0.5">Khác nhau 100%</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">{meta.durationMinutes} min</div>
-              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Time Allowed</div>
+            <div className="p-3 rounded-xl bg-[#1D172E] border border-[#594626] text-center">
+              <div className="text-base sm:text-lg font-black text-sky-300 font-mono whitespace-nowrap">{meta.durationMinutes} phút</div>
+              <div className="text-[10px] text-amber-200/85 font-extrabold uppercase mt-0.5">Time Allowed</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">{tMeta.scaleLabel}</div>
-              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Official Scale</div>
+            <div className="p-3 rounded-xl bg-[#1D172E] border border-[#594626] text-center">
+              <div className="text-sm sm:text-base font-black text-emerald-300 font-mono whitespace-nowrap">{tMeta.scaleLabel.replace(/\s*–\s*/, '–')}</div>
+              <div className="text-[10px] text-amber-200/85 font-extrabold uppercase mt-0.5">Official Scale</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">{meta.accent} / Mix</div>
-              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Audio Accent</div>
+            <div className="p-3 rounded-xl bg-[#1D172E] border border-[#594626] text-center">
+              <div className="text-base sm:text-lg font-black text-amber-300 font-mono whitespace-nowrap">{meta.accent} / Mix</div>
+              <div className="text-[10px] text-amber-200/85 font-extrabold uppercase mt-0.5">Audio Accent</div>
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-            <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+          <div className="p-4 rounded-xl bg-[#1A1528] border border-[#4B3A20] space-y-3 text-xs">
+            <div className="font-black text-[#F5D38A] flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>Cấu trúc bài thi 100 câu chuẩn quốc tế (0 câu trùng):</span>
             </div>
             <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: false }))}
-                className={`p-3 rounded-xl border-2 text-left cursor-pointer ${
-                  !fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
+                className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+                  !fullLength
+                    ? 'border-[#F5D38A] bg-[#261D36] text-white shadow'
+                    : 'border-white/15 bg-[#120E1C] text-slate-300 hover:border-amber-400/50'
                 }`}
               >
-                <div className="font-extrabold text-xs">100 Câu Tiêu Chuẩn ({meta.durationMinutes} phút)</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Đủ 100 câu phân bố chuẩn Listening · Reading · Writing · Speaking &amp; biểu đồ.</div>
+                <div className="font-black text-xs text-[#F5D38A]">100 Câu Tiêu Chuẩn ({meta.durationMinutes} phút)</div>
+                <div className="text-[11px] text-slate-200/90 mt-1 leading-relaxed">Đủ 100 câu phân bố chuẩn Listening · Reading · Writing · Speaking &amp; biểu đồ.</div>
               </button>
               <button
                 type="button"
                 onClick={() => setPreExamLobby((p) => ({ ...p, fullLength: true }))}
-                className={`p-3 rounded-xl border-2 text-left cursor-pointer ${
-                  fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
+                className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+                  fullLength
+                    ? 'border-[#F5D38A] bg-[#261D36] text-white shadow'
+                    : 'border-white/15 bg-[#120E1C] text-slate-300 hover:border-amber-400/50'
                 }`}
               >
-                <div className="font-extrabold text-xs">100 Câu Học Thuật Chuyên Sâu ({Math.min(150, meta.durationMinutes + 30)} phút)</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Tăng tỷ trọng bài đọc dài Cambridge/MOET kép &amp; câu hỏi học thuật Band 8.0+.</div>
+                <div className="font-black text-xs text-[#F5D38A]">100 Câu Học Thuật Chuyên Sâu ({Math.min(150, meta.durationMinutes + 30)} phút)</div>
+                <div className="text-[11px] text-slate-200/90 mt-1 leading-relaxed">Tăng tỷ trọng bài đọc dài Cambridge/MOET kép &amp; câu hỏi học thuật Band 8.0+.</div>
               </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-200">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={Boolean(lobbyExportBusy)}
-                onClick={() => handleLobbyExportDocx(meta, fullLength, 'exam_paper')}
-                className="px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề Word .docx'}</span>
-              </button>
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={Boolean(lobbyExportBusy)}
-                onClick={() => handleLobbyExportDocx(meta, fullLength, 'answer_key')}
-                className="px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án .docx'}</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
-                className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-extrabold cursor-pointer"
-              >
-                Chế độ Luyện Tập Tự Do
-              </button>
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
-                className={`px-6 py-2.5 rounded-lg text-sm font-extrabold cursor-pointer shadow flex items-center gap-1.5 ${chrome.accentBtn}`}
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>Start Official Test</span>
-              </button>
-            </div>
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#4B3A20]">
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={Boolean(lobbyExportBusy)}
+              onClick={() => handleLobbyExportDocx(meta, fullLength, 'exam_paper')}
+              className="h-10 px-3 rounded-xl bg-[#1D253E] hover:bg-[#273355] border border-sky-400/45 text-sky-100 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <FileDown className="h-3.5 w-3.5 shrink-0" />
+              <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề .docx'}</span>
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={Boolean(lobbyExportBusy)}
+              onClick={() => handleLobbyExportDocx(meta, fullLength, 'answer_key')}
+              className="h-10 px-3 rounded-xl bg-[#2B2013] hover:bg-[#3A2B18] border border-amber-400/50 text-amber-200 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án'}</span>
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
+              className="h-10 px-3 rounded-xl bg-[#211A30] hover:bg-[#2E2442] border border-[#C99B3B]/60 text-[#F5D38A] text-xs font-extrabold cursor-pointer inline-flex items-center justify-center whitespace-nowrap"
+            >
+              Luyện Tập Tự Do
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
+              className={`h-10 px-3 rounded-xl text-xs font-black cursor-pointer shadow inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${chrome.accentBtn}`}
+            >
+              <Play className="h-3.5 w-3.5 fill-current shrink-0" />
+              <span>Start Official Test</span>
+            </button>
           </div>
         </div>
       </div>

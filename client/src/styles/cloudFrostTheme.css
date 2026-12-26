@@ -148,8 +148,8 @@ main > div > section[class*="rounded-"],
 }
 
 /* Inner rounded cards get subtle silk tint + miniature cloud vein — O(1) class-keyed, ZERO GPU blur! */
-main div.rounded-3xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
-main div.rounded-2xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
+main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
+main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
   background-color: rgba(13, 18, 42, 0.66);
   background-image:
     var(--cloud-card-vein),

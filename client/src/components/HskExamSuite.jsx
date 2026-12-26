@@ -999,118 +999,113 @@ export default function HskExamSuite({
     const bp = getTierBlueprint(exam.level);
 
     return (
-      <CoVietCornerFrame paperMode={true} className="max-w-3xl mx-auto shadow-2xl">
+      <CoVietCornerFrame paperMode={paperMode} className="max-w-3xl mx-auto shadow-2xl">
         <CoVietMeanderStrip tone="gold" />
-        <div className="px-6 py-4 bg-gradient-to-r from-[#6B141A] via-[#8B1E24] to-[#561116] text-[#FFF8E7] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#6B141A] via-[#8B1E24] to-[#561116] text-[#FFF8E7] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <CoVietRedSeal text="VĂN MIẾU" sub={bp.code} />
             <div>
               <div className="text-[11px] font-bold uppercase tracking-widest text-[#F5D38A]">
                 Phòng Chờ Khảo Thí CTI HSK 3.0 · {bp.cefr}
               </div>
-              <div className="text-base sm:text-lg font-serif font-extrabold">{exam.title}</div>
+              <div className="text-base sm:text-lg font-serif font-extrabold text-white">{exam.title}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setPreExamPrompt(null)}
-            className="px-3 py-1.5 rounded-lg bg-black/25 hover:bg-black/40 border border-[#F5D38A]/40 text-xs font-bold text-[#FFF8E7] cursor-pointer"
+            className="h-9 px-3.5 rounded-xl bg-black/30 hover:bg-black/50 border border-[#F5D38A]/45 text-xs font-extrabold text-[#FFF8E7] cursor-pointer"
           >
             ← Quay lại kho đề
           </button>
         </div>
         <CoVietMeanderStrip tone="gold" />
 
-        <div className="p-5 sm:p-7 space-y-5">
+        <div className={`p-5 sm:p-6 space-y-5 ${paperMode ? 'text-[#2B231D]' : 'bg-[#141020] text-[#FAF3E3]'}`}>
           <div className="space-y-1">
-            <p className="text-xs sm:text-sm text-[#7A1C22] font-bold">{exam.subtitle}</p>
-            {exam.officialRef && <p className="text-xs text-[#6A5745]">{exam.officialRef}</p>}
+            <p className={`text-xs sm:text-sm font-bold ${paperMode ? 'text-[#7A1C22]' : 'text-[#F5D38A]'}`}>{exam.subtitle}</p>
+            {exam.officialRef && <p className={`text-xs ${paperMode ? 'text-[#6A5745]' : 'text-slate-300'}`}>{exam.officialRef}</p>}
           </div>
 
           <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="p-3 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] text-center">
-              <div className="text-lg font-black text-[#8B1E24] font-mono">{bp.officialDurationMin} phút</div>
-              <div className="text-[10px] text-[#6A5745] font-bold uppercase">Giờ thi thật CTI 3.0</div>
+            <div className={`p-3 rounded-xl border text-center ${paperMode ? 'bg-[#FAF3E3] border-[#D8C49B]' : 'bg-[#1D172E] border-[#594626]'}`}>
+              <div className={`text-base sm:text-lg font-black font-mono whitespace-nowrap ${paperMode ? 'text-[#8B1E24]' : 'text-rose-300'}`}>{bp.officialDurationMin} phút</div>
+              <div className={`text-[10px] font-bold uppercase mt-0.5 ${paperMode ? 'text-[#6A5745]' : 'text-amber-200/85'}`}>Giờ thi thật CTI 3.0</div>
             </div>
-            <div className="p-3 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] text-center">
-              <div className="text-lg font-black text-[#1E3A5F] font-mono">{HSK_TARGET_QUESTIONS} câu</div>
-              <div className="text-[10px] text-[#6A5745] font-bold uppercase">Hội thoại 0 trùng</div>
+            <div className={`p-3 rounded-xl border text-center ${paperMode ? 'bg-[#FAF3E3] border-[#D8C49B]' : 'bg-[#1D172E] border-[#594626]'}`}>
+              <div className={`text-base sm:text-lg font-black font-mono whitespace-nowrap ${paperMode ? 'text-[#1E3A5F]' : 'text-sky-300'}`}>{HSK_TARGET_QUESTIONS} câu</div>
+              <div className={`text-[10px] font-bold uppercase mt-0.5 ${paperMode ? 'text-[#6A5745]' : 'text-amber-200/85'}`}>Hội thoại 0 trùng</div>
             </div>
-            <div className="p-3 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] text-center">
-              <div className="text-lg font-black text-[#166534] font-mono">
+            <div className={`p-3 rounded-xl border text-center ${paperMode ? 'bg-[#FAF3E3] border-[#D8C49B]' : 'bg-[#1D172E] border-[#594626]'}`}>
+              <div className={`text-base sm:text-lg font-black font-mono whitespace-nowrap ${paperMode ? 'text-[#166534]' : 'text-emerald-300'}`}>
                 {bp.isIrtBand ? 'IRT 0–100' : `${exam.maxScore}đ`}
               </div>
-              <div className="text-[10px] text-[#6A5745] font-bold uppercase">
+              <div className={`text-[10px] font-bold uppercase mt-0.5 ${paperMode ? 'text-[#6A5745]' : 'text-amber-200/85'}`}>
                 Đạt ≥ {exam.passScore}{bp.isIrtBand ? ' (Bậc 7)' : 'đ'}
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] text-center">
-              <div className="text-lg font-black text-[#9A6B19] font-mono">{bp.strictAudioPlays} lượt</div>
-              <div className="text-[10px] text-[#6A5745] font-bold uppercase">Quy chế Nghe Audio</div>
+            <div className={`p-3 rounded-xl border text-center ${paperMode ? 'bg-[#FAF3E3] border-[#D8C49B]' : 'bg-[#1D172E] border-[#594626]'}`}>
+              <div className={`text-base sm:text-lg font-black font-mono whitespace-nowrap ${paperMode ? 'text-[#9A6B19]' : 'text-amber-300'}`}>{bp.strictAudioPlays} lượt</div>
+              <div className={`text-[10px] font-bold uppercase mt-0.5 ${paperMode ? 'text-[#6A5745]' : 'text-amber-200/85'}`}>Quy chế Nghe Audio</div>
             </div>
           </div>
 
           {/* Official CTI 3.0 Section-by-Section Real-Time Schedule */}
-          <div className="p-4 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] space-y-2.5 text-xs text-[#2B231D]">
-            <div className="font-extrabold text-[#8B1E24] flex items-center gap-1.5">
-              <ShieldCheck className="h-4 w-4 text-[#166534]" />
+          <div className={`p-4 rounded-xl border space-y-2.5 text-xs ${paperMode ? 'bg-[#FAF3E3] border-[#D8C49B] text-[#2B231D]' : 'bg-[#1A1528] border-[#4B3A20] text-slate-200'}`}>
+            <div className={`font-black flex items-center gap-1.5 ${paperMode ? 'text-[#8B1E24]' : 'text-[#F5D38A]'}`}>
+              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>Cấu Trúc &amp; Biểu Thời Gian Thật Chuẩn CTI HSK 3.0 Mới Nhất ({bp.code}):</span>
             </div>
-            <ul className="space-y-1.5 list-disc list-inside text-[#3A2F25] font-medium">
+            <ul className={`space-y-1.5 list-disc list-inside font-medium ${paperMode ? 'text-[#3A2F25]' : 'text-slate-200'}`}>
               {(bp.officialParts || []).map((pt, i) => (
                 <li key={i}>{pt}</li>
               ))}
             </ul>
-            <div className="pt-2 border-t border-[#E2D0AA] text-[11.5px] text-[#5C4936] leading-relaxed">
-              <strong>Đồng hồ thời gian thực:</strong> Phòng thi đếm ngược đồng thời <strong>từng phần thi</strong> + <strong>tổng thời gian toàn bài</strong> + <strong>tốc độ từng câu (giây/câu)</strong>, phát chuông nhắc ở mốc 5 phút và 1 phút cuối cùng, và xuất bảng phân tích thời gian khi nộp bài.
+            <div className={`pt-2 border-t text-[11.5px] leading-relaxed ${paperMode ? 'border-[#E2D0AA] text-[#5C4936]' : 'border-white/10 text-slate-300'}`}>
+              <strong className={paperMode ? 'text-[#1A120B]' : 'text-[#F5D38A]'}>Đồng hồ thời gian thực:</strong> Phòng thi đếm ngược đồng thời <strong>từng phần thi</strong> + <strong>tổng thời gian toàn bài</strong> + <strong>tốc độ từng câu (giây/câu)</strong>, phát chuông nhắc ở mốc 5 phút và 1 phút cuối cùng.
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#E2D0AA]">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={Boolean(lobbyExportBusy)}
-                onClick={() => handleLobbyExportDocx(exam, 'exam_paper')}
-                className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề Word .docx'}</span>
-              </button>
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={Boolean(lobbyExportBusy)}
-                onClick={() => handleLobbyExportDocx(exam, 'answer_key')}
-                className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án .docx'}</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={expandingExam}
-                onClick={() => launchExamNow(exam, 'practice')}
-                className="px-4 py-2.5 rounded-xl bg-[#FAF3E3] hover:bg-[#EFE2C6] border border-[#C99B3B] text-[#5A4532] text-xs font-extrabold cursor-pointer disabled:opacity-50"
-              >
-                {expandingExam ? '⏳ Đang nạp 100 câu hội thoại...' : '🎓 Chế độ Luyện Tập Tự Do'}
-              </button>
-              <button
-                type="button"
-                data-exam-touch-btn="true"
-                disabled={expandingExam}
-                onClick={() => launchExamNow(exam, 'exam')}
-                className="px-6 py-2.5 rounded-xl bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-sm font-extrabold cursor-pointer shadow-lg flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>{expandingExam ? 'Đang khởi tạo 100 câu hội thoại...' : `Bắt Đầu Thi Thật (${bp.officialDurationMin} Phút)`}</span>
-              </button>
-            </div>
+          <div data-even-grid="true" className={`grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t ${paperMode ? 'border-[#E2D0AA]' : 'border-[#4B3A20]'}`}>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={Boolean(lobbyExportBusy)}
+              onClick={() => handleLobbyExportDocx(exam, 'exam_paper')}
+              className="h-10 px-3 rounded-xl bg-[#1D253E] hover:bg-[#273355] border border-sky-400/45 text-sky-100 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <FileDown className="h-3.5 w-3.5 shrink-0" />
+              <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề .docx'}</span>
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={Boolean(lobbyExportBusy)}
+              onClick={() => handleLobbyExportDocx(exam, 'answer_key')}
+              className="h-10 px-3 rounded-xl bg-[#2B2013] hover:bg-[#3A2B18] border border-amber-400/50 text-amber-200 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án'}</span>
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={expandingExam}
+              onClick={() => launchExamNow(exam, 'practice')}
+              className="h-10 px-3 rounded-xl bg-[#211A30] hover:bg-[#2E2442] border border-[#C99B3B]/60 text-[#F5D38A] text-xs font-extrabold cursor-pointer inline-flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+            >
+              {expandingExam ? 'Đang nạp...' : 'Luyện Tập Tự Do'}
+            </button>
+            <button
+              type="button"
+              data-exam-touch-btn="true"
+              disabled={expandingExam}
+              onClick={() => launchExamNow(exam, 'exam')}
+              className="h-10 px-3 rounded-xl bg-[#8B1E24] hover:bg-[#A6262E] border border-[#F5D38A]/50 text-[#FFF8E7] text-xs font-black cursor-pointer shadow-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5 fill-current shrink-0" />
+              <span>{expandingExam ? 'Đang tạo...' : `Thi Thật (${bp.officialDurationMin}p)`}</span>
+            </button>
           </div>
         </div>
         <CoVietMeanderStrip tone="gold" />
