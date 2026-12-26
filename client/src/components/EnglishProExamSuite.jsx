@@ -68,6 +68,7 @@ import {
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
 import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import ExamExplanationCard from './ExamExplanationCard.jsx';
 import { compileUniqueVisualForQuestion } from '../services/examUniqueVisualEngine.js';
 import {
   CoVietMeanderStrip,
@@ -914,29 +915,28 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
           );
         })()}
 
-        {/* Strategy & Academic Vocab */}
-        {!isStrictExam && (question.examTipVi || (question.vocabHighlights && question.vocabHighlights.length > 0)) && (
-          <div className={`p-3.5 rounded-xl border space-y-2 text-xs ${subPanelCls}`}>
+        {/* Strategy & Academic Vocab (hidden once answered to avoid duplicating ExplanationCard) */}
+        {!isStrictExam && !isPracticeInstant && (question.examTipVi || (question.vocabHighlights && question.vocabHighlights.length > 0)) && (
+          <div className={`p-3 rounded-xl border space-y-2 text-xs ${subPanelCls}`}>
             {question.examTipVi && (
               <div className="flex items-start gap-2 leading-relaxed">
-                <Lightbulb className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 <span><strong>Chiến thuật phòng thi:</strong> {question.examTipVi}</span>
               </div>
             )}
             {Array.isArray(question.vocabHighlights) && question.vocabHighlights.length > 0 && (
-              <div className={`flex flex-wrap items-center gap-1.5 pt-2 border-t ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
-                <span className="text-[11px] font-bold">Academic Vocab (click to hear):</span>
-                {question.vocabHighlights.map((vh, i) => (
+              <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-current/10">
+                {question.vocabHighlights.slice(0, 4).map((vh, i) => (
                   <button
                     key={`${vh.term}-${i}`}
                     type="button"
                     onClick={() => speakEnglishInstant(vh.term, { accent: question.accent || 'UK' })}
                     onDoubleClick={() => onOpenLongman?.(vh.term.split(' ')[0])}
-                    className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
-                      paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-900' : 'bg-slate-800 border-slate-600 text-white'
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold text-left cursor-pointer truncate ${
+                      paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-900' : 'bg-slate-800/90 hover:bg-slate-700 border-slate-600 text-white'
                     }`}
                   >
-                    {vh.term} {vh.ipa ? `${vh.ipa}` : ''} · {vh.vi}
+                    {vh.term}{vh.ipa ? ` ${vh.ipa}` : ''} · {vh.vi}
                   </button>
                 ))}
               </div>
@@ -944,12 +944,44 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
           </div>
         )}
 
-        {/* Explanation */}
+        {/* Ultra-Crisp Post-Answer Explanation Card (No Raw Asterisks, Dual Theme) */}
         {isPracticeInstant && (question.explanation || question.explanationVi) && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1 whitespace-pre-line">
-            <div className="font-extrabold text-amber-900">Giải Thích Chi Tiết:</div>
-            <div>{question.explanation || question.explanationVi}</div>
-          </div>
+          <>
+            <ExamExplanationCard
+              question={question}
+              isCorrect={
+                ['mcq', 'tfng', 'ynng', 'matching'].includes(qType) && answer !== undefined && answer !== null
+                  ? Number(answer) === Number(question.correctIndex)
+                  : null
+              }
+              correctLabel={
+                ['mcq', 'tfng', 'ynng', 'matching'].includes(qType) && Array.isArray(question.options) && question.options[question.correctIndex]
+                  ? `${typeof question.options[question.correctIndex] === 'object' ? (question.options[question.correctIndex].id || String.fromCharCode(65 + question.correctIndex)) : String.fromCharCode(65 + question.correctIndex)}`
+                  : ''
+              }
+              paperMode={paperMode}
+              lang="en"
+            />
+            {Array.isArray(question.vocabHighlights) && question.vocabHighlights.length > 0 && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {question.vocabHighlights.slice(0, 4).map((vh, i) => (
+                  <button
+                    key={`${vh.term}-${i}`}
+                    type="button"
+                    onClick={() => speakEnglishInstant(vh.term, { accent: question.accent || 'UK' })}
+                    onDoubleClick={() => onOpenLongman?.(vh.term.split(' ')[0])}
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold text-left cursor-pointer truncate ${
+                      paperMode
+                        ? 'bg-white hover:bg-slate-100 border-[#D4BC8B] text-[#1A120B]'
+                        : 'bg-[#1B1726] hover:bg-[#272138] border-[#594626] text-amber-200'
+                    }`}
+                  >
+                    {vh.term}{vh.ipa ? ` ${vh.ipa}` : ''} · {vh.vi || vh.meaning}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

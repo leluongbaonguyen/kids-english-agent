@@ -273,7 +273,7 @@ test('Both HSK & English Exam Suites wire Mobile Bottom-Sheet Palette, Auto-Flow
 
   // Verify mobile CSS safety & SW v64
   assert.ok(mobCss.includes('overflow-x: clip;') && mobCss.includes('--mob-exam-sticky-top') && mobCss.includes('[data-exam-touch-btn="true"]'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v73'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v74'"));
 
   // Ensure evaluateCbtQuestion matches our assumption
   assert.equal(evaluateCbtQuestion({ type: 'mcq', correctIndex: 1 }, 1).correct, true);

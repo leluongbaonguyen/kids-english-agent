@@ -31,6 +31,7 @@ import {
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
 import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import ExamExplanationCard from './ExamExplanationCard.jsx';
 import { compileUniqueVisualForQuestion } from '../services/examUniqueVisualEngine.js';
 import { CoVietDialogueCard, CoVietRedSeal } from './CoVietExamDecor.jsx';
 import { countCjkChars } from '../constants/hskCbtBlueprints.js';
@@ -1019,31 +1020,28 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         })()}
 
         {/* Strategy & Vocabulary Strip (Practice & Review) */}
-        {!isStrictExam && (question.examTipVi || (question.vocabHighlights && question.vocabHighlights.length > 0)) && (
-          <div className={`p-3.5 rounded-xl border space-y-2 text-xs ${subPanelCls}`}>
+        {!isStrictExam && !isPracticeInstant && (question.examTipVi || (question.vocabHighlights && question.vocabHighlights.length > 0)) && (
+          <div className={`p-3 rounded-xl border space-y-2 text-xs ${subPanelCls}`}>
             {question.examTipVi && (
               <div className="flex items-start gap-2 leading-relaxed">
-                <Lightbulb className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <Lightbulb className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 <span><strong>Chiến thuật CTI 3.0:</strong> {question.examTipVi}</span>
               </div>
             )}
             {Array.isArray(question.vocabHighlights) && question.vocabHighlights.length > 0 && (
-              <div className={`flex flex-wrap items-center gap-1.5 pt-2 border-t ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
-                <span className="text-[11px] font-bold inline-flex items-center gap-1">
-                  <BookOpen className="h-3 w-3" /> Từ khóa (bấm nghe):
-                </span>
-                {question.vocabHighlights.map((vh, i) => (
+              <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-current/10">
+                {question.vocabHighlights.slice(0, 4).map((vh, i) => (
                   <button
                     key={`${vh.zh}-${i}`}
                     type="button"
                     onClick={() => speakChineseWord(vh.zh, '', { zhMode: 'natural' })}
-                    className={`px-2 py-0.5 rounded border text-[11px] font-bold cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold text-left cursor-pointer truncate ${
                       paperMode
                         ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-900'
-                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-white'
+                        : 'bg-slate-800/90 hover:bg-slate-700 border-slate-600 text-white'
                     }`}
                   >
-                    {vh.zh}{vh.py ? ` (${vh.py})` : ''}{vh.vi ? ` · ${vh.vi}` : ''}
+                    {vh.zh}{vh.py ? ` · ${vh.py}` : ''}{vh.vi ? ` — ${vh.vi}` : ''}
                   </button>
                 ))}
               </div>
@@ -1051,12 +1049,45 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
           </div>
         )}
 
-        {/* Instant Explanation */}
+        {/* Ultra-Crisp Post-Answer Explanation Card (No Raw Asterisks, Dual Theme) */}
         {isPracticeInstant && (question.explanation || question.explanationVi) && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 leading-relaxed space-y-1 whitespace-pre-line">
-            <div className="font-extrabold text-amber-900">Giải Thích Chi Tiết:</div>
-            <div>{question.explanation || question.explanationVi}</div>
-          </div>
+          <>
+            <ExamExplanationCard
+              question={question}
+              isCorrect={
+                ['mcq', 'matching', 'true_false', 'error_spot'].includes(qType) && answer !== undefined && answer !== null
+                  ? Number(answer) === Number(question.correctIndex)
+                  : null
+              }
+              correctLabel={
+                ['mcq', 'matching', 'true_false', 'error_spot'].includes(qType) && Array.isArray(question.options) && question.options[question.correctIndex]
+                  ? `${typeof question.options[question.correctIndex] === 'object' ? (question.options[question.correctIndex].id || String.fromCharCode(65 + question.correctIndex)) : String.fromCharCode(65 + question.correctIndex)}`
+                  : ''
+              }
+              paperMode={paperMode}
+              lang="zh"
+            />
+            {Array.isArray(question.vocabHighlights) && question.vocabHighlights.length > 0 && (
+              <div className="grid grid-cols-2 gap-1.5">
+                {question.vocabHighlights.slice(0, 4).map((vh, i) => (
+                  <button
+                    key={`${vh.zh}-${i}`}
+                    type="button"
+                    onClick={() => speakChineseWord(vh.zh, '', { zhMode: 'natural' })}
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold text-left cursor-pointer truncate ${
+                      paperMode
+                        ? 'bg-white hover:bg-slate-100 border-[#D4BC8B] text-[#1A120B]'
+                        : 'bg-[#1B1726] hover:bg-[#272138] border-[#594626] text-[#F5D38A]'
+                    }`}
+                  >
+                    <span>{vh.zh}</span>
+                    {vh.py ? <span className="opacity-80 font-semibold"> ({vh.py})</span> : null}
+                    {vh.vi ? <span className="opacity-85"> · {vh.vi}</span> : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

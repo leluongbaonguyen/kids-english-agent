@@ -23,6 +23,7 @@ import {
   buildPhotoAnchoredExercisePack
 } from '../services/photoAnchoredExamEngine.js';
 import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import ExamExplanationCard from './ExamExplanationCard.jsx';
 import {
   speakEnglishInstant,
   speakEnglishDialogue,
@@ -371,20 +372,28 @@ export default function PhotoAnchoredExamBuilderPanel({
                   })}
                 </div>
 
-                {/* Instant Rich Feedback */}
+                {/* Instant Rich Feedback (Formatted Dual-Theme Card — Zero Raw Asterisks!) */}
                 {curPicked !== undefined && (
-                  <div className="rounded-xl border border-emerald-500/40 bg-[#10201B] p-3 space-y-2 text-xs">
-                    <div className={`font-black ${curPicked === curDrillQ.correctIndex ? 'text-emerald-300' : 'text-rose-300'}`}>
-                      {curPicked === curDrillQ.correctIndex ? '✅ Chính xác tuyệt đối!' : `❌ Chưa đúng — Đáp án đúng là ${String.fromCharCode(65 + curDrillQ.correctIndex)}`}
-                    </div>
-                    <div className="text-slate-100 whitespace-pre-line leading-relaxed">{curDrillQ.explanation || curDrillQ.explanationVi}</div>
+                  <div className="space-y-2">
+                    <ExamExplanationCard
+                      question={curDrillQ}
+                      isCorrect={curPicked === curDrillQ.correctIndex}
+                      correctLabel={String.fromCharCode(65 + curDrillQ.correctIndex)}
+                      paperMode={false}
+                      lang={isZh ? 'zh' : 'en'}
+                    />
                     {Array.isArray(curDrillQ.vocabHighlights) && curDrillQ.vocabHighlights.length > 0 && (
-                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <div className="grid grid-cols-2 gap-1.5">
                         {curDrillQ.vocabHighlights.slice(0, 4).map((v, vi) => (
-                          <div key={vi} className="rounded-lg bg-black/30 border border-white/10 px-2 py-1.5">
-                            <div className="font-black text-[#F5D38A]">{v.zh || v.term}</div>
-                            <div className="text-[10.5px] text-slate-300">{v.py ? `${v.py} · ` : ''}{v.vi || v.meaning}</div>
-                          </div>
+                          <button
+                            key={vi}
+                            type="button"
+                            onClick={() => isZh ? speakChineseWord(v.zh || '', '', { rate: 0.94 }) : speakEnglishInstant(v.term || '', { rate: 0.95 })}
+                            className="rounded-lg bg-[#1A1528] hover:bg-[#27203A] border border-white/15 px-2.5 py-1.5 text-left cursor-pointer"
+                          >
+                            <div className="text-xs font-black text-[#F5D38A] truncate">{v.zh || v.term}</div>
+                            <div className="text-[10.5px] text-slate-300 truncate">{v.py ? `${v.py} · ` : ''}{v.vi || v.meaning}</div>
+                          </button>
                         ))}
                       </div>
                     )}

@@ -1157,6 +1157,50 @@ function shuffleOptionsWithCorrect(correct, wrongs, seed, optionCount = 4) {
 const DOMAIN_KEYS = Object.keys(DOMAIN_SCENARIOS);
 const EN_ACCENTS = ['UK', 'US', 'AU'];
 
+/**
+ * Compact curated 24-item TOEIC 900+ / IELTS C1 / VSTEP B2–C1 Grammar & Confusables Bank
+ * (self-contained inside photoAnchoredExamEngine — 0 KB extra dictionary bundle bloat!).
+ */
+const PHOTO_EN_GRAMMAR_BANK = [
+  { stem: 'Not only _______ the team complete the inspection ahead of schedule, but it also cut operating costs by twelve percent.', correct: 'did', wrong: ['has', 'was', 'does'], rule: 'Inversion after "Not only"', exp: 'Đảo ngữ với **Not only** đầu câu + động từ thường quá khứ (`complete` nguyên mẫu) → dùng trợ động từ **did**.' },
+  { stem: 'The committee insisted that every applicant _______ an original portfolio prior to Friday’s briefing.', correct: 'submit', wrong: ['submits', 'submitted', 'submitting'], rule: 'Subjunctive Mood (insist that)', exp: 'Thức giả định sau **insist that** luôn giữ động từ nguyên mẫu không chia (**submit**).' },
+  { stem: '_______ by rising urban temperatures, city planners are expanding shaded pedestrian corridors.', correct: 'Prompted', wrong: ['Prompting', 'To prompting', 'Having prompt'], rule: 'Reduced Passive Participle', exp: 'Mệnh đề phân từ rút gọn mang nghĩa bị động (*Because they were prompted*) → **Prompted**.' },
+  { stem: 'Scarcely had the announcement ended _______ commuters moved quickly toward the new platform.', correct: 'when', wrong: ['than', 'then', 'while'], rule: 'Scarcely ... when Inversion', exp: 'Cấu trúc cố định: **Scarcely / Hardly + had + S + V3 + WHEN + S + V2** (`No sooner` mới đi với `than`).' },
+  { stem: 'The number of travelers reserving morning express trains _______ risen steadily since January.', correct: 'has', wrong: ['have', 'were', 'are'], rule: 'Subject–Verb Agreement', exp: '**The number of + N số nhiều** luôn đi với động từ SỐ ÍT (**has**).' },
+  { stem: 'Staff are reluctant to purchase devices _______ repair costs exceed half the retail price.', correct: 'whose', wrong: ['which', 'whom', 'that'], rule: 'Possessive Relative Pronoun', exp: 'Đứng trước danh từ `repair costs` chỉ sự sở hữu → đại từ quan hệ **whose**.' },
+  { stem: 'The airline offered _______ lounge access to passengers whose flight was delayed over three hours.', correct: 'complimentary', wrong: ['complementary', 'complimented', 'complement'], rule: 'Confusable Words (ETS Favorite)', exp: '**complimentary** = miễn phí (ưu đãi); còn `complementary` = bổ sung cho nhau.' },
+  { stem: 'Hybrid electric buses are far more _______ on dense urban routes than aging diesel fleets.', correct: 'economical', wrong: ['economic', 'economy', 'economics'], rule: 'Confusable Words (economical vs economic)', exp: '**economical** = tiết kiệm chi phí/nhiên liệu; còn `economic` = thuộc nền kinh tế.' },
+  { stem: '_______ the substantial upfront outlay, solar microgrids recover their costs within six years.', correct: 'Notwithstanding', wrong: ['Although', 'Whereas', 'Even if'], rule: 'Formal Preposition of Concession', exp: '**Notwithstanding** (= Despite) đứng trực tiếp trước cụm danh từ (`the substantial upfront outlay`).' },
+  { stem: 'Employees must refrain _______ sharing confidential client metrics on public channels.', correct: 'from', wrong: ['of', 'to', 'against'], rule: 'Fixed Preposition Collocation', exp: 'Cấu trúc cố định **refrain from + V-ing** (tránh làm điều gì).' },
+  { stem: 'She looks forward to _______ with international specialists at next month’s summit.', correct: 'collaborating', wrong: ['collaborate', 'collaborated', 'collaboration'], rule: 'Gerund after "to" Preposition', exp: 'Trong **look forward to**, từ `to` là giới từ → theo sau bắt buộc là **V-ing** (**collaborating**).' },
+  { stem: 'By the time the ferry reaches the harbor, the morning fog _______ completely.', correct: 'will have lifted', wrong: ['lifts', 'is lifting', 'has lifted'], rule: 'Future Perfect Timeline', exp: '**By the time + Hiện tại đơn** diễn tả việc hoàn tất trước một mốc tương lai → **will have lifted**.' },
+  { stem: 'No sooner had the memo gone live _______ inquiries poured in from regional partners.', correct: 'than', wrong: ['when', 'that', 'as'], rule: 'No sooner ... than Inversion', exp: 'Cấu trúc đảo ngữ cố định: **No sooner + had + S + V3 + THAN + S + V2**.' },
+  { stem: 'Were the municipality _______ congestion pricing, peak-hour bus speeds would rise rapidly.', correct: 'to introduce', wrong: ['introducing', 'introduced', 'introduce'], rule: 'Inverted Type-2 Conditional', exp: 'Đảo ngữ câu điều kiện loại 2: **Were + S + to V**, S + would + V.' },
+  { stem: 'It is imperative that clinics _______ backup generators ahead of the winter storm.', correct: 'maintain', wrong: ['maintains', 'maintained', 'maintaining'], rule: 'Mandative Subjunctive', exp: 'Sau **It is imperative that**, động từ luôn để nguyên mẫu (**maintain**).' },
+  { stem: 'The curator was praised for her _______ planning, balancing rare relics with clear audio guides.', correct: 'meticulous', wrong: ['meticulously', 'meticulousness', 'meticle'], rule: 'Word Form (Adjective before Noun)', exp: 'Đứng trước danh từ `planning` cần tính từ **meticulous** (tỉ mỉ, chu đáo).' },
+  { stem: 'Coastal wetlands help _______ storm surges and protect neighboring towns from flooding.', correct: 'mitigate', wrong: ['escalate', 'postpone', 'neglect'], rule: 'Academic Synonym / Collocation', exp: '**mitigate** = giảm nhẹ tác động tiêu cực (đồng nghĩa học thuật của *alleviate / reduce*).' },
+  { stem: 'If the software patch had been tested earlier, the billing outage _______ prevented.', correct: 'could have been', wrong: ['could prevent', 'would be', 'had been'], rule: 'Passive Type-3 Conditional', exp: 'Điều kiện loại 3 bị động: `If + had been V3`, **could have been + V3**.' },
+  { stem: 'Rarely _______ such unanimous agreement among delegates from different sectors.', correct: 'have observers seen', wrong: ['observers have seen', 'seen observers', 'did observers seen'], rule: 'Negative Adverb Inversion', exp: 'Đảo ngữ sau trạng từ phủ định **Rarely**: `Rarely + have + S + V3`.' },
+  { stem: 'The newly appointed architect is renowned _______ her daylight-filled timber bridges.', correct: 'for', wrong: ['with', 'at', 'by'], rule: 'Adjective + Preposition', exp: 'Cấu trúc cố định **be renowned for** (nổi tiếng vì điều gì).' },
+  { stem: 'Only after reviewing three independent audits _______ to authorize the expansion.', correct: 'did the board agree', wrong: ['the board agreed', 'agreed the board', 'was the board agree'], rule: 'Inversion after "Only after"', exp: '**Only after + cụm danh từ/mệnh đề** đầu câu bắt buộc đảo ngữ ở mệnh đề chính (**did the board agree**).' },
+  { stem: 'The report provides a thorough, _______ concise, summary of supply-chain bottlenecks.', correct: 'albeit', wrong: ['despite', 'because', 'unless'], rule: 'Academic Concessive Conjunction', exp: '**albeit** (= *although it is*) đứng trực tiếp trước tính từ (`albeit concise`).' },
+  { stem: 'Staff must _______ strict compliance with temperature limits inside the loading dock.', correct: 'ensure', wrong: ['make', 'do', 'say'], rule: 'Business Collocation (ensure compliance)', exp: 'Collocation chuẩn TOEIC/IELTS: **ensure compliance with** (đảm bảo tuân thủ).' },
+  { stem: 'The program seeks to _______ disparities in rural broadband access over the next five years.', correct: 'bridge', wrong: ['climb', 'draw', 'drop'], rule: 'Band 8.0 Collocation', exp: '**bridge disparities / bridge the gap** = thu hẹp khoảng cách chênh lệch.' }
+];
+
+const EN_MEMO_SENDERS = [
+  'Operations Coordination Team',
+  'Regional Quality Assurance Desk',
+  'Facilities & Guest Services',
+  'Program Scheduling Office'
+];
+
+const EN_TFNG_TOPICS = [
+  'the exact annual advertising budget',
+  'the founder’s personal childhood hometown',
+  'the total number of parking spaces underground'
+];
+
 function getAltScenario(domain, seed, offset = 1) {
   const curIdx = Math.max(0, DOMAIN_KEYS.indexOf(domain));
   const pickIdx = (curIdx + 1 + ((seed + offset) % Math.max(1, DOMAIN_KEYS.length - 1))) % DOMAIN_KEYS.length;
@@ -1608,14 +1652,45 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       };
     }
 
-    // 4. HSK 6 / 7–9 Reading: Error Spotting (选句辨误 / 语病 — NO audio bar!)
+    // 4. HSK 6 / 7–9 Reading: Error Spotting (选句辨误 / 语病 — 4 rotating authentic CTI trap patterns!)
     if (kind === 'zh_error_spot') {
-      const flawedSentence = `通过观察「${scenario.zhPlace}」的真实情况，使我们更加重视「${baseVocab[0].zh}」和「${baseVocab[1].zh}」。`;
+      const trapIdx = (idx + (qSeed % 4)) % 4;
+      const trapSpecs = [
+        {
+          flawed: `通过观察「${scenario.zhPlace}」的真实情况，使我们更加重视「${baseVocab[0].zh}」和「${baseVocab[1].zh}」。`,
+          viTag: 'Lỗi thiếu chủ ngữ (通过……使……)',
+          rule: '避免「通过/由于……使……」造成缺主语',
+          exp: 'cấu trúc **「通过……，使……」** làm **mất chủ ngữ** của cả câu! Cần bỏ `通过` hoặc bỏ `使`.',
+          tip: 'Mỗi khi thấy câu mở đầu bằng `通过/由于/在……中` kèm `使/让/令`, hãy kiểm tra ngay câu có bị mất chủ ngữ hay không!'
+        },
+        {
+          flawed: `这段「${scenario.zhPlace}」对话大约持续了十分钟左右，内容非常贴近实际。`,
+          viTag: 'Lỗi lặp nghĩa (大约……左右)',
+          rule: '避免「大约……左右」语义重复',
+          exp: '**「大约」** và **「左右」** đều mang nghĩa *"khoảng chừng"* nên **lặp nghĩa dư thừa**! Chỉ giữ lại một trong hai từ.',
+          tip: 'Các cặp thừa từ kinh điển HSK 6–9: `大约……左右`, `忍俊不禁地笑`, `凯旋归来`, `免费赠送`.'
+        },
+        {
+          flawed: `为了防止在「${scenario.zhPlace}」不再发生误会，工作人员提前说明了规则。`,
+          viTag: 'Lỗi phủ định kép sai nghĩa (防止……不再……)',
+          rule: '避免「防止/避免……不……」否定失当',
+          exp: 'Động từ **「防止」** (phòng ngừa) đi cùng **「不再」** (không còn nữa) gây **đảo ngược nghĩa**! Đúng phải bỏ `不再` → `防止发生误会`.',
+          tip: 'Cảnh giác các động từ mang sẵn nghĩa phủ định (`防止`, `避免`, `切忌`, `禁止`) không đi kèm `不/不要/没有`!'
+        },
+        {
+          flawed: `提前熟悉「${baseVocab[0].zh}」能够充分发挥大家在「${scenario.zhPlace}」里的沟通水平。`,
+          viTag: 'Lỗi sai kết hợp động–tân (发挥……水平)',
+          rule: '注意动宾搭配：提高水平 / 发挥作用',
+          exp: '**「发挥」** không kết hợp với **「水平」**! Chuẩn xác phải là **`提高……水平`** (nâng cao trình độ) hoặc **`发挥……作用`** (phát huy tác dụng).',
+          tip: 'Kiểm tra cặp Động từ + Tân ngữ: `发挥作用`, `提高水平`, `养成习惯`, `增加收入`.'
+        }
+      ];
+      const chosenTrap = trapSpecs[trapIdx];
       const clean1 = `在「${scenario.zhPlace}」场景中，大家特别关心「${baseVocab[0].zh}」的相关规定。`;
       const clean2 = `只要提前了解「${baseVocab[1].zh}」，在「${scenario.zhPlace}」办理事情就更顺利。`;
       const clean3 = `这组对话清楚地体现了「${scenario.zhPlace}」日常沟通里的核心表达。`;
       const { options, correctIndex } = shuffleOptionsWithCorrect(
-        { text: flawedSentence, vi: 'Lỗi thiếu chủ ngữ (通过……使……)' },
+        { text: chosenTrap.flawed, vi: chosenTrap.viTag },
         [
           { text: clean1, vi: 'Câu chuẩn ngữ pháp' },
           { text: clean2, vi: 'Câu chuẩn ngữ pháp' },
@@ -1624,7 +1699,7 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
         qSeed,
         4
       );
-      const explanation = `Câu sai ngữ pháp (语病) là **${String.fromCharCode(65 + correctIndex)}**: cấu trúc **「通过……，使……」** làm mất chủ ngữ của cả câu! Cần bỏ 「通过」 hoặc bỏ 「使」 để khôi phục chủ ngữ rõ ràng.${expTail}`;
+      const explanation = `Câu sai ngữ pháp (语病) là **${String.fromCharCode(65 + correctIndex)}**: ${chosenTrap.exp}${expTail}`;
       return {
         id: `${examId}_q${idx + 1}`,
         order: idx + 1,
@@ -1638,8 +1713,9 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
         correctIndex,
         explanation,
         explanationVi: explanation,
-        examTipVi: 'Cấu trúc 「通过/由于/在……中 + 使/让……」 là bẫy thiếu chủ ngữ kinh điển nhất của đề thi HSK 6–9.',
-        grammarPoint: '避免「通过……使……」造成缺主语',
+        examTipVi: chosenTrap.tip,
+        trapNoteVi: chosenTrap.tip,
+        grammarPoint: chosenTrap.rule,
         vocabHighlights: baseVocab,
         microTagVi: micro.tagVi,
         domain,
@@ -1647,17 +1723,35 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       };
     }
 
-    // 5. HSK Writing: Word Order (连词成句)
+    // 5. HSK Writing: Word Order (连词成句 — 4 rotating authentic CTI grammar frames!)
     if (kind === 'zh_word_order') {
-      const sentenceParts = [
-        '我们',
-        `在${scenario.zhPlace}`,
-        '经常使用',
-        `「${baseVocab[0].zh}」`
+      const patternIdx = (idx + (qSeed % 4)) % 4;
+      const patterns = [
+        {
+          parts: ['我们', `在${scenario.zhPlace}`, '经常讨论', `${baseVocab[0].zh}`],
+          rule: '主语 + 地点状语 + 谓语 + 宾语',
+          exp: 'Chủ ngữ (`我们`) + Trạng ngữ nơi chốn (`在...`) + Động từ (`经常讨论`) + Tân ngữ'
+        },
+        {
+          parts: ['大家', '应该', `把${baseVocab[0].zh}`, '提前准备好'],
+          rule: '把字句：主语 + 能愿动词 + 把 + 宾语 + 结果补语',
+          exp: 'Câu chữ `把`: Chủ ngữ (`大家`) + Động từ năng nguyện (`应该`) + `把 + Tân ngữ` + Bổ ngữ kết quả'
+        },
+        {
+          parts: [`${scenario.zhPlace}`, '不仅很实用', '而且很重视', `${baseVocab[0].zh}`],
+          rule: '递进复句：不仅……，而且……',
+          exp: 'Liên từ tăng tiến `不仅……而且……` nối hai vế cùng chủ ngữ'
+        },
+        {
+          parts: [`为了${baseVocab[1].zh}`, '我们', '才特意来到', `${scenario.zhPlace}`],
+          rule: '目的复句：为了……，才……',
+          exp: 'Mục đích đứng đầu câu (`为了……`), mệnh đề chính nhấn mạnh kết quả với `才`'
+        }
       ];
-      const tokens = deterministicShuffleArray(sentenceParts, qSeed);
-      const correctAnswer = sentenceParts.join('');
-      const explanation = `Trật tự chuẩn tiếng Trung: **Chủ ngữ (我们) + Địa điểm (在${scenario.zhPlace}) + Động từ (经常使用) + Tân ngữ (「${baseVocab[0].zh}」)** → **${correctAnswer}**.${expTail}`;
+      const pat = patterns[patternIdx];
+      const tokens = deterministicShuffleArray(pat.parts, qSeed);
+      const correctAnswer = pat.parts.join('');
+      const explanation = `Trật tự chuẩn: ${pat.exp} → **${correctAnswer}**.${expTail}`;
       return {
         id: `${examId}_q${idx + 1}`,
         order: idx + 1,
@@ -1669,11 +1763,12 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
         prompt: tokens.join(' / '),
         tokens,
         correctAnswer,
-        acceptedAnswers: [correctAnswer, correctAnswer.replace(/[「」]/g, '')],
+        acceptedAnswers: [correctAnswer],
         explanation,
         explanationVi: explanation,
-        examTipVi: 'Luôn xếp theo khung vàng: Ai + Ở đâu/Khi nào + Làm gì + Cái gì.',
-        grammarPoint: '主语 + 地点状语 + 谓语 + 宾语',
+        examTipVi: 'Xác định Chủ ngữ → Trạng ngữ (thời gian/nơi chốn/mục đích) → Động từ → Tân ngữ/Bổ ngữ.',
+        trapNoteVi: 'Trong câu chữ 把 và 不仅……而且……, chú ý vị trí phó từ/động từ năng nguyện luôn đứng TRƯỚC chữ 把.',
+        grammarPoint: pat.rule,
         vocabHighlights: baseVocab,
         microTagVi: micro.tagVi,
         domain,
@@ -1941,22 +2036,23 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
     };
   }
 
-  // IELTS Reading: TRUE / FALSE / NOT GIVEN (NO audio bar!)
+  // IELTS Reading: TRUE / FALSE / NOT GIVEN (NO audio bar, paraphrased traps!)
   if (kind === 'en_read_tfng') {
     const mode = qSeed % 3; // 0: TRUE, 1: FALSE, 2: NOT GIVEN
-    const passageEn = `Field Context — ${micro.tagEn}\n\n${dialogueTranscript}\n\nKey operational concepts observed in this ${scenario.enPlace} environment include "${scenario.vocab[0].en}", "${scenario.vocab[1].en}", and "${scenario.vocab[2].en}".`;
+    const ngTopic = EN_TFNG_TOPICS[qSeed % EN_TFNG_TOPICS.length];
+    const passageEn = `Context Excerpt — ${micro.tagEn}\n\n${dialogueTranscript}\n\nOperational Summary: This ${scenario.enPlace} report highlights "${scenario.vocab[0].en}", "${scenario.vocab[1].en}", and "${scenario.vocab[2].en}" as essential details for visitors and staff.`;
     const statement = mode === 0
-      ? `The situation confirms that ${eq.correct.charAt(0).toLowerCase()}${eq.correct.slice(1)}.`
+      ? `According to the excerpt, ${eq.correct.charAt(0).toLowerCase()}${eq.correct.slice(1)}.`
       : mode === 1
-      ? `The speakers strictly deny any connection to a ${scenario.enPlace} setting or "${scenario.vocab[0].en}".`
-      : `The excerpt specifies the exact annual budget spent on advertising this ${scenario.enPlace} worldwide.`;
+      ? `The speakers insist that the situation has nothing to do with "${scenario.vocab[0].en}" or a ${scenario.enPlace} environment.`
+      : `The passage explicitly states ${ngTopic} for this ${scenario.enPlace}.`;
     const correctIndex = mode; // 0=TRUE, 1=FALSE, 2=NOT GIVEN
     const ansName = ['TRUE', 'FALSE', 'NOT GIVEN'][mode];
     const explanation = mode === 0
-      ? `Đáp án **${ansName}** — nội dung bài đọc xác nhận trực tiếp: ${eq.exp}${expTailEn}`
+      ? `Đáp án **${ansName}** — thông tin bài đọc **khớp trực tiếp** (paraphrase) với ý chính: ${eq.exp}${expTailEn}`
       : mode === 1
-      ? `Đáp án **${ansName}** — câu nhận định **trái ngược hoàn toàn** với bối cảnh **${scenario.enPlace}** và từ khóa "${scenario.vocab[0].en}" trong bài.${expTailEn}`
-      : `Đáp án **${ansName}** — đoạn đọc **không hề đề cập** đến ngân sách quảng cáo toàn cầu hằng năm.${expTailEn}`;
+      ? `Đáp án **${ansName}** — câu nhận định **mâu thuẫn trực tiếp** với bối cảnh **${scenario.enPlace}** và từ khóa **${scenario.vocab[0].en}** có trong đoạn đọc.${expTailEn}`
+      : `Đáp án **${ansName}** — bài đọc **không hề đề cập** đến *${ngTopic}*. Đừng suy đoán ngoài dữ liệu văn bản!${expTailEn}`;
     return {
       id: `${examId}_q${idx + 1}`,
       order: idx + 1,
@@ -1976,7 +2072,8 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       correctIndex,
       explanation,
       explanationVi: explanation,
-      examTipVi: 'Phân biệt rõ FALSE (trái ngược trực tiếp thông tin có trong bài) và NOT GIVEN (bài hoàn toàn không nhắc tới).',
+      examTipVi: 'Phân biệt rõ FALSE (phủ nhận/mâu thuẫn thông tin trong bài) và NOT GIVEN (bài không nhắc tới, dù nghe hợp lý).',
+      trapNoteVi: 'Tuyệt đối không dùng kiến thức cá nhân ngoài đoạn đọc để suy diễn thành TRUE hoặc FALSE.',
       grammarPoint: scenario.grammarEn,
       vocabHighlights: vocabList,
       microTagVi: micro.tagVi,
@@ -1985,8 +2082,36 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
     };
   }
 
-  // Reading Cloze / TOEIC Part 5 / TOEIC Part 6 (NO audio bar!)
-  if (kind === 'en_toeic_p5' || kind === 'en_toeic_p6' || kind === 'en_read_cloze') {
+  // TOEIC Part 5: Authentic High-Level Grammar & Confusables (24-item zero-bloat bank!)
+  if (kind === 'en_toeic_p5') {
+    const gItem = PHOTO_EN_GRAMMAR_BANK[(idx + seed) % PHOTO_EN_GRAMMAR_BANK.length];
+    const { options, correctIndex } = shuffleOptionsWithCorrect(gItem.correct, gItem.wrong, qSeed, 4);
+    const explanation = `${gItem.exp}\nĐáp án đúng là **${String.fromCharCode(65 + correctIndex)}. ${gItem.correct}**.${expTailEn}`;
+    return {
+      id: `${examId}_q${idx + 1}`,
+      order: idx + 1,
+      skill: 'reading',
+      type: 'mcq',
+      section: `Part 5 · Incomplete Sentences — Grammar (${micro.tagEn})`,
+      promptEn: gItem.stem,
+      promptVi: `Chọn đáp án ngữ pháp / từ vựng chuẩn xác nhất điền vào chỗ trống (${gItem.rule}).`,
+      prompt: gItem.stem,
+      options,
+      correctIndex,
+      explanation,
+      explanationVi: explanation,
+      examTipVi: 'Nhìn 2 từ ngay trước & sau chỗ trống để xác định từ loại, thì động từ, đảo ngữ hoặc giới từ cố định trước khi dịch.',
+      trapNoteVi: `Điểm ngữ pháp trọng tâm: ${gItem.rule}.`,
+      grammarPoint: gItem.rule,
+      vocabHighlights: vocabList,
+      microTagVi: micro.tagVi,
+      domain,
+      visual
+    };
+  }
+
+  // Reading Cloze / TOEIC Part 6 Corporate Memo (NO audio bar!)
+  if (kind === 'en_toeic_p6' || kind === 'en_read_cloze') {
     const targetV = scenario.vocab[idx % scenario.vocab.length];
     const otherVs = [
       ...scenario.vocab.filter((v) => v.en !== targetV.en),
@@ -2000,6 +2125,8 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       ? fullText.replace(targetRe, '___________')
       : `In a professional ${scenario.enPlace} context, staff must clearly confirm details regarding "___________".`;
     const isP6 = kind === 'en_toeic_p6';
+    const sender = EN_MEMO_SENDERS[qSeed % EN_MEMO_SENDERS.length];
+    const refNo = `REF-${String((qSeed % 900) + 100)}-${String(idx + 1).padStart(2, '0')}`;
     const { options, correctIndex } = shuffleOptionsWithCorrect(
       targetV.en,
       otherVs.slice(0, 3).map((v) => v.en),
@@ -2012,17 +2139,15 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       order: idx + 1,
       skill: 'reading',
       type: 'mcq',
-      section: kind === 'en_toeic_p5'
-        ? `Part 5 · Incomplete Sentences (${micro.tagEn})`
-        : isP6
+      section: isP6
         ? `Part 6 · Text Completion (${micro.tagEn})`
         : `Reading · Contextual Vocabulary (${micro.tagEn})`,
       ...(isP6 ? {
-        passageTitle: `Internal Memo — ${micro.tagEn}`,
-        passageEn: `MEMORANDUM\nSubject: ${micro.tagEn} Update\n\n${blanked}\n\nPlease review the attached photograph for operational reference.`
+        passageTitle: `INTERNAL MEMORANDUM · ${refNo}`,
+        passageEn: `From: ${sender}\nTo: All ${pal.labelEn} Staff\nSubject: ${micro.tagEn} Operational Update\n\n${blanked}\n\nPlease review the attached site photograph and confirm compliance before end of day.`
       } : {}),
       promptEn: isP6
-        ? 'Select the best word or phrase to complete the blank in the memo.'
+        ? 'Select the best word or phrase to complete the blank in the memorandum.'
         : `Choose the best word or phrase to complete the sentence based on the photograph ("${micro.tagEn}"):\n\n"${blanked}"`,
       promptVi: `Chọn từ/cụm từ tiếng Anh chính xác nhất điền vào chỗ trống (${micro.tagVi}).`,
       prompt: blanked,
@@ -2031,6 +2156,7 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
       explanation,
       explanationVi: explanation,
       examTipVi: 'Quan sát từ đứng trước/sau chỗ trống (giới từ, mạo từ, tính từ) kết hợp chủ đề ảnh để loại nhanh 3 đáp án nhiễu.',
+      trapNoteVi: 'Đọc trọn câu trước và câu sau chỗ trống để chắc chắn từ vựng khớp sắc thái trang trọng của memo.',
       grammarPoint: scenario.grammarEn,
       vocabHighlights: vocabList,
       microTagVi: micro.tagVi,

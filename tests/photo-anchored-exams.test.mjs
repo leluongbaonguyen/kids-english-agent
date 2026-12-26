@@ -153,7 +153,7 @@ test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites w
   assert.ok(hskSrc.includes('PhotoAnchoredExamBuilderPanel') && hskSrc.includes('!exam.isPhotoAnchored'));
   assert.ok(enSrc.includes('PhotoAnchoredExamBuilderPanel') && enSrc.includes('examObj?.isPhotoAnchored'));
   assert.ok(enSrc.includes("question.skill === 'listening'") && enSrc.includes('optText'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v73'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v74'"));
 });
 
 test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Pinyin spoilers (v70)', async () => {
@@ -238,4 +238,20 @@ test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Piny
   for (const pm of pinyinMatches) {
     assert.ok(!VI_ONLY_SPOILER.test(pm), `Vietnamese spoiler leaked into opt.pinyin: ${pm}`);
   }
+
+  // Verify v74 ExamExplanationCard removes raw markdown asterisks & upgrades HSK/TOEIC variation banks
+  const expCardSrc = readText('client/src/components/ExamExplanationCard.jsx');
+  assert.ok(expCardSrc.includes('data-exam-explanation-card="true"') && !expCardSrc.includes('dangerouslySetInnerHTML'));
+  assert.ok(bodySrc.includes('ExamExplanationCard'));
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('ExamExplanationCard'));
+  assert.ok(readText('client/src/components/PhotoAnchoredExamBuilderPanel.jsx').includes('ExamExplanationCard'));
+  const hsk6Err = buildPhotoAnchoredHskExam({ level: 6, questionCount: 100, seed: 5 }).questions.filter((q) => q.type === 'error_spot');
+  const errRules = new Set(hsk6Err.map((q) => q.grammarPoint));
+  assert.ok(errRules.size >= 4, `HSK6 error_spot must rotate >= 4 distinct CTI grammar traps (got ${errRules.size})`);
+  const hsk4Wo = buildPhotoAnchoredHskExam({ level: 4, questionCount: 100, seed: 5 }).questions.filter((q) => q.type === 'word_order');
+  const woRules = new Set(hsk4Wo.map((q) => q.grammarPoint));
+  assert.ok(woRules.size >= 4, `HSK4 word_order must rotate >= 4 distinct CTI grammar frames (got ${woRules.size})`);
+  const toeicP5 = buildPhotoAnchoredEnglishExam({ track: 'toeic', questionCount: 100, seed: 4 }).questions.filter((q) => q.section.startsWith('Part 5'));
+  const p5Rules = new Set(toeicP5.map((q) => q.grammarPoint));
+  assert.ok(p5Rules.size >= 8, `TOEIC Part 5 must test >= 8 distinct grammar rules (got ${p5Rules.size})`);
 });
