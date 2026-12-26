@@ -1591,7 +1591,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
             )}
 
             {/* 2. SCENE STAGE & CURRENT SPEAKER CARD (FLEX-1 FLUID MIDDLE TOP) */}
-            <div className="dialogue-stage-zone relative flex-1 min-h-0 flex flex-col justify-between p-2.5 sm:p-3.5 gap-2 overflow-y-auto dialogue-vertical-scrollbar">
+            <div className="dialogue-stage-zone relative flex-1 min-h-0 flex flex-col justify-between p-2 sm:px-3 sm:py-2 gap-1.5 overflow-y-auto dialogue-vertical-scrollbar">
               {/* Crisp Scene Illustration Backdrop */}
               <div className="absolute inset-0 pointer-events-none">
                 {!imgBroken && activeSceneImg ? (
@@ -2018,22 +2018,22 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               )}
 
               {/* Current Speaker Dialogue Bubble flanked by sleek < and > arrows */}
-              <div className="relative z-10 flex items-center gap-1.5 sm:gap-2.5 mt-auto">
+              <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 my-auto">
                 <button
                   type="button"
                   disabled={stepIdx === 0}
                   onClick={() => goToPage(stepIdx - 1)}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/90 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center cursor-pointer disabled:opacity-25 shrink-0 shadow-lg transition"
+                  className="w-8 h-8 rounded-full bg-slate-950/90 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center cursor-pointer disabled:opacity-25 shrink-0 shadow-lg transition"
                   aria-label="Trang trước"
                   title="Trang trước (←)"
                 >
-                  <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
 
                 <div
                   data-scenario-dialogue-box="true"
                   data-speaker-slot={activeChar.theme.slotCode}
-                  className="flex-1 min-w-0 rounded-2xl bg-[#111938]/95 border border-white/20 px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xl space-y-1.5"
+                  className="flex-1 min-w-0 rounded-2xl bg-[#111938]/95 border border-white/20 px-3 py-2 sm:px-3.5 sm:py-2 shadow-2xl space-y-1"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <button
@@ -2042,18 +2042,18 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       className="inline-flex items-center gap-1.5 flex-wrap cursor-pointer group"
                       title={`Nhân vật ${currentTurn.speaker} • ${activeSpeakerVoice.titleVi}: ${activeSpeakerVoice.toneDescVi}`}
                     >
-                      <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm ${activeChar.theme.avatarRing}`}>
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${activeChar.theme.avatarRing}`}>
                         {activeChar.emoji}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-md text-[11px] font-black border ${activeChar.theme.nameBadge}`}>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-black border ${activeChar.theme.nameBadge}`}>
                         🎭 {currentTurn.speaker}
                       </span>
-                      <span className="text-[11px] font-bold text-slate-300 group-hover:text-white">
+                      <span className="text-[10.5px] font-bold text-slate-300 group-hover:text-white">
                         {currentTurn.speakerRole}
                       </span>
                       <span
                         data-character-voice-badge="true"
-                        className={`px-1.5 py-0.5 rounded-md border text-[10px] font-black ${activeSpeakerVoice.badgeCls}`}
+                        className={`px-1.5 py-0.5 rounded-md border text-[9.5px] font-black ${activeSpeakerVoice.badgeCls}`}
                       >
                         🎙️ {activeSpeakerVoice.shortLabel}
                       </span>
@@ -2066,15 +2066,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       <button
                         type="button"
                         onClick={() => speakZh(currentTurn.zh, activeSpeakerVoice)}
-                        className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
+                        className="px-2 py-0.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-200 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition"
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <Volume2 className="w-3 h-3" />
                         <span>Nghe nhân vật</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setSpeedIdx((i) => (i + 1) % SPEED_LIST.length)}
-                        className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-[11px] font-black text-amber-200 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-[10.5px] font-black text-amber-200 cursor-pointer"
                         title="Đổi tốc độ đọc"
                       >
                         {SPEED_LIST[speedIdx].label}
@@ -2089,15 +2089,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                         }`}
                         title="Lưu tình huống yêu thích"
                       >
-                        <Heart className={`w-3.5 h-3.5 ${activeScenario.isFavorite ? 'fill-current' : ''}`} />
+                        <Heart className={`w-3 h-3 ${activeScenario.isFavorite ? 'fill-current' : ''}`} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Clickable Hanzi + Pinyin above + Aligned Vietnamese Phonetic Reading below every word */}
+                  {/* Clickable Hanzi + Pinyin above + Compact Aligned Vietnamese Phonetic Reading below */}
                   <div
                     data-scenario-dialogue-tokens="true"
-                    className="flex flex-wrap items-end gap-x-1 gap-y-1.5 leading-none py-0.5"
+                    className="flex flex-wrap items-end gap-x-0.5 gap-y-1 leading-none py-0"
                   >
                     {(currentTurn.tokens || []).map((tk, idx) => {
                       const isHanzi = /[\u4e00-\u9fff]/.test(tk.zh);
@@ -2107,7 +2107,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                         return (
                           <span
                             key={`${tk.zh}_${idx}`}
-                            className={`text-lg sm:text-[22px] font-black text-slate-300 ${showViPhonetic ? 'pb-4' : 'pb-0.5'}`}
+                            className={`text-[17px] sm:text-[19px] font-black text-slate-300 ${showViPhonetic ? 'pb-3' : 'pb-0.5'}`}
                           >
                             {tk.zh}
                           </span>
@@ -2133,15 +2133,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                           title={tokPhonetic?.tooltip || `Tra từ "${tk.zh}" (${tk.pinyin || ''}) & xem nét viết`}
                         >
                           {showPinyin && (
-                            <span className="text-[10px] sm:text-[10.5px] font-mono-code font-bold text-rose-300 mb-0.5">
+                            <span className="text-[9.5px] sm:text-[10px] font-mono-code font-bold text-rose-300 leading-none mb-[2px]">
                               {tk.pinyin || '\u00A0'}
                             </span>
                           )}
-                          <span className="text-lg sm:text-[22px] font-black tracking-wide">{tk.zh}</span>
+                          <span className="text-[17px] sm:text-[19px] font-black tracking-wide leading-tight">{tk.zh}</span>
                           {showViPhonetic && tokPhonetic?.spokenVi && (
                             <span
                               data-token-vi-phonetic="true"
-                              className={`mt-0.5 px-1 py-[1px] rounded text-[9.5px] sm:text-[10.5px] font-black leading-tight border ${
+                              className={`mt-[2px] px-1 py-0 rounded text-[9px] sm:text-[9.5px] font-black leading-tight border ${
                                 tokPhonetic.hasSandhi
                                   ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                                   : 'bg-pink-500/15 border-pink-400/35 text-pink-200'
@@ -2155,74 +2155,74 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     })}
                   </div>
 
-                  {/* Compact 1-Line Full-Sentence Vietnamese Phonetic Strip + Instant Mouth-Shape Coach CTA */}
-                  {showViPhonetic && turnPhonetics.sentenceAnalysis.spokenVi && (
+                  {/* Unified Compact Footer Row: Vietnamese Translation + Inline Phonetic Quick Tools (Zero Overflow!) */}
+                  {(showTranslation || showViPhonetic) && (
                     <div
                       data-scenario-vi-phonetic-strip="true"
-                      className="rounded-xl bg-pink-950/35 border border-pink-400/35 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]"
+                      className="pt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5"
                     >
-                      <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
-                        <span className="px-1.5 py-0.5 rounded-md bg-pink-500/25 border border-pink-400/45 text-pink-100 text-[10px] font-black shrink-0">
-                          🇻🇳 Đọc liền câu
-                        </span>
-                        <span className="font-bold text-pink-100 leading-snug">
-                          {turnPhonetics.sentenceAnalysis.spokenVi}
-                        </span>
-                        {turnPhonetics.sentenceAnalysis.hasSandhi && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[9.5px] font-black shrink-0">
+                      {showTranslation ? (
+                        <div className="text-xs font-bold text-emerald-200 leading-snug flex-1 min-w-[180px]">
+                          {currentTurn.vi}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-bold text-pink-200 leading-snug flex-1 min-w-[180px] truncate">
+                          🗣️ {turnPhonetics.sentenceAnalysis.spokenVi}
+                        </div>
+                      )}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {showViPhonetic && turnPhonetics.sentenceAnalysis.hasSandhi && (
+                          <span
+                            className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[9.5px] font-black"
+                            title={turnPhonetics.sentenceAnalysis.sandhiNotes.join(' | ')}
+                          >
                             🔄 Biến điệu
                           </span>
                         )}
+                        {showViPhonetic && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speakChineseWord(currentTurn.zh, '', {
+                                  ...(activeSpeakerVoice?.speechOptions || { bilingual: false }),
+                                  slow: true,
+                                  speedMultiplier: 0.68
+                                })
+                              }
+                              className="px-1.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-400/45 text-amber-200 text-[10px] font-black cursor-pointer transition"
+                              title="Nghe chậm 0.68× để đọc theo từng âm tiết tiếng Việt"
+                            >
+                              🐢 Chậm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPhoneticCoachTarget('turn');
+                                setShowPhoneticCoach((v) => !v);
+                                setShowFullHistory(false);
+                                setShowVisualExample(false);
+                                setShowGrammarBox(false);
+                                setShowVoiceLab(false);
+                              }}
+                              className="px-1.5 py-0.5 rounded-md bg-pink-500/20 hover:bg-pink-500 hover:text-white border border-pink-400/45 text-pink-100 text-[10px] font-black cursor-pointer transition"
+                              title="Mở phân tích khẩu hình môi–lưỡi, cao độ 5 thanh & ngắt nhịp từng vế"
+                            >
+                              {showPhoneticCoach ? '▲ Ẩn' : '🔍 Soi âm'}
+                            </button>
+                          </>
+                        )}
+                        {showTranslation && currentTurn.en && (
+                          <button
+                            type="button"
+                            onClick={() => speakWord(currentTurn.en, { repeat: 1 })}
+                            className="px-1.5 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 font-bold text-[10px] shrink-0 cursor-pointer transition"
+                            title={currentTurn.en}
+                          >
+                            🔊 EN
+                          </button>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            speakChineseWord(currentTurn.zh, '', {
-                              ...(activeSpeakerVoice?.speechOptions || { bilingual: false }),
-                              slow: true,
-                              speedMultiplier: 0.68
-                            })
-                          }
-                          className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-400/45 text-amber-200 text-[10px] font-black cursor-pointer transition"
-                          title="Nghe chậm 0.68× để đọc theo từng âm tiết tiếng Việt"
-                        >
-                          🐢 Chậm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPhoneticCoachTarget('turn');
-                            setShowPhoneticCoach((v) => !v);
-                            setShowFullHistory(false);
-                            setShowVisualExample(false);
-                            setShowGrammarBox(false);
-                            setShowVoiceLab(false);
-                          }}
-                          className="px-2 py-0.5 rounded-md bg-pink-500/25 hover:bg-pink-500 hover:text-white border border-pink-400/50 text-pink-100 text-[10px] font-black cursor-pointer transition"
-                          title="Mở phân tích khẩu hình môi–lưỡi, cao độ 5 thanh & ngắt nhịp từng vế"
-                        >
-                          {showPhoneticCoach ? '▲ Ẩn soi âm' : '🔍 Soi khẩu hình →'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {showTranslation && (
-                    <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs sm:text-sm font-bold text-emerald-200 leading-snug flex-1 min-w-[180px]">
-                        {currentTurn.vi}
-                      </div>
-                      {currentTurn.en && (
-                        <button
-                          type="button"
-                          onClick={() => speakWord(currentTurn.en, { repeat: 1 })}
-                          className="px-2 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 font-bold text-[10.5px] shrink-0 cursor-pointer transition"
-                          title={currentTurn.en}
-                        >
-                          🔊 EN
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -2231,17 +2231,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   type="button"
                   disabled={stepIdx >= totalSteps - 1}
                   onClick={() => goToPage(stepIdx + 1)}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-950/90 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center cursor-pointer disabled:opacity-25 shrink-0 shadow-lg transition"
+                  className="w-8 h-8 rounded-full bg-slate-950/90 hover:bg-amber-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center cursor-pointer disabled:opacity-25 shrink-0 shadow-lg transition"
                   aria-label="Trang tiếp theo"
                   title="Trang tiếp theo (→)"
                 >
-                  <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {/* 3. INTEGRATED 3 EQUAL A / B / C CHOICE CARDS + CLEAR USER VOICE ROLE HEADER */}
-            <div className="border-t border-white/10 bg-[#0d142e]/95 px-2.5 sm:px-3.5 py-2 space-y-1.5 shrink-0">
+            <div className="border-t border-white/10 bg-[#0d142e]/95 px-2.5 sm:px-3 py-1.5 space-y-1 shrink-0">
               <div
                 data-user-voice-bar="true"
                 className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]"
@@ -2306,13 +2306,13 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                           handlePickChoice(ch);
                         }
                       }}
-                      className={`rounded-xl p-2.5 space-y-1 transition cursor-pointer flex flex-col justify-between ${cardCls}`}
+                      className={`rounded-xl p-2 space-y-0.5 transition cursor-pointer flex flex-col justify-between ${cardCls}`}
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-1.5">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span
-                              className={`w-5 h-5 rounded-md text-[11px] font-black flex items-center justify-center shrink-0 border ${
+                              className={`w-4 h-4 rounded text-[10px] font-black flex items-center justify-center shrink-0 border ${
                                 isPicked && ch.isBest
                                   ? 'bg-emerald-400 text-slate-950 border-emerald-200'
                                   : 'bg-slate-950 text-amber-300 border-amber-300/45'
@@ -2321,7 +2321,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                               {ch.key}
                             </span>
                             {showPinyin && (
-                              <span className="text-[10px] font-mono-code font-bold text-rose-300 truncate">
+                              <span className="text-[9.5px] font-mono-code font-bold text-rose-300 truncate">
                                 {ch.pinyin}
                               </span>
                             )}
@@ -2339,7 +2339,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                                   setShowGrammarBox(false);
                                   setShowVoiceLab(false);
                                 }}
-                                className="px-1.5 py-0.5 rounded-md bg-pink-500/20 hover:bg-pink-500 text-pink-200 hover:text-white border border-pink-400/40 text-[10px] font-black cursor-pointer transition"
+                                className="px-1 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500 text-pink-200 hover:text-white border border-pink-400/40 text-[9.5px] font-black cursor-pointer transition"
                                 title={`Soi khẩu hình & phiên âm chi tiết từng chữ của đáp án ${ch.key}`}
                               >
                                 🗣️
@@ -2351,7 +2351,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                                 e.stopPropagation();
                                 speakZh(ch.zh, activeUserVoice);
                               }}
-                              className="p-1 rounded-md bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0 transition"
+                              className="p-0.5 rounded bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0 transition"
                               title={`Nghe thử bằng giọng của Bạn (${activeUserVoice.shortLabel})`}
                             >
                               <Volume2 className="w-3 h-3" />
@@ -2359,14 +2359,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                           </div>
                         </div>
 
-                        <div className="text-[13px] sm:text-sm font-black text-white leading-snug">
+                        <div className="text-[12.5px] sm:text-[13px] font-black text-white leading-tight">
                           {ch.zh}
                         </div>
 
                         {showViPhonetic && choiceViPhoneticMap[ch.key] && (
                           <div
                             data-choice-vi-phonetic={ch.key}
-                            className="rounded-lg bg-pink-950/35 border border-pink-400/30 px-2 py-1 text-[10.5px] font-bold text-pink-200 leading-snug"
+                            title={`Đọc Việt đầy đủ: ${choiceViPhoneticMap[ch.key]}`}
+                            className="rounded-md bg-pink-950/35 border border-pink-400/25 px-1.5 py-0.5 text-[10px] font-bold text-pink-200 leading-tight line-clamp-2"
                           >
                             🗣️ {choiceViPhoneticMap[ch.key]}
                           </div>
@@ -2374,7 +2375,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       </div>
 
                       {showTranslation && (
-                        <div className="text-[11px] text-slate-300 leading-snug pt-1 border-t border-white/10 line-clamp-2">
+                        <div className="text-[10.5px] text-slate-300 leading-tight pt-0.5 border-t border-white/10 line-clamp-2">
                           {ch.vi}
                         </div>
                       )}
@@ -2417,7 +2418,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
             {/* 4. PRO SPEECH ASSESSMENT STUDIO DOCK (LIVE 12-BAND SPECTRUM + 5-AXIS RUBRIC + MIC TEST + SELF REPLAY!) */}
             <footer
               data-speech-score-card="true"
-              className={`border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-2 shrink-0 ${
+              className={`border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-1.5 shrink-0 ${
                 showDictDrawer ? 'lg:pl-14 lg:pr-3.5' : 'lg:px-14'
               }`}
             >
@@ -2469,7 +2470,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     data-scenario-mic-btn="true"
                     disabled={isScoringSpeech}
                     onClick={() => handleVoiceShadowing('auto')}
-                    className={`flex-1 min-w-0 h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
+                    className={`flex-1 min-w-0 h-9 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
                       isRecording
                         ? 'bg-gradient-to-r from-rose-600 to-red-500 text-white ring-2 ring-rose-300'
                         : isScoringSpeech
@@ -2499,7 +2500,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     <button
                       type="button"
                       onClick={() => goToPage(stepIdx + 1)}
-                      className={`px-3 sm:px-4 h-10 rounded-xl text-xs font-black cursor-pointer shrink-0 transition shadow ${
+                      className={`px-3 sm:px-4 h-9 rounded-xl text-xs font-black cursor-pointer shrink-0 transition shadow ${
                         pickedChoice
                           ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
                           : 'bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200'
@@ -2512,7 +2513,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     <button
                       type="button"
                       onClick={() => openScenario(activeScenario.nextId)}
-                      className="px-3 sm:px-4 h-10 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shrink-0 shadow"
+                      className="px-3 sm:px-4 h-9 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-xs font-black cursor-pointer shrink-0 shadow"
                     >
                       Bài tiếp →
                     </button>

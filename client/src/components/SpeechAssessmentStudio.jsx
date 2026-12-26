@@ -457,25 +457,25 @@ export default function SpeechAssessmentDock({
 
   const WrapperTag = embedded ? 'div' : 'footer';
   const wrapperProps = embedded
-    ? { className: `space-y-2 ${extraFooterClass}` }
+    ? { className: `space-y-1.5 ${extraFooterClass}` }
     : {
         'data-speech-score-card': 'true',
-        className: `border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-2 space-y-2 shrink-0 ${extraFooterClass}`
+        className: `border-t border-white/15 bg-[#090e22] px-2.5 sm:px-3.5 py-1.5 space-y-1.5 shrink-0 ${extraFooterClass}`
       };
 
   return (
     <WrapperTag {...wrapperProps}>
-      {/* 1. Target Sentence Strip + Vietnamese Phonetic Reading Cue + 1-Tap Mic Health Check */}
+      {/* 1. Target Sentence Strip + Compact Vietnamese Phonetic Cue + 1-Tap Mic Health Check */}
       {targetText && (
-        <div className="bg-slate-950/75 border border-white/[0.08] rounded-xl px-2.5 py-1.5 space-y-1 text-[11px]">
+        <div className="bg-slate-950/75 border border-white/[0.08] rounded-xl px-2 py-1 space-y-0.5 text-[10.5px]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[9.5px] font-black shrink-0">
+              <span className="px-1.5 py-0 rounded bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[9px] font-black shrink-0">
                 {targetRoleLabel || 'Câu luyện nói'}
               </span>
               <span className="font-black text-white truncate">{targetText}</span>
               {targetPinyin && (
-                <span className="hidden md:inline font-mono-code text-[10px] text-rose-300 truncate">
+                <span className="hidden md:inline font-mono-code text-[9.5px] text-rose-300 truncate">
                   ({targetPinyin})
                 </span>
               )}
@@ -485,7 +485,7 @@ export default function SpeechAssessmentDock({
                 <button
                   type="button"
                   onClick={onToggleTargetMode}
-                  className="px-2 py-0.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-black cursor-pointer transition"
+                  className="px-1.5 py-0 rounded bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[9.5px] font-black cursor-pointer transition"
                   title="Chuyển câu chấm điểm giữa lời Nhân vật và lời đáp của Bạn"
                 >
                   {targetMode === 'reply' ? '⇄ Câu nhân vật' : '⇄ Lời bạn chọn'}
@@ -496,10 +496,10 @@ export default function SpeechAssessmentDock({
                 data-speech-mic-test-btn="true"
                 disabled={testingMic || isRecording || isScoring}
                 onClick={handleRunMicTest}
-                className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-amber-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
+                className="px-1.5 py-0 rounded bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-amber-200 text-[9.5px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
                 title="Kiểm tra nhanh phần cứng Micro trong 2 giây"
               >
-                <Activity className="w-3 h-3 text-emerald-400" />
+                <Activity className="w-2.5 h-2.5 text-emerald-400" />
                 <span className="hidden sm:inline">{testingMic ? 'Đang thử…' : 'Test Mic'}</span>
               </button>
             </div>
@@ -507,12 +507,12 @@ export default function SpeechAssessmentDock({
           {targetViPhonetic && (
             <div
               data-speech-target-vi-phonetic="true"
-              className="flex items-baseline gap-1.5 text-[10.5px] pt-0.5 border-t border-white/[0.06]"
+              className="flex items-center gap-1.5 text-[10px] leading-tight"
             >
-              <span className="px-1.5 py-[1px] rounded bg-pink-500/20 border border-pink-400/40 text-pink-200 text-[9.5px] font-black shrink-0">
+              <span className="px-1 py-0 rounded bg-pink-500/20 border border-pink-400/35 text-pink-200 text-[9px] font-black shrink-0">
                 🗣️ Đọc Việt
               </span>
-              <span className="font-bold text-pink-100 leading-snug truncate">
+              <span className="font-bold text-pink-100 truncate">
                 {targetViPhonetic}
               </span>
             </div>
@@ -663,7 +663,7 @@ export default function SpeechAssessmentDock({
         <button
           type="button"
           onClick={onPlaySample}
-          className="px-3 sm:px-3.5 h-10 rounded-xl bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/45 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+          className="px-3 sm:px-3.5 h-9 rounded-xl bg-slate-900 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/45 text-cyan-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
           title={`Nghe mẫu: ${targetText}`}
         >
           <Volume2 className="w-4 h-4" />
@@ -676,7 +676,7 @@ export default function SpeechAssessmentDock({
             data-scenario-mic-btn="true"
             disabled={isScoring || testingMic}
             onClick={onStartOrStopMic}
-            className={`flex-1 min-w-0 h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
+            className={`flex-1 min-w-0 h-9 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
               isRecording
                 ? 'bg-gradient-to-r from-rose-600 to-red-500 text-white ring-2 ring-rose-300'
                 : isScoring
