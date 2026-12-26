@@ -4,6 +4,7 @@ import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
+import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import {
   normalizeSearchText as normalizeQuery,
   getLiveSystemSnapshot,
@@ -135,6 +136,24 @@ export default function GlobalCommandPalette({
   }, [isOpen, query]);
 
   const quickActions = useMemo(() => [
+    {
+      kind: 'action',
+      id: 'act_error_clinic',
+      icon: '🩺',
+      title: 'Trung Tâm Phân Tích & Chữa Lỗi Toàn Hệ Thống',
+      subtitle: 'Gom lỗi sai đáp án 6 tầng, lỗi phát âm Anh–Trung, phác đồ chữa & tải file .md',
+      badge: 'Chữa Lỗi AI',
+      run: () => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })
+    },
+    {
+      kind: 'action',
+      id: 'act_pronunciation_clinic',
+      icon: '🎙️',
+      title: 'Phòng Chữa Phát Âm & Khẩu Hình (EN / ZH)',
+      subtitle: 'Sửa âm đuôi, th, uốn lưỡi zh/ch/sh, thanh điệu, âm mũi -n/-ng & thu âm chấm ngay',
+      badge: 'Phát Âm',
+      run: () => openGlobalMistakeNotebook({ tab: 'pronunciation', source: 'all' })
+    },
     {
       kind: 'action',
       id: 'act_longman',

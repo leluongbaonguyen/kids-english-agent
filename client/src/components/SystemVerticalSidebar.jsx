@@ -178,7 +178,7 @@ function SystemVerticalSidebarInner({
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
   const [updateState, setUpdateState] = useState(() => getAppUpdateState());
   const [aiReminderCount, setAiReminderCount] = useState(0);
-  const [mistakeActiveCount, setMistakeActiveCount] = useState(() => computeNotebookAnalytics(getMistakeNotebook()).activeCount);
+  const [mistakeActiveCount, setMistakeActiveCount] = useState(() => computeNotebookAnalytics(getMistakeNotebook()).totalAllActiveIssues);
   const activeMotif = useActiveLayoutMotif();
   const searchInputRef = useRef(null);
 
@@ -212,7 +212,7 @@ function SystemVerticalSidebarInner({
     });
     const unsubUpd = subscribeAppUpdate(setUpdateState);
     const unsubNb = subscribeMistakeNotebook((nb) => {
-      setMistakeActiveCount(computeNotebookAnalytics(nb).activeCount);
+      setMistakeActiveCount(computeNotebookAnalytics(nb).totalAllActiveIssues);
     });
     const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
     window.addEventListener('kids-ai-reminder-count', onCount);
@@ -286,11 +286,11 @@ function SystemVerticalSidebarInner({
         id: 'tool_mistake_notebook',
         Icon: BookOpen,
         iconColor: 'text-rose-300',
-        label: 'Sổ Tay Lỗi Sai Pro',
-        desc: 'Xem toàn bộ đề sai, phân tích 6 tầng & ghi chú',
+        label: 'Chữa Lỗi & Phát Âm AI',
+        desc: 'Sai đáp án 6 tầng, sửa khẩu hình & thu âm chữa ngay',
         badge: mistakeActiveCount > 0 ? String(mistakeActiveCount > 99 ? '99+' : mistakeActiveCount) : 'PRO',
         badgeTone: mistakeActiveCount > 0 ? 'rose' : 'emerald',
-        run: () => openGlobalMistakeNotebook({ tab: 'questions', source: 'all' })
+        run: () => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })
       },
       {
         id: 'tool_ai_copilot',

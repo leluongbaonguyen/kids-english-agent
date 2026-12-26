@@ -37,7 +37,7 @@ const FEATURE_GROUPS = [
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp', desc: '140 Units bài bản' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan' },
       { id: '__longman__', icon: '🔍', label: 'Từ Điển Anh–Việt', desc: 'Tra từ Longman & AI tức thì' },
-      { id: '__mistake_book__', icon: '📕', label: 'Sổ Lỗi Sai Hệ Thống', desc: 'Ôn câu sai Anh & Trung tự động' },
+      { id: '__mistake_book__', icon: '🩺', label: 'Chữa Lỗi & Phát Âm AI', desc: 'Sai đáp án 6 tầng, khẩu hình & micro', badge: 'PRO' },
     ],
   },
   {
@@ -254,7 +254,7 @@ export function AppLauncherDrawer({
                             }
                             if (item.id === '__mistake_book__') {
                               onClose();
-                              openGlobalMistakeNotebook({ tab: 'questions' });
+                              openGlobalMistakeNotebook({ tab: 'overview', source: 'all' });
                               return;
                             }
                             if (item.id.startsWith('__guide_')) {

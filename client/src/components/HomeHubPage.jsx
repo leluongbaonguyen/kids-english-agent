@@ -36,6 +36,7 @@ import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/li
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { openAiCopilot } from '../services/aiCoachHub.js';
+import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
@@ -826,7 +827,7 @@ export default function HomeHubPage({
           type="button"
           onClick={() => onNavigateTab?.('exam_guide')}
           data-exam-guide-banner="true"
-          className="md:col-span-2 arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-amber-300/45 bg-gradient-to-r from-[#241118] via-[#1c142a] to-[#112036] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
+          className="arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-amber-300/45 bg-gradient-to-r from-[#241118] via-[#1c142a] to-[#112036] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/60 text-[#FFF8E7] text-lg flex items-center justify-center shrink-0">
@@ -834,14 +835,39 @@ export default function HomeHubPage({
             </span>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-black text-[#FFF8E7] truncate">
-                Cẩm Nang &amp; Bộ Quy Tắc Cấu Trúc Đề Thi (HSK 1–9 · IELTS · TOEIC · VSTEP)
+                Cẩm Nang &amp; Bộ Quy Tắc Đề Thi
               </div>
               <div className="text-[11px] text-amber-100/80 truncate">
-                Giải thích từng phần thi, cách nghe Theo Phần (Dừng), máy tính quy đổi điểm &amp; mẹo né bẫy từ số 0
+                HSK 1–9 · IELTS · TOEIC · VSTEP &amp; quy đổi điểm
               </div>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 text-[#F5D38A] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })}
+          data-error-clinic-banner="true"
+          className="arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-emerald-400/50 bg-gradient-to-r from-[#102624] via-[#131a34] to-[#261226] hover:border-emerald-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-lg flex items-center justify-center shrink-0">
+              🩺
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-white truncate flex items-center gap-1.5">
+                <span className="truncate">Chữa Lỗi &amp; Phát Âm AI</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black shrink-0">
+                  MỚI
+                </span>
+              </div>
+              <div className="text-[11px] text-emerald-100/85 truncate">
+                Phân tích đáp án 6 tầng, sửa khẩu hình EN/ZH &amp; thu âm chấm ngay
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-emerald-300 shrink-0" />
         </button>
       </section>
 
