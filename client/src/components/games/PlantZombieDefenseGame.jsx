@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Play,
   Pause,
@@ -43,7 +44,7 @@ import {
   subscribeGameHellUpdates
 } from '../../services/gameHellModeEngine.js';
 import { awardLearningStars } from '../../services/learningProgressHub.js';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, stopSpeaking } from '../../services/nativeSpeechEngine.js';
 import { playClickSound, playMatchSound, playVictorySound, playMismatchSound } from '../../utils/gameAudio.js';
 
 // Wider 16:9 panoramic canvas engineered for the EXTENDED 12-COLUMN × 5-ROW (60-tile!) battlefield!
@@ -62,6 +63,13 @@ export default function PlantZombieDefenseGame({
   onStateUpdated
 }) {
   const [hellState, setHellState] = useState(() => getGameHellState('pvz_defense'));
+
+  // Release voice immediately when leaving PvZ defense
+  useEffect(() => {
+    return () => {
+      try { stopSpeaking(); } catch {}
+    };
+  }, []);
   useEffect(() => subscribeGameHellUpdates(() => setHellState(getGameHellState('pvz_defense'))), []);
 
   const [themeMode, setThemeMode] = useState('night'); // 'day' | 'night' | 'blood'
@@ -617,8 +625,8 @@ export default function PlantZombieDefenseGame({
           className="w-full max-h-[calc(100vh-185px)] object-contain mx-auto block cursor-crosshair select-none touch-manipulation"
         />
 
-        {/* Auto-Reading Single-Viewport Zero-Scroll Quiz Modal */}
-        {pendingQuiz && (
+        {/* Auto-Reading Single-Viewport Zero-Scroll Quiz Modal (Portaled to document.body — always viewport center!) */}
+        {pendingQuiz && typeof document !== 'undefined' && createPortal(
           <div data-pvz-quiz-modal="true" className="uni-q-backdrop">
             <div className="uni-q-frame rounded-3xl border-2 border-amber-300/80 bg-[#121633] shadow-2xl text-white">
               <div className="flex items-center justify-between gap-2 shrink-0">
@@ -663,18 +671,20 @@ export default function PlantZombieDefenseGame({
               )}
               {!quizFeedback && <button type="button" onClick={() => setPendingQuiz(null)} className="w-full py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300 cursor-pointer shrink-0">Hủy trồng</button>}
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
-        {hud.status !== 'playing' && (
-          <div className="absolute inset-0 bg-slate-950/88 flex items-center justify-center p-4">
-            <div className="rounded-2xl border-2 border-amber-300 bg-[#121633] p-5 text-center space-y-3 max-w-sm">
+        {hud.status !== 'playing' && typeof document !== 'undefined' && createPortal(
+          <div className="uni-q-backdrop">
+            <div className="uni-q-frame max-w-sm rounded-2xl border-2 border-amber-300 bg-[#121633] text-center text-white">
               <div className="text-4xl">{hud.status === 'won' ? '🏆' : '💀'}</div>
               <h3 className="text-lg font-black text-white">{hud.status === 'won' ? 'Chiến Thắng Toàn Bộ Đợt Sóng!' : 'Khu Vườn Đã Thất Thủ!'}</h3>
               <p className="text-xs text-amber-200 font-bold">Đã hạ {hud.killed} zombie • Điểm: {hud.score} • {hellState.tier.name}</p>
               <button type="button" onClick={() => resetMatch(hellState)} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer">🔄 Chơi Lại Ngay</button>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     </div>

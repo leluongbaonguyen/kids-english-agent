@@ -72,6 +72,8 @@ import {
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
+import AdminUpdateWaitPanel from './AdminUpdateWaitPanel.jsx';
+import { DEFAULT_UPDATE_WAIT_CONFIG, sanitizeUpdateWaitConfig } from '../constants/updateWaitCatalog.js';
 import {
   ANTI_LAG_PRESETS,
   runLocalAntiLagCleanup
@@ -206,6 +208,7 @@ export default function AdminDashboardView({
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
     borderAnimConfig: DEFAULT_BORDER_ANIM_CONFIG,
     cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
+    updateWaitConfig: DEFAULT_UPDATE_WAIT_CONFIG,
     communityChatEnabled: true,
     communityChatSlowModeSec: 2,
     communityChatAnnouncement: '',
@@ -2649,6 +2652,19 @@ export default function AdminDashboardView({
                       <div className="sm:col-span-2 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-400/35 text-[11px] text-emerald-200 font-bold">
                         🔒 Chính sách cứng trên máy chủ: Bắt buộc đăng nhập mới vào học • Tắt hoàn toàn tự đăng ký công khai • Chỉ Admin tạo/cấp tài khoản • Mật khẩu băm PBKDF2-SHA256.
                       </div>
+                      <AdminUpdateWaitPanel
+                        value={sysConfig.updateWaitConfig || DEFAULT_UPDATE_WAIT_CONFIG}
+                        onChange={(nextCfg) => setSysConfig((p) => ({ ...p, updateWaitConfig: nextCfg }))}
+                        isSaving={isSaving}
+                        onSaveLive={(nextCfg) => {
+                          const cleanWait = sanitizeUpdateWaitConfig(nextCfg);
+                          setSysConfig((p) => ({ ...p, updateWaitConfig: cleanWait }));
+                          runLiveMutation(
+                            () => adminApi.updateConfig({ updateWaitConfig: cleanWait }),
+                            `⏱️ Đã lưu thời gian chờ cập nhật (${cleanWait.presetId}) lên Cloudflare!`
+                          );
+                        }}
+                      />
                     </div>
 
                     <button
@@ -2659,6 +2675,7 @@ export default function AdminDashboardView({
                           () => adminApi.updateConfig({
                             motion3dMode: sysConfig.motion3dMode || 'ultra',
                             kawaiiBackdropId: resolveKawaiiBackdrop(sysConfig.kawaiiBackdropId).id,
+                            updateWaitConfig: sanitizeUpdateWaitConfig(sysConfig.updateWaitConfig || DEFAULT_UPDATE_WAIT_CONFIG),
                             speechRateEn: sysConfig.speechRateEn,
                             speechRateZh: sysConfig.speechRateZh,
                             maxDailyWords: sysConfig.maxDailyWords,

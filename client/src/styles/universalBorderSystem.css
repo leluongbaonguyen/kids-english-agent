@@ -501,7 +501,7 @@ main > section {
 .uni-q-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 99990;
+  z-index: 999930;
   box-sizing: border-box;
   display: flex;
   align-items: center;

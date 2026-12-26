@@ -21,27 +21,27 @@ export const ECO_MODES = {
     desc: 'Mượt tối đa khi dùng • Ngủ nhẹ sau 35s rảnh, ngủ sâu & xả RAM sau 90s hoặc khi ẩn tab / đổi cửa sổ',
     idlePauseMs: 35000,
     deepSleepMs: 90000,
-    routeEvictMs: 8000,
+    routeEvictMs: 0,
     blurSleepMs: 20000
   },
   eco: {
     id: 'eco',
     label: '🔋 Siêu Tiết Kiệm RAM',
     shortLabel: 'Siêu Nhẹ',
-    desc: 'Đóng băng layout nặng GPU, xả sạch cache dữ liệu sau 1.5s rời trang & ngủ sâu chỉ sau 25s rảnh',
+    desc: 'Đóng băng layout nặng GPU, xả sạch cache dữ liệu NGAY LẬP TỨC khi rời trang & ngủ sâu chỉ sau 25s rảnh',
     idlePauseMs: 12000,
     deepSleepMs: 25000,
-    routeEvictMs: 1500,
+    routeEvictMs: 0,
     blurSleepMs: 6000
   },
   always_on: {
     id: 'always_on',
     label: '⚡ Hiệu Năng Tối Đa',
     shortLabel: 'Tối Đa',
-    desc: 'Giữ ấm dữ liệu lâu hơn khi đang mở màn hình (vẫn ngủ & xả sạch khi ẩn tab hoặc tắt web)',
+    desc: 'Giữ ấm khi đang mở màn hình hiện tại (vẫn ngủ ngay giao diện cũ & xả sạch khi ẩn tab)',
     idlePauseMs: 180000,
     deepSleepMs: 600000,
-    routeEvictMs: 30000,
+    routeEvictMs: 0,
     blurSleepMs: 90000
   }
 };
@@ -56,7 +56,7 @@ export const DEFAULT_SLEEP_POLICY = {
   showSleepBanner: true,     // Hiện thanh thông báo mini khi đang Ngủ Đông (tự biến mất ngay khi chạm/di chuột)
   idlePauseSec: 35,
   deepSleepSec: 90,
-  routeEvictSec: 8,
+  routeEvictSec: 0,
   blurSleepSec: 20
 };
 
@@ -124,7 +124,8 @@ export function sanitizeSleepPolicy(raw = {}) {
   const idlePauseSec = Math.max(8, Math.min(300, Math.round(Number(src.idlePauseSec ?? DEFAULT_SLEEP_POLICY.idlePauseSec) || 35)));
   const deepSleepRaw = Math.max(15, Math.min(600, Math.round(Number(src.deepSleepSec ?? DEFAULT_SLEEP_POLICY.deepSleepSec) || 90)));
   const deepSleepSec = Math.max(idlePauseSec + 5, deepSleepRaw);
-  const routeEvictSec = Math.max(1, Math.min(60, Math.round(Number(src.routeEvictSec ?? DEFAULT_SLEEP_POLICY.routeEvictSec) || 8)));
+  const rawRouteEvict = src.routeEvictSec ?? DEFAULT_SLEEP_POLICY.routeEvictSec;
+  const routeEvictSec = Math.max(0, Math.min(60, Math.round(Number.isFinite(Number(rawRouteEvict)) ? Number(rawRouteEvict) : 0)));
   const blurSleepSec = Math.max(3, Math.min(180, Math.round(Number(src.blurSleepSec ?? DEFAULT_SLEEP_POLICY.blurSleepSec) || 20)));
 
   return {
@@ -245,7 +246,7 @@ export function setEcoMode(nextMode) {
     ...currentSleepPolicy,
     idlePauseSec: Math.round(preset.idlePauseMs / 1000),
     deepSleepSec: Math.round(preset.deepSleepMs / 1000),
-    routeEvictSec: Math.max(1, Math.round(preset.routeEvictMs / 1000)),
+    routeEvictSec: Math.max(0, Math.round(preset.routeEvictMs / 1000)),
     blurSleepSec: Math.round(preset.blurSleepMs / 1000)
   });
   if (hasWindow()) {
@@ -478,14 +479,14 @@ export function notifyActiveRouteChange(nextTab) {
   currentActiveRoute = nextTab || 'home';
 
   if (prevTab && prevTab !== currentActiveRoute) {
-    // Device-aware route cache eviction: aggressive on mobile & Eco so RAM stays feather-light
-    const mobileDevice = isMobileViewport();
-    const policyMs = (currentSleepPolicy.routeEvictSec || 8) * 1000;
-    const delayMs = currentMode === 'eco'
-      ? Math.min(1500, policyMs)
-      : mobileDevice
-        ? Math.min(3500, policyMs)
-        : policyMs;
+    // Immediate 0ms silence for any speech left over from the previous screen
+    if (hasWindow()) {
+      try { window.speechSynthesis?.cancel?.(); } catch {}
+    }
+
+    // Instant zero-delay hibernation by default (routeEvictSec === 0) so old screens & data free RAM immediately!
+    const policyMs = Math.max(0, (Number(currentSleepPolicy.routeEvictSec) || 0) * 1000);
+    const delayMs = currentMode === 'eco' ? 0 : policyMs;
 
     lastRouteTransition = {
       from: prevTab,
@@ -494,22 +495,35 @@ export function notifyActiveRouteChange(nextTab) {
       evictDelayMs: delayMs
     };
 
+    let evictedCount = 0;
+    let freedMB = 0;
+
     subsystems.forEach((entry) => {
       if (!entry.routeScope || !isSubsystemAllowedToSleep(entry)) return;
       const stillVisible = entry.routeScope.includes(currentActiveRoute);
       if (!stillVisible && entry.state !== 'sleeping') {
         const existingTimer = routeCleanupTimers.get(entry.id);
-        if (existingTimer) clearTimeout(existingTimer);
-        const timer = setTimeout(() => {
+        if (existingTimer) {
+          clearTimeout(existingTimer);
           routeCleanupTimers.delete(entry.id);
-          const fresh = subsystems.get(entry.id);
-          if (fresh && fresh.routeScope && !fresh.routeScope.includes(currentActiveRoute)) {
-            if (putSubsystemToSleep(entry.id, `Tự ngủ & xả RAM sau khi rời trang ${prevTab}`)) {
-              recordSleepEvent('route_evict', `Xả RAM trang "${prevTab}" (${fresh.name})`, fresh.estMemoryMB, 1);
-            }
+        }
+        if (delayMs === 0) {
+          if (putSubsystemToSleep(entry.id, `Ngủ đông tức thì khi rời trang ${prevTab}`, { silent: true })) {
+            evictedCount += 1;
+            freedMB += entry.estMemoryMB || 0;
           }
-        }, delayMs);
-        routeCleanupTimers.set(entry.id, timer);
+        } else {
+          const timer = setTimeout(() => {
+            routeCleanupTimers.delete(entry.id);
+            const fresh = subsystems.get(entry.id);
+            if (fresh && fresh.routeScope && !fresh.routeScope.includes(currentActiveRoute)) {
+              if (putSubsystemToSleep(entry.id, `Tự ngủ & xả RAM sau khi rời trang ${prevTab}`)) {
+                recordSleepEvent('route_evict', `Xả RAM trang "${prevTab}" (${fresh.name})`, fresh.estMemoryMB, 1);
+              }
+            }
+          }, delayMs);
+          routeCleanupTimers.set(entry.id, timer);
+        }
       } else if (stillVisible) {
         const existingTimer = routeCleanupTimers.get(entry.id);
         if (existingTimer) {
@@ -521,6 +535,18 @@ export function notifyActiveRouteChange(nextTab) {
         }
       }
     });
+
+    if (evictedCount > 0) {
+      recordSleepEvent('route_evict', `Ngủ ngay ${evictedCount} giao diện/dữ liệu cũ ngoài "${currentActiveRoute}"`, freedMB, evictedCount);
+      if (hasWindow()) {
+        try {
+          window.dispatchEvent(new CustomEvent('kids-route-slept', {
+            detail: { from: prevTab, to: currentActiveRoute, evictedCount, freedMB: Number(freedMB.toFixed(1)) }
+          }));
+        } catch {}
+      }
+      notifySubscribers();
+    }
   }
 }
 

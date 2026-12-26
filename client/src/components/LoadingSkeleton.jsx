@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatWaitCountdown } from '../constants/updateWaitCatalog.js';
 
 /**
  * Dual-mode (Cosmic Dark + Soft Daylight Pearl) skeleton loaders (max-w-7xl) eliminating horizontal CLS
@@ -204,7 +205,7 @@ export function AppShellSkeleton({
           <span>{stage.emoji}</span>
           <span>
             {displayCountdown !== null && displayCountdown > 0
-              ? `Nghỉ nhẹ ~${displayCountdown}s để tải siêu mượt`
+              ? `Nghỉ nhẹ ${formatWaitCountdown(displayCountdown * 1000)} để tải siêu mượt`
               : displayCountdown === 0
                 ? 'Sẵn sàng mở cổng 100%'
                 : 'Kids Academy Pro • Không Gian Mượt Êm'}

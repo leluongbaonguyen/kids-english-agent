@@ -179,6 +179,15 @@ const DEFAULT_SYSTEM_CONFIG = {
     mascotStyle: 'realistic_3d'
   },
   cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
+  updateWaitConfig: {
+    presetId: '10s',
+    durationMs: 10000,
+    waitMode: 'countdown_modal',
+    allowSkipWait: true,
+    applyToAutoChunkReload: true,
+    showCountdownToUsers: true,
+    customMessage: ''
+  },
   communityChatEnabled: true,
   communityChatSlowModeSec: 2,
   communityChatAnnouncement: '',
@@ -2593,6 +2602,25 @@ export class SystemAdminDO extends DurableObject {
       mascotStyle: ['realistic_3d', 'crystal_halo'].includes(rawBorder.mascotStyle) ? rawBorder.mascotStyle : 'realistic_3d'
     };
     merged.cuteCursorConfig = sanitizeCuteCursorConfigServer(merged.cuteCursorConfig);
+    const rawWait = merged.updateWaitConfig && typeof merged.updateWaitConfig === 'object' ? merged.updateWaitConfig : {};
+    const validWaitPresets = { '10s': 10000, '1m': 60000, '2m': 120000, '10m': 600000, '1h': 3600000, '2h': 7200000 };
+    const reqPresetId = String(rawWait.presetId || '').trim();
+    const rawWaitMs = Number(rawWait.durationMs);
+    const waitMs = validWaitPresets[reqPresetId]
+      ? validWaitPresets[reqPresetId]
+      : Number.isFinite(rawWaitMs)
+        ? Math.max(10000, Math.min(7200000, Math.round(rawWaitMs)))
+        : 10000;
+    const matchedWaitEntry = Object.entries(validWaitPresets).find(([, ms]) => ms === waitMs);
+    merged.updateWaitConfig = {
+      presetId: matchedWaitEntry ? matchedWaitEntry[0] : '10s',
+      durationMs: waitMs,
+      waitMode: rawWait.waitMode === 'silent_banner' ? 'silent_banner' : 'countdown_modal',
+      allowSkipWait: rawWait.allowSkipWait !== false,
+      applyToAutoChunkReload: rawWait.applyToAutoChunkReload !== false,
+      showCountdownToUsers: rawWait.showCountdownToUsers !== false,
+      customMessage: String(rawWait.customMessage || '').trim().slice(0, 180)
+    };
     merged.communityChatEnabled = merged.communityChatEnabled !== false;
     merged.communityChatSlowModeSec = Math.max(0, Math.min(60, Math.round(Number(merged.communityChatSlowModeSec) || 0)));
     merged.communityChatAnnouncement = String(merged.communityChatAnnouncement || '').trim().slice(0, 280);

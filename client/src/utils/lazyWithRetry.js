@@ -5,6 +5,22 @@ const RELOAD_COOLDOWN_MS = 18000;
 export const SAFE_RELOAD_GRACE_MS = 10000;
 export const APP_RELOADING_EVENT = 'kids-app-reloading';
 
+const LIVE_CONFIG_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
+
+export function getConfiguredAutoReloadWaitMs() {
+  if (typeof window === 'undefined') return SAFE_RELOAD_GRACE_MS;
+  try {
+    const raw = window.localStorage.getItem(LIVE_CONFIG_CACHE_KEY);
+    if (!raw) return SAFE_RELOAD_GRACE_MS;
+    const parsed = JSON.parse(raw);
+    const cfg = parsed?.systemConfig?.updateWaitConfig;
+    if (!cfg || cfg.applyToAutoChunkReload === false) return SAFE_RELOAD_GRACE_MS;
+    const ms = Number(cfg.durationMs);
+    if (Number.isFinite(ms) && ms >= 10000 && ms <= 7200000) return Math.round(ms);
+  } catch {}
+  return SAFE_RELOAD_GRACE_MS;
+}
+
 let pendingReloadTimer = null;
 let pendingReloadUrl = '';
 
@@ -54,7 +70,7 @@ export function triggerImmediateReload(targetUrl = '') {
  * Waits a calm 10-second breathing window (SAFE_RELOAD_GRACE_MS) with a cute 0% -> 100% progress screen
  * so data loads smoothly without jarring freezes or sudden refreshes.
  */
-export function safeReloadForNewVersion(reason = 'chunk_mismatch', graceMs = SAFE_RELOAD_GRACE_MS) {
+export function safeReloadForNewVersion(reason = 'chunk_mismatch', graceMs = null) {
   if (typeof window === 'undefined') return false;
   try {
     const now = Date.now();
@@ -63,7 +79,8 @@ export function safeReloadForNewVersion(reason = 'chunk_mismatch', graceMs = SAF
       return false;
     }
     window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
-    const waitMs = Math.max(0, Number(graceMs) || SAFE_RELOAD_GRACE_MS);
+    const configuredMs = graceMs === null ? getConfiguredAutoReloadWaitMs() : Number(graceMs);
+    const waitMs = Math.max(0, Number.isFinite(configuredMs) ? configuredMs : SAFE_RELOAD_GRACE_MS);
     try {
       window.dispatchEvent(
         new CustomEvent(APP_RELOADING_EVENT, {

@@ -9,6 +9,8 @@ import {
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
+import { UpdateCountdownPill } from './components/UpdateCountdownPill.jsx';
+import { stopSpeaking } from './services/nativeSpeechEngine.js';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { OPEN_MISTAKE_NOTEBOOK_EVENT } from './services/mistakeNotebookService.js';
@@ -326,6 +328,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [appReloadingReason, setAppReloadingReason] = useState('');
   const [appReloadDurationMs, setAppReloadDurationMs] = useState(SAFE_RELOAD_GRACE_MS);
   const [appUpdateProgress, setAppUpdateProgress] = useState(null);
+  const [appReloadCustomMsg, setAppReloadCustomMsg] = useState('');
+  const [appReloadAllowSkip, setAppReloadAllowSkip] = useState(true);
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
@@ -511,6 +515,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const onReloading = (ev) => {
       setAppReloadingReason(ev?.detail?.reason || 'updating');
       setAppReloadDurationMs(Number(ev?.detail?.durationMs) || SAFE_RELOAD_GRACE_MS);
+      setAppReloadCustomMsg(String(ev?.detail?.customMessage || ''));
+      setAppReloadAllowSkip(ev?.detail?.allowSkipWait !== false);
     };
     window.addEventListener(APP_RELOADING_EVENT, onReloading);
     return () => window.removeEventListener(APP_RELOADING_EVENT, onReloading);
@@ -523,8 +529,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, [appReloadingReason]);
 
   useEffect(() => {
+    const prevTab = activeTabRef.current;
     activeTabRef.current = activeTab;
-    notifyActiveRouteChange(activeTab);
+    // Immediately put previous interface, active voice & inactive cached data to sleep (0ms lag release!)
+    if (prevTab && prevTab !== activeTab) {
+      try { stopSpeaking(); } catch {}
+      notifyActiveRouteChange(activeTab);
+      reclaimInactiveRouteCachesNow(activeTab);
+      try { triggerZeroLossIdleSweep?.(); } catch {}
+    } else {
+      notifyActiveRouteChange(activeTab);
+    }
     if (activeTab !== 'intro') {
       setManualIntroOpen(false);
     }
@@ -1166,17 +1181,23 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return (
       <AppShellSkeleton
         message={isManualUpdate ? 'Đang cập nhật phiên bản mới...' : 'Đang đồng bộ gói giao diện mới...'}
-        subMessage="Đang giữ nguyên tài khoản, điểm thưởng & đúng bài học hiện tại của bạn..."
+        subMessage={
+          appReloadCustomMsg ||
+          appUpdateProgress?.customMessage ||
+          'Đang giữ nguyên tài khoản, điểm thưởng & đúng bài học hiện tại của bạn...'
+        }
         durationMs={appReloadDurationMs || SAFE_RELOAD_GRACE_MS}
         progressPct={isManualUpdate && typeof appUpdateProgress?.progressPct === 'number' ? appUpdateProgress.progressPct : null}
         countdownSec={isManualUpdate && typeof appUpdateProgress?.countdownSec === 'number' ? appUpdateProgress.countdownSec : null}
         stepLabel={activeStepLabel}
         onSkipWait={
           isManualUpdate
-            ? appUpdateProgress?.readyToReload
+            ? appUpdateProgress?.readyToReload && appReloadAllowSkip && appUpdateProgress?.allowSkipWait !== false
               ? () => finishUpdateReloadNow()
               : null
-            : () => triggerImmediateReload()
+            : appReloadAllowSkip
+              ? () => triggerImmediateReload()
+              : null
         }
       />
     );
@@ -1472,6 +1493,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         isAdminView={false}
       />
       {canAccessSystemOps && <AutoSleepStatusPill onOpenEcoModal={() => setEcoModalOpen(true)} />}
+      <UpdateCountdownPill />
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Sparkles,
   CloudSun,
@@ -48,7 +49,7 @@ import {
   unlockExtraGardenPlot
 } from '../../services/garden500Catalog.js';
 import { PVZ_QUIZ_SOURCES, drawPvzRichQuestion } from '../../services/pvzQuestionBankAdapter.js';
-import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
+import { speakWord, speakChineseWord, stopSpeaking } from '../../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../../services/learningProgressHub.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import '../../styles/gardenEstatePro.css';
@@ -201,6 +202,30 @@ export default function KnowledgeGardenGame({
     const t = setTimeout(() => readGateAudio(studyGate.ex, 0.95), 90);
     return () => clearTimeout(t);
   }, [studyGate?.ex?.id, autoReadGate]);
+
+  // Stop active voice immediately when exiting garden + Escape closes study/reward modals
+  useEffect(() => {
+    return () => {
+      try { stopSpeaking(); } catch {}
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!studyGate && !rewardModal) return undefined;
+    const prevOverflow = typeof document !== 'undefined' ? document.body.style.overflow : '';
+    if (typeof document !== 'undefined') document.body.style.overflow = 'hidden';
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') {
+        if (studyGate) setStudyGate(null);
+        else if (rewardModal) setRewardModal(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      if (typeof document !== 'undefined') document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [Boolean(studyGate), Boolean(rewardModal)]);
 
   const openStudyGateForAction = (action, idx = 0, plot = null) => {
     const needed = action === 'fertilize' ? 2 : 1;
@@ -1107,8 +1132,8 @@ export default function KnowledgeGardenGame({
         </div>
       </div>
 
-      {/* MANDATORY STUDY-TO-GARDEN EXERCISE GATE MODAL */}
-      {studyGate && (
+      {/* MANDATORY STUDY-TO-GARDEN EXERCISE GATE MODAL (Portaled to document.body — always viewport center!) */}
+      {studyGate && typeof document !== 'undefined' && createPortal(
         <div data-garden-study-gate="true" className="uni-q-backdrop">
           <div className="uni-q-frame rounded-3xl border-2 border-emerald-400/75 bg-[#121833] shadow-2xl text-white">
             <div className="flex items-center justify-between gap-2 shrink-0">
@@ -1171,11 +1196,12 @@ export default function KnowledgeGardenGame({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* DETAILED HARVEST REWARD CELEBRATION MODAL */}
-      {rewardModal && (
+      {/* DETAILED HARVEST REWARD CELEBRATION MODAL (Portaled to document.body — always viewport center!) */}
+      {rewardModal && typeof document !== 'undefined' && createPortal(
         <div
           data-garden-reward-modal="true"
           className="uni-q-backdrop"
@@ -1216,7 +1242,8 @@ export default function KnowledgeGardenGame({
               ✨ Tuyệt Vời! Tiếp Tục Trồng Cây
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

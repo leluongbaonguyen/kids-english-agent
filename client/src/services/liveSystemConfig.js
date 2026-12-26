@@ -19,6 +19,10 @@ import {
   DEFAULT_CUTE_CURSOR_CONFIG,
   sanitizeCuteCursorConfig
 } from '../constants/cuteCursorsCatalog.js';
+import {
+  DEFAULT_UPDATE_WAIT_CONFIG,
+  sanitizeUpdateWaitConfig
+} from '../constants/updateWaitCatalog.js';
 
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
@@ -46,6 +50,7 @@ const DEFAULT_SNAPSHOT = {
     uiThemeMode: 'cosmic',
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
     cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
+    updateWaitConfig: DEFAULT_UPDATE_WAIT_CONFIG,
     communityChatEnabled: true,
     communityChatSlowModeSec: 2,
     communityChatAnnouncement: '',
@@ -97,6 +102,7 @@ function sanitizeSystemConfig(rawCfg = {}) {
   merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
   merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
   merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
+  merged.updateWaitConfig = sanitizeUpdateWaitConfig(merged.updateWaitConfig);
   return merged;
 }
 
