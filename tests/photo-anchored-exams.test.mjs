@@ -99,10 +99,10 @@ test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites w
   assert.ok(!panelSrc.includes('grid-cols-3'), 'Panel must keep strictly even responsive grids');
   assert.ok(hskSrc.includes('PhotoAnchoredExamBuilderPanel') && hskSrc.includes('!exam.isPhotoAnchored'));
   assert.ok(enSrc.includes('PhotoAnchoredExamBuilderPanel') && enSrc.includes('examObj?.isPhotoAnchored'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v69'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v70'"));
 });
 
-test('Zero Vietnamese answer options across ALL HSK, English, Super, Difficulty & Photo-Anchored exams (v69)', async () => {
+test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Pinyin spoilers (v70)', async () => {
   // Ignore genuine English loanwords like café / résumé / naïve (no ASCII \b after é)
   const cleanEnLoans = (s) => String(s || '').replace(/(cafés?|résumés?|naïve|fiancés?|entrée|façade)/gi, '');
   const VI_RE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
@@ -151,7 +151,23 @@ test('Zero Vietnamese answer options across ALL HSK, English, Super, Difficulty 
   }
   assert.equal(allSeriesUrls.size, 1000, `Master 10x100 series must cover ALL 1,000 unique pool photos (got ${allSeriesUrls.size})`);
 
-  // Confirm HskCbtQuestionBody hides opt.vi before answer/submit
+  // Confirm HskCbtQuestionBody hides opt.vi before answer/submit & keeps left pane sticky
   const bodySrc = readText('client/src/components/HskCbtQuestionBody.jsx');
   assert.ok(bodySrc.includes("(submitted || (examMode === 'practice' && answer !== undefined)) && opt.vi"));
+  assert.ok(bodySrc.includes('lg:sticky lg:top-4'));
+
+  // Confirm cbt-exams.json bypasses 24h HTTP caching (root cause of stale Vietnamese options in open app windows!)
+  const headersSrc = readText('client/public/_headers');
+  const storageSrc = readText('client/src/services/hskCbtStorageService.js');
+  assert.ok(headersSrc.includes('/data/hsk30/cbt-exams.json') && headersSrc.includes('no-store'));
+  assert.ok(storageSrc.includes("__APP_BUILD_ID__") && storageSrc.includes("cache: 'no-store'"));
+  assert.ok(!storageSrc.includes("chọn nghĩa tiếng Việt đúng nhất"), 'Adaptive HSK generator must not emit VI option questions');
+
+  // Confirm examDifficultyLadder has ZERO Vietnamese spoilers inside opt.pinyin
+  const ladderSrc = readText('client/src/services/examDifficultyLadder.js');
+  const pinyinMatches = ladderSrc.match(/pinyin:\s*'([^']+)'/g) || [];
+  const VI_ONLY_SPOILER = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỷỹỵ]/i;
+  for (const pm of pinyinMatches) {
+    assert.ok(!VI_ONLY_SPOILER.test(pm), `Vietnamese spoiler leaked into opt.pinyin: ${pm}`);
+  }
 });

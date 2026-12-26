@@ -172,10 +172,10 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptZh: '【地狱级听力】经过三次调整后，签约仪式最终定在何时何地？',
     promptPinyin: 'Sau 3 lần thay đổi trong hội thoại tốc độ cao, lễ ký kết chốt ở thời gian và địa điểm nào?',
     options: [
-      { id: 'A', text: '周三上午九点 · 三楼会议室', pinyin: 'kế hoạch cũ ban đầu', vi: 'Bẫy kế hoạch cũ' },
-      { id: 'B', text: '周四下午两点 · 五楼贵宾厅', pinyin: 'nhầm ngày Thứ Năm', vi: 'Bẫy đề xuất bị bác bỏ' },
-      { id: 'C', text: '周三下午两点 · 五楼贵宾厅', pinyin: 'Zhōusān xiàwǔ liǎng diǎn · wǔlóu', vi: 'Đáp án chốt cuối sau 3 tầng bẻ lái!' },
-      { id: 'D', text: '周三下午两点 · 三楼贵宾厅', pinyin: 'quên đổi phòng tầng 5', vi: 'Bẫy địa điểm cũ' }
+      { id: 'A', text: '周三上午九点 · 三楼会议室', pinyin: 'Zhōusān shàngwǔ jiǔ diǎn · sānlóu huìyìshì', vi: 'Bẫy kế hoạch cũ' },
+      { id: 'B', text: '周四下午两点 · 五楼贵宾厅', pinyin: 'Zhōusì xiàwǔ liǎng diǎn · wǔlóu guìbīntīng', vi: 'Bẫy đề xuất bị bác bỏ' },
+      { id: 'C', text: '周三下午两点 · 五楼贵宾厅', pinyin: 'Zhōusān xiàwǔ liǎng diǎn · wǔlóu guìbīntīng', vi: 'Đáp án chốt cuối sau 3 tầng bẻ lái!' },
+      { id: 'D', text: '周三下午两点 · 三楼贵宾厅', pinyin: 'Zhōusān xiàwǔ liǎng diǎn · sānlóu guìbīntīng', vi: 'Bẫy địa điểm cũ' }
     ],
     correctIndex: 2,
     explanation: 'Hội thoại bẻ lái 3 tầng chuẩn Địa Ngục: (1) Gốc: 9h sáng T4 tầng 3 → (2) Định dời chiều T5 nhưng đối tác bay Singapore → (3) Chốt: **Chiều Thứ Tư 14:00 tại Phòng VIP Tầng 5** → Đáp án C.'
@@ -210,9 +210,9 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptPinyin: 'Chọn câu duy nhất dùng ĐÚNG cặp từ siêu bẫy 截至 / 截止:',
     options: [
       { id: 'A', text: '截至昨天下午五点，本次学术论坛的报名人数已突破三千人。', pinyin: 'Jiézhì zuótiān xiàwǔ wǔ diǎn...', vi: 'ĐÚNG: 截至 + mốc thời gian (tính đến thời điểm đó)' },
-      { id: 'B', text: '截止昨天下午五点，本次学术论坛的报名人数已突破三千人。', pinyin: 'Sai: 截止 không đi trực tiếp trước mốc thời gian', vi: 'Bẫy kinh điển HSK 6–9' },
-      { id: 'C', text: '本次奖学金申请的截至日期为下周五，逾期不再受理。', pinyin: 'Sai: hạn chót phải là 截止日期', vi: 'Bẫy đảo ngược từ' },
-      { id: 'D', text: '报名已经截至，请等待下一年度的招生简章。', pinyin: 'Sai: 截至 không làm vị ngữ đứng một mình', vi: 'Phải dùng 截止' }
+      { id: 'B', text: '截止昨天下午五点，本次学术论坛的报名人数已突破三千人。', pinyin: 'Jiézhǐ zuótiān xiàwǔ wǔ diǎn...', vi: 'Bẫy kinh điển HSK 6–9: 截止 không đi trước mốc thời gian' },
+      { id: 'C', text: '本次奖学金申请的截至日期为下周五，逾期不再受理。', pinyin: 'Běncì jiǎngxuéjīn shēnqǐng de jiézhì rìqī...', vi: 'Bẫy đảo ngược từ: hạn chót phải là 截止日期' },
+      { id: 'D', text: '报名已经截至，请等待下一年度的招生简章。', pinyin: 'Bàomíng yǐjīng jiézhì...', vi: 'Bẫy: 截至 không làm vị ngữ đứng một mình (phải dùng 截止)' }
     ],
     correctIndex: 0,
     explanation: 'Quy tắc vàng HSK 6–9: **截至** (tính đến mốc nào đó, BẮT BUỘC có thời gian theo sau, như 截至昨天); **截止** (kết thúc/chấm dứt, làm vị ngữ hoặc định ngữ 截止日期). Chỉ câu A đúng!'
@@ -225,10 +225,10 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptZh: '【地狱级辨析】依次填入横线处最恰当的一组词是：\n在极端科考环境下，科研人员（ ① ）随身携带防寒与通讯等生活（ ② ）品，同时依法享有安全保障的合法（ ③ ）。',
     promptPinyin: 'Chọn tổ hợp 3 từ cận nghĩa chuẩn xác tuyệt đối (必须/必需 · 权利/权力):',
     options: [
-      { id: 'A', text: '必须 · 必需 · 权利', pinyin: 'bìxū (phó từ) · bìxū (định ngữ) · quánlì (quyền lợi)', vi: 'Chuẩn tuyệt đối 100%' },
-      { id: 'B', text: '必需 · 必须 · 权力', pinyin: 'Đảo ngược cả 3 vị trí', vi: 'Bẫy đồng âm' },
-      { id: 'C', text: '必须 · 必需 · 权力', pinyin: '权力 = quyền lực chính trị/chức vụ', vi: 'Sai từ ③' },
-      { id: 'D', text: '必需 · 必需 · 权利', pinyin: 'Trước động từ 携带 phải dùng phó từ 必须', vi: 'Sai từ ①' }
+      { id: 'A', text: '必须 · 必需 · 权利', pinyin: 'bìxū · bìxū · quánlì', vi: 'Chuẩn tuyệt đối 100%: phó từ 必须 + định ngữ 必需 + quyền lợi 权利' },
+      { id: 'B', text: '必需 · 必须 · 权力', pinyin: 'bìxū · bìxū · quánlì', vi: 'Bẫy đồng âm: đảo ngược cả 3 vị trí' },
+      { id: 'C', text: '必须 · 必需 · 权力', pinyin: 'bìxū · bìxū · quánlì', vi: 'Sai từ ③: 权力 = quyền lực chính trị/chức vụ' },
+      { id: 'D', text: '必需 · 必需 · 权利', pinyin: 'bìxū · bìxū · quánlì', vi: 'Sai từ ①: trước động từ 携带 phải dùng phó từ 必须' }
     ],
     correctIndex: 0,
     explanation: '① **必须** (phó từ: bắt buộc phải + động từ 携带); ② **必需品** (nhu yếu phẩm không thể thiếu); ③ **权利** (quyền lợi hợp pháp của công dân, khác **权力** = quyền lực quản lý). Đáp án A!'
@@ -257,10 +257,10 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptZh: '【宇宙级语病】下列四个学术句子中，完全没有语病的一项是：',
     promptPinyin: 'Soi kỹ chủ ngữ, logic phủ định và đối ứng hai mặt để tìm câu DUY NHẤT không lỗi:',
     options: [
-      { id: 'A', text: '能否在核心算法上实现自主突破，是决定企业抢占未来市场的关键。', pinyin: 'Sai đối ứng 2 mặt ↔ 1 mặt (能否 ↔ 决定抢占)', vi: 'Bẫy 两面对一面 kinh điển' },
-      { id: 'B', text: '由于全球供应链重组的影响，致使该地区制造业成本同比攀升了两倍以上。', pinyin: 'Sai: 由于…致使… chồng lặp làm mất chủ ngữ', vi: 'Bẫy thiếu chủ ngữ' },
-      { id: 'C', text: '这座历经千年沧桑的古建筑群之所以保存完好，得益于历代工匠精妙的榫卯防震结构。', pinyin: 'Cấu trúc 之所以…得益于… chặt chẽ tuyệt đối', vi: 'ĐÚNG 100%!' },
-      { id: 'D', text: '专家呼吁市民切忌不要在高温雷暴天气前往未开发的深山峡谷露营。', pinyin: 'Sai phủ định kép: 切忌 (tuyệt đối tránh) + 不要', vi: 'Bẫy phủ định kép' }
+      { id: 'A', text: '能否在核心算法上实现自主突破，是决定企业抢占未来市场的关键。', pinyin: 'Néngfǒu zài héxīn suànfǎ shàng shíxiàn zìzhǔ tūpò...', vi: 'Bẫy 两面对一面 kinh điển (能否 ↔ 决定抢占)' },
+      { id: 'B', text: '由于全球供应链重组的影响，致使该地区制造业成本同比攀升了两倍以上。', pinyin: 'Yóuyú quánqiú gōngyìngliàn chóngzǔ de yǐngxiǎng...', vi: 'Bẫy thiếu chủ ngữ (由于…致使…)' },
+      { id: 'C', text: '这座历经千年沧桑的古建筑群之所以保存完好，得益于历代工匠精妙的榫卯防震结构。', pinyin: 'Zhè zuò lìjīng qiānnián cāngsāng de gǔ jiànzhúqún...', vi: 'ĐÚNG 100%: cấu trúc 之所以…得益于… chặt chẽ tuyệt đối!' },
+      { id: 'D', text: '专家呼吁市民切忌不要在高温雷暴天气前往未开发的深山峡谷露营。', pinyin: 'Zhuānjiā hūyù shìmín qièjì búyào...', vi: 'Bẫy phủ định kép (切忌 + 不要)' }
     ],
     correctIndex: 2,
     explanation: 'A mắc lỗi đối ứng 2 mặt/1 mặt (能否…); B mất chủ ngữ (由于…致使…); D sai phủ định kép (切忌不要 = khuyên nên làm!). Chỉ câu C chuẩn mực tuyệt đối!'
@@ -273,10 +273,10 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptZh: '【地狱级字词】下列关于「融化 / 溶化 / 熔化」的搭配，完全准确的一组是：\n① 冰雪在春日暖阳下渐渐（　）　② 蔗糖倒入温水中迅速（　）　③ 铁矿石在高温炼炉内彻底（　）',
     promptPinyin: 'Phân biệt chính xác 3 động từ đồng âm rónghuà theo bộ thủ (虫/氵/火):',
     options: [
-      { id: 'A', text: '① 融化 · ② 溶化 · ③ 熔化', pinyin: 'Băng tan (融) · Tan trong nước (氵溶) · Nóng chảy kim loại (火熔)', vi: 'Chính xác tuyệt đối theo bộ thủ!' },
-      { id: 'B', text: '① 溶化 · ② 熔化 · ③ 融化', pinyin: 'Sai hoàn toàn bộ thủ', vi: 'Bẫy đồng âm' },
-      { id: 'C', text: '① 熔化 · ② 融化 · ③ 溶化', pinyin: 'Sai hoàn toàn', vi: 'Bẫy đồng âm' },
-      { id: 'D', text: '① 融化 · ② 熔化 · ③ 溶化', pinyin: 'Đảo ngược ② và ③', vi: 'Sai bộ 氵 và 火' }
+      { id: 'A', text: '① 融化 · ② 溶化 · ③ 熔化', pinyin: 'rónghuà · rónghuà · rónghuà', vi: 'Chính xác tuyệt đối theo bộ thủ: băng tan (融) · tan nước (氵溶) · nóng chảy (火熔)' },
+      { id: 'B', text: '① 溶化 · ② 熔化 · ③ 融化', pinyin: 'rónghuà · rónghuà · rónghuà', vi: 'Bẫy đồng âm: sai hoàn toàn bộ thủ' },
+      { id: 'C', text: '① 熔化 · ② 融化 · ③ 溶化', pinyin: 'rónghuà · rónghuà · rónghuà', vi: 'Bẫy đồng âm' },
+      { id: 'D', text: '① 融化 · ② 熔化 · ③ 溶化', pinyin: 'rónghuà · rónghuà · rónghuà', vi: 'Sai bộ 氵 và 火 (đảo ngược ② và ③)' }
     ],
     correctIndex: 0,
     explanation: 'Mẹo nhớ bộ thủ siêu đẳng HSK 7–9: **融化** (băng tuyết tan tự nhiên), **溶化** (bộ Thủy 氵 = hòa tan trong dung dịch nước), **熔化** (bộ Hỏa 火 = nung chảy kim loại nhiệt độ cao) → Đáp án A.'
@@ -289,10 +289,10 @@ const HELL_COSMIC_HSK_QUESTIONS = [
     promptZh: '【宇宙级成语陷阱】下列句子中，加点成语使用完全恰当（không sai sắc thái khen/chê hoặc đối tượng）的一项是：',
     promptPinyin: 'Cẩn thận bẫy thành ngữ nghĩa tiêu cực dùng sai chỗ trong văn học thuật:',
     options: [
-      { id: 'A', text: '这位老教授的演讲鞭辟入里、发人深省，令全场学者钦佩不已。', pinyin: 'biānpì-rùlǐ (sắc sảo thấu đáo vào tận cốt lõi)', vi: 'ĐÚNG: sắc thái khen chuẩn học thuật!' },
-      { id: 'B', text: '青年志愿者们在社区无私奉献的事迹真是罄竹难书，值得大力弘扬。', pinyin: 'Sai nặng: 罄竹难书 chỉ dùng cho TỘI ÁC chồng chất!', vi: 'Bẫy kinh điển khen/chê ngược' },
-      { id: 'C', text: '他处心积虑地钻研教育方法，终于带领乡村小学走出困境。', pinyin: 'Sai: 处心积虑 mang nghĩa xấu (mưu mô tính toán)', vi: 'Phải dùng 呕心沥血' },
-      { id: 'D', text: '在国际围棋决赛中，两位棋手相敬如宾，奉献了一场精彩对局。', pinyin: 'Sai đối tượng: 相敬如宾 chỉ dùng cho VỢ CHỒNG', vi: 'Bẫy sai đối tượng' }
+      { id: 'A', text: '这位老教授的演讲鞭辟入里、发人深省，令全场学者钦佩不已。', pinyin: 'biānpì-rùlǐ, fārén-shēnxǐng', vi: 'ĐÚNG: sắc thái khen chuẩn học thuật (phân tích thấu đáo)!' },
+      { id: 'B', text: '青年志愿者们在社区无私奉献的事迹真是罄竹难书，值得大力弘扬。', pinyin: 'qìngzhú-nánshū', vi: 'Bẫy khen/chê ngược: 罄竹难书 chỉ dùng cho tội ác chồng chất!' },
+      { id: 'C', text: '他处心积虑地钻研教育方法，终于带领乡村小学走出困境。', pinyin: 'chǔxīn-jīlǜ', vi: 'Bẫy nghĩa xấu: 处心积虑 = mưu mô tính toán (phải dùng 呕心沥血)' },
+      { id: 'D', text: '在国际围棋决赛中，两位棋手相敬如宾，奉献了一场精彩对局。', pinyin: 'xiāngjìng-rúbīn', vi: 'Bẫy sai đối tượng: 相敬如宾 chỉ dùng cho vợ chồng' }
     ],
     correctIndex: 0,
     explanation: 'Bẫy kinh điển kỳ thi Cao Đẳng: 罄竹难书 (tội ác nhiều đến mức tre viết không xuể), 处心积虑 (mưu mô xấu), 相敬如宾 (vợ chồng kính trọng nhau). Chỉ **鞭辟入里** (phân tích sâu sắc thấu tận gốc rễ) dùng chuẩn mực!'

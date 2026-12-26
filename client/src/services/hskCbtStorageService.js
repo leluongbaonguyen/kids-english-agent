@@ -45,14 +45,15 @@ registerSubsystem({
 
 function getExamsJsonUrl() {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) ? import.meta.env.BASE_URL : '/';
-  return `${base.endsWith('/') ? base : `${base}/`}data/hsk30/cbt-exams.json`;
+  const buildId = typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'v70';
+  return `${base.endsWith('/') ? base : `${base}/`}data/hsk30/cbt-exams.json?v=${encodeURIComponent(buildId)}`;
 }
 
 export async function loadHskCbtExams() {
   markSubsystemActive('hsk30_cbt_exams_bank');
   if (curatedExamsCache) return curatedExamsCache;
   if (curatedExamsInflight) return curatedExamsInflight;
-  curatedExamsInflight = fetch(getExamsJsonUrl())
+  curatedExamsInflight = fetch(getExamsJsonUrl(), { cache: 'no-store' })
     .then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status} loading cbt-exams.json`);
       return r.json();
@@ -237,31 +238,35 @@ function shuffle(arr) {
 
 function makeVocabMeaningMcq(word, pool, skill, idx) {
   const distractors = shuffle(
-    pool.filter((w) => w.n !== word.n && w.vi && w.s !== word.s && w.vi !== word.vi && Math.abs((w.s || '').length - (word.s || '').length) <= 2)
+    pool.filter((w) => w.n !== word.n && w.s && w.s !== word.s && Math.abs((w.s || '').length - (word.s || '').length) <= 2)
   ).slice(0, 3);
-  if (distractors.length < 3) return null;
-  const opts = shuffle([word, ...distractors]);
+  const fillDistractors = distractors.length === 3
+    ? distractors
+    : shuffle(pool.filter((w) => w.n !== word.n && w.s && w.s !== word.s)).slice(0, 3);
+  if (fillDistractors.length < 3) return null;
+  const opts = shuffle([word, ...fillDistractors]);
   const correctIndex = opts.findIndex((o) => o.n === word.n);
   const ex = Array.isArray(word.ex) ? word.ex : null;
   const isListening = skill === 'listening';
+  const hasCloze = Boolean(ex?.[0] && ex[0].includes(word.s));
+  const maskedEx = hasCloze ? ex[0].replace(word.s, '（　　　）') : '';
   return {
     id: `dyn-vm-${word.lv}-${word.n}-${idx}`,
     skill,
-    section: isListening ? 'Nghe Hiểu · Nhận diện từ & ngữ cảnh' : 'Đọc Hiểu · Nghĩa chuẩn từ vựng HSK 3.0',
+    section: isListening ? '一、听力 · 听句选词 (Nghe chọn từ chuẩn CTI)' : '二、阅读 · 语境选词填空 (Đọc chọn từ chuẩn CTI)',
     type: 'mcq',
     promptZh: isListening
-      ? `Nghe từ / câu mẫu rồi chọn nghĩa tiếng Việt đúng nhất:`
-      : `Từ 「${word.s}」${word.t ? ` (${word.t})` : ''} có nghĩa chính xác nhất là gì?`,
-    audioText: ex?.[0] ? `${word.s}。 ${ex[0]}` : word.s,
+      ? (maskedEx ? `请听录音，选出填入括号中最符合原文的词语：\n${maskedEx}` : '请听录音，选出你听到的正确中文词语：')
+      : (maskedEx ? `请选择最恰当的中文词语填入括号：\n${maskedEx}` : `请选择与「${word.p}」对应的正确汉字词语：`),
+    audioText: ex?.[0] ? `${word.s}。${ex[0]}` : word.s,
     transcriptZh: ex?.[0] ? `${word.s} — ${ex[0]}` : word.s,
-    promptPinyin: `${word.p}${ex?.[1] ? ` · ${ex[1]}` : ''}`,
-    passageZh: !isListening && ex?.[0] ? `Ví dụ ngữ cảnh: ${ex[0]}` : undefined,
-    passagePinyin: !isListening && ex?.[1] ? ex[1] : undefined,
+    promptPinyin: isListening ? '' : (ex?.[1] || word.p),
+    passageZh: !isListening && maskedEx ? undefined : undefined,
     options: opts.map((o, i) => ({
       id: `o-${i}`,
-      text: o.vi.split(';')[0].trim().slice(0, 80),
-      pinyin: `${o.s} (${o.p})`,
-      vi: o.hv || ''
+      text: o.s,
+      pinyin: o.p,
+      vi: o.vi ? o.vi.split(';')[0].trim().slice(0, 60) : ''
     })),
     correctIndex,
     explanation: `「${word.s}」 [${word.p}] (Hán–Việt: ${word.hv || '—'}): ${word.vi}.${ex?.[0] ? ` Câu mẫu: ${ex[0]} (${ex[2] || ex[3] || ''})` : ''}`

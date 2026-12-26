@@ -331,13 +331,13 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
       data-viewport-exam-body="true"
       className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
     >
-      {/* LEFT 50% PANE: DSLR PHOTO / CHART / DIALOGUE / OFFICIAL CTI READING TEXT (Never clips photos!) */}
+      {/* LEFT 50% PANE: Sticky DSLR PHOTO / CHART / DIALOGUE / OFFICIAL CTI READING TEXT (Never leaves blank void!) */}
       {hasLeftPane && (
         <div
           className={
             hasPassage || shouldShowDialogueCard
-              ? 'space-y-2.5 min-w-0 lg:max-h-[76vh] lg:overflow-y-auto lg:pr-1 custom-scrollbar'
-              : 'space-y-2.5 min-w-0'
+              ? 'space-y-2.5 min-w-0 lg:sticky lg:top-4 lg:max-h-[78vh] lg:overflow-y-auto lg:pr-1 custom-scrollbar'
+              : 'space-y-2.5 min-w-0 lg:sticky lg:top-4'
           }
         >
           {resolvedVisual && (

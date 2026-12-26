@@ -173,5 +173,5 @@ test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist 
   const artworkSrc = readText('client/src/components/ExamVisualArtwork.jsx');
   assert.ok(svgSrc.includes('data-unique-vector-scene=') && !svgSrc.includes('backdrop-blur') && !svgSrc.includes('animate-'));
   assert.ok(artworkSrc.includes('ExamEditorialSvgScene') && artworkSrc.includes('strictMask'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v69'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v70'"));
 });
