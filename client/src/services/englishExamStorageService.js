@@ -8,7 +8,7 @@
 
 import { safeLocalGet, safeLocalSet } from './userStateVault.js';
 import { awardLearningStars } from './learningProgressHub.js';
-import { recordDetailedMistake } from './mistakeNotebookService.js';
+import { recordDetailedMistake, beginMistakeBatch, endMistakeBatch } from './mistakeNotebookService.js';
 import {
   ENGLISH_CBT_HISTORY_KEY,
   ENGLISH_WRONG_BOOK_KEY,
@@ -101,7 +101,9 @@ function syncEnglishWrongAnswers(exam, answers = {}, elapsedSec = 0) {
   const qs = Array.isArray(exam?.questions) ? exam.questions : [];
   let added = 0;
 
-  qs.forEach((q, idx) => {
+  beginMistakeBatch();
+  try {
+    qs.forEach((q, idx) => {
     if (q.type === 'writing' || q.type === 'speaking') return;
     const ev = evaluateEnglishQuestion(q, answers[idx]);
     const key = `${exam.track}:${q.id || idx}:${String(q.promptEn || '').slice(0, 30)}`;
@@ -169,7 +171,10 @@ function syncEnglishWrongAnswers(exam, answers = {}, elapsedSec = 0) {
     } else if (exam.isWrongBookDrill && byKey.has(key)) {
       byKey.delete(key);
     }
-  });
+    });
+  } finally {
+    endMistakeBatch();
+  }
 
   const sorted = [...byKey.values()]
     .sort((a, b) => (b.lastWrongAt || 0) - (a.lastWrongAt || 0))

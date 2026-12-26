@@ -91,7 +91,7 @@ import { ExamAutoFlowBar, ExamAutoAdvanceBanner } from './ExamAutoFlowBar.jsx';
 import { ExamDetailedResultStudio } from './ExamDetailedResultStudio.jsx';
 import { analyzeExamAttempt, buildRetrySubsetExam } from '../services/examResultAnalytics.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
-import { openGlobalMistakeNotebook, recordDetailedMistake } from '../services/mistakeNotebookService.js';
+import { openGlobalMistakeNotebook, recordDetailedMistake, beginMistakeBatch, endMistakeBatch } from '../services/mistakeNotebookService.js';
 import {
   getAutopilotConfig,
   updateAutopilotConfig,
@@ -1198,7 +1198,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       elapsedSec,
       scoreSummary: summary
     });
-    // Sync wrong English questions into Global Mistake Notebook Pro cleanly
+    // Sync wrong English questions into Global Mistake Notebook Pro cleanly (batched: 1 single write!)
+    beginMistakeBatch();
     try {
       const qs = Array.isArray(activeExam.questions) ? activeExam.questions : [];
       qs.forEach((q, qi) => {
@@ -1244,7 +1245,9 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           });
         }
       });
-    } catch {}
+    } catch {} finally {
+      endMistakeBatch();
+    }
     clearExamDraft('english');
     setSavedDraft(null);
     setHistory(rec.history);

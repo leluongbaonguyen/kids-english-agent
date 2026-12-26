@@ -55,7 +55,7 @@ import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateServ
 import {
   getMistakeNotebook,
   subscribeMistakeNotebook,
-  computeNotebookAnalytics,
+  getMistakeNotebookActiveTotal,
   openGlobalMistakeNotebook
 } from '../services/mistakeNotebookService.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
@@ -178,7 +178,7 @@ function SystemVerticalSidebarInner({
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
   const [updateState, setUpdateState] = useState(() => getAppUpdateState());
   const [aiReminderCount, setAiReminderCount] = useState(0);
-  const [mistakeActiveCount, setMistakeActiveCount] = useState(() => computeNotebookAnalytics(getMistakeNotebook()).totalAllActiveIssues);
+  const [mistakeActiveCount, setMistakeActiveCount] = useState(() => getMistakeNotebookActiveTotal(getMistakeNotebook()));
   const activeMotif = useActiveLayoutMotif();
   const searchInputRef = useRef(null);
 
@@ -212,7 +212,7 @@ function SystemVerticalSidebarInner({
     });
     const unsubUpd = subscribeAppUpdate(setUpdateState);
     const unsubNb = subscribeMistakeNotebook((nb) => {
-      setMistakeActiveCount(computeNotebookAnalytics(nb).totalAllActiveIssues);
+      setMistakeActiveCount(getMistakeNotebookActiveTotal(nb));
     });
     const onCount = (e) => setAiReminderCount(Math.max(0, Number(e?.detail?.urgentCount) || 0));
     window.addEventListener('kids-ai-reminder-count', onCount);

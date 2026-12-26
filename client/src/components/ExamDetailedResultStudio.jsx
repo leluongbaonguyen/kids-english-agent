@@ -136,7 +136,7 @@ export const ExamDetailedResultStudio = memo(function ExamDetailedResultStudio({
     setReviewPage(1);
     setHighlightedNumber(null);
     if (reviewSectionRef.current) {
-      reviewSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reviewSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
   };
 
@@ -150,11 +150,11 @@ export const ExamDetailedResultStudio = memo(function ExamDetailedResultStudio({
     setTimeout(() => {
       const el = document.getElementById(`result-fix-card-${num}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: 'auto', block: 'center' });
       } else if (reviewSectionRef.current) {
-        reviewSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        reviewSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
       }
-    }, 60);
+    }, 30);
   };
 
   const handleSpeakVocab = (entry) => {
@@ -260,7 +260,7 @@ export const ExamDetailedResultStudio = memo(function ExamDetailedResultStudio({
   return (
     <div data-detailed-result-studio="true" className="space-y-4">
       {/* 1. HERO SCOREBOARD & GRADE CERTIFICATE */}
-      <CoVietCornerFrame paperMode={false} className="shadow-2xl">
+      <CoVietCornerFrame paperMode={false} className="border-amber-400/35">
         <CoVietMeanderStrip tone="gold" />
         <div className="p-4 sm:p-6 bg-gradient-to-br from-[#2d0c14] via-[#1b1224] to-[#0f172a] space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1046,6 +1046,7 @@ export const ExamDetailedResultStudio = memo(function ExamDetailedResultStudio({
                 <div
                   key={aiKey}
                   id={`result-fix-card-${it.number}`}
+                  style={{ contentVisibility: 'auto', containIntrinsicSize: '0 280px' }}
                   className={`p-3.5 sm:p-4 rounded-xl border space-y-2.5 ${cardCls} ${isHighlighted ? 'ring-2 ring-[#F5D38A]' : ''}`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">

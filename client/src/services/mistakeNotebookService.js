@@ -122,12 +122,80 @@ function normalizeNotebook(raw) {
   };
 }
 
+let _nbCacheStorageRef = null;
+let _nbCacheRaw = null;
+let _nbCacheObj = null;
+let _nbBatchDepth = 0;
+let _nbBatchDirty = false;
+let _nbEventTimer = null;
+
+function flushDeferredNotebookNotify() {
+  if (_nbEventTimer) {
+    clearTimeout(_nbEventTimer);
+    _nbEventTimer = null;
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(MISTAKE_NOTEBOOK_UPDATED_EVENT, { detail: _nbCacheObj || getMistakeNotebook() }));
+  }
+  try { syncCloudVaultNow(false).catch(() => {}); } catch {}
+}
+
+function scheduleNotebookNotify(immediate = false) {
+  if (immediate) {
+    flushDeferredNotebookNotify();
+    return;
+  }
+  if (typeof window === 'undefined' || typeof setTimeout !== 'function') return;
+  if (_nbEventTimer) return;
+  _nbEventTimer = setTimeout(flushDeferredNotebookNotify, 90);
+}
+
+/**
+ * Wraps bulk loops (e.g., submitting a 100-question exam) so localStorage.setItem,
+ * JSON.stringify, UI event dispatch & Cloud Vault sync execute ONCE instead of 100×.
+ */
+export function beginMistakeBatch() {
+  _nbBatchDepth += 1;
+}
+
+export function endMistakeBatch() {
+  _nbBatchDepth = Math.max(0, _nbBatchDepth - 1);
+  if (_nbBatchDepth === 0 && _nbBatchDirty) {
+    _nbBatchDirty = false;
+    const target = _nbCacheObj || getMistakeNotebook();
+    const raw = JSON.stringify(target);
+    _nbCacheRaw = raw;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        _nbCacheStorageRef = localStorage;
+        localStorage.setItem(MISTAKE_NOTEBOOK_STORAGE_KEY, raw);
+      }
+    } catch {}
+    scheduleNotebookNotify(false);
+  }
+}
+
 export function getMistakeNotebook() {
   try {
     if (typeof localStorage === 'undefined') return createDefaultNotebook();
+    if (_nbBatchDepth > 0 && _nbCacheObj && _nbCacheStorageRef === localStorage) {
+      return _nbCacheObj;
+    }
     const raw = localStorage.getItem(MISTAKE_NOTEBOOK_STORAGE_KEY);
-    if (!raw) return createDefaultNotebook();
-    return normalizeNotebook(JSON.parse(raw));
+    if (!raw) {
+      _nbCacheStorageRef = localStorage;
+      _nbCacheRaw = null;
+      _nbCacheObj = createDefaultNotebook();
+      return _nbCacheObj;
+    }
+    if (_nbCacheStorageRef === localStorage && raw === _nbCacheRaw && _nbCacheObj) {
+      return _nbCacheObj;
+    }
+    const parsed = normalizeNotebook(JSON.parse(raw));
+    _nbCacheStorageRef = localStorage;
+    _nbCacheRaw = raw;
+    _nbCacheObj = parsed;
+    return parsed;
   } catch {
     return createDefaultNotebook();
   }
@@ -135,18 +203,43 @@ export function getMistakeNotebook() {
 
 function saveMistakeNotebook(next, syncCloud = true) {
   const normalized = normalizeNotebook({ ...next, updatedAt: Date.now() });
+  _nbCacheObj = normalized;
+  if (typeof localStorage !== 'undefined') {
+    _nbCacheStorageRef = localStorage;
+  }
+  if (_nbBatchDepth > 0) {
+    _nbBatchDirty = true;
+    return normalized;
+  }
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(MISTAKE_NOTEBOOK_STORAGE_KEY, JSON.stringify(normalized));
+      const raw = JSON.stringify(normalized);
+      _nbCacheRaw = raw;
+      localStorage.setItem(MISTAKE_NOTEBOOK_STORAGE_KEY, raw);
     }
   } catch {}
-  if (typeof window !== 'undefined') {
+  if (syncCloud) {
+    scheduleNotebookNotify(false);
+  } else if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(MISTAKE_NOTEBOOK_UPDATED_EVENT, { detail: normalized }));
   }
-  if (syncCloud) {
-    try { syncCloudVaultNow(false).catch(() => {}); } catch {}
-  }
   return normalized;
+}
+
+/**
+ * Zero-allocation O(N) counter for sidebar/header badges (avoids full computeNotebookAnalytics).
+ */
+export function getMistakeNotebookActiveTotal(nb = getMistakeNotebook()) {
+  const mistakes = Array.isArray(nb?.mistakes) ? nb.mistakes : [];
+  const pronList = Array.isArray(nb?.pronunciationMistakes) ? nb.pronunciationMistakes : [];
+  let count = 0;
+  for (let i = 0; i < mistakes.length; i += 1) {
+    if (mistakes[i]?.status !== 'mastered') count += 1;
+  }
+  for (let i = 0; i < pronList.length; i += 1) {
+    if (pronList[i]?.status !== 'mastered') count += 1;
+  }
+  return count;
 }
 
 export function subscribeMistakeNotebook(callback) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -134,6 +134,10 @@ export default function MistakeNotebookProModal({
   const [pronFilter, setPronFilter] = useState('active');
   const [pronErrFilter, setPronErrFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [questionPage, setQuestionPage] = useState(1);
+  const [pronPage, setPronPage] = useState(1);
+  const [crashPage, setCrashPage] = useState(1);
   const [editingId, setEditingId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [tagDraft, setTagDraft] = useState([]);
@@ -191,8 +195,35 @@ export default function MistakeNotebookProModal({
 
   const analytics = useMemo(() => computeNotebookAnalytics(notebook), [notebook]);
 
+  const mistakeSearchIndex = useMemo(() => {
+    const map = new Map();
+    const list = notebook.mistakes || [];
+    for (let i = 0; i < list.length; i += 1) {
+      const m = list[i];
+      const optTexts = (m.questionSnapshot?.options || []).map((o) => o.label).join(' ');
+      map.set(
+        m.id,
+        `${m.term} ${m.meaning} ${m.phonetic} ${m.prompt} ${m.subPrompt || ''} ${m.sentence || ''} ${optTexts} ${m.chosenAnswer || ''} ${m.correctAnswer || ''} ${m.userNote} ${(m.tags || []).join(' ')} ${m.diagnosis?.categoryLabel || ''} ${m.sourceLabel || ''}`.toLowerCase()
+      );
+    }
+    return map;
+  }, [notebook.mistakes]);
+
+  const pronSearchIndex = useMemo(() => {
+    const map = new Map();
+    const list = notebook.pronunciationMistakes || [];
+    for (let i = 0; i < list.length; i += 1) {
+      const p = list[i];
+      map.set(
+        p.id,
+        `${p.expectedText} ${p.lastTranscript} ${p.moduleLabel} ${p.diagnosis?.primaryErrorLabel || ''} ${p.userNote || ''} ${(p.tags || []).join(' ')}`.toLowerCase()
+      );
+    }
+    return map;
+  }, [notebook.pronunciationMistakes]);
+
   const filteredMistakes = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const nowMs = Date.now();
     return (notebook.mistakes || [])
       .filter((m) => {
@@ -213,19 +244,17 @@ export default function MistakeNotebookProModal({
         if (filter === 'en' && m.lang === 'zh') return false;
         if (filter === 'zh' && m.lang !== 'zh') return false;
         if (!q) return true;
-        const optTexts = (m.questionSnapshot?.options || []).map((o) => o.label).join(' ');
-        const hay = `${m.term} ${m.meaning} ${m.phonetic} ${m.prompt} ${m.subPrompt || ''} ${m.sentence || ''} ${optTexts} ${m.chosenAnswer || ''} ${m.correctAnswer || ''} ${m.userNote} ${(m.tags || []).join(' ')} ${m.diagnosis?.categoryLabel || ''} ${m.sourceLabel || ''}`.toLowerCase();
-        return hay.includes(q);
+        return (mistakeSearchIndex.get(m.id) || '').includes(q);
       })
       .sort((a, b) => {
         if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
         if ((a.status === 'mastered') !== (b.status === 'mastered')) return a.status === 'mastered' ? 1 : -1;
         return (b.mistakeCount || 1) - (a.mistakeCount || 1) || String(b.lastAt || '').localeCompare(String(a.lastAt || ''));
       });
-  }, [notebook.mistakes, filter, categoryFilter, sourceFilter, search]);
+  }, [notebook.mistakes, mistakeSearchIndex, filter, categoryFilter, sourceFilter, deferredSearch]);
 
   const filteredPronunciation = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return (notebook.pronunciationMistakes || [])
       .filter((p) => {
         if (pronErrFilter !== 'all' && p.diagnosis?.primaryErrorId !== pronErrFilter) return false;
@@ -237,15 +266,34 @@ export default function MistakeNotebookProModal({
         if (pronFilter === 'en' && p.lang === 'zh') return false;
         if (pronFilter === 'zh' && p.lang !== 'zh') return false;
         if (!q) return true;
-        const hay = `${p.expectedText} ${p.lastTranscript} ${p.moduleLabel} ${p.diagnosis?.primaryErrorLabel || ''} ${p.userNote || ''} ${(p.tags || []).join(' ')}`.toLowerCase();
-        return hay.includes(q);
+        return (pronSearchIndex.get(p.id) || '').includes(q);
       })
       .sort((a, b) => {
         if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
         if ((a.status === 'mastered') !== (b.status === 'mastered')) return a.status === 'mastered' ? 1 : -1;
         return (Number(a.latestScore) || 0) - (Number(b.latestScore) || 0);
       });
-  }, [notebook.pronunciationMistakes, pronFilter, pronErrFilter, search]);
+  }, [notebook.pronunciationMistakes, pronSearchIndex, pronFilter, pronErrFilter, deferredSearch]);
+
+  useEffect(() => { setQuestionPage(1); }, [filter, categoryFilter, sourceFilter, deferredSearch]);
+  useEffect(() => { setPronPage(1); }, [pronFilter, pronErrFilter, deferredSearch]);
+
+  const QUESTION_PAGE_SIZE = 10;
+  const PRON_PAGE_SIZE = 10;
+  const CRASH_PAGE_SIZE = 16;
+
+  const qTotalPages = Math.max(1, Math.ceil(filteredMistakes.length / QUESTION_PAGE_SIZE));
+  const safeQPage = Math.min(questionPage, qTotalPages);
+  const pagedMistakes = filteredMistakes.slice((safeQPage - 1) * QUESTION_PAGE_SIZE, safeQPage * QUESTION_PAGE_SIZE);
+
+  const pTotalPages = Math.max(1, Math.ceil(filteredPronunciation.length / PRON_PAGE_SIZE));
+  const safePPage = Math.min(pronPage, pTotalPages);
+  const pagedPronunciation = filteredPronunciation.slice((safePPage - 1) * PRON_PAGE_SIZE, safePPage * PRON_PAGE_SIZE);
+
+  const crashLogsAll = notebook.crashLogs || [];
+  const cTotalPages = Math.max(1, Math.ceil(crashLogsAll.length / CRASH_PAGE_SIZE));
+  const safeCPage = Math.min(crashPage, cTotalPages);
+  const pagedCrashes = crashLogsAll.slice((safeCPage - 1) * CRASH_PAGE_SIZE, safeCPage * CRASH_PAGE_SIZE);
 
   if (!isOpen) return null;
 
@@ -470,7 +518,7 @@ export default function MistakeNotebookProModal({
         if (e.target === e.currentTarget && !inlineDrill) onClose?.();
       }}
     >
-      <div className="w-full max-w-6xl max-h-[94dvh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/45 bg-[#0c1028] text-white shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-6xl max-h-[94dvh] rounded-2xl sm:rounded-3xl border-2 border-cyan-400/45 bg-[#0c1028] text-white flex flex-col overflow-hidden">
         {/* Top Studio Header */}
         <div className="px-3 sm:px-5 py-2.5 sm:py-3 border-b border-white/10 bg-gradient-to-r from-[#181446] via-[#13193e] to-[#201342] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -887,7 +935,8 @@ export default function MistakeNotebookProModal({
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {filteredMistakes.map((item, cardIdx) => {
+                      {pagedMistakes.map((item, rawIdx) => {
+                        const cardIdx = (safeQPage - 1) * QUESTION_PAGE_SIZE + rawIdx;
                         const diag = item.diagnosis || {};
                         const snap = item.questionSnapshot || {};
                         const srcMeta = MISTAKE_SOURCE_META[item.source] || MISTAKE_SOURCE_META.super_arena;
@@ -903,7 +952,8 @@ export default function MistakeNotebookProModal({
                           <div
                             key={item.id}
                             data-mistake-card="true"
-                            className={`rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 shadow-lg ${
+                            style={{ contentVisibility: 'auto', containIntrinsicSize: '0 340px' }}
+                            className={`rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 ${
                               isMastered
                                 ? 'bg-emerald-950/25 border-emerald-400/40'
                                 : item.pinned
@@ -1267,6 +1317,29 @@ export default function MistakeNotebookProModal({
                       })}
                     </div>
                   )}
+                  {qTotalPages > 1 && (
+                    <div data-notebook-pagination="questions" className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs font-black">
+                      <button
+                        type="button"
+                        disabled={safeQPage <= 1}
+                        onClick={() => setQuestionPage((pg) => Math.max(1, pg - 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        ← Trang trước
+                      </button>
+                      <span className="font-mono text-cyan-200">
+                        Trang {safeQPage}/{qTotalPages} · {filteredMistakes.length} câu
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeQPage >= qTotalPages}
+                        onClick={() => setQuestionPage((pg) => Math.min(qTotalPages, pg + 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        Trang sau →
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1421,7 +1494,7 @@ export default function MistakeNotebookProModal({
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {filteredPronunciation.map((p) => {
+                      {pagedPronunciation.map((p) => {
                         const d = p.diagnosis || {};
                         const isMastered = p.status === 'mastered';
                         const isRec = recordingId === p.id;
@@ -1433,7 +1506,8 @@ export default function MistakeNotebookProModal({
                           <div
                             key={p.id}
                             data-pronunciation-fix-card="true"
-                            className={`rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 shadow-lg ${
+                            style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}
+                            className={`rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 ${
                               isMastered
                                 ? 'bg-emerald-950/25 border-emerald-400/45'
                                 : p.pinned
@@ -1665,6 +1739,29 @@ export default function MistakeNotebookProModal({
                       })}
                     </div>
                   )}
+                  {pTotalPages > 1 && (
+                    <div data-notebook-pagination="pronunciation" className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs font-black">
+                      <button
+                        type="button"
+                        disabled={safePPage <= 1}
+                        onClick={() => setPronPage((pg) => Math.max(1, pg - 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        ← Trang trước
+                      </button>
+                      <span className="font-mono text-emerald-200">
+                        Trang {safePPage}/{pTotalPages} · {filteredPronunciation.length} mục
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePPage >= pTotalPages}
+                        onClick={() => setPronPage((pg) => Math.min(pTotalPages, pg + 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        Trang sau →
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1709,7 +1806,7 @@ export default function MistakeNotebookProModal({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {(notebook.crashLogs || []).map((c) => {
+                      {pagedCrashes.map((c) => {
                         const isEditing = editingId === c.id;
                         return (
                           <div key={c.id} className="rounded-2xl border border-white/15 bg-[#141836] p-3 space-y-2 text-xs">
@@ -1757,6 +1854,29 @@ export default function MistakeNotebookProModal({
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+                  {cTotalPages > 1 && (
+                    <div data-notebook-pagination="crashes" className="flex items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs font-black">
+                      <button
+                        type="button"
+                        disabled={safeCPage <= 1}
+                        onClick={() => setCrashPage((pg) => Math.max(1, pg - 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        ← Trang trước
+                      </button>
+                      <span className="font-mono text-amber-200">
+                        Trang {safeCPage}/{cTotalPages} · {crashLogsAll.length} lượt
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeCPage >= cTotalPages}
+                        onClick={() => setCrashPage((pg) => Math.min(cTotalPages, pg + 1))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-white/15 text-white disabled:opacity-35 cursor-pointer"
+                      >
+                        Trang sau →
+                      </button>
                     </div>
                   )}
                 </div>

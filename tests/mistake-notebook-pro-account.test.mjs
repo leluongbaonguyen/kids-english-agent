@@ -13,7 +13,10 @@ import {
   buildPlayableExercisesFromMistakes,
   formatNotebookStudySheetText,
   formatPronunciationStudySheetText,
-  formatUnifiedStudySheetText
+  formatUnifiedStudySheetText,
+  beginMistakeBatch,
+  endMistakeBatch,
+  getMistakeNotebookActiveTotal
 } from '../client/src/services/mistakeNotebookService.js';
 import {
   resolveVerifiedProfile,
@@ -314,6 +317,27 @@ test('v80 Unified Error & Pronunciation Clinic: EN/ZH phonetic diagnosis, auto-c
     assert.match(modalSrc, /data-retry-pronunciation-btn="true"/);
     assert.match(modalSrc, /startUniversalSpeechCapture/);
     assert.doesNotMatch(modalSrc, /backdrop-blur/);
+    assert.match(modalSrc, /useDeferredValue/);
+    assert.match(modalSrc, /contentVisibility:\s*'auto'/);
+    assert.match(modalSrc, /data-notebook-pagination="questions"/);
+    assert.match(modalSrc, /data-notebook-pagination="pronunciation"/);
+
+    // Verify batching collapses 50 mistake inserts into EXACTLY 1 localStorage.setItem write!
+    let writes = 0;
+    const origSet = mem.setItem.bind(mem);
+    mem.setItem = (k, v) => { writes += 1; return origSet(k, v); };
+    beginMistakeBatch();
+    for (let i = 0; i < 50; i += 1) {
+      recordDetailedMistake({
+        exercise: { uid: `batch_${i}`, mode: 'mcq', lang: 'en', term: `word_${i}`, meaning: `nghĩa_${i}`, prompt: `Prompt ${i}` },
+        chosenAnswer: 'wrong',
+        elapsedSec: 5,
+        source: 'en_quiz'
+      });
+    }
+    endMistakeBatch();
+    assert.equal(writes, 1, `Expected 1 batched write for 50 mistakes, got ${writes}`);
+    assert.ok(getMistakeNotebookActiveTotal() >= 50);
   } finally {
     delete globalThis.localStorage;
   }

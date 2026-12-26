@@ -78,7 +78,7 @@ import { ExamAutoFlowBar, ExamAutoAdvanceBanner } from './ExamAutoFlowBar.jsx';
 import { ExamDetailedResultStudio } from './ExamDetailedResultStudio.jsx';
 import { analyzeExamAttempt, buildRetrySubsetExam } from '../services/examResultAnalytics.js';
 import { stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
-import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
+import { recordDetailedMistake, beginMistakeBatch, endMistakeBatch } from '../services/mistakeNotebookService.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import {
@@ -685,7 +685,8 @@ export default function HskExamSuite({
     });
     setCbtHistory(recorded.history);
     setWrongBook(loadWrongBook());
-    // Sync every wrong HSK CBT question cleanly using index-keyed answers & `evalRes.correct`
+    // Sync every wrong HSK CBT question cleanly using index-keyed answers & `evalRes.correct` (batched: 1 single write!)
+    beginMistakeBatch();
     try {
       const qs = Array.isArray(activeExam.questions) ? activeExam.questions : [];
       qs.forEach((q, qi) => {
@@ -734,7 +735,9 @@ export default function HskExamSuite({
           });
         }
       });
-    } catch {}
+    } catch {} finally {
+      endMistakeBatch();
+    }
     clearExamDraft('hsk');
     setSavedDraft(null);
     setLastAttemptSummary({ ...summary, wrongAdded: recorded.wrongAdded });
