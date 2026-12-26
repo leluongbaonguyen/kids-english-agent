@@ -12,6 +12,7 @@ import { drawCuteObstacle } from './dinoObstacleRenderer.js';
 import { drawSceneryBackground, drawSolidCuteTrack } from './dinoSceneryRenderer.js';
 import { drawClassicMascot } from './dinoMascotRenderer.js';
 import { drawDinoBossEncounter } from './dinoBossRenderer.js';
+import { getGameHellState } from '../../services/gameHellModeEngine.js';
 
 function drawCollectible(ctx, c, tick) {
   const bob = Math.sin(tick * 0.12 + (c.phase || 0)) * 3.5;
@@ -101,12 +102,14 @@ function drawCollectible(ctx, c, tick) {
   ctx.restore();
 }
 
-function getSmartCanvasDpr(adaptiveDprCap = 1.5) {
+function getSmartCanvasDpr(adaptiveDprCap = 1.75, boxW = CANVAS_W, viewW = CANVAS_W) {
   if (typeof window === 'undefined') return 1;
   const tier = document.documentElement?.getAttribute?.('data-perf-tier') || 'balanced';
-  if (tier === 'eco' || tier === 'lite') return 1;
-  const cap = Math.max(1, Math.min(1.5, Number(adaptiveDprCap) || 1.5));
-  return Math.min(cap, Math.max(1, window.devicePixelRatio || 1));
+  if (tier === 'eco' || tier === 'lite') return Math.max(1, Math.min(1.5, boxW / Math.max(1, viewW)));
+  const cssScale = Math.max(1, (Number(boxW) || viewW) / Math.max(1, viewW));
+  const rawDpr = Math.max(1, window.devicePixelRatio || 1) * cssScale;
+  const perfScale = Math.max(0.75, Math.min(1.15, (Number(adaptiveDprCap) || 1.75) / 1.5));
+  return Math.min(2.25, Math.max(1.35, rawDpr * perfScale));
 }
 
 function drawEquipTrail(ctx, e, trailId, trailLv, tick) {
@@ -233,7 +236,7 @@ export function renderDinoFrame(
     padBottom = extraH - padTop;
   }
 
-  const dpr = getSmartCanvasDpr(adaptiveDprCap);
+  const dpr = getSmartCanvasDpr(adaptiveDprCap, boxW, viewW);
   const targetW = Math.round(viewW * dpr);
   const targetH = Math.round(viewH * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -241,13 +244,16 @@ export function renderDinoFrame(
     canvas.height = targetH;
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, Math.round(padTop * dpr));
+  ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
 
   const e = engineState;
   const tick = e.frameTick || 0;
   const { scene, sceneNumber, totalScenes, loopCount } = getSceneryAtDistance(e.dist || 0);
+  const hellState = getGameHellState('dino_runner');
 
-  // 1. Cached 6-Layer 50-Scene Backdrop with silky cross-fade transition (ZERO visual popping!)
-  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1);
+  // 1. Crisp HiDPI 6-Layer 50-Scene Backdrop (+ terrifying Blood Moon / Obsidian sky in Hell Mode!)
+  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1, hellState);
 
   // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track (full width & depth!)
   drawSolidCuteTrack(ctx, scene, e.scrollPx || 0, e.dist || 0, e.nextGateDist || 250, tick, viewW, padBottom);

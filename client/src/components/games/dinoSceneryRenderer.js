@@ -10,6 +10,7 @@ import { registerSubsystem } from '../../services/resourceLifecycleManager.js';
  */
 const skyCacheMap = new Map();
 const MAX_CACHE = 8;
+const SKY_CACHE_SCALE = 2; // 2x crisp HiDPI offscreen sky (1840 x 600) — ZERO upscale blur!
 
 registerSubsystem({
   id: 'dino_scenery_sky_cache',
@@ -94,27 +95,33 @@ function drawStorybookSun(s, cx, cy) {
 }
 
 function drawSkyBackdropCached(scene, calmMode) {
-  const key = `${scene.id}_${calmMode ? 'c' : 'r'}`;
+  const key = `${scene.id}_${calmMode ? 'c' : 'r'}_hd`;
   const hit = skyCacheMap.get(key);
   if (hit) return hit;
 
   if (typeof document === 'undefined') return null;
   const off = document.createElement('canvas');
-  off.width = CANVAS_W;
-  off.height = GROUND_Y + 4;
+  off.width = CANVAS_W * SKY_CACHE_SCALE;
+  off.height = (GROUND_Y + 4) * SKY_CACHE_SCALE;
   const s = off.getContext('2d', { alpha: false });
   if (!s) return null;
+  s.scale(SKY_CACHE_SCALE, SKY_CACHE_SCALE);
 
-  // 100% Opaque rich painterly multi-stop sky gradient
+  // Rich high-contrast multi-stop sky (prevents milky washed-out pink/pastel soup on candy/sakura scenes!)
+  const isCandyLike = scene.paletteKey === 'candy' || scene.paletteKey === 'sakura';
+  const topCol = isCandyLike ? lerpHex(scene.skyTop, '#312e81', 0.42) : lerpHex(scene.skyTop, '#0f172a', 0.16);
+  const midCol = isCandyLike ? lerpHex(scene.skyMid, '#701a75', 0.24) : lerpHex(scene.skyMid, '#1e1b4b', 0.08);
+  const botCol = isCandyLike ? lerpHex(scene.skyBottom, '#4c1d95', 0.18) : scene.skyBottom;
+
   const grad = s.createLinearGradient(0, 0, 0, GROUND_Y);
-  grad.addColorStop(0, scene.skyTop);
-  grad.addColorStop(0.5, scene.skyMid);
-  grad.addColorStop(0.84, lerpHex(scene.skyMid, scene.skyBottom, 0.72));
-  grad.addColorStop(1, scene.skyBottom);
+  grad.addColorStop(0, topCol);
+  grad.addColorStop(0.52, midCol);
+  grad.addColorStop(0.84, lerpHex(midCol, botCol, 0.72));
+  grad.addColorStop(1, botCol);
   s.fillStyle = grad;
   s.fillRect(0, 0, CANVAS_W, GROUND_Y + 4);
 
-  const isDarkSky = scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber';
+  const isDarkSky = scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber' || isCandyLike;
 
   // Twinkling stars + luminous pastel nebula wisps for night/cyber scenes
   if (isDarkSky) {
@@ -1222,9 +1229,68 @@ function drawAmbientWeatherLayer(ctx, scene, scrollPx, tick, viewW, padTop, calm
   ctx.restore();
 }
 
-export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0, prevScene = null, blendT = 1) {
+export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0, prevScene = null, blendT = 1, hellState = null) {
   const ease = prevScene && blendT < 0.995 ? smoothstep(blendT) : 1;
-  const activeTopCol = prevScene && ease < 1 ? lerpHex(prevScene.skyTop, scene.skyTop, ease) : scene.skyTop;
+  const isCandyMain = scene.paletteKey === 'candy' || scene.paletteKey === 'sakura';
+  const richTop = isCandyMain ? lerpHex(scene.skyTop, '#312e81', 0.42) : lerpHex(scene.skyTop, '#0f172a', 0.16);
+  const activeTopCol = prevScene && ease < 1 ? lerpHex(prevScene.skyTop, richTop, ease) : richTop;
+
+  // 0a. Dramatic Terrifying Full-Bleed Blood Moon / Obsidian Hell Sky Override (when Hell Mode >= ĐỊA NGỤC!)
+  if (hellState?.isHellActive) {
+    const isAbyss = hellState.tierId === 'abyss';
+    const skyGrad = ctx.createLinearGradient(0, -padTop, 0, GROUND_Y);
+    skyGrad.addColorStop(0, '#07040a');
+    skyGrad.addColorStop(0.45, isAbyss ? '#2e1065' : '#450a0a');
+    skyGrad.addColorStop(0.82, isAbyss ? '#581c87' : '#7f1d1d');
+    skyGrad.addColorStop(1, '#ea580c');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, -padTop, viewW, GROUND_Y + padTop + 4);
+
+    // Massive razor-sharp Blood Moon / Eclipse centerpiece
+    const moonX = viewW * 0.78;
+    const moonY = Math.max(58, GROUND_Y * 0.25);
+    const halo = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 130);
+    halo.addColorStop(0, isAbyss ? 'rgba(192,132,252,0.52)' : 'rgba(239,68,68,0.55)');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 130, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isAbyss ? '#e879f9' : '#ef4444';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Crisp silhouetted jagged mountain peaks (zero blur, awesome depth!)
+    const pkStep = 220;
+    const pkOff = (scrollPx * 0.08) % pkStep;
+    ctx.fillStyle = '#140812';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    for (let i = -1; i <= Math.ceil(viewW / pkStep) + 1; i += 1) {
+      const px = i * pkStep - pkOff;
+      ctx.lineTo(px + 55, GROUND_Y - 126);
+      ctx.lineTo(px + 115, GROUND_Y - 72);
+      ctx.lineTo(px + 168, GROUND_Y - 148);
+      ctx.lineTo(px + 220, GROUND_Y);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Rising glowing ember sparks across entire screen width
+    ctx.fillStyle = '#fdba74';
+    for (let i = 0; i < 20; i += 1) {
+      const ex = (i * 97 - scrollPx * 0.3 + viewW * 4) % viewW;
+      const ey = GROUND_Y - ((tick * 1.4 + i * 37) % Math.max(80, GROUND_Y - 12));
+      ctx.globalAlpha = 0.45 + 0.45 * ((i % 3) / 2);
+      ctx.fillRect(ex, ey, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
 
   // 0. Seamless upper sky extension on tall/portrait/laptop viewports (ZERO black bars!)
   if (padTop > 0) {
@@ -1247,20 +1313,24 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     }
   }
 
-  // 1. Pre-baked opaque storybook sky + celestial centerpiece with silky cross-fade!
+  // 1. Pre-baked crisp 2x HD opaque storybook sky + celestial centerpiece with seamless ultrawide fill!
   const drawOneSky = (sc, alpha = 1) => {
     const sky = drawSkyBackdropCached(sc, calmMode);
+    const isCandyLike = sc.paletteKey === 'candy' || sc.paletteKey === 'sakura';
+    const topCol = isCandyLike ? lerpHex(sc.skyTop, '#312e81', 0.42) : lerpHex(sc.skyTop, '#0f172a', 0.16);
+    const midCol = isCandyLike ? lerpHex(sc.skyMid, '#701a75', 0.24) : lerpHex(sc.skyMid, '#1e1b4b', 0.08);
+    const botCol = isCandyLike ? lerpHex(sc.skyBottom, '#4c1d95', 0.18) : sc.skyBottom;
     ctx.save();
     ctx.globalAlpha = alpha;
     if (viewW > CANVAS_W) {
       const extGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      extGrad.addColorStop(0, sc.skyTop);
-      extGrad.addColorStop(0.5, sc.skyMid);
-      extGrad.addColorStop(1, sc.skyBottom);
+      extGrad.addColorStop(0, topCol);
+      extGrad.addColorStop(0.52, midCol);
+      extGrad.addColorStop(1, botCol);
       ctx.fillStyle = extGrad;
-      ctx.fillRect(CANVAS_W - 2, 0, viewW - CANVAS_W + 4, GROUND_Y + 4);
+      ctx.fillRect(0, 0, viewW + 4, GROUND_Y + 4);
     }
-    if (sky) ctx.drawImage(sky, 0, 0);
+    if (sky) ctx.drawImage(sky, 0, 0, CANVAS_W, GROUND_Y + 4);
     ctx.restore();
   };
 

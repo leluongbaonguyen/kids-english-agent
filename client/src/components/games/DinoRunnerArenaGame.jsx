@@ -256,7 +256,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const canvasRef = useRef(null);
   const canvasBoxSizeRef = useRef({ w: CANVAS_W, h: CANVAS_H });
-  const adaptiveDprRef = useRef(1.5);
+  const adaptiveDprRef = useRef(1.75);
   const workshopAnchorRef = useRef(null);
   const touchStartYRef = useRef(null);
 
@@ -728,8 +728,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         if (emaFrameMs > 23 && adaptiveDprRef.current > 1.0) {
           adaptiveDprRef.current = Math.max(1.0, Number((adaptiveDprRef.current - 0.25).toFixed(2)));
           emaFrameMs = 17;
-        } else if (emaFrameMs < 15.5 && adaptiveDprRef.current < 1.5) {
-          adaptiveDprRef.current = Math.min(1.5, Number((adaptiveDprRef.current + 0.1).toFixed(2)));
+        } else if (emaFrameMs < 15.5 && adaptiveDprRef.current < 2.0) {
+          adaptiveDprRef.current = Math.min(2.0, Number((adaptiveDprRef.current + 0.1).toFixed(2)));
         }
       }
 
