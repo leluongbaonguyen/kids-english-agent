@@ -4,6 +4,12 @@ import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
 import { openCuteCursorPicker } from '../services/cuteCursorEngine.js';
 import {
+  SYSTEM_FONT_PRESETS,
+  applyTypographyPresetToDocument,
+  getActiveFontPreset,
+  subscribeFontPreset
+} from '../services/typographyThemeService.js';
+import {
   AUTOPILOT_FEATURES_CATALOG,
   getAutopilotConfig,
   toggleMasterAutopilot,
@@ -167,6 +173,9 @@ export const Header = memo(function Header({
   const [aiReminderCount, setAiReminderCount] = useState(0);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+  const [activeFontPreset, setActiveFontPreset] = useState(() =>
+    getActiveFontPreset(getLiveSystemSnapshot()?.systemConfig?.systemFontPreset)
+  );
   const liveMotif = useActiveLayoutMotif();
 
   useEffect(() => {
@@ -174,10 +183,12 @@ export const Header = memo(function Header({
     const unsubFold = subscribeSystemFold((st) => setCompactFold(Boolean(st?.globalCompact)));
     const unsubTimer = subscribeStudyTimerUpdates((next) => setStudyTimerSnap(next));
     const unsubAuto = subscribeAutopilot((next) => setAutopilotCfg(next));
+    const unsubFont = subscribeFontPreset((presetId) => setActiveFontPreset(presetId));
     return () => {
       unsubFold();
       unsubTimer();
       unsubAuto();
+      unsubFont();
     };
   }, []);
 
@@ -805,6 +816,43 @@ export const Header = memo(function Header({
                         </button>
                       </div>
                     )}
+
+                    {/* Quick 6-Style Luxury Vietnamese Typography Switcher (All Users) */}
+                    <div
+                      data-header-font-studio="true"
+                      className="rounded-2xl bg-slate-950/85 border border-pink-300/30 p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-pink-200">
+                          🖋️ Phông Chữ Tiếng Việt Siêu Đẹp
+                        </span>
+                        <span className="text-[9.5px] text-amber-200/90 font-semibold">6 bộ chuẩn dấu</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {SYSTEM_FONT_PRESETS.map((fp) => {
+                          const selected = activeFontPreset === fp.id;
+                          return (
+                            <button
+                              key={fp.id}
+                              type="button"
+                              title={fp.desc}
+                              onClick={() => {
+                                const applied = applyTypographyPresetToDocument(fp.id, { persistUser: true });
+                                setActiveFontPreset(applied);
+                                addToast?.(`🖋️ Đã đổi phông chữ sang "${fp.name}"!`, 'success');
+                              }}
+                              className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border text-left transition cursor-pointer truncate ${
+                                selected
+                                  ? 'bg-gradient-to-r from-pink-500/30 to-indigo-500/30 border-amber-300/70 text-white'
+                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/40 hover:text-white'
+                              }`}
+                            >
+                              {fp.icon} {fp.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     <button
                       type="button"

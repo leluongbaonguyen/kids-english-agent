@@ -15,10 +15,11 @@ module.exports = {
         xs: '420px',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Nunito"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
-        heading: ['"Outfit"', '"Nunito"', '"Plus Jakarta Sans"', 'sans-serif'],
-        display: ['"Outfit"', '"Nunito"', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: ['var(--font-body)', '"Be Vietnam Pro"', '"Lexend"', '"Noto Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        heading: ['var(--font-heading)', '"Bricolage Grotesque"', '"Be Vietnam Pro"', '"Noto Sans"', 'sans-serif'],
+        display: ['var(--font-display)', '"Bricolage Grotesque"', '"Be Vietnam Pro"', '"Noto Sans"', 'sans-serif'],
+        serif: ['var(--font-luxury-serif)', '"Playfair Display"', '"Lora"', '"Noto Serif"', 'Georgia', 'serif'],
+        mono: ['var(--font-mono)', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       spacing: {
         13: '3.25rem',

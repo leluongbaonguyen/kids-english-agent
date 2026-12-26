@@ -163,7 +163,8 @@ const DEFAULT_SYSTEM_CONFIG = {
   announcementIcon: 'celestial_megaphone',
   announcementBadge: 'ĐỘC QUYỀN • LIVE',
   announcementSpeed: 'normal', // 'slow' | 'normal' | 'fast'
-  announcementFont: 'vietnam_modern', // 'vietnam_modern' | 'editorial_serif' | 'kawaii_rounded'
+  announcementFont: 'vietnam_modern', // 'vietnam_modern' | 'bricolage_luxe' | 'editorial_serif' | 'lora_royal' | 'kawaii_rounded' | 'lexend_crystal'
+  systemFontPreset: 'vietnam_luxury', // 'vietnam_luxury' | 'royal_editorial' | 'kawaii_silk' | 'crystal_clean' | 'modern_pro' | 'calligraphy_zen'
   announcementMarquee: true,
   announcementBlink: 'vivid', // 'gentle' | 'vivid'
   announcementLockedNoDismiss: true,
@@ -2641,12 +2642,14 @@ export class SystemAdminDO extends DurableObject {
       'emerald_dragon', 'diamond_alert', 'sakura_ribbon', 'star_trophy'
     ]);
     const validAnnSpeeds = new Set(['slow', 'normal', 'fast']);
-    const validAnnFonts = new Set(['vietnam_modern', 'editorial_serif', 'kawaii_rounded']);
+    const validAnnFonts = new Set(['vietnam_modern', 'bricolage_luxe', 'editorial_serif', 'lora_royal', 'kawaii_rounded', 'lexend_crystal']);
+    const validSystemFonts = new Set(['vietnam_luxury', 'royal_editorial', 'kawaii_silk', 'crystal_clean', 'modern_pro', 'calligraphy_zen']);
     merged.announcementType = validAnnTypes.has(merged.announcementType) ? merged.announcementType : 'promo';
     merged.announcementIcon = validAnnIcons.has(merged.announcementIcon) ? merged.announcementIcon : 'celestial_megaphone';
     merged.announcementBadge = String(merged.announcementBadge || 'ĐỘC QUYỀN • LIVE').trim().slice(0, 26) || 'ĐỘC QUYỀN • LIVE';
     merged.announcementSpeed = validAnnSpeeds.has(merged.announcementSpeed) ? merged.announcementSpeed : 'normal';
     merged.announcementFont = validAnnFonts.has(merged.announcementFont) ? merged.announcementFont : 'vietnam_modern';
+    merged.systemFontPreset = validSystemFonts.has(merged.systemFontPreset) ? merged.systemFontPreset : 'vietnam_luxury';
     merged.announcementLinkChat = merged.announcementLinkChat !== false;
     merged.announcementSyncChatPin = merged.announcementSyncChatPin !== false;
     merged.announcementIncludeUpdates = merged.announcementIncludeUpdates !== false;

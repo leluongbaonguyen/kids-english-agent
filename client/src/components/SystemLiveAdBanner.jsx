@@ -26,8 +26,11 @@ const SPEED_CLASS = {
 
 const FONT_CLASS = {
   vietnam_modern: 'lb-font-vietnam',
+  bricolage_luxe: 'lb-font-bricolage',
   editorial_serif: 'lb-font-serif',
-  kawaii_rounded: 'lb-font-round'
+  lora_royal: 'lb-font-lora',
+  kawaii_rounded: 'lb-font-round',
+  lexend_crystal: 'lb-font-lexend'
 };
 
 const COPIES_PER_HALF = 4;

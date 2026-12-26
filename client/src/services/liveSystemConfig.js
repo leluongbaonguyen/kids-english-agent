@@ -23,6 +23,13 @@ import {
   DEFAULT_UPDATE_WAIT_CONFIG,
   sanitizeUpdateWaitConfig
 } from '../constants/updateWaitCatalog.js';
+import {
+  DEFAULT_SYSTEM_FONT_PRESET,
+  applyTypographyPresetToDocument,
+  getActiveFontPreset,
+  resolveBannerFontId,
+  resolveSystemFontPreset
+} from './typographyThemeService.js';
 
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
@@ -43,6 +50,7 @@ const DEFAULT_SNAPSHOT = {
     announcementBadge: 'ĐỘC QUYỀN • LIVE',
     announcementSpeed: 'normal',
     announcementFont: 'vietnam_modern',
+    systemFontPreset: DEFAULT_SYSTEM_FONT_PRESET,
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
@@ -121,9 +129,8 @@ function sanitizeSystemConfig(rawCfg = {}) {
   if (!['general', 'study_qa', 'parents', 'multiplayer'].includes(merged.announcementChatChannel)) {
     merged.announcementChatChannel = 'general';
   }
-  if (!['vietnam_modern', 'editorial_serif', 'kawaii_rounded'].includes(merged.announcementFont)) {
-    merged.announcementFont = 'vietnam_modern';
-  }
+  merged.announcementFont = resolveBannerFontId(merged.announcementFont);
+  merged.systemFontPreset = resolveSystemFontPreset(merged.systemFontPreset);
   if (!merged.announcementBadge) merged.announcementBadge = 'ĐỘC QUYỀN • LIVE';
   return merged;
 }
@@ -154,6 +161,10 @@ function broadcastSnapshot() {
   if (typeof window === 'undefined') return;
   try {
     applyLayoutMotifToDocument(currentSnapshot?.systemConfig?.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID);
+    applyTypographyPresetToDocument(
+      getActiveFontPreset(currentSnapshot?.systemConfig?.systemFontPreset || DEFAULT_SYSTEM_FONT_PRESET),
+      { persistUser: false }
+    );
     window.dispatchEvent(new CustomEvent(LIVE_CONFIG_EVENT, { detail: currentSnapshot }));
   } catch { }
 }

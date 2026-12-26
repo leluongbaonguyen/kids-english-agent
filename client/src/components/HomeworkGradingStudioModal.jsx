@@ -287,7 +287,7 @@ const INITIAL_SUBMISSIONS = [
     finalScore: 65,
     starReward: 1,
     bonusXP: 10,
-    adminFeedback: '{{CALL_NAME}} ơi, từ Brother phát âm âm /ð/ chưa đúng lắm nè. Bấm nút Luyện Lại Từ Này để luyện thêm cùng {{GUARDIAN}} nhé! ❤️',
+    adminFeedback: '{{CALL_NAME}} ơi, từ Brother phát âm phụ âm /ð/ chưa đúng lắm nè. Bấm nút Luyện Lại Từ Này để luyện thêm cùng {{GUARDIAN}} nhé! ❤️',
     gradedAt: '11:00:00 15/8/2026',
     gradedBy: '{{GUARDIAN}} ✍️',
     revisionNotes: 'Chỉ làm lại từ Submarine & Brother'

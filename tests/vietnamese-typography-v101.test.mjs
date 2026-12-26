@@ -29,5 +29,5 @@ test('v101 Native Vietnamese fonts (Be Vietnam Pro 900, Playfair Display, Nunito
   assert.ok(bannerSrc.includes('announcementFont'));
   assert.ok(adminSrc.includes('announcementFont'));
   assert.ok(workerSrc.includes('validAnnFonts'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v102'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v103'"));
 });

@@ -63,6 +63,12 @@ import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
+import {
+  BANNER_FONT_PRESETS,
+  DEFAULT_SYSTEM_FONT_PRESET,
+  SYSTEM_FONT_PRESETS,
+  applyTypographyPresetToDocument
+} from '../services/typographyThemeService.js';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
   DEFAULT_BORDER_ANIM_CONFIG,
@@ -207,6 +213,7 @@ export default function AdminDashboardView({
     announcementBadge: 'ĐỘC QUYỀN • LIVE',
     announcementSpeed: 'normal',
     announcementFont: 'vietnam_modern',
+    systemFontPreset: DEFAULT_SYSTEM_FONT_PRESET,
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
@@ -1193,6 +1200,7 @@ export default function AdminDashboardView({
                                 announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
                                 announcementSpeed: sysConfig.announcementSpeed || 'normal',
                                 announcementFont: sysConfig.announcementFont || 'vietnam_modern',
+                                systemFontPreset: sysConfig.systemFontPreset || DEFAULT_SYSTEM_FONT_PRESET,
                                 announcementMarquee: sysConfig.announcementMarquee !== false,
                                 announcementBlink: sysConfig.announcementBlink || 'vivid',
                                 announcementLockedNoDismiss: true
@@ -1290,12 +1298,47 @@ export default function AdminDashboardView({
                           className="px-3 py-2 rounded-xl bg-slate-950 border border-pink-300/35 text-amber-100 font-bold"
                           aria-label="Phông chữ tiếng Việt chạy quảng cáo"
                         >
-                          <option value="vietnam_modern">✨ Be Vietnam Pro — Chuẩn dấu sắc nét</option>
-                          <option value="editorial_serif">👑 Playfair Display — Cổ điển sang trọng</option>
-                          <option value="kawaii_rounded">🌸 Nunito — Bo tròn dễ thương</option>
+                          {BANNER_FONT_PRESETS.map((bf) => (
+                            <option key={bf.id} value={bf.id}>
+                              {bf.label}
+                            </option>
+                          ))}
                         </select>
                         <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-950/45 border border-rose-400/35 text-[11px] font-bold text-rose-200">
                           🔒 Khóa cứng: Người dùng KHÔNG thể tự ẩn
+                        </div>
+                      </div>
+
+                      {/* 6 Luxury System-Wide Vietnamese Font Presets */}
+                      <div className="space-y-1.5" data-admin-font-studio="true">
+                        <div className="text-[11px] font-bold text-pink-200">
+                          🖋️ Bộ Phông Chữ Tiếng Việt Toàn Hệ Thống (6 Phong Cách Siêu Đẹp — Áp dụng mọi trang):
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          {SYSTEM_FONT_PRESETS.map((preset) => {
+                            const active = (sysConfig.systemFontPreset || DEFAULT_SYSTEM_FONT_PRESET) === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setSysConfig((p) => ({ ...p, systemFontPreset: preset.id }));
+                                  applyTypographyPresetToDocument(preset.id, { persistUser: false });
+                                }}
+                                title={preset.desc}
+                                className={`silk-btn px-2.5 py-2 rounded-xl border text-left cursor-pointer transition ${
+                                  active
+                                    ? 'border-amber-300 bg-gradient-to-r from-pink-500/28 to-indigo-500/28 text-white shadow-md'
+                                    : 'border-white/10 bg-slate-950/85 text-slate-300 hover:border-pink-300/45 hover:text-white'
+                                }`}
+                              >
+                                <div className="text-[11px] font-bold truncate">
+                                  {preset.icon} {preset.name}
+                                </div>
+                                <div className="text-[9.5px] text-slate-400 truncate mt-0.5">{preset.fontsLabel}</div>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -1379,6 +1422,7 @@ export default function AdminDashboardView({
                               announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
                               announcementSpeed: sysConfig.announcementSpeed || 'normal',
                               announcementFont: sysConfig.announcementFont || 'vietnam_modern',
+                              systemFontPreset: sysConfig.systemFontPreset || DEFAULT_SYSTEM_FONT_PRESET,
                               announcementMarquee: sysConfig.announcementMarquee !== false,
                               announcementBlink: sysConfig.announcementBlink || 'vivid',
                               announcementLockedNoDismiss: true,

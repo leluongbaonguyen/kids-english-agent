@@ -26,9 +26,9 @@
   shape-rendering: optimizeSpeed;
 }
 
-/* 2. Fast Body Text Shaping */
+/* 2. Crisp Vietnamese GPOS Diacritic Shaping at 60 FPS */
 html[data-zero-loss-turbo="on"] body {
-  text-rendering: optimizeSpeed;
+  text-rendering: auto;
 }
 
 /* 3. Off-Screen Paint Skipping (`content-visibility: auto`) */

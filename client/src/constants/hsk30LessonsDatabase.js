@@ -1028,7 +1028,7 @@ const RAW_HSK30_LESSONS = [
         "type": "translate_apply",
         "typeLabel": "🌏 Dịch & Ứng Dụng 3.0",
         "instruction": "Chữ 'b' trong '爸爸 (bàba)' người Việt cần phát âm thế nào mới CHUẨN Bắc Kinh?",
-        "promptZh": "Mẹo phát âm âm 'b' trong Hán ngữ",
+        "promptZh": "Mẹo phát âm phụ âm 'b' trong Hán ngữ",
         "promptPinyin": "b = âm p không bật hơi",
         "audioText": "Đọc môi mím nhẹ giống chữ 'p' không bật hơi (không rung 'bờ' như tiếng Việt)",
         "options": [
@@ -22472,7 +22472,7 @@ const RAW_HSK30_LESSONS = [
     "band": 8,
     "stage": "Cao Cấp (Bậc 7–9)",
     "category": "Khoa học & Vũ trụ 3.0",
-    "title": "Bài 88: Vũ Trụ, Hàng Không Không Gian & Phát Minh Đột Phá (航天员 • 空间站 • 探索未知 • 突破)",
+    "title": "Bài 88: Vũ Trụ, Hàng Không & Không Gian • Phát Minh Đột Phá (航天员 • 空间站 • 探索未知 • 突破)",
     "subtitle": "Khám phá từ vựng khoa học vũ trụ chuẩn HSK 3.0",
     "grammarFormula": "探索宇宙奥秘 (khám phá bí ẩn vũ trụ)  •  发射卫星/火箭 (phóng vệ tinh/tên lửa)  •  技术突破 (đột phá kỹ thuật)  •  遥不可及 → 触手可及",
     "keyTakeaway": "Cặp hình tượng cực hay trong văn viết khoa học: 遥不可及 (xa vời vợi không với tới nổi) vs 触手可及 (đưa tay chạm tới ngay nhờ khoa học hiện đại)!",

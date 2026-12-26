@@ -1,0 +1,150 @@
+/* ============================================================================
+   ULTRA-LUXURY VIETNAMESE TYPOGRAPHY SYSTEM (v103)
+   - 100% Native Vietnamese Google Fonts (Zero Outfit/Segoe mid-word fallback!)
+   - 6 switchable global font themes via `html[data-font-preset="..."]`
+   - Optical Vietnamese weight refinement: prevents stacked diacritics
+     (Ấ, Ể, Ỗ, Ự, Ặ, Ệ, Ồ, Ư) from blobbing at 900 weight on small 9px–12px UI
+   - Generous diacritic headroom (`line-height`) so accents NEVER get clipped
+   - Zero blur filters, zero layout shift, pure CSS custom properties
+   ============================================================================ */
+
+/* 1. Six Curated 100%-Vietnamese-Native Font Pairings */
+html[data-font-preset="vietnam_luxury"] {
+  --font-display: 'Bricolage Grotesque', 'Be Vietnam Pro', 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-heading: 'Bricolage Grotesque', 'Be Vietnam Pro', 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Be Vietnam Pro', 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Be Vietnam Pro', 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-luxury-serif: 'Playfair Display', 'Lora', 'Noto Serif', Georgia, serif;
+}
+
+html[data-font-preset="royal_editorial"] {
+  --font-display: 'Playfair Display', 'Lora', 'Noto Serif', Georgia, serif;
+  --font-heading: 'Playfair Display', 'Lora', 'Noto Serif', Georgia, serif;
+  --font-body: 'Lora', 'Be Vietnam Pro', 'Noto Serif', Georgia, serif;
+  --font-sans: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-luxury-serif: 'Playfair Display', 'Lora', 'Noto Serif', Georgia, serif;
+}
+
+html[data-font-preset="kawaii_silk"] {
+  --font-display: 'Quicksand', 'Nunito', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-heading: 'Quicksand', 'Nunito', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-body: 'Nunito', 'Quicksand', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-sans: 'Nunito', 'Quicksand', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-luxury-serif: 'Lora', 'Playfair Display', 'Noto Serif', Georgia, serif;
+}
+
+html[data-font-preset="crystal_clean"] {
+  --font-display: 'Lexend', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-heading: 'Lexend', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-body: 'Lexend', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-sans: 'Lexend', 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-luxury-serif: 'Lora', 'Noto Serif', Georgia, serif;
+}
+
+html[data-font-preset="modern_pro"] {
+  --font-display: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-heading: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-body: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-sans: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-luxury-serif: 'Playfair Display', 'Noto Serif', Georgia, serif;
+}
+
+html[data-font-preset="calligraphy_zen"] {
+  --font-display: 'Lora', 'Playfair Display', 'Noto Serif', Georgia, serif;
+  --font-heading: 'Lora', 'Playfair Display', 'Noto Serif', Georgia, serif;
+  --font-body: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-sans: 'Be Vietnam Pro', 'Noto Sans', sans-serif;
+  --font-luxury-serif: 'Lora', 'Playfair Display', 'Noto Serif', Georgia, serif;
+}
+
+/* 2. Global OpenType Kerning & Vietnamese Mark-to-Base Diacritic Precision */
+html,
+body {
+  font-feature-settings: "kern" 1, "liga" 1;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 3. Refined Vietnamese Headings — Sculptural Weight & Diacritic Headroom */
+h1,
+h2,
+h3,
+h4,
+.font-heading,
+.font-display {
+  font-family: var(--font-heading);
+  letter-spacing: -0.01em;
+  line-height: 1.34;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+h1,
+.fluid-heading-1 {
+  font-weight: 800;
+  line-height: 1.32;
+}
+
+h2,
+.fluid-heading-2 {
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+h3,
+h4 {
+  font-weight: 700;
+  line-height: 1.38;
+}
+
+/* 4. Optical Weight Refinement for Small Vietnamese UI Labels/Buttons/Pills
+   Prevents chunky 900-weight stroke ink-trapping on stacked Vietnamese diacritics
+   (Ấ, Ể, Ỗ, Ự, Ặ, Ệ, Ồ, Ư) at 9px–13px while preserving crisp bold authority! */
+.font-black.text-\[8\.5px\],
+.font-black.text-\[9px\],
+.font-black.text-\[9\.5px\],
+.font-black.text-\[10px\],
+.font-black.text-\[10\.5px\],
+.font-black.text-\[11px\],
+.font-black.text-\[11\.5px\],
+.font-black.text-xs,
+.font-black.text-sm {
+  font-weight: 700;
+  letter-spacing: 0.012em;
+}
+
+.font-black.text-base,
+.font-black.text-lg,
+.font-black.text-xl,
+.font-black.text-2xl,
+.font-black.text-3xl {
+  font-weight: 800;
+  letter-spacing: -0.008em;
+}
+
+/* 5. Breathing Space for Vietnamese Uppercase Pills & Badges */
+.uppercase {
+  letter-spacing: 0.045em;
+}
+
+/* 6. Crisp Form Controls, Buttons & Body Readability */
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+  font-feature-settings: "kern" 1;
+}
+
+p,
+li {
+  line-height: 1.58;
+}
+
+/* Protect numeric clocks, scores & monospace readouts with aligned tabular digits */
+.font-mono,
+.font-mono-code {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}

@@ -22,5 +22,5 @@ test('v100 Seamless continuous marquee removes duplicate clutter, never pauses &
   assert.ok(!cssSrc.includes('animation-play-state: paused'), 'Marquee must NEVER pause/stutter on hover');
   assert.ok(cssSrc.includes('font-size: 11.5px;') && cssSrc.includes('font-size: 12px;'));
   assert.ok(cssSrc.includes('translate3d(-50%, 0, 0)'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v102'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v103'"));
 });
