@@ -1890,12 +1890,13 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             sectionBudgetSec={sectionBudgetSec}
             sectionElapsedSec={sectionElapsedSec}
             onRetryFull={() => launchBuiltExam(sourceExamBeforeRetry || activeExam, examMode)}
-            onRetrySubset={(mode, skill) => {
+            onRetrySubset={(mode, skill, category) => {
               const subset = buildRetrySubsetExam({
                 sourceExam: activeExam,
                 diagnostics: lastDiagnostics,
                 mode,
-                skill
+                skill,
+                category
               });
               if (!subset) {
                 addToast?.('Không còn câu hỏi phù hợp để làm lại ở chế độ này!', 'info');

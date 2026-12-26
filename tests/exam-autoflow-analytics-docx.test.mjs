@@ -271,9 +271,9 @@ test('Both HSK & English Exam Suites wire Mobile Bottom-Sheet Palette, Auto-Flow
   assert.ok(autoFlowSrc.includes('data-auto-advance-banner="true"') && autoFlowSrc.includes('Chuyển ngay'));
   assert.ok(audioBarSrc.includes('autoPlayEnabled') && audioBarSrc.includes('autoPlayKey'));
 
-  // Verify mobile CSS safety & SW v64
+  // Verify mobile CSS safety & SW v79
   assert.ok(mobCss.includes('overflow-x: clip;') && mobCss.includes('--mob-exam-sticky-top') && mobCss.includes('[data-exam-touch-btn="true"]'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v78'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v79'"));
 
   // Ensure evaluateCbtQuestion matches our assumption
   assert.equal(evaluateCbtQuestion({ type: 'mcq', correctIndex: 1 }, 1).correct, true);
@@ -350,4 +350,210 @@ test('Focused Segment-by-Segment Audio Playback & Standalone ExamRulesGuidePage 
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes('data-exam-guide-banner="true"'));
   assert.ok(readText('client/src/components/HskExamSuite.jsx').includes("'exam_guide'"));
   assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes("'exam_guide'"));
+});
+
+test('v79 Deep Error Analysis & Remediation Studio: trapStats, partBreakdown, grammarWeaknesses, vocabToReview, distractorBias, recoveryProjection & retry subsets', () => {
+  const exam = {
+    id: 'v79_diag_exam',
+    track: 'ielts',
+    title: 'IELTS Deep Error Diagnostic Mock',
+    questions: [
+      {
+        id: 'd1',
+        skill: 'reading',
+        section: 'Part 5 · Grammar',
+        type: 'mcq',
+        promptEn: 'Neither the manager nor the assistants ___ ready.',
+        grammarPoint: 'Subject-Verb Agreement (neither...nor)',
+        trapNoteVi: 'Động từ chia theo danh từ gần nhất.',
+        vocabHighlights: [{ term: 'assistant', ipa: '/əˈsɪstənt/', vi: 'trợ lý' }],
+        options: [
+          { id: 'A', text: 'is' },
+          { id: 'B', text: 'are' },
+          { id: 'C', text: 'be' },
+          { id: 'D', text: 'was' }
+        ],
+        correctIndex: 1,
+        explanation: 'Chủ ngữ gần nhất là **assistants** (số nhiều) nên dùng **are**.'
+      },
+      {
+        id: 'd2',
+        skill: 'reading',
+        section: 'Part 5 · Grammar',
+        type: 'mcq',
+        promptEn: 'The report ___ by Friday morning.',
+        grammarPoint: 'Subject-Verb Agreement (neither...nor)',
+        vocabHighlights: [{ term: 'assistant', ipa: '/əˈsɪstənt/', vi: 'trợ lý' }, { term: 'deadline', ipa: '/ˈdedlaɪn/', vi: 'hạn chót' }],
+        options: [
+          { id: 'A', text: 'must submit' },
+          { id: 'B', text: 'must be submitted' },
+          { id: 'C', text: 'submitting' },
+          { id: 'D', text: 'have submitted' }
+        ],
+        correctIndex: 1,
+        explanation: 'Thể bị động sau động từ khuyết thiếu: `must be + V3`.'
+      },
+      {
+        id: 'd3',
+        skill: 'listening',
+        section: 'Listening Part 1',
+        type: 'mcq',
+        promptEn: 'Where will the workshop take place?',
+        options: [
+          { id: 'A', text: 'Room 204' },
+          { id: 'B', text: 'Room 305' },
+          { id: 'C', text: 'Main Hall' },
+          { id: 'D', text: 'Library' }
+        ],
+        correctIndex: 2,
+        explanation: 'Hội thảo đổi sang Main Hall.'
+      },
+      {
+        id: 'd4',
+        skill: 'reading',
+        section: 'Part 6 · Vocabulary',
+        type: 'mcq',
+        promptEn: 'We need to ___ the new software before launch.',
+        vocabHighlights: [{ term: 'evaluate', ipa: '/ɪˈvæljueɪt/', vi: 'đánh giá' }],
+        options: [
+          { id: 'A', text: 'evaluate' },
+          { id: 'B', text: 'avoid' },
+          { id: 'C', text: 'forget' },
+          { id: 'D', text: 'cancel' }
+        ],
+        correctIndex: 0,
+        explanation: 'Evaluate = đánh giá trước khi triển khai.'
+      },
+      {
+        id: 'd5',
+        skill: 'reading',
+        section: 'Part 6 · Vocabulary',
+        type: 'mcq',
+        promptEn: 'The policy will ___ next quarter.',
+        options: [
+          { id: 'A', text: 'expire' },
+          { id: 'B', text: 'take effect' },
+          { id: 'C', text: 'delay' },
+          { id: 'D', text: 'drop' }
+        ],
+        correctIndex: 1,
+        explanation: 'Take effect = có hiệu lực.'
+      },
+      {
+        id: 'd6',
+        skill: 'listening',
+        section: 'Listening Part 1',
+        type: 'mcq',
+        promptEn: 'What does the speaker recommend?',
+        options: [
+          { id: 'A', text: 'Arrive early' },
+          { id: 'B', text: 'Skip lunch' },
+          { id: 'C', text: 'Leave now' },
+          { id: 'D', text: 'Cancel trip' }
+        ],
+        correctIndex: 0,
+        explanation: 'Nên đến sớm.'
+      }
+    ]
+  };
+  // d1: rushed wrong (picked A, 8s < 20s)
+  // d2: hesitation wrong (picked A, flagged, 30s)
+  // d3: overtime wrong (picked A, 90s > 63s)
+  // d4: concept wrong (picked A? No, correct is A, pick C=2, 40s)
+  // d5: unanswered
+  // d6: correct (0, 25s)
+  const answers = { 0: 0, 1: 0, 2: 0, 3: 2, 5: 0 };
+  const flaggedMap = { 1: true };
+  const questionTimeMap = { 0: 8, 1: 30, 2: 90, 3: 40, 4: 0, 5: 25 };
+  const summary = computeEnglishExamScore(exam, answers);
+  const diag = analyzeExamAttempt({
+    exam,
+    answers,
+    flaggedMap,
+    questionTimeMap,
+    summary,
+    evaluateFn: evaluateEnglishQuestion,
+    skillMetaMap: ENGLISH_SKILL_META,
+    lang: 'en',
+    totalElapsedSec: 193,
+    targetSecPerQuestion: 45
+  });
+
+  assert.equal(diag.trapStats.rushedWrongCount, 1);
+  assert.equal(diag.trapStats.hesitationWrongCount, 1);
+  assert.equal(diag.trapStats.overtimeWrongCount, 1);
+  assert.equal(diag.trapStats.conceptWrongCount, 1);
+  assert.equal(diag.trapStats.unansweredCount, 1);
+
+  // Distractor bias: 3/4 MCQ wrong answers picked 'A' (75% >= 45%)
+  assert.equal(diag.distractorBias.hasBias, true);
+  assert.equal(diag.distractorBias.dominantLetter, 'A');
+  assert.equal(diag.distractorBias.dominantPct, 75);
+
+  // Weakest part should be Part 5 · Grammar (0/2 = 0%)
+  assert.equal(diag.partBreakdown[0].section, 'Part 5 · Grammar');
+  assert.equal(diag.partBreakdown[0].pct, 0);
+
+  // Grammar weakness grouped cleanly
+  assert.equal(diag.grammarWeaknesses.length, 1);
+  assert.equal(diag.grammarWeaknesses[0].count, 2);
+
+  // Vocab deduplicated across d1+d2 ('assistant' appears once with count 2)
+  const assistantEntry = diag.vocabToReview.find((v) => v.term === 'assistant');
+  assert.ok(assistantEntry && assistantEntry.count === 2);
+
+  // Recovery projection & checklist populated
+  assert.equal(diag.recoveryProjection.quickWinsCount, 3); // d1 rushed + d2 hesitation + d5 empty
+  assert.ok(diag.recoveryProjection.projectedPct > diag.normalized100);
+  assert.ok(diag.remediationChecklist.length >= 3);
+
+  // New retry subset modes
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'rushed' }).questions.length, 1);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'hesitation' }).questions.length, 1);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'concept' }).questions.length, 1);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'quick_wins' }).questions.length, 3);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'category', category: 'grammar_structure' }).questions.length, 2);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'grammar', category: 'Subject-Verb Agreement (neither...nor)' }).questions.length, 2);
+  assert.equal(buildRetrySubsetExam({ sourceExam: exam, diagnostics: diag, mode: 'section', category: 'Part 5 · Grammar' }).questions.length, 2);
+
+  // Chinese vocabHighlights ({ zh, py, vi }) extraction check
+  const zhDiag = analyzeExamAttempt({
+    exam: {
+      id: 'zh_v79',
+      title: 'HSK 3 Test',
+      questions: [{
+        id: 'zq1',
+        skill: 'reading',
+        section: '二、阅读',
+        type: 'mcq',
+        promptZh: '选出正确的答案',
+        vocabHighlights: [{ zh: '会议', py: 'huìyì', vi: 'cuộc họp' }],
+        options: [{ id: 'A', text: '会议' }, { id: 'B', text: '机场' }],
+        correctIndex: 0
+      }]
+    },
+    answers: { 0: 1 },
+    evaluateFn: evaluateCbtQuestion,
+    skillMetaMap: SKILL_META,
+    lang: 'zh'
+  });
+  assert.equal(zhDiag.vocabToReview.length, 1);
+  assert.equal(zhDiag.vocabToReview[0].term, '会议');
+  assert.equal(zhDiag.vocabToReview[0].reading, 'huìyì');
+  assert.equal(zhDiag.vocabToReview[0].lang, 'zh');
+
+  // UI invariants for ExamDetailedResultStudio v79
+  const studioSrc = readText('client/src/components/ExamDetailedResultStudio.jsx');
+  assert.ok(studioSrc.includes('ExamExplanationCard'), 'Must reuse ExamExplanationCard for zero raw markdown asterisks');
+  assert.ok(studioSrc.includes('data-error-trap-quadrant="true"'));
+  assert.ok(studioSrc.includes('data-recovery-banner="true"'));
+  assert.ok(studioSrc.includes('data-deep-remediation-deck="true"'));
+  assert.ok(studioSrc.includes('data-result-status-matrix="true"'));
+  assert.ok(studioSrc.includes('speakChineseWord') && studioSrc.includes('speakEnglishInstant'));
+  assert.ok(!studioSrc.includes('backdrop-blur') && !studioSrc.includes('dangerouslySetInnerHTML'));
+  assert.ok(!studioSrc.includes('animate-'));
+
+  // Both exam suites must forward 3rd category param in onRetrySubset
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('onRetrySubset={(mode, skill, category)'));
+  assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('onRetrySubset={(mode, skill, category)'));
 });
