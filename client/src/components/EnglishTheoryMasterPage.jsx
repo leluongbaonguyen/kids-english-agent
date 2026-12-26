@@ -330,13 +330,25 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                 <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Anh</span>
               </div>
               {onNavigateTab && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('english_exams')}
-                  className="px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 text-slate-950 text-[11px] font-black cursor-pointer shadow"
-                >
-                  🏛️ Vào Kho 1,500 Đề IELTS · TOEIC · VSTEP →
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('english_exams')}
+                    className="px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 text-slate-950 text-[11px] font-black cursor-pointer shadow"
+                  >
+                    🏛️ Vào Kho 1,500 Đề IELTS · TOEIC · VSTEP →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try { sessionStorage.setItem('kids_exam_guide_initial_tab', 'ielts'); } catch {}
+                      onNavigateTab('exam_guide');
+                    }}
+                    className="px-3.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-amber-400/60 text-amber-200 text-[11px] font-black cursor-pointer"
+                  >
+                    📘 Cẩm Nang Cấu Trúc Đề Thi →
+                  </button>
+                </>
               )}
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading text-balance">

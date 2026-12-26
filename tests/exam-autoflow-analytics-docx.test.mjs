@@ -273,7 +273,7 @@ test('Both HSK & English Exam Suites wire Mobile Bottom-Sheet Palette, Auto-Flow
 
   // Verify mobile CSS safety & SW v64
   assert.ok(mobCss.includes('overflow-x: clip;') && mobCss.includes('--mob-exam-sticky-top') && mobCss.includes('[data-exam-touch-btn="true"]'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v70'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v71'"));
 
   // Ensure evaluateCbtQuestion matches our assumption
   assert.equal(evaluateCbtQuestion({ type: 'mcq', correctIndex: 1 }, 1).correct, true);
@@ -308,13 +308,35 @@ test('Focused Segment-by-Segment Audio Playback & Standalone ExamRulesGuidePage 
   assert.ok(audioBarSrc.includes('Theo Phần (Dừng)'));
   assert.ok(audioBarSrc.includes('playExamAudioSegment'));
 
-  // 4. Standalone ExamRulesGuidePage is created, zero-lag, even-grid & wired everywhere
+  // 4. Standalone ExamRulesGuidePage v71 encyclopedic upgrade, zero-lag, even-grid & bidirectional deep links
   const guideSrc = readText('client/src/components/ExamRulesGuidePage.jsx');
   const guideDataSrc = readText('client/src/constants/examRulesGuideData.js');
   assert.ok(guideSrc.includes('data-exam-rules-guide-page="true"'));
   assert.ok(guideSrc.includes('data-guide-score-converter="true"'));
-  assert.ok(!guideSrc.includes('backdrop-blur'), 'ExamRulesGuidePage must avoid heavy backdrop-blur');
-  assert.ok(guideDataSrc.includes('HSK 7–9') && guideDataSrc.includes('TFNG vs YNNG') && guideDataSrc.includes('Part 7') && guideDataSrc.includes('VSTEP'));
+  assert.ok(guideSrc.includes('data-guide-timer-simulator="true"'));
+  assert.ok(guideSrc.includes('data-guide-self-quiz="true"'));
+  assert.ok(guideSrc.includes('data-guide-deep-link='));
+  assert.ok(!guideSrc.includes('backdrop-blur') && !guideSrc.includes('animate-'), 'ExamRulesGuidePage must avoid heavy backdrop-blur and infinite animations');
+  assert.ok(
+    guideDataSrc.includes('HSK 7–9') &&
+    guideDataSrc.includes('TFNG vs YNNG') &&
+    guideDataSrc.includes('Part 7') &&
+    guideDataSrc.includes('VSTEP') &&
+    guideDataSrc.includes('QUESTION_TYPES_ENCYCLOPEDIA') &&
+    guideDataSrc.includes('TRAPS_AND_SOLUTIONS_MATRIX') &&
+    guideDataSrc.includes('ALL_SYSTEM_ECOSYSTEM_LINKS') &&
+    guideDataSrc.includes('RULE_SELF_CHECK_QUIZ') &&
+    guideDataSrc.includes('125%') &&
+    guideDataSrc.includes('55%')
+  );
+
+  // Confirm bidirectional deep links honor exact target track/hub/photoMode
+  const enSuiteSrcV71 = readText('client/src/components/EnglishProExamSuite.jsx');
+  const hskSuiteSrcV71 = readText('client/src/components/HskExamSuite.jsx');
+  assert.ok(enSuiteSrcV71.includes('kids_en_target_track') && enSuiteSrcV71.includes('kids_en_open_photo_mode'));
+  assert.ok(hskSuiteSrcV71.includes('kids_hsk_target_hub') && hskSuiteSrcV71.includes('kids_hsk_open_photo_mode'));
+  assert.ok(readText('client/src/components/EnglishTheoryMasterPage.jsx').includes("'exam_guide'"));
+  assert.ok(readText('client/src/components/ChineseTheoryMasterPage.jsx').includes("'exam_guide'"));
 
   assert.ok(readText('client/src/components/KidsEnglishDashboard.jsx').includes("activeTab === 'exam_guide'"));
   assert.ok(readText('client/src/components/PageLocationBar.jsx').includes("'exam_guide':"));

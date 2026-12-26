@@ -210,7 +210,16 @@ export default function HskExamSuite({
   onNavigateTab,
   addToast
 }) {
-  const [hubTab, setHubTab] = useState('cbt'); // 'cbt' | 'super1200' | 'legacy100' | 'records'
+  const [hubTab, setHubTab] = useState(() => {
+    try {
+      const target = sessionStorage.getItem('kids_hsk_target_hub');
+      if (target && ['cbt', 'super1200', 'legacy100', 'records'].includes(target)) {
+        sessionStorage.removeItem('kids_hsk_target_hub');
+        return target;
+      }
+    } catch {}
+    return 'cbt';
+  }); // 'cbt' | 'super1200' | 'legacy100' | 'records'
   const [recordsSubTab, setRecordsSubTab] = useState('history'); // 'history' | 'wrong_book'
   const [cbtLevelFilter, setCbtLevelFilter] = useState(initialLevel === 'all' ? 'all' : String(initialLevel));
   const [curatedExams, setCuratedExams] = useState([]);
@@ -224,7 +233,16 @@ export default function HskExamSuite({
   const [superSearch, setSuperSearch] = useState('');
   const [superPage, setSuperPage] = useState(1);
   const superTotals = useMemo(() => getHskSuperCatalogTotals(), []);
-  const [photoBuilderMode, setPhotoBuilderMode] = useState(null); // null | 'exam' | 'drill'
+  const [photoBuilderMode, setPhotoBuilderMode] = useState(() => {
+    try {
+      const pm = sessionStorage.getItem('kids_hsk_open_photo_mode');
+      if (pm === 'exam' || pm === 'drill') {
+        sessionStorage.removeItem('kids_hsk_open_photo_mode');
+        return pm;
+      }
+    } catch {}
+    return null;
+  }); // null | 'exam' | 'drill'
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('hsk'));
   const [sheetFilter, setSheetFilter] = useState('all'); // 'all' | 'unanswered' | 'flagged'
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);

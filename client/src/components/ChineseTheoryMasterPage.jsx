@@ -383,13 +383,25 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               ⏱️ Đồng Hồ 3D
             </button>
             {onNavigateTab ? (
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.('english_theory')}
-                className="child-lock-hide w-full px-3 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black cursor-pointer text-center truncate"
-              >
-                🇬🇧 Lý Thuyết Anh →
-              </button>
+              <div className="flex items-center gap-1.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('english_theory')}
+                  className="child-lock-hide flex-1 px-2 py-2 rounded-2xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-black cursor-pointer text-center truncate"
+                >
+                  🇬🇧 Lý Thuyết Anh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { sessionStorage.setItem('kids_exam_guide_initial_tab', 'hsk'); } catch {}
+                    onNavigateTab?.('exam_guide');
+                  }}
+                  className="flex-1 px-2 py-2 rounded-2xl bg-rose-900/50 hover:bg-rose-800/70 border border-amber-300/50 text-[#F5D38A] text-[11px] font-black cursor-pointer text-center truncate"
+                >
+                  📘 Cẩm Nang Đề
+                </button>
+              </div>
             ) : (
               <button
                 type="button"

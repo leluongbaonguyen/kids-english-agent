@@ -954,7 +954,16 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 });
 
 export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addToast }) {
-  const [hubTab, setHubTab] = useState('ielts');
+  const [hubTab, setHubTab] = useState(() => {
+    try {
+      const target = sessionStorage.getItem('kids_en_target_track');
+      if (target && ['ielts', 'toeic', 'vstep', 'analytics'].includes(target)) {
+        sessionStorage.removeItem('kids_en_target_track');
+        return target;
+      }
+    } catch {}
+    return 'ielts';
+  });
   const [sectionCatalogMode, setSectionCatalogMode] = useState('full'); // 'full' | 'listening' | 'reading' | 'writing' | 'speaking'
   const [searchQuery, setSearchQuery] = useState('');
   const [topicFilter, setTopicFilter] = useState('all');
@@ -962,7 +971,16 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [photoBuilderMode, setPhotoBuilderMode] = useState(null); // null | 'exam' | 'drill'
+  const [photoBuilderMode, setPhotoBuilderMode] = useState(() => {
+    try {
+      const pm = sessionStorage.getItem('kids_en_open_photo_mode');
+      if (pm === 'exam' || pm === 'drill') {
+        sessionStorage.removeItem('kids_en_open_photo_mode');
+        return pm;
+      }
+    } catch {}
+    return null;
+  }); // null | 'exam' | 'drill'
   const [history, setHistory] = useState(() => loadEnglishCbtHistory());
   const [wrongBook, setWrongBook] = useState(() => loadEnglishWrongBook());
   const [wrongTrackFilter, setWrongTrackFilter] = useState('all');
