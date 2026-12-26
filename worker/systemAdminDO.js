@@ -168,6 +168,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   lastOptimizedAt: '',
   lastOptimizedBy: '',
   kawaiiBackdropId: 'cosmic_velvet_dream',
+  uiThemeMode: 'daylight',
   layoutMotifId: 'astral_moon_fox',
   borderAnimConfig: {
     mode: 'aurora_flow',
@@ -1493,6 +1494,8 @@ export class SystemAdminDO extends DurableObject {
     merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
       ? candidateMotif
       : DEFAULT_SYSTEM_CONFIG.layoutMotifId;
+    const candidateThemeMode = String(merged.uiThemeMode || '').trim().toLowerCase();
+    merged.uiThemeMode = candidateThemeMode === 'cosmic' ? 'cosmic' : 'daylight';
     this._cachedGlobalSettings = merged;
     return { ...merged };
   }
@@ -2566,6 +2569,8 @@ export class SystemAdminDO extends DurableObject {
     merged.layoutMotifId = VALID_LAYOUT_MOTIF_IDS.has(candidateMotif)
       ? candidateMotif
       : 'astral_moon_fox';
+    const candidateThemeMode = String(merged.uiThemeMode || '').trim().toLowerCase();
+    merged.uiThemeMode = candidateThemeMode === 'cosmic' ? 'cosmic' : 'daylight';
     const rawBorder = merged.borderAnimConfig && typeof merged.borderAnimConfig === 'object' ? merged.borderAnimConfig : {};
     merged.borderAnimConfig = {
       mode: ['aurora_flow', 'royal_shimmer', 'neon_prism', 'hover_only', 'static_eco'].includes(rawBorder.mode)

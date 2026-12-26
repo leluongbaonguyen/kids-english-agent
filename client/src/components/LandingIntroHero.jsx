@@ -37,6 +37,7 @@ import { APP_VERSION } from '../constants/appMeta.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 
 const HERO_3D_SHOWCASE_WORDS = [
   {
@@ -393,7 +394,7 @@ export default function LandingIntroHero({
       {/* ===================================================================== */}
       {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
       {/* ===================================================================== */}
-      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#fffefc]/95 border-b border-indigo-200/70 shadow-sm pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
+      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#0b071e]/92 border-b border-pink-300/25 shadow-sm pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
         <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
           {/* Tier 1: Mystical 3D Mascot Brand Left · Action Buttons Right */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -421,6 +422,7 @@ export default function LandingIntroHero({
             </button>
 
             <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap">
+              <ThemeModeToggle variant="segmented" size="sm" />
               {!isAuthenticated ? (
                 <button
                   type="button"
@@ -553,7 +555,7 @@ export default function LandingIntroHero({
                   </div>
 
                   <h1 className="w-full font-heading font-black tracking-[-0.015em]">
-                    <span className="block text-[clamp(1.32rem,2.6vw,2.2rem)] leading-[1.26] text-slate-900">
+                    <span className="block text-[clamp(1.32rem,2.6vw,2.2rem)] leading-[1.26] text-white">
                       HỌC VIỆN SONG NGỮ 3D
                     </span>
                     <span className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5 text-[clamp(1.15rem,2.2vw,1.88rem)] leading-[1.32]">

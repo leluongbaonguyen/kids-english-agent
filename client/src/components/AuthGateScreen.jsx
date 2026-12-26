@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -128,21 +129,25 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
       data-viewport-modal="true"
       className="auth-gate-backdrop viewport-modal-backdrop fixed inset-0 z-[999920] flex items-center justify-center bg-slate-950/25 p-3 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)] animate-fadeIn select-none"
     >
-      <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[94dvh] overflow-y-auto custom-scrollbar rounded-[24px] sm:rounded-3xl p-5 sm:p-7 text-slate-800 shadow-2xl space-y-4 sm:space-y-5 border border-indigo-200/80">
+      <div className="viewport-modal-panel studio-surface relative w-full max-w-md max-h-[94dvh] overflow-y-auto custom-scrollbar rounded-[24px] sm:rounded-3xl p-5 sm:p-7 text-white shadow-2xl space-y-4 sm:space-y-5 border-2 border-pink-300/45">
+        {/* TOP-RIGHT 1-CLICK LIGHT / DARK TOGGLE */}
+        <div className="flex justify-end -mb-2">
+          <ThemeModeToggle variant="pill" size="sm" addToast={addToast} showLabelOnMobile />
+        </div>
         {/* LOGO & TITLE */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
           <div className="relative flex items-center justify-center w-20 h-20">
             <ThemeMascotArt motifId={activeMotif.id} size={76} showGlow />
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-700 text-[10px] sm:text-[10.5px] font-black tracking-wide">
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] sm:text-[10.5px] font-black tracking-wide">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>ĐĂNG NHẬP BẢO MẬT • TỐI ĐA 5 THIẾT BỊ</span>
           </div>
-          <h1 className="text-xl sm:text-3xl font-black font-heading text-slate-900 tracking-wide">
+          <h1 className="text-xl sm:text-3xl font-black font-heading text-white tracking-wide">
             KIDS ACADEMY PRO
           </h1>
-          <p className="text-[11.5px] sm:text-xs text-slate-600 font-medium leading-relaxed">
-            Đăng nhập tài khoản do <strong className="text-indigo-700">Quản Trị Viên</strong> cấp để vào học &amp; đồng bộ đa thiết bị cùng <strong className="text-purple-700">{activeMotif.mascotName}</strong>.
+          <p className="text-[11.5px] sm:text-xs text-slate-300 font-medium leading-relaxed">
+            Đăng nhập tài khoản do <strong className="text-cyan-300">Quản Trị Viên</strong> cấp để vào học &amp; đồng bộ đa thiết bị cùng <strong className="text-pink-300">{activeMotif.mascotName}</strong>.
           </p>
         </div>
 

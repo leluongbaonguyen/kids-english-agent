@@ -10,7 +10,6 @@
    - Zero-Lag 60 FPS: Zero backdrop-filter storms, zero universal ::after rules
    ============================================================================ */
 
-:root,
 html[data-theme="daylight"] {
   --sd-canvas: #f5f3ee;
   --sd-surface: rgba(255, 254, 252, 0.94);
@@ -66,6 +65,40 @@ html[data-theme="daylight"] body {
     radial-gradient(at 86% 92%, rgba(253, 224, 71, 0.10) 0px, transparent 48%);
   color: var(--sd-ink-strong);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Soft Daylight Pearl static backdrop base meshes (strictly scoped so cosmic dark mode stays 100% untouched) */
+html[data-theme="daylight"] .kawaii-static-backdrop--studio .kawaii-backdrop-mesh {
+  background-color: #f5f3ee;
+  background-image:
+    radial-gradient(ellipse 62% 50% at 10% 8%, rgba(244, 114, 182, 0.14) 0%, rgba(236, 72, 153, 0.04) 48%, transparent 74%),
+    radial-gradient(ellipse 60% 48% at 90% 10%, rgba(167, 139, 250, 0.16) 0%, rgba(56, 189, 248, 0.08) 48%, transparent 74%),
+    radial-gradient(ellipse 48% 36% at 50% 4%, rgba(253, 224, 71, 0.11) 0%, transparent 70%),
+    radial-gradient(ellipse 54% 46% at 14% 92%, rgba(125, 211, 252, 0.15) 0%, transparent 72%),
+    radial-gradient(ellipse 56% 46% at 88% 88%, rgba(232, 121, 249, 0.11) 0%, transparent 72%),
+    linear-gradient(155deg, #f8f6f2 0%, #f3f1f9 42%, #eef4fb 76%, #f6f4ef 100%);
+}
+
+html[data-theme="daylight"] .kawaii-static-backdrop--admin .kawaii-backdrop-mesh {
+  background-color: #f2f5fa;
+  background-image:
+    radial-gradient(ellipse 52% 42% at 88% 8%, rgba(56, 189, 248, 0.14) 0%, transparent 68%),
+    radial-gradient(ellipse 48% 40% at 12% 90%, rgba(139, 92, 246, 0.12) 0%, transparent 68%),
+    linear-gradient(145deg, #f7f9fc 0%, #eff3fa 52%, #f3f5fa 100%);
+}
+
+html[data-theme="daylight"] .kawaii-backdrop-dots {
+  background-image: radial-gradient(rgba(100, 116, 139, 0.085) 1px, transparent 1px);
+}
+
+html[data-theme="daylight"] [data-app-loading-screen="true"] {
+  background-color: #f5f3ee !important;
+  color: #1e2438 !important;
+}
+
+html[data-theme="daylight"] nav[aria-label="Đường dẫn trang hiện tại"] {
+  background-color: rgba(255, 254, 252, 0.94) !important;
+  border-color: rgba(129, 140, 248, 0.30) !important;
 }
 
 html[data-theme="daylight"] ::selection {
@@ -798,6 +831,11 @@ html[data-theme="daylight"] .text-slate-500 {
 }
 
 /* Recalibrate pale dark-mode accent text utilities -> rich jewel light-mode inks */
+html[data-theme="daylight"] .text-slate-50 {
+  color: var(--sd-ink-strong);
+}
+
+html[data-theme="daylight"] .text-amber-50,
 html[data-theme="daylight"] .text-amber-100,
 html[data-theme="daylight"] .text-amber-200,
 html[data-theme="daylight"] .text-amber-300,
@@ -806,6 +844,7 @@ html[data-theme="daylight"] .text-yellow-300 {
   color: #b45309;
 }
 
+html[data-theme="daylight"] .text-cyan-50,
 html[data-theme="daylight"] .text-cyan-100,
 html[data-theme="daylight"] .text-cyan-200,
 html[data-theme="daylight"] .text-cyan-300,
@@ -814,6 +853,7 @@ html[data-theme="daylight"] .text-sky-300 {
   color: #0369a1;
 }
 
+html[data-theme="daylight"] .text-pink-50,
 html[data-theme="daylight"] .text-pink-100,
 html[data-theme="daylight"] .text-pink-200,
 html[data-theme="daylight"] .text-pink-300,
@@ -822,6 +862,7 @@ html[data-theme="daylight"] .text-fuchsia-300 {
   color: #be185d;
 }
 
+html[data-theme="daylight"] .text-rose-50,
 html[data-theme="daylight"] .text-rose-100,
 html[data-theme="daylight"] .text-rose-200,
 html[data-theme="daylight"] .text-rose-300,
@@ -830,6 +871,7 @@ html[data-theme="daylight"] .text-red-300 {
   color: #be123c;
 }
 
+html[data-theme="daylight"] .text-emerald-50,
 html[data-theme="daylight"] .text-emerald-100,
 html[data-theme="daylight"] .text-emerald-200,
 html[data-theme="daylight"] .text-emerald-300,

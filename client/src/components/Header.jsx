@@ -14,6 +14,7 @@ import {
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
 import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
   applySystemFoldDomAttribute,
   getGlobalCompactFold,
@@ -479,6 +480,9 @@ export const Header = memo(function Header({
                 <span className="hidden lg:inline">{autopilotCfg.masterEnabled ? 'Auto' : 'Thủ công'}</span>
               </button>
             )}
+
+            {/* 3.8. 1-Click Dual Theme Switcher (Sáng Dịu Ngọc Trai <-> Nền Tối Cosmic Cũ) */}
+            <ThemeModeToggle variant="pill" addToast={addToast} />
 
             {/* 4. Collapsible Popover: "Tiện Ích" (Clean 36×36 icon on phones, labeled pill on sm+) */}
             <div className="relative">

@@ -43,6 +43,7 @@ const DEFAULT_SNAPSHOT = {
     lastOptimizedAt: '',
     lastOptimizedBy: '',
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
+    uiThemeMode: 'daylight',
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
     cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
     communityChatEnabled: true,

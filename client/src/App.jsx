@@ -28,7 +28,7 @@ import {
   recordDailyActivity
 } from './services/learningProgressHub.js';
 import { DBSyncEngine } from './services/dbSyncEngine.js';
-import { applyUiTheme } from './services/themeEngine.js';
+import { applyUiTheme, getSavedUiTheme, subscribeUiTheme, syncSystemDefaultUiTheme } from './services/themeEngine.js';
 import { resolveKawaiiBackdrop } from './constants/kawaiiBackdropsCatalog.js';
 import { applyLayoutMotifToDocument, resolveLayoutMotif } from './constants/layoutMotifsCatalog.js';
 import {
@@ -430,9 +430,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     });
   }, []);
 
-  // Enforce Soft Daylight Pearl Eye-Comfort mode + Global Ctrl+K Command Palette & Alt+M Vertical Sidebar hotkeys
+  // Initialize saved Dual-Mode UI Theme (Soft Daylight Pearl <-> Cosmic Dark) + Global Ctrl+K & Alt+M hotkeys
   useEffect(() => {
-    applyUiTheme('daylight', false);
+    applyUiTheme(getSavedUiTheme(), false);
     const onGlobalKey = (e) => {
       if (isChildLocked || isAdminWorkspaceRef.current) return;
       const keyLower = String(e.key || '').toLowerCase();
@@ -450,19 +450,35 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
   }, [isChildLocked, handleToggleVerticalSidebar]);
 
-  // Keep browser address bar dark theme-color & active 20 Vietnamese/Christmas Layout Motif synced live
+  // Sync Admin global default theme if user hasn't explicitly toggled on this device
+  const adminDefaultUiTheme = liveConfig?.systemConfig?.uiThemeMode || '';
+  useEffect(() => {
+    if (adminDefaultUiTheme) {
+      syncSystemDefaultUiTheme(adminDefaultUiTheme);
+    }
+  }, [adminDefaultUiTheme]);
+
+  // Keep browser address bar theme-color & active 20 Mystical Layout Motif synced live in BOTH Daylight & Cosmic modes
   const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
   const activeLayoutMotifId = resolveLayoutMotif(liveConfig?.systemConfig?.layoutMotifId).id;
   useEffect(() => {
-    const preset = resolveKawaiiBackdrop(adminPreviewBackdropId || activeKawaiiBackdropId);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta && preset?.themeColor) {
-      meta.setAttribute('content', preset.themeColor);
-    }
+    const syncThemeColor = (themeMode) => {
+      const preset = resolveKawaiiBackdrop(adminPreviewBackdropId || activeKawaiiBackdropId, themeMode);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && preset?.themeColor) {
+        meta.setAttribute('content', preset.themeColor);
+      }
+    };
+    syncThemeColor(getSavedUiTheme());
+    return subscribeUiTheme((nextTheme) => syncThemeColor(nextTheme));
   }, [activeKawaiiBackdropId, adminPreviewBackdropId]);
 
   useEffect(() => {
-    applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId, true);
+    const syncMotifForTheme = (themeMode) => {
+      applyLayoutMotifToDocument(adminPreviewMotifId || activeLayoutMotifId, true, themeMode);
+    };
+    syncMotifForTheme(getSavedUiTheme());
+    return subscribeUiTheme((nextTheme) => syncMotifForTheme(nextTheme));
   }, [activeLayoutMotifId, adminPreviewMotifId]);
 
   const activeBorderAnimJson = JSON.stringify(

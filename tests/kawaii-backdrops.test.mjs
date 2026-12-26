@@ -8,6 +8,7 @@ import {
   DEFAULT_KAWAII_BACKDROP_ID,
   KAWAII_BACKDROP_CATEGORIES,
   KAWAII_BACKDROPS_CATALOG,
+  KAWAII_BACKDROPS_DARK_CATALOG,
   KAWAII_BACKDROP_IDS,
   resolveKawaiiBackdrop
 } from '../client/src/constants/kawaiiBackdropsCatalog.js';
@@ -56,23 +57,39 @@ test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, eye-comfort soft dayli
   assert.equal(resolveKawaiiBackdrop('').id, DEFAULT_KAWAII_BACKDROP_ID);
 });
 
-test('Soft Daylight Pearl eye-comfort theme is enforced cleanly across themeEngine, CSS, and boot shell', async () => {
-  assert.ok(UI_THEMES.daylight && !UI_THEMES.cosmic, 'Only Soft Daylight Pearl theme must be registered');
+test('Dual-Mode themeEngine & toggle support BOTH Soft Daylight Pearl (20 light) and original Cosmic Dark (20 dark)', async () => {
+  assert.ok(UI_THEMES.daylight && UI_THEMES.cosmic, 'Both Soft Daylight Pearl and Cosmic Dark themes must be registered');
   assert.equal(getSavedUiTheme(), 'daylight');
-  assert.equal(applyUiTheme('cosmic', false), 'daylight');
+  assert.equal(applyUiTheme('cosmic', false), 'cosmic');
   assert.equal(applyUiTheme('daylight', false), 'daylight');
-  assert.equal(toggleUiTheme(), 'daylight');
+  assert.equal(toggleUiTheme(), 'cosmic');
 
-  const [htmlSrc, indexCss, daylightCss, appSrc] = await Promise.all([
+  // Verify all 20 restored Cosmic Dark backdrops stay authentic dark velvet (luminance < 0.14)
+  assert.equal(KAWAII_BACKDROPS_DARK_CATALOG.length, 20, 'Must preserve all 20 original Cosmic Dark backdrops');
+  for (const darkItem of KAWAII_BACKDROPS_DARK_CATALOG) {
+    const lum = hexLuminance(darkItem.baseColor);
+    assert.ok(lum < 0.14, `Cosmic dark backdrop ${darkItem.id} (${darkItem.baseColor}, L=${lum.toFixed(3)}) must stay true dark velvet`);
+    assert.equal(resolveKawaiiBackdrop(darkItem.id, 'cosmic').baseColor, darkItem.baseColor);
+  }
+
+  const [htmlSrc, indexCss, daylightCss, appSrc, headerSrc, introSrc, authSrc, adminLoginSrc] = await Promise.all([
     readFile(path.join(rootDir, 'client/index.html'), 'utf8'),
     readFile(path.join(rootDir, 'client/src/index.css'), 'utf8'),
     readFile(path.join(rootDir, 'client/src/styles/softDaylightLayout.css'), 'utf8'),
-    readFile(path.join(rootDir, 'client/src/App.jsx'), 'utf8')
+    readFile(path.join(rootDir, 'client/src/App.jsx'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/components/Header.jsx'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/components/LandingIntroHero.jsx'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/components/AuthGateScreen.jsx'), 'utf8'),
+    readFile(path.join(rootDir, 'client/src/components/AdminLoginPage.jsx'), 'utf8')
   ]);
-  assert.ok(htmlSrc.includes('data-theme="daylight"'), 'index.html must boot directly in daylight mode');
-  assert.ok(indexCss.includes('@import "./styles/softDaylightLayout.css";'), 'index.css must load softDaylightLayout.css');
-  assert.ok(daylightCss.includes('html[data-theme="daylight"]') && daylightCss.includes('--sd-ink-strong'), 'softDaylightLayout.css must define full Soft Daylight Pearl layout tokens');
-  assert.ok(appSrc.includes("applyUiTheme('daylight', false)"), 'App.jsx must enforce Soft Daylight Pearl theme');
+  assert.ok(htmlSrc.includes('data-theme="daylight"') && htmlSrc.includes('kids_ui_theme_v41'), 'index.html must hydrate saved daylight/cosmic theme before paint');
+  assert.ok(indexCss.includes('@import "./styles/softDaylightLayout.css";') && indexCss.includes('#0b071c'), 'index.css must retain cosmic dark base & load softDaylightLayout.css');
+  assert.ok(daylightCss.includes('html[data-theme="daylight"]') && !daylightCss.includes(':root,\nhtml[data-theme="daylight"]'), 'softDaylightLayout.css must scope strictly to html[data-theme="daylight"]');
+  assert.ok(appSrc.includes('applyUiTheme(getSavedUiTheme(), false)'), 'App.jsx must initialize saved dual-mode theme');
+  assert.ok(headerSrc.includes('<ThemeModeToggle'), 'Header must include 1-click theme toggle');
+  assert.ok(introSrc.includes('<ThemeModeToggle'), 'LandingIntroHero must include 1-click theme toggle');
+  assert.ok(authSrc.includes('<ThemeModeToggle'), 'AuthGateScreen must include 1-click theme toggle');
+  assert.ok(adminLoginSrc.includes('<ThemeModeToggle'), 'AdminLoginPage must include 1-click theme toggle');
 });
 
 test('KawaiiStaticBackdrop, AdminBackdropStudioPanel, Worker DO & Express backend wire all 20 backdrops cleanly', async () => {

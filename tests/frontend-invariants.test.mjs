@@ -18,11 +18,11 @@ test('apiClient error extraction handles both Express object and Worker string e
   assert.equal(extractApiErrorMessage(null, 'Default'), 'Default');
 });
 
-test('themeEngine enforces Soft Daylight Pearl Eye-Comfort mode cleanly', () => {
-  assert.ok(UI_THEMES.daylight && !UI_THEMES.cosmic, 'Only Soft Daylight Pearl theme must be registered');
-  assert.equal(applyUiTheme('cosmic', false), 'daylight', 'Legacy cosmic dark input must coerce to Soft Daylight Pearl');
-  assert.equal(applyUiTheme('daylight', false), 'daylight');
-  assert.equal(applyUiTheme('invalid_theme', false), 'daylight');
+test('themeEngine supports Dual-Mode Soft Daylight Pearl & Cosmic Dark toggle cleanly', () => {
+  assert.ok(UI_THEMES.daylight && UI_THEMES.cosmic, 'Both Soft Daylight Pearl and Cosmic Dark themes must be registered');
+  assert.equal(applyUiTheme('cosmic', false), 'cosmic', 'Cosmic Dark mode must be selectable');
+  assert.equal(applyUiTheme('daylight', false), 'daylight', 'Soft Daylight Pearl mode must be selectable');
+  assert.equal(applyUiTheme('invalid_theme', false), 'daylight', 'Unknown themes must safely fall back to daylight');
 });
 
 test('Frontend architecture invariants: boot decoupling, no Dashboard tab-remount, Vault auth exclusion & balanced 10-slot nav', async () => {

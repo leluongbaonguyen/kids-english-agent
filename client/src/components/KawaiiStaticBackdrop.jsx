@@ -3,6 +3,7 @@ import {
   DEFAULT_KAWAII_BACKDROP_ID,
   resolveKawaiiBackdrop
 } from '../constants/kawaiiBackdropsCatalog.js';
+import { useUiTheme } from '../services/themeEngine.js';
 
 /**
  * KawaiiStaticBackdrop.jsx — 100% Static Flagship 20-Theme Soft Daylight Pearl Backdrop Engine
@@ -1009,9 +1010,12 @@ export const KawaiiBackdropSvg = memo(function KawaiiBackdropSvg({
 
 export const KawaiiBackdropMiniPreview = memo(function KawaiiBackdropMiniPreview({
   backdropId,
+  themeMode,
   className = ''
 }) {
-  const preset = resolveKawaiiBackdrop(backdropId);
+  const { theme } = useUiTheme();
+  const effectiveTheme = themeMode || theme;
+  const preset = resolveKawaiiBackdrop(backdropId, effectiveTheme);
   return (
     <div
       className={`relative overflow-hidden select-none pointer-events-none ${className}`}
@@ -1035,20 +1039,25 @@ export const KawaiiBackdropMiniPreview = memo(function KawaiiBackdropMiniPreview
 
 export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
   variant = 'studio',
-  backdropId = DEFAULT_KAWAII_BACKDROP_ID
+  backdropId = DEFAULT_KAWAII_BACKDROP_ID,
+  themeMode
 }) {
-  const preset = resolveKawaiiBackdrop(backdropId);
+  const { theme } = useUiTheme();
+  const effectiveTheme = themeMode || theme;
+  const isDark = effectiveTheme === 'cosmic';
+  const preset = resolveKawaiiBackdrop(backdropId, effectiveTheme);
   const isAdmin = variant === 'admin' && !backdropId;
 
   return (
     <div
       data-kawaii-backdrop={preset.id}
+      data-kawaii-theme-mode={effectiveTheme}
       className={`no-print kawaii-static-backdrop ${
         isAdmin ? 'kawaii-static-backdrop--admin' : 'kawaii-static-backdrop--studio'
       }`}
       aria-hidden="true"
     >
-      {/* Layer 1: Multi-point Dark Velvet Mesh (Pure CSS radial-gradients, 0 blur filter) */}
+      {/* Layer 1: Multi-point Velvet / Pearl Mesh (Pure CSS radial-gradients, 0 blur filter) */}
       <div
         className="kawaii-backdrop-mesh"
         style={
@@ -1073,7 +1082,7 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         }
       />
 
-      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (Soft Daylight Pastel Refraction) */}
+      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (Adaptive for Cosmic Dark & Daylight Pearl) */}
       <svg
         className="kawaii-backdrop-svg kawaii-cloud-vein-veil"
         viewBox="0 0 1440 900"
@@ -1084,36 +1093,36 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         <g strokeLinecap="round" strokeLinejoin="round">
           <path
             d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182 C945 122, 1140 120, 1290 174 C1365 152, 1420 156, 1480 172"
-            stroke={preset.palette?.accentA || '#8b5cf6'}
-            strokeOpacity="0.12"
+            stroke={preset.palette?.accentA || (isDark ? '#f472b6' : '#8b5cf6')}
+            strokeOpacity={isDark ? '0.16' : '0.12'}
             strokeWidth="2"
           />
           <path
             d="M40 185 C175 138, 330 146, 448 188 C575 150, 728 158, 840 198 C972 146, 1152 148, 1310 192"
-            stroke={preset.palette?.accentB || '#0ea5e9'}
-            strokeOpacity="0.10"
+            stroke={preset.palette?.accentB || (isDark ? '#38bdf8' : '#0ea5e9')}
+            strokeOpacity={isDark ? '0.14' : '0.10'}
             strokeWidth="1.4"
           />
           <path
             d="M-30 430 C95 380, 230 388, 335 426 C420 392, 540 400, 610 438 C590 468, 495 478, 395 466 C270 452, 120 478, -30 456 Z"
             fill="#ffffff"
-            fillOpacity="0.28"
+            fillOpacity={isDark ? '0.035' : '0.28'}
             stroke={preset.palette?.accentB || '#38bdf8'}
-            strokeOpacity="0.12"
+            strokeOpacity={isDark ? '0.14' : '0.12'}
             strokeWidth="1.3"
           />
           <path
             d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372 L1475 408 C1365 422, 1230 404, 1105 416 C985 428, 860 408, 840 382 Z"
             fill="#ffffff"
-            fillOpacity="0.26"
+            fillOpacity={isDark ? '0.032' : '0.26'}
             stroke={preset.palette?.accentA || '#c084fc'}
-            strokeOpacity="0.12"
+            strokeOpacity={isDark ? '0.14' : '0.12'}
             strokeWidth="1.3"
           />
           <path
             d="M90 650 C220 600, 390 610, 520 652 C660 606, 860 612, 995 658 C1130 614, 1295 616, 1465 654"
-            stroke="#94a3b8"
-            strokeOpacity="0.12"
+            stroke={isDark ? '#ffffff' : '#94a3b8'}
+            strokeOpacity={isDark ? '0.10' : '0.12'}
             strokeWidth="1.4"
           />
         </g>

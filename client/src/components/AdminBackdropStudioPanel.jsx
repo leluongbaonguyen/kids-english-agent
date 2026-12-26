@@ -3,9 +3,11 @@ import { Check, Eye, RotateCcw, Search, Sparkles, UploadCloud, X } from 'lucide-
 import {
   DEFAULT_KAWAII_BACKDROP_ID,
   KAWAII_BACKDROP_CATEGORIES,
-  KAWAII_BACKDROPS_CATALOG,
+  getKawaiiBackdropsCatalog,
   resolveKawaiiBackdrop
 } from '../constants/kawaiiBackdropsCatalog.js';
+import { useUiTheme } from '../services/themeEngine.js';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
   DEFAULT_LAYOUT_MOTIF_ID,
   LAYOUT_MOTIF_CATEGORIES,
@@ -31,6 +33,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewBackdropId = '',
   onPreviewBackdrop,
   onPublishBackdrop,
+  activeUiThemeMode = 'daylight',
+  onPublishUiThemeMode,
   activeMotifId = DEFAULT_LAYOUT_MOTIF_ID,
   previewMotifId = '',
   onPreviewMotif,
@@ -50,11 +54,15 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [motifCategory, setMotifCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const { theme: activeUiTheme, isDark } = useUiTheme();
 
-  const livePreset = useMemo(() => resolveKawaiiBackdrop(activeBackdropId), [activeBackdropId]);
+  const livePreset = useMemo(
+    () => resolveKawaiiBackdrop(activeBackdropId, activeUiTheme),
+    [activeBackdropId, activeUiTheme]
+  );
   const previewPreset = useMemo(
-    () => (previewBackdropId ? resolveKawaiiBackdrop(previewBackdropId) : null),
-    [previewBackdropId]
+    () => (previewBackdropId ? resolveKawaiiBackdrop(previewBackdropId, activeUiTheme) : null),
+    [previewBackdropId, activeUiTheme]
   );
   const liveMotif = useMemo(() => resolveLayoutMotif(activeMotifId), [activeMotifId]);
   const previewMotif = useMemo(
@@ -89,7 +97,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
 
   const filteredPresets = useMemo(() => {
     const q = normalizeSearchText(searchQuery);
-    return KAWAII_BACKDROPS_CATALOG.filter((item) => {
+    const activeCatalog = getKawaiiBackdropsCatalog(activeUiTheme);
+    return activeCatalog.filter((item) => {
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
       if (!q) return true;
       return (
@@ -100,7 +109,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
         String(item.number).padStart(2, '0').includes(q)
       );
     });
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, activeUiTheme]);
 
   return (
     <section
@@ -137,8 +146,8 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
               : 'bg-slate-950/80 text-slate-200 border-white/15 hover:bg-slate-800'
           }`}
         >
-          <span>☀️🌸</span>
-          <span>20 Hình Nền Sáng Dịu</span>
+          <span>{isDark ? '🌌✨' : '☀️🌙'}</span>
+          <span>20 Nền Sáng / Tối</span>
         </button>
         <button
           type="button"
@@ -495,22 +504,39 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="px-2.5 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/50 text-pink-200 text-[10px] font-black uppercase tracking-wider">
-                  ☀️ 20 Nền Sáng Dịu Ngọc Trai
+                  {isDark ? '🌌 20 Nền Tối Cosmic Cũ' : '☀️ 20 Nền Sáng Dịu Ngọc Trai'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black">
-                  ⚡ 0% CPU • 60 FPS • Nền Tĩnh Ultra-HD
+                  ⚡ 0% CPU • 60 FPS • Hỗ Trợ Đổi Sáng/Tối
                 </span>
               </div>
               <h2 className="text-base sm:text-lg font-black text-white font-heading truncate">
                 {livePreset.icon} Đang Phát Live: #{String(livePreset.number).padStart(2, '0')} {livePreset.name}
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                {livePreset.description} Hệ thống sử dụng bảng màu Sáng Dịu Ngọc Trai chống chói giúp học lâu vẫn êm mắt và rõ nét tuyệt đối.
+                {livePreset.description} Người dùng có thể bật/tắt 1 chạm giữa <strong>Sáng Dịu Ngọc Trai</strong> và <strong>Nền Tối Cosmic cũ</strong> bất kỳ lúc nào.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ThemeModeToggle variant="segmented" size="sm" />
+            {onPublishUiThemeMode && (
+              <button
+                type="button"
+                disabled={isSaving || activeUiTheme === activeUiThemeMode}
+                onClick={() => onPublishUiThemeMode(activeUiTheme)}
+                className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-55 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer transition shadow"
+                title="Đặt chế độ nền đang xem (Sáng Dịu hoặc Nền Tối Cosmic) làm mặc định cho khách truy cập mới"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>
+                  {activeUiTheme === activeUiThemeMode
+                    ? `Mặc định hệ thống: ${activeUiThemeMode === 'cosmic' ? 'Nền Tối' : 'Sáng Dịu'}`
+                    : `Đặt ${isDark ? 'Nền Tối' : 'Sáng Dịu'} làm mặc định`}
+                </span>
+              </button>
+            )}
             {previewPreset && previewPreset.id !== livePreset.id && (
               <>
                 <button

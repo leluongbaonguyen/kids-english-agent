@@ -12,41 +12,41 @@ export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = 
       id: 'home',
       label: 'Trang Chủ',
       mainIcon: Home,
-      indicator: 'from-violet-500 via-fuchsia-500 to-pink-500',
-      activeIcon: 'text-violet-600',
-      activeBg: 'bg-violet-500/14'
+      indicator: 'from-pink-400 via-fuchsia-400 to-purple-400',
+      activeIcon: 'text-pink-300',
+      activeBg: 'bg-pink-500/20'
     },
     {
       id: 'flashcards',
       label: 'Anh 3D',
       mainIcon: BookOpen,
-      indicator: 'from-sky-500 to-indigo-500',
-      activeIcon: 'text-sky-600',
-      activeBg: 'bg-sky-500/14'
+      indicator: 'from-cyan-400 to-blue-400',
+      activeIcon: 'text-cyan-300',
+      activeBg: 'bg-cyan-500/20'
     },
     {
       id: 'chinese_dict',
       label: 'Tiếng Trung',
       mainIcon: Languages,
-      indicator: 'from-rose-500 to-amber-500',
-      activeIcon: 'text-rose-600',
-      activeBg: 'bg-rose-500/14'
+      indicator: 'from-rose-400 to-amber-400',
+      activeIcon: 'text-rose-300',
+      activeBg: 'bg-rose-500/20'
     },
     {
       id: 'daily_planner',
       label: 'Kế Hoạch',
       mainIcon: Calendar,
-      indicator: 'from-amber-500 to-pink-500',
-      activeIcon: 'text-amber-600',
-      activeBg: 'bg-amber-500/14'
+      indicator: 'from-amber-400 to-pink-400',
+      activeIcon: 'text-amber-300',
+      activeBg: 'bg-amber-500/20'
     },
     {
       id: '__launcher__',
       label: 'Tất Cả',
       mainIcon: LayoutGrid,
-      indicator: 'from-indigo-500 to-purple-500',
-      activeIcon: 'text-indigo-600',
-      activeBg: 'bg-indigo-500/14'
+      indicator: 'from-violet-400 to-pink-400',
+      activeIcon: 'text-fuchsia-300',
+      activeBg: 'bg-fuchsia-500/20'
     }
   ].map((tab) =>
     !canUseDailyPlanner && tab.id === 'daily_planner'
@@ -59,7 +59,7 @@ export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = 
       aria-label="Điều hướng di động"
       className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-3 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+8px)] select-none pointer-events-none"
     >
-      <div className="pointer-events-auto grid grid-cols-5 w-full mx-auto gap-1 items-center rounded-[22px] bg-[#fffefc]/96 border border-indigo-200/80 px-1.5 py-1">
+      <div className="pointer-events-auto grid grid-cols-5 w-full mx-auto gap-1 items-center rounded-[22px] bg-[#120d29]/96 border border-pink-200/30 px-1.5 py-1">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
@@ -123,7 +123,7 @@ export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = 
 
               <span
                 className={`mt-1 text-[10px] leading-none tracking-tight truncate max-w-full transition-colors ${
-                  isActive ? 'font-black text-slate-900 mobile-dock-label-active' : 'font-bold text-slate-500 mobile-dock-label-idle'
+                  isActive ? 'font-black text-white mobile-dock-label-active' : 'font-bold text-slate-400 mobile-dock-label-idle'
                 }`}
               >
                 {tab.label}

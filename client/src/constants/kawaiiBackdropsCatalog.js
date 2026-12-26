@@ -7,6 +7,11 @@
  * and synced live from Super Admin to every student device via systemConfig.kawaiiBackdropId.
  */
 
+import {
+  KAWAII_BACKDROPS_DARK_CATALOG,
+  KAWAII_BACKDROP_DARK_MAP
+} from './kawaiiBackdropsDarkCatalog.js';
+
 export const DEFAULT_KAWAII_BACKDROP_ID = 'cosmic_velvet_dream';
 
 export const KAWAII_BACKDROP_CATEGORIES = [
@@ -834,7 +839,14 @@ export const KAWAII_BACKDROP_MAP = Object.freeze(
 
 export const KAWAII_BACKDROP_IDS = Object.freeze(KAWAII_BACKDROPS_CATALOG.map((item) => item.id));
 
-export function resolveKawaiiBackdrop(id) {
+export { KAWAII_BACKDROPS_DARK_CATALOG, KAWAII_BACKDROP_DARK_MAP };
+
+export function getKawaiiBackdropsCatalog(uiTheme = 'daylight') {
+  return uiTheme === 'cosmic' ? KAWAII_BACKDROPS_DARK_CATALOG : KAWAII_BACKDROPS_CATALOG;
+}
+
+export function resolveKawaiiBackdrop(id, uiTheme = 'daylight') {
   const key = String(id || '').trim();
-  return KAWAII_BACKDROP_MAP[key] || KAWAII_BACKDROP_MAP[DEFAULT_KAWAII_BACKDROP_ID];
+  const map = uiTheme === 'cosmic' ? KAWAII_BACKDROP_DARK_MAP : KAWAII_BACKDROP_MAP;
+  return map[key] || map[DEFAULT_KAWAII_BACKDROP_ID];
 }

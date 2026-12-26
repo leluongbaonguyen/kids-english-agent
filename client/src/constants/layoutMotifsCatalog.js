@@ -662,22 +662,27 @@ export function resolveLayoutMotif(id) {
   return MOTIF_MAP.get(key) || MOTIF_MAP.get(DEFAULT_LAYOUT_MOTIF_ID) || LAYOUT_MOTIFS_CATALOG[0];
 }
 
-export function buildMotifCssVars(motifInput) {
+export function buildMotifCssVars(motifInput, uiTheme) {
   const m = typeof motifInput === 'string' ? resolveLayoutMotif(motifInput) : (motifInput || LAYOUT_MOTIFS_CATALOG[0]);
+  const resolvedTheme =
+    uiTheme ||
+    (typeof document !== 'undefined' && document.documentElement?.dataset?.theme) ||
+    'daylight';
+  const isDark = resolvedTheme === 'cosmic';
   return {
     '--uni-top-cloud-ribbon': buildTopRibbonSvg(m.pattern, m.accentA, m.accentB, m.accentC),
     '--uni-cloud-crest-tl': buildCornerCrestSvg(m.pattern, m.accentA, m.accentB, m.accentC, false),
     '--uni-cloud-crest-br': buildCornerCrestSvg(m.pattern, m.accentA, m.accentB, m.accentC, true),
     '--uni-celestial-rim-top': `linear-gradient(90deg, ${m.accentB} 0%, ${m.accentA} 32%, ${m.accentC} 52%, ${m.accentA} 74%, ${m.accentB} 100%)`,
-    '--kawaii-pink-rim': m.borderColor,
-    '--kawaii-gold-rim': m.borderColor,
-    '--kawaii-velvet-top': m.velvetTop,
-    '--kawaii-velvet-mid': m.velvetMid,
-    '--kawaii-velvet-bot': m.velvetBot,
+    '--kawaii-pink-rim': isDark ? `color-mix(in srgb, ${m.accentA} 48%, rgba(255, 255, 255, 0.24))` : m.borderColor,
+    '--kawaii-gold-rim': isDark ? `color-mix(in srgb, ${m.accentC} 52%, rgba(255, 255, 255, 0.24))` : m.borderColor,
+    '--kawaii-velvet-top': isDark ? `color-mix(in srgb, ${m.accentA} 14%, rgba(28, 19, 64, 0.94))` : m.velvetTop,
+    '--kawaii-velvet-mid': isDark ? `color-mix(in srgb, ${m.accentB} 10%, rgba(16, 13, 44, 0.96))` : m.velvetMid,
+    '--kawaii-velvet-bot': isDark ? 'rgba(11, 14, 38, 0.97)' : m.velvetBot,
     '--motif-accent-a': m.accentA,
     '--motif-accent-b': m.accentB,
     '--motif-accent-c': m.accentC,
-    '--motif-glow': m.glowColor
+    '--motif-glow': isDark ? `color-mix(in srgb, ${m.accentA} 32%, transparent)` : m.glowColor
   };
 }
 
@@ -686,14 +691,14 @@ export function getMotifPreviewRibbonUri(motifInput) {
   return buildTopRibbonSvg(m.pattern, m.accentA, m.accentB, m.accentC);
 }
 
-export function applyLayoutMotifToDocument(motifId, isPreview = false) {
+export function applyLayoutMotifToDocument(motifId, isPreview = false, uiTheme) {
   const motif = resolveLayoutMotif(motifId);
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
     root.dataset.layoutMotif = motif.id;
     root.dataset.motifCategory = motif.category || 'celestial_spirits';
     root.dataset.motifPattern = motif.pattern || 'astral_orbit';
-    const vars = buildMotifCssVars(motif);
+    const vars = buildMotifCssVars(motif, uiTheme);
     for (const [k, v] of Object.entries(vars)) {
       root.style.setProperty(k, v);
     }

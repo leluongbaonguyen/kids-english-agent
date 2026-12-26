@@ -2521,30 +2521,30 @@ body {
 .kawaii-static-backdrop--studio .kawaii-backdrop-mesh {
   position: absolute;
   inset: 0;
-  background-color: #f5f3ee;
+  background-color: #0b071c;
   background-image:
-    radial-gradient(ellipse 62% 50% at 10% 8%, rgba(244, 114, 182, 0.14) 0%, rgba(236, 72, 153, 0.04) 48%, transparent 74%),
-    radial-gradient(ellipse 60% 48% at 90% 10%, rgba(167, 139, 250, 0.16) 0%, rgba(56, 189, 248, 0.08) 48%, transparent 74%),
-    radial-gradient(ellipse 48% 36% at 50% 4%, rgba(253, 224, 71, 0.11) 0%, transparent 70%),
-    radial-gradient(ellipse 54% 46% at 14% 92%, rgba(125, 211, 252, 0.15) 0%, transparent 72%),
-    radial-gradient(ellipse 56% 46% at 88% 88%, rgba(232, 121, 249, 0.11) 0%, transparent 72%),
-    linear-gradient(155deg, #f8f6f2 0%, #f3f1f9 42%, #eef4fb 76%, #f6f4ef 100%);
+    radial-gradient(ellipse 58% 48% at 10% 8%, rgba(244, 114, 182, 0.24) 0%, rgba(236, 72, 153, 0.08) 44%, transparent 72%),
+    radial-gradient(ellipse 56% 46% at 90% 10%, rgba(167, 139, 250, 0.24) 0%, rgba(56, 189, 248, 0.10) 46%, transparent 72%),
+    radial-gradient(ellipse 46% 32% at 50% 4%, rgba(251, 191, 36, 0.10) 0%, transparent 68%),
+    radial-gradient(ellipse 52% 45% at 14% 92%, rgba(56, 189, 248, 0.18) 0%, rgba(45, 212, 191, 0.06) 44%, transparent 70%),
+    radial-gradient(ellipse 54% 46% at 88% 88%, rgba(232, 121, 249, 0.19) 0%, rgba(244, 114, 182, 0.07) 44%, transparent 70%),
+    linear-gradient(155deg, #0b071d 0%, #120c2c 38%, #0e112e 72%, #09081a 100%);
 }
 
 .kawaii-static-backdrop--admin .kawaii-backdrop-mesh {
   position: absolute;
   inset: 0;
-  background-color: #f2f5fa;
+  background-color: #070b16;
   background-image:
     radial-gradient(ellipse 52% 42% at 88% 8%, rgba(56, 189, 248, 0.14) 0%, transparent 68%),
-    radial-gradient(ellipse 48% 40% at 12% 90%, rgba(139, 92, 246, 0.12) 0%, transparent 68%),
-    linear-gradient(145deg, #f7f9fc 0%, #eff3fa 52%, #f3f5fa 100%);
+    radial-gradient(ellipse 48% 40% at 12% 90%, rgba(139, 92, 246, 0.14) 0%, transparent 68%),
+    linear-gradient(145deg, #070b16 0%, #0c1226 52%, #080d1b 100%);
 }
 
 .kawaii-backdrop-dots {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(100, 116, 139, 0.085) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
   background-size: 28px 28px;
   -webkit-mask-image: radial-gradient(ellipse 85% 78% at 50% 45%, #000 35%, transparent 100%);
   mask-image: radial-gradient(ellipse 85% 78% at 50% 45%, #000 35%, transparent 100%);
@@ -2558,7 +2558,10 @@ body {
   display: block;
 }
 
-/* Soft Daylight Pearl Muted Text Legibility */
+/* High-Clarity Dual-Mode Muted Text Legibility */
+html[data-theme="cosmic"] .text-slate-400 {
+  color: #cbd5e1;
+}
 html[data-theme="daylight"] .text-slate-400 {
   color: #55627a;
 }

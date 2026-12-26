@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -240,7 +241,11 @@ export default function AdminLoginPage({
 
   return (
     <div className="relative z-10 min-h-screen min-h-[100dvh] w-full flex items-center justify-center p-3 sm:p-6 pt-[max(env(safe-area-inset-top,0px),16px)] pb-[max(env(safe-area-inset-bottom,0px),16px)]">
-      <div className="tb-animated-frame studio-surface relative w-full max-w-md rounded-3xl border border-indigo-200/80 shadow-2xl p-5 sm:p-7 text-slate-800 space-y-5">
+      <div className="tb-animated-frame studio-surface relative w-full max-w-md rounded-3xl bg-[#0b0f1f]/95 border-2 border-amber-400/50 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-5 sm:p-7 text-white space-y-5">
+        {/* TOP-RIGHT 1-CLICK LIGHT / DARK TOGGLE */}
+        <div className="flex justify-end -mb-2">
+          <ThemeModeToggle variant="pill" size="sm" addToast={addToast} showLabelOnMobile />
+        </div>
         {/* TOP EXECUTIVE HEADER */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
           <div className="relative flex items-center justify-center">

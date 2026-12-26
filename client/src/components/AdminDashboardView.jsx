@@ -63,6 +63,7 @@ import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
+import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
   DEFAULT_BORDER_ANIM_CONFIG,
   sanitizeBorderAnimConfig,
@@ -718,6 +719,7 @@ export default function AdminDashboardView({
           {/* Primary 1-Tap Zoom Classroom + Anti-Lag Boost (2×1 even on mobile) + 4 Clean Utility Buttons (2×2 even on mobile) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2">
+              <ThemeModeToggle variant="pill" size="sm" addToast={addToast} showLabelOnMobile />
               <button
                 type="button"
                 data-admin-header-zoom-btn="true"
@@ -2728,12 +2730,23 @@ export default function AdminDashboardView({
               />
             )}
 
-            {/* ══════════════════ TAB 11B: STUDIO 20 HỌA TIẾT VIỀN, 20 NỀN TỐI & 30 CON TRỎ CHUỘT CUTE ══════════════════ */}
+            {/* ══════════════════ TAB 11B: STUDIO 20 LINH VẬT, 20 NỀN SÁNG/TỐI & 30 CON TRỎ CHUỘT CUTE ══════════════════ */}
             {activeTab === 'backdrops' && (
               <AdminBackdropStudioPanel
                 activeBackdropId={sysConfig.kawaiiBackdropId || DEFAULT_KAWAII_BACKDROP_ID}
                 previewBackdropId={previewBackdropId}
                 onPreviewBackdrop={onPreviewBackdrop}
+                activeUiThemeMode={sysConfig.uiThemeMode || 'daylight'}
+                onPublishUiThemeMode={(nextMode) => {
+                  const safeMode = nextMode === 'cosmic' ? 'cosmic' : 'daylight';
+                  setSysConfig((prev) => ({ ...prev, uiThemeMode: safeMode }));
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ uiThemeMode: safeMode }),
+                    safeMode === 'cosmic'
+                      ? '🌌 Đã đặt Nền Tối Cosmic làm mặc định toàn hệ thống!'
+                      : '☀️ Đã đặt Nền Sáng Dịu Ngọc Trai làm mặc định toàn hệ thống!'
+                  );
+                }}
                 activeMotifId={sysConfig.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID}
                 previewMotifId={previewMotifId}
                 onPreviewMotif={onPreviewMotif}
