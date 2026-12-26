@@ -1573,7 +1573,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     return (
       <div
         data-coviet-paper="dark"
-        className="max-w-3xl mx-auto rounded-2xl border-2 border-[#C99B3B]/60 bg-[#141020] text-[#FAF3E3] overflow-hidden shadow-2xl"
+        className="max-w-4xl mx-auto rounded-2xl border-2 border-[#C99B3B]/60 bg-[#141020] text-[#FAF3E3] overflow-hidden shadow-2xl"
       >
         <div className={`px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2 border-b border-[#C99B3B]/35 ${chrome.barBg}`}>
           <div>
@@ -1647,44 +1647,95 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </div>
           </div>
 
-          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-[#4B3A20]">
-            <button
-              type="button"
-              data-exam-touch-btn="true"
-              disabled={Boolean(lobbyExportBusy)}
-              onClick={() => handleLobbyExportDocx(meta, fullLength, 'exam_paper')}
-              className="h-10 px-3 rounded-xl bg-[#1D253E] hover:bg-[#273355] border border-sky-400/45 text-sky-100 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-            >
-              <FileDown className="h-3.5 w-3.5 shrink-0" />
-              <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề .docx'}</span>
-            </button>
-            <button
-              type="button"
-              data-exam-touch-btn="true"
-              disabled={Boolean(lobbyExportBusy)}
-              onClick={() => handleLobbyExportDocx(meta, fullLength, 'answer_key')}
-              className="h-10 px-3 rounded-xl bg-[#2B2013] hover:bg-[#3A2B18] border border-amber-400/50 text-amber-200 text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án'}</span>
-            </button>
-            <button
-              type="button"
-              data-exam-touch-btn="true"
-              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
-              className="h-10 px-3 rounded-xl bg-[#211A30] hover:bg-[#2E2442] border border-[#C99B3B]/60 text-[#F5D38A] text-xs font-extrabold cursor-pointer inline-flex items-center justify-center whitespace-nowrap"
-            >
-              Luyện Tập Tự Do
-            </button>
-            <button
-              type="button"
-              data-exam-touch-btn="true"
-              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
-              className={`h-10 px-3 rounded-xl text-xs font-black cursor-pointer shadow inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${chrome.accentBtn}`}
-            >
-              <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-              <span>Start Official Test</span>
-            </button>
+          {/* Ultra-Detailed 2×2 Luxury Action Deck (Primary Launch + Word Export) */}
+          <div className="space-y-3 pt-4 border-t border-[#4B3A20]">
+            {/* Row 1: 2 Large Primary Exam Launch Cards */}
+            <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
+                style={{ minHeight: '72px' }}
+                className="p-3.5 sm:p-4 rounded-2xl bg-[#1F1830] hover:bg-[#2B2142] border-2 border-[#C99B3B]/65 text-left flex items-center gap-3.5 cursor-pointer transition-colors shadow-lg"
+              >
+                <span className="w-11 h-11 rounded-xl bg-[#34264E] border border-[#F5D38A]/45 text-[#F5D38A] flex items-center justify-center shrink-0">
+                  <BookOpen className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-sm sm:text-[15px] font-black text-[#F5D38A] leading-tight">
+                    Chế Độ Luyện Tập Tự Do
+                  </span>
+                  <span className="block text-[11.5px] text-slate-300 leading-snug">
+                    Không áp lực giờ · Xem giải thích, đáp án &amp; từ vựng ngay
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
+                style={{ minHeight: '72px' }}
+                className={`p-3.5 sm:p-4 rounded-2xl border-2 border-[#F5D38A]/65 text-left flex items-center gap-3.5 cursor-pointer shadow-xl transition-colors ${chrome.accentBtn}`}
+              >
+                <span className="w-11 h-11 rounded-xl bg-white/20 border border-white/35 text-white flex items-center justify-center shrink-0">
+                  <Play className="h-5 w-5 fill-current" />
+                </span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-sm sm:text-[15.5px] font-black text-white leading-tight">
+                    Start Official Test
+                  </span>
+                  <span className="block text-[11.5px] text-white/90 leading-snug">
+                    Thi thật {fullLength ? Math.min(150, meta.durationMinutes + 30) : meta.durationMinutes} phút · Chuông hiệu &amp; chấm điểm {tMeta.scaleLabel.replace(/\s*–\s*/, '–')}
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            {/* Row 2: 2 Detailed Word (.docx) Export Cards */}
+            <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(meta, fullLength, 'exam_paper')}
+                style={{ minHeight: '62px' }}
+                className="p-3 sm:p-3.5 rounded-2xl bg-[#131F38] hover:bg-[#1C2D50] border border-sky-400/45 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-55"
+              >
+                <span className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center shrink-0">
+                  <FileDown className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-xs sm:text-[13.5px] font-extrabold text-sky-100 leading-tight">
+                    {lobbyExportBusy === 'exam_paper' ? 'Đang xuất file Word...' : 'Xuất Đề Thi Word (.docx)'}
+                  </span>
+                  <span className="block text-[11px] text-slate-300 leading-snug">
+                    Bản in sạch chuẩn A4 · Đầy đủ 100 câu &amp; phiếu trả lời
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(meta, fullLength, 'answer_key')}
+                style={{ minHeight: '62px' }}
+                className="p-3 sm:p-3.5 rounded-2xl bg-[#281E12] hover:bg-[#382917] border border-amber-400/50 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:opacity-55"
+              >
+                <span className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                  <KeyRound className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block text-xs sm:text-[13.5px] font-extrabold text-amber-200 leading-tight">
+                    {lobbyExportBusy === 'answer_key' ? 'Đang xuất đáp án...' : 'Xuất Đáp Án & Lời Giải (.docx)'}
+                  </span>
+                  <span className="block text-[11px] text-slate-300 leading-snug">
+                    Ma trận đáp án, Tape Script &amp; giải thích chi tiết
+                  </span>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
