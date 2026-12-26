@@ -153,6 +153,7 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
       speakingRateSps: 0,
       pitchMeanHz: 0,
       pitchVariationHz: 0,
+      isDigitalSilence: true,
       qualityStatus: 'silent',
       qualityTipVi: 'Micro không ghi nhận tín hiệu âm thanh nào (0 dB). Hãy kiểm tra Micro có đang bị tắt tiếng (Mute) không nhé!'
     };
@@ -173,6 +174,7 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
     if (av > overallPeak) overallPeak = av;
   }
   const overallRms = Math.sqrt(overallSumSq / pcm16k.length);
+  const isDigitalSilence = overallPeak < 0.0008;
 
   for (let f = 0; f < frameCount; f += 1) {
     const st = f * frameLen;
@@ -188,7 +190,11 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
   const sortedRms = Array.from(frameRmsList).sort((a, b) => a - b);
   const p20 = sortedRms[Math.min(sortedRms.length - 1, Math.floor(sortedRms.length * 0.2))] || 0;
   const noiseRms = Math.max(1e-5, measuredNoiseRms > 0 ? Math.min(measuredNoiseRms, p20 * 1.4 + 1e-4) : p20);
-  const speechThresh = Math.max(0.0085, noiseRms * 2.25);
+  // Adaptive floor lets quiet Bluetooth/laptop mics (-38dB to -28dB) pass into Auto-Gain instead of being dropped as silent!
+  const dynamicFloor = overallPeak >= 0.0035
+    ? Math.min(0.0085, Math.max(0.002, overallPeak * 0.16))
+    : 0.006;
+  const speechThresh = Math.max(dynamicFloor, noiseRms * 2.15);
 
   let voicedFrames = 0;
   let voicedSumSq = 0;
@@ -202,7 +208,7 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
       const prev = f > 0 ? frameRmsList[f - 1] : 0;
       const next = f + 1 < frameCount ? frameRmsList[f + 1] : 0;
       // Local envelope peak spaced >= 125ms apart estimates syllable nuclei
-      if (cur >= prev && cur >= next && cur >= speechThresh * 1.25 && f - lastPeakFrame >= 5) {
+      if (cur >= prev && cur >= next && cur >= speechThresh * 1.2 && f - lastPeakFrame >= 5) {
         syllablePeaks += 1;
         lastPeakFrame = f;
       }
@@ -224,15 +230,18 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
 
   let qualityStatus = 'good';
   let qualityTipVi = 'Tín hiệu Micro rõ nét, đủ chuẩn phân tích AI.';
-  if (overallPeak < 0.0025 || voicedDurationMs < 120) {
+  if (isDigitalSilence) {
     qualityStatus = 'silent';
-    qualityTipVi = 'Micro gần như không thu được giọng nói (quá nhỏ hoặc bị tắt tiếng). Hãy kiểm tra Micro và nói gần hơn 15–20cm!';
-  } else if (durationMs < 350) {
+    qualityTipVi = 'Micro đang thu im lặng tuyệt đối (0 dB) — thiết bị này có thể đang bị tắt tiếng (Mute) trong Windows/trình duyệt hoặc đang chọn nhầm Micro ảo. Hãy đổi sang Micro khác (tai nghe/USB) hoặc bật tiếng trong Cài đặt Âm thanh!';
+  } else if (overallPeak < 0.0022 || (voicedDurationMs < 60 && overallPeak < 0.012) || (voicedDurationMs < 45 && snrDb < 3)) {
+    qualityStatus = 'silent';
+    qualityTipVi = 'Micro gần như không thu được giọng nói (quá nhỏ hoặc bị tắt tiếng). Hãy kiểm tra Micro, thử đổi thiết bị Micro khác và nói gần hơn 15–20cm!';
+  } else if (durationMs < 320) {
     qualityStatus = 'too_short';
-    qualityTipVi = 'Đoạn thu âm quá ngắn (<0.35 giây). Hãy giữ nút hoặc nói trọn vẹn cả câu trước khi dừng!';
-  } else if (peakDb < -32) {
+    qualityTipVi = 'Đoạn thu âm quá ngắn (<0.32 giây). Hãy nói trọn vẹn câu trước khi dừng!';
+  } else if (peakDb < -30) {
     qualityStatus = 'too_quiet';
-    qualityTipVi = 'Giọng thu vào khá nhỏ — hệ thống đã tự kích âm (Auto-Gain), bạn nên đưa miệng gần Micro hơn để chấm chính xác tối đa!';
+    qualityTipVi = 'Giọng thu vào khá nhỏ — hệ thống đã tự kích âm (Auto-Gain) để chấm điểm; bạn nên nói gần Micro hơn hoặc tăng âm lượng Micro để đạt độ chính xác tối đa!';
   } else if (overallPeak >= 0.992) {
     qualityStatus = 'clipped';
     qualityTipVi = 'Âm lượng hơi quá sát Micro gây rè nhẹ — lùi Micro ra khoảng 1 gang tay sẽ rõ hơn!';
@@ -255,6 +264,7 @@ export function extractAcousticTelemetry(pcm16k, sampleRate = 16000, measuredNoi
     pitchMeanHz: pitch.pitchMeanHz,
     pitchVariationHz: pitch.pitchVariationHz,
     speechThresh,
+    isDigitalSilence,
     qualityStatus,
     qualityTipVi
   };
@@ -269,7 +279,7 @@ export function trimSilenceWithPadding(pcm16k, sampleRate = 16000, speechThresh 
   const totalFrames = Math.floor(pcm16k.length / frameLen);
   let firstVoiced = -1;
   let lastVoiced = -1;
-  const trimThresh = Math.max(0.006, speechThresh * 0.72);
+  const trimThresh = Math.max(0.0018, speechThresh * 0.72);
 
   for (let f = 0; f < totalFrames; f += 1) {
     const st = f * frameLen;
@@ -296,14 +306,14 @@ export function trimSilenceWithPadding(pcm16k, sampleRate = 16000, speechThresh 
 /**
  * Safe Auto-Gain Peak Normalization with gentle soft-limiter so Whisper never drops quiet voices.
  */
-export function normalizeSpeechPcm(pcm, { targetPeak = 0.86, maxGain = 16 } = {}) {
+export function normalizeSpeechPcm(pcm, { targetPeak = 0.86, maxGain = 24 } = {}) {
   if (!pcm || pcm.length === 0) return new Float32Array(0);
   let peak = 0;
   for (let i = 0; i < pcm.length; i += 1) {
     const av = pcm[i] < 0 ? -pcm[i] : pcm[i];
     if (av > peak) peak = av;
   }
-  if (peak < 0.002) {
+  if (peak < 0.0018) {
     // Truly digital silence: do NOT amplify quantization noise
     return pcm;
   }
@@ -392,8 +402,9 @@ export function processRecordedPcmForWhisper(rawPcm, inputSampleRate = 48000, { 
     };
   }
 
-  const trimmed = trimSilenceWithPadding(pcm16k, 16000, telemetry.speechThresh || 0.01, 220);
-  const normalized = normalizeSpeechPcm(trimmed, { targetPeak: 0.86, maxGain: 16 });
+  const trimmed = trimSilenceWithPadding(pcm16k, 16000, telemetry.speechThresh || 0.006, 220);
+  const maxGain = telemetry.qualityStatus === 'too_quiet' ? 28 : 18;
+  const normalized = normalizeSpeechPcm(trimmed, { targetPeak: 0.86, maxGain });
   const wavBytes = encodePcm16kWavBytes(normalized, 16000);
   const wavBase64 = uint8ToBase64(wavBytes);
   const audioUrl = createWavBlobUrl(wavBytes);

@@ -15,17 +15,46 @@
  * across 100% of browsers (Chrome, Edge, Safari, Windows PWA, Android & iPhone)!
  */
 
-import { connectBufferSourceToStudioRack, isStudioMasteringTransparent } from './studioAudioMastering.js';
+import { connectBufferSourceToStudioRack, isStudioMasteringTransparent, resetStudioAudioRack } from './studioAudioMastering.js';
 
 let sharedAudioCtx = null;
 let activeDspStopFn = null;
+let audioCtxNeedsRefresh = false;
 
-function getAudioContext() {
+function closeSharedAudioCtxQuietly() {
+  if (!sharedAudioCtx) return;
+  const old = sharedAudioCtx;
+  sharedAudioCtx = null;
+  resetStudioAudioRack(old);
+  try {
+    if (old.state !== 'closed') {
+      old.close().catch(() => {});
+    }
+  } catch {}
+}
+
+export function markCharacterDspAudioDirty() {
+  audioCtxNeedsRefresh = true;
+}
+
+export function resetCharacterDspAudioContext() {
+  stopCharacterDspPlayback();
+  audioCtxNeedsRefresh = false;
+  closeSharedAudioCtxQuietly();
+}
+
+function getAudioContext(forceNew = false) {
   if (typeof window === 'undefined') return null;
   const Ctor = window.AudioContext || window.webkitAudioContext;
   if (!Ctor) return null;
-  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-    sharedAudioCtx = new Ctor();
+  if (forceNew || audioCtxNeedsRefresh || !sharedAudioCtx || sharedAudioCtx.state === 'closed' || sharedAudioCtx.state === 'interrupted') {
+    closeSharedAudioCtxQuietly();
+    audioCtxNeedsRefresh = false;
+    try {
+      sharedAudioCtx = new Ctor();
+    } catch {
+      return null;
+    }
   }
   if (sharedAudioCtx.state === 'suspended') {
     sharedAudioCtx.resume().catch(() => {});
@@ -33,8 +62,40 @@ function getAudioContext() {
   return sharedAudioCtx;
 }
 
+async function ensureHealthyAudioContext(forceNew = false) {
+  let ctx = getAudioContext(forceNew);
+  if (!ctx) return null;
+  if (ctx.state !== 'running') {
+    await Promise.race([
+      ctx.resume().catch(() => {}),
+      new Promise((r) => setTimeout(r, 1100))
+    ]);
+  }
+  if (ctx.state !== 'running' && !forceNew) {
+    // Frozen/wedged AudioContext (e.g. after Windows Bluetooth A2DP<->HFP switch) — recreate cleanly!
+    ctx = getAudioContext(true);
+    if (!ctx) return null;
+    if (ctx.state !== 'running') {
+      await Promise.race([
+        ctx.resume().catch(() => {}),
+        new Promise((r) => setTimeout(r, 950))
+      ]);
+    }
+  }
+  return ctx.state === 'running' ? ctx : null;
+}
+
 export function unlockCharacterDspAudio() {
-  return getAudioContext();
+  return getAudioContext(false);
+}
+
+if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+  try {
+    navigator.mediaDevices.addEventListener('devicechange', () => {
+      // Audio output endpoint changed (e.g. Bluetooth headphones switched profile) -> refresh context on next play
+      audioCtxNeedsRefresh = true;
+    });
+  } catch {}
 }
 
 export function stopCharacterDspPlayback() {
@@ -174,16 +235,13 @@ export async function playCharacterAudioBuffer(
     shouldContinue = () => true
   } = {}
 ) {
-  const ctx = getAudioContext();
-  if (!ctx || !arrayBuffer || arrayBuffer.byteLength < 64) return false;
+  if (!arrayBuffer || arrayBuffer.byteLength < 64) return false;
 
   stopCharacterDspPlayback();
   if (!shouldContinue()) return false;
 
-  if (ctx.state === 'suspended') {
-    try { await ctx.resume(); } catch {}
-  }
-  if (!shouldContinue()) return false;
+  const ctx = await ensureHealthyAudioContext(false);
+  if (!ctx || !shouldContinue()) return false;
 
   // Clone buffer because decodeAudioData detaches its input ArrayBuffer
   const copy = arrayBuffer.slice(0);
@@ -280,10 +338,12 @@ export async function playCharacterAudioBuffer(
   return new Promise((resolve) => {
     let settled = false;
     let guardTimer = null;
+    let clockWatchdog = null;
     const finish = (ok) => {
       if (settled) return;
       settled = true;
       if (guardTimer) clearTimeout(guardTimer);
+      if (clockWatchdog) clearTimeout(clockWatchdog);
       if (activeDspStopFn === stopNow) activeDspStopFn = null;
       try { source.disconnect(); } catch {}
       try { highPass.disconnect(); } catch {}
@@ -304,8 +364,20 @@ export async function playCharacterAudioBuffer(
     guardTimer = setTimeout(() => finish(shouldContinue()), Math.max(4000, expectedMs));
     source.onended = () => finish(shouldContinue());
     try {
+      const startAudioTime = Number(ctx.currentTime) || 0;
       source.start(0);
+      // Detect a frozen/zombie AudioContext whose hardware clock never advances (Windows BT HFP/A2DP glitch!)
+      clockWatchdog = setTimeout(() => {
+        if (settled || !shouldContinue()) return;
+        const nowAudioTime = Number(ctx.currentTime) || 0;
+        if (nowAudioTime <= startAudioTime + 0.015 || ctx.state !== 'running') {
+          try { source.stop(0); } catch {}
+          resetCharacterDspAudioContext();
+          finish(false);
+        }
+      }, 480);
     } catch {
+      resetCharacterDspAudioContext();
       finish(false);
     }
   });

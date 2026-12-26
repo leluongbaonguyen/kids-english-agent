@@ -221,6 +221,22 @@ let lastMeterSnapshot = {
   bands: new Array(24).fill(0)
 };
 
+export function resetStudioAudioRack(targetCtx = null) {
+  if (!activeRack) return;
+  if (targetCtx && activeRack.ctx !== targetCtx) return;
+  const rack = activeRack;
+  activeRack = null;
+  try { rack.input?.disconnect(); } catch {}
+  try { rack.masterGain?.disconnect(); } catch {}
+  try { rack.analyser?.disconnect(); } catch {}
+  lastMeterSnapshot = {
+    active: false,
+    peakDb: -60,
+    rmsDb: -60,
+    bands: new Array(24).fill(0)
+  };
+}
+
 function ensureStudioRack(ctx) {
   if (!ctx) return null;
   if (activeRack && activeRack.ctx === ctx && ctx.state !== 'closed') {

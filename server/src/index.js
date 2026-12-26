@@ -748,12 +748,28 @@ app.post('/api/v1/tts/speak', async (req, res) => {
       if (cur.trim()) chunks.push(cur.trim());
       const bufs = [];
       for (const ch of chunks.slice(0, 4)) {
-        const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(ch)}`;
-        const gRes = await fetch(gUrl, {
-          headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://translate.google.com/' }
-        });
-        if (!gRes.ok) throw new Error(`HTTP ${gRes.status}`);
-        bufs.push(Buffer.from(await gRes.arrayBuffer()));
+        let chunkBuf = null;
+        try {
+          const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(ch)}`;
+          const gRes = await fetch(gUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://translate.google.com/' }
+          });
+          if (gRes.ok) {
+            const b = Buffer.from(await gRes.arrayBuffer());
+            if (b.byteLength >= 64) chunkBuf = b;
+          }
+        } catch {}
+        if (!chunkBuf) {
+          const yUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(ch)}&le=zh`;
+          const yRes = await fetch(yUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://dict.youdao.com/' }
+          });
+          if (!yRes.ok) throw new Error(`HTTP ${yRes.status}`);
+          const b = Buffer.from(await yRes.arrayBuffer());
+          if (b.byteLength < 64) throw new Error('EMPTY_AUDIO');
+          chunkBuf = b;
+        }
+        bufs.push(chunkBuf);
       }
       const merged = Buffer.concat(bufs);
       res.setHeader('Content-Type', 'audio/mpeg');

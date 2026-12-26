@@ -15,7 +15,9 @@ import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManag
 import {
   playCharacterAudioBuffer,
   stopCharacterDspPlayback,
-  unlockCharacterDspAudio
+  unlockCharacterDspAudio,
+  resetCharacterDspAudioContext,
+  markCharacterDspAudioDirty
 } from './characterAudioDspEngine.js';
 import {
   getVietnameseLocalAiStatus,
@@ -73,6 +75,7 @@ import {
   applyStudioMasteringParams,
   connectAudioElementToStudioRack,
   connectBufferSourceToStudioRack,
+  resetStudioAudioRack,
   getStudioAudioMeterSnapshot,
   getStudioMasteringSummary
 } from './studioAudioMastering.js';
@@ -181,21 +184,233 @@ export const DEFAULT_VOICE_SETTINGS = {
 
 export const CUSTOM_STUDIO_PROFILES_KEY = 'kids_studio_voice_profiles_v1';
 
-// In-memory state, controllers & Cloud TTS LRU cache
+// In-memory state, controllers, Self-Healing Audio Health & Cloud TTS LRU cache
 let currentSettings = null;
 let lastSettingsRaw = null;
 let currentAudioElement = null;
 let sharedAudioCtx = null;
+let sharedAudioCtxDirty = false;
 let currentBufferSource = null;
 let currentTtsAbort = null;
 let playbackToken = 0;
 let cloudTtsSessionDisabled = false;
 let cloudTtsCooldownUntil = 0;
 let viCloudTtsSessionDisabled = false;
+let viCloudCooldownUntil = 0;
 let zhCloudTtsSessionDisabled = false;
+let zhCloudCooldownUntil = 0;
+let lastSynthCancelAt = 0;
 let lastPlaybackSource = null;
 let lastSynthesizedAudioSample = null;
 let activePlaybackPersona = null;
+
+// Prevents Chromium garbage-collecting live SpeechSynthesisUtterance mid-sentence
+const activeUtterances = new Set();
+// Temporarily quarantines failing browser voices (e.g. broken online Neural voice) for 90s
+const quarantinedVoiceURIs = new Map();
+
+export const AUDIO_HEALTH_EVENT = 'kids-audio-health-changed';
+let lastFailedSpeechRequest = null;
+let audioHealthState = {
+  status: 'healthy', // 'healthy' | 'healing' | 'healed' | 'failed'
+  healCount: 0,
+  lastHealReason: '',
+  lastHealActionVi: '',
+  lastErrorCode: '',
+  lastErrorVi: '',
+  lastHealedAt: 0,
+  activeEngine: '',
+  lastTextPreview: ''
+};
+
+function emitAudioHealth(patch = {}) {
+  audioHealthState = { ...audioHealthState, ...patch };
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent(AUDIO_HEALTH_EVENT, {
+          detail: getAudioHealthSnapshot()
+        })
+      );
+    } catch {}
+  }
+}
+
+export function getAudioHealthSnapshot() {
+  return {
+    ...audioHealthState,
+    canReplayLast: Boolean(lastFailedSpeechRequest?.text)
+  };
+}
+
+/**
+ * Pure helper describing the automatic multi-tier audio recovery ladder per language.
+ */
+export function buildAudioRecoveryPlan(lang = 'zh', primaryEngine = 'web_speech') {
+  const shortLang = String(lang || 'zh').toLowerCase().slice(0, 2);
+  if (shortLang === 'zh') {
+    return primaryEngine === 'zh_cloud'
+      ? ['zh_cloud_dsp', 'zh_cloud_direct_audio', 'web_speech', 'web_speech_alt_voice', 'youdao_zh_direct', 'hard_reset_web_speech']
+      : ['web_speech', 'web_speech_alt_voice', 'zh_cloud_dsp', 'zh_cloud_direct_audio', 'youdao_zh_direct', 'hard_reset_web_speech'];
+  }
+  if (shortLang === 'vi') {
+    return ['vi_cloud', 'web_speech', 'web_speech_alt_voice', 'vi_local_ai'];
+  }
+  return primaryEngine === 'cloud_neural'
+    ? ['cloud_neural', 'web_speech', 'web_speech_alt_voice', 'youdao_en_direct', 'hard_reset_web_speech']
+    : ['web_speech', 'web_speech_alt_voice', 'cloud_neural', 'youdao_en_direct', 'hard_reset_web_speech'];
+}
+
+function isVoiceQuarantined(voice) {
+  if (!voice) return false;
+  const key = String(voice.voiceURI || voice.name || '');
+  if (!key) return false;
+  const until = quarantinedVoiceURIs.get(key);
+  if (!until) return false;
+  if (Date.now() > until) {
+    quarantinedVoiceURIs.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function quarantineVoice(voice, durationMs = 90000) {
+  if (!voice) return;
+  const key = String(voice.voiceURI || voice.name || '');
+  if (key) {
+    quarantinedVoiceURIs.set(key, Date.now() + durationMs);
+  }
+}
+
+function isEnCloudAvailableNow() {
+  if (cloudTtsSessionDisabled && Date.now() >= cloudTtsCooldownUntil) {
+    cloudTtsSessionDisabled = false;
+  }
+  return !cloudTtsSessionDisabled && Date.now() >= cloudTtsCooldownUntil;
+}
+
+function isZhCloudAvailableNow() {
+  if (zhCloudTtsSessionDisabled && Date.now() >= zhCloudCooldownUntil) {
+    zhCloudTtsSessionDisabled = false;
+  }
+  return !zhCloudTtsSessionDisabled && Date.now() >= zhCloudCooldownUntil;
+}
+
+function isViCloudAvailableNow() {
+  if (viCloudTtsSessionDisabled && Date.now() >= viCloudCooldownUntil) {
+    viCloudTtsSessionDisabled = false;
+  }
+  return !viCloudTtsSessionDisabled && Date.now() >= viCloudCooldownUntil;
+}
+
+function resetLocalSharedAudioCtx() {
+  sharedAudioCtxDirty = false;
+  if (!sharedAudioCtx) return;
+  const old = sharedAudioCtx;
+  sharedAudioCtx = null;
+  resetStudioAudioRack(old);
+  try {
+    if (old.state !== 'closed') old.close().catch(() => {});
+  } catch {}
+}
+
+function softResetSpeechHardwareOnly() {
+  resetLocalSharedAudioCtx();
+  resetCharacterDspAudioContext();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      window.speechSynthesis.cancel();
+      lastSynthCancelAt = Date.now();
+      window.speechSynthesis.getVoices();
+    } catch {}
+  }
+}
+
+/**
+ * Full Audio Engine Auto-Heal / Hard Reset:
+ * Clears stuck Chromium speechSynthesis queue, destroys & recreates frozen WebAudio AudioContexts,
+ * clears voice quarantines & Cloud TTS circuit breakers, and plays a 1ms silent pulse to unlock OS audio.
+ */
+export function resetAudioSubsystemsAndHeal({ silent = false, clearCaches = false } = {}) {
+  stopSpeaking();
+  quarantinedVoiceURIs.clear();
+  cloudTtsSessionDisabled = false;
+  cloudTtsCooldownUntil = 0;
+  zhCloudTtsSessionDisabled = false;
+  zhCloudCooldownUntil = 0;
+  viCloudTtsSessionDisabled = false;
+  viCloudCooldownUntil = 0;
+
+  resetLocalSharedAudioCtx();
+  resetCharacterDspAudioContext();
+  resetStudioAudioRack();
+
+  if (clearCaches) {
+    cloudAudioCache.forEach((entry) => {
+      if (entry?.blobUrl) {
+        try { URL.revokeObjectURL(entry.blobUrl); } catch {}
+      }
+    });
+    cloudAudioCache.clear();
+    zhCloudBufferCache.clear();
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      window.speechSynthesis.cancel();
+      lastSynthCancelAt = Date.now();
+      updateVoices();
+    } catch {}
+  }
+
+  // Wake fresh WebAudio hardware output with a 1-sample silent unlocker pulse
+  const freshCtx = unlockAudioOutputForGesture(true);
+  if (freshCtx) {
+    try {
+      const tiny = freshCtx.createBuffer(1, 1, freshCtx.sampleRate || 22050);
+      const src = freshCtx.createBufferSource();
+      src.buffer = tiny;
+      src.connect(freshCtx.destination);
+      src.start(0);
+    } catch {}
+  }
+
+  if (!silent) {
+    emitAudioHealth({
+      status: 'healed',
+      healCount: audioHealthState.healCount + 1,
+      lastHealReason: 'manual_or_auto_reset',
+      lastHealActionVi: 'Đã khởi động lại bộ phát âm thanh (WebAudio + Giọng đọc + Cloud TTS).',
+      lastErrorCode: '',
+      lastErrorVi: '',
+      lastHealedAt: Date.now()
+    });
+  }
+  return getAudioHealthSnapshot();
+}
+
+export async function replayLastFailedSpeech() {
+  const req = lastFailedSpeechRequest;
+  resetAudioSubsystemsAndHeal({ silent: true, clearCaches: true });
+  await new Promise((r) => setTimeout(r, 75));
+  if (!req?.text) {
+    emitAudioHealth({
+      status: 'healed',
+      healCount: audioHealthState.healCount + 1,
+      lastHealActionVi: 'Đã làm mới hệ thống âm thanh. Bạn hãy bấm nghe lại bất kỳ câu nào!',
+      lastErrorCode: '',
+      lastErrorVi: '',
+      lastHealedAt: Date.now()
+    });
+    return true;
+  }
+  const { text, options, lang } = req;
+  if (lang === 'zh') return speakChineseWord(text, '', { ...(options || {}), _isReplayAttempt: true });
+  if (lang === 'vi') return speakVietnamese(text, { ...(options || {}), _isReplayAttempt: true });
+  return speakWord(text, { ...(options || {}), lang: lang || 'en', _isReplayAttempt: true });
+}
 
 const MAX_CLOUD_CACHE = 180;
 const cloudAudioCache = new Map(); // cacheKey -> { blobUrl, model, speaker }
@@ -723,10 +938,18 @@ export function stopSpeaking() {
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
+      const wasActive = Boolean(
+        window.speechSynthesis.speaking ||
+        window.speechSynthesis.pending ||
+        window.speechSynthesis.paused ||
+        activeUtterances.size > 0
+      );
       if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       window.speechSynthesis.cancel();
+      if (wasActive) lastSynthCancelAt = Date.now();
     } catch {}
   }
+  activeUtterances.clear();
 
   setSpeakingState(false, null);
 }
@@ -823,7 +1046,7 @@ export function findBestWebSpeechVoice(accent = 'US', genderOrPersona = 'female'
   let best = enVoices[0];
   let bestScore = -99999;
   for (const v of enVoices) {
-    const s = scoreEnglishVoice(v, effAccent, persona);
+    const s = scoreEnglishVoice(v, effAccent, persona) - (isVoiceQuarantined(v) ? 50000 : 0);
     if (s > bestScore) {
       bestScore = s;
       best = v;
@@ -1006,7 +1229,7 @@ export function findBestChineseVoice(genderOrPersona = 'xiaoxiao', region = null
   let best = zhVoices[0];
   let bestScore = -99999;
   for (const v of zhVoices) {
-    const s = scoreChineseVoice(v, targetRegion, personaObj);
+    const s = scoreChineseVoice(v, targetRegion, personaObj) - (isVoiceQuarantined(v) ? 50000 : 0);
     if (s > bestScore) {
       bestScore = s;
       best = v;
@@ -1182,7 +1405,7 @@ export function findBestVietnameseVoice(personaId = 'hn_minh_duc', explicitVoice
   let best = viVoices[0];
   let bestScore = -99999;
   for (const v of viVoices) {
-    const s = scoreVietnameseVoice(v, personaObj);
+    const s = scoreVietnameseVoice(v, personaObj) - (isVoiceQuarantined(v) ? 50000 : 0);
     if (s > bestScore) {
       bestScore = s;
       best = v;
@@ -1297,13 +1520,14 @@ export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
 // CORE AUDIO & CLOUD NEURAL TTS PLAYBACK
 // ============================================================================
 
-function unlockAudioOutputForGesture() {
+function unlockAudioOutputForGesture(forceNew = false) {
   if (typeof window === 'undefined') return null;
   unlockCharacterDspAudio();
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
   try {
-    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    if (forceNew || sharedAudioCtxDirty || !sharedAudioCtx || sharedAudioCtx.state === 'closed' || sharedAudioCtx.state === 'interrupted') {
+      resetLocalSharedAudioCtx();
       sharedAudioCtx = new AudioCtx();
     }
     if (sharedAudioCtx.state === 'suspended') {
@@ -1374,7 +1598,15 @@ function playPcmViaAudioContext(samples, sampleRate, rate, volume, myToken, pers
   });
 }
 
-function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = null, { preserveNativeCloudRate = false } = {}) {
+function playAudioUrl(
+  url,
+  rate,
+  volume,
+  myToken,
+  fallbackPcm = null,
+  persona = null,
+  { preserveNativeCloudRate = false, forceDirectHardware = false, stallTimeoutMs = 4800 } = {}
+) {
   return new Promise((resolve) => {
     if (myToken !== playbackToken || typeof Audio === 'undefined') {
       resolve(false);
@@ -1395,9 +1627,9 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
     } catch {}
 
     // Route same-origin blob: audio through Studio Mastering Rack ONLY when user enabled EQ/Dynamics;
-    // when pure_raw (default) or studioBypass, play straight through native hardware <audio> for 100% pure studio fidelity!
+    // when pure_raw (default), studioBypass, or forceDirectHardware, play straight through native hardware <audio>!
     let routedToStudioRack = false;
-    if (typeof url === 'string' && url.startsWith('blob:') && !isStudioMasteringTransparent(getVoiceSettings())) {
+    if (!forceDirectHardware && typeof url === 'string' && url.startsWith('blob:') && !isStudioMasteringTransparent(getVoiceSettings())) {
       const ctx = unlockAudioOutputForGesture();
       if (ctx) {
         activePlaybackPersona = persona;
@@ -1424,6 +1656,16 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
       finished = true;
       clearTimeout(stallTimer);
       if (currentAudioElement === audio) currentAudioElement = null;
+      // Auto-Heal: if routed through WebAudio Studio Rack and failed/stalled, reset AudioContext & retry straight on hardware <audio>!
+      if (!ok && routedToStudioRack && !forceDirectHardware && myToken === playbackToken) {
+        resetLocalSharedAudioCtx();
+        playAudioUrl(url, rate, volume, myToken, fallbackPcm, persona, {
+          preserveNativeCloudRate,
+          forceDirectHardware: true,
+          stallTimeoutMs
+        }).then(resolve);
+        return;
+      }
       if (!ok && fallbackPcm?.samples && myToken === playbackToken) {
         if (err) console.warn('[NativeSpeechEngine] HTMLAudio play fallback -> AudioContext:', err?.name || err);
         playPcmViaAudioContext(fallbackPcm.samples, fallbackPcm.sampleRate, targetRate, volume, myToken, persona).then(resolve);
@@ -1436,7 +1678,7 @@ function playAudioUrl(url, rate, volume, myToken, fallbackPcm = null, persona = 
     stallTimer = setTimeout(() => {
       try { audio.pause(); } catch {}
       tryFallbackOrDone(false, 'stall_timeout');
-    }, 12000);
+    }, Math.max(2500, Number(stallTimeoutMs) || 4800));
     audio.onended = () => tryFallbackOrDone(true);
     audio.onerror = (ev) => tryFallbackOrDone(false, ev);
     audio.play().then(reapplyRate).catch((err) => tryFallbackOrDone(false, err));
@@ -1602,9 +1844,8 @@ function storeCloudAudioCacheEntry(cacheKey, entry) {
 }
 
 function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurrentAbort = false } = {}) {
-  if (cloudTtsSessionDisabled || !enCfg?.cloudSpec) return Promise.resolve(null);
+  if (!isEnCloudAvailableNow() || !enCfg?.cloudSpec) return Promise.resolve(null);
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return Promise.resolve(null);
-  if (Date.now() < cloudTtsCooldownUntil) return Promise.resolve(null);
 
   let token = '';
   try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
@@ -1643,8 +1884,14 @@ function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurr
         cloudTtsCooldownUntil = Date.now() + 8000;
         return null;
       }
-      if (res.status === 501 || res.status === 503 || res.status === 404) {
+      if (res.status === 501 || res.status === 404) {
         cloudTtsSessionDisabled = true;
+        cloudTtsCooldownUntil = Date.now() + 120000;
+        return null;
+      }
+      if (res.status === 503 || res.status === 502) {
+        cloudTtsSessionDisabled = true;
+        cloudTtsCooldownUntil = Date.now() + 25000;
         return null;
       }
       if (!res.ok) return null;
@@ -1818,7 +2065,7 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
 }
 
 async function tryPlayCloudNeuralTts(text, enCfg, myToken, options = {}) {
-  if (cloudTtsSessionDisabled || !enCfg.cloudSpec) return false;
+  if (!isEnCloudAvailableNow() || !enCfg.cloudSpec) return false;
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return false;
   const chunks = chunkTextForCloudTts(text, 380);
   if (chunks.length === 0) return false;
@@ -1863,7 +2110,7 @@ function chunkChineseTextForCloudTts(text, maxLen = 200) {
 }
 
 async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
-  if (zhCloudTtsSessionDisabled || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+  if (!isZhCloudAvailableNow() || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
   let token = '';
   try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
   if (!token) return false;
@@ -1896,7 +2143,7 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
     } else {
       const controller = new AbortController();
       currentTtsAbort = controller;
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), 7500);
       try {
         const res = await fetch('/api/v1/tts/speak', {
           method: 'POST',
@@ -1911,8 +2158,18 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
         if (currentTtsAbort === controller) currentTtsAbort = null;
         if (myToken !== playbackToken) return false;
 
-        if (res.status === 501 || res.status === 503 || res.status === 404) {
+        if (res.status === 429) {
+          zhCloudCooldownUntil = Date.now() + 10000;
+          return false;
+        }
+        if (res.status === 501 || res.status === 404) {
           zhCloudTtsSessionDisabled = true;
+          zhCloudCooldownUntil = Date.now() + 120000;
+          return false;
+        }
+        if (res.status === 503 || res.status === 502) {
+          zhCloudTtsSessionDisabled = true;
+          zhCloudCooldownUntil = Date.now() + 25000;
           return false;
         }
         if (!res.ok) return false;
@@ -1945,6 +2202,13 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
     }
 
     if (myToken !== playbackToken) return false;
+    let directBlobUrl = '';
+    try {
+      const sampleBlob = new Blob([entry.arrayBuffer], { type: 'audio/mpeg' });
+      directBlobUrl = URL.createObjectURL(sampleBlob);
+      recordSynthesizedSample({ blobUrl: directBlobUrl, ext: 'mp3', label: zhCfg.personaObj.title, text: chunk });
+    } catch {}
+
     setLastPlaybackSource({
       engine: entry.isNativeActor ? 'zh_cloud_neural' : 'zh_cloud_dsp',
       label: entry.isNativeActor
@@ -1958,13 +2222,7 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
       cached: wasCached
     });
 
-    try {
-      const sampleBlob = new Blob([entry.arrayBuffer], { type: 'audio/mpeg' });
-      const sampleUrl = URL.createObjectURL(sampleBlob);
-      recordSynthesizedSample({ blobUrl: sampleUrl, ext: 'mp3', label: zhCfg.personaObj.title, text: chunk });
-    } catch {}
-
-    const ok = await playCharacterAudioBuffer(entry.arrayBuffer, {
+    let ok = await playCharacterAudioBuffer(entry.arrayBuffer, {
       dsp: dspProfile,
       isNativeActor: entry.isNativeActor,
       userRateMultiplier,
@@ -1973,6 +2231,36 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
       persona: zhCfg.personaObj,
       shouldContinue: () => myToken === playbackToken
     });
+
+    // AUTO-HEAL: if WebAudio DSP failed (e.g. frozen AudioContext after BT HFP switch or decode error),
+    // immediately play the exact MP3 directly through native hardware <audio> bypassing WebAudio!
+    if (!ok && directBlobUrl && myToken === playbackToken) {
+      ok = await playAudioUrl(directBlobUrl, userRateMultiplier, zhCfg.zhVolume, myToken, null, zhCfg.personaObj, {
+        forceDirectHardware: true,
+        stallTimeoutMs: 4500
+      });
+      if (ok) {
+        setLastPlaybackSource({
+          engine: 'zh_cloud_direct_audio',
+          label: `Auto-Fix MP3 Trực Tiếp • ${zhCfg.personaObj.shortTitle}`,
+          speaker: entry.speaker,
+          model: entry.model,
+          accent: regionTag,
+          studioDsp: false,
+          cached: wasCached
+        });
+        emitAudioHealth({
+          status: 'healed',
+          healCount: audioHealthState.healCount + 1,
+          lastHealReason: 'webaudio_dsp_fallback',
+          lastHealActionVi: 'WebAudio bị treo — đã tự chuyển sang phát MP3 trực tiếp!',
+          lastErrorCode: '',
+          lastErrorVi: '',
+          activeEngine: 'zh_cloud_direct_audio',
+          lastHealedAt: Date.now()
+        });
+      }
+    }
     if (!ok) return false;
 
     if (i < chunks.length - 1 && myToken === playbackToken) {
@@ -2002,7 +2290,7 @@ async function playSingleUtterance(cleanText, options, myToken) {
   if (myToken !== playbackToken) return false;
 
 async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
-  if (viCloudTtsSessionDisabled || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+  if (!isViCloudAvailableNow() || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
   let token = '';
   try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
   if (!token) return false;
@@ -2051,8 +2339,14 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
       if (currentTtsAbort === controller) currentTtsAbort = null;
       if (myToken !== playbackToken) return false;
 
-      if (res.status === 501 || res.status === 503 || res.status === 404) {
+      if (res.status === 501 || res.status === 404) {
         viCloudTtsSessionDisabled = true;
+        viCloudCooldownUntil = Date.now() + 180000;
+        return false;
+      }
+      if (res.status === 503 || res.status === 502) {
+        viCloudTtsSessionDisabled = true;
+        viCloudCooldownUntil = Date.now() + 25000;
         return false;
       }
       if (!res.ok) return false;
@@ -2143,10 +2437,47 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     return true;
   };
 
+  const recordHealSuccess = (reason, actionVi, engineName) => {
+    lastFailedSpeechRequest = null;
+    emitAudioHealth({
+      status: 'healed',
+      healCount: audioHealthState.healCount + 1,
+      lastHealReason: reason,
+      lastHealActionVi: actionVi,
+      lastErrorCode: '',
+      lastErrorVi: '',
+      activeEngine: engineName,
+      lastHealedAt: Date.now(),
+      lastTextPreview: cleanText.slice(0, 40)
+    });
+  };
+
+  const clearFailureIfHealthy = (engineName) => {
+    if (audioHealthState.status === 'failed') {
+      lastFailedSpeechRequest = null;
+      emitAudioHealth({
+        status: 'healthy',
+        lastErrorCode: '',
+        lastErrorVi: '',
+        activeEngine: engineName
+      });
+    }
+  };
+
   // 1. Official Studio Cloud Neural TTS (EN Deepgram Aura HD, VI Cloud, or clean ZH Cloud when requested/needed)
+  let triedEnCloud = false;
+  let triedZhCloud = false;
+  let hadPrimaryFailure = false;
+
   if (enCfg && enCfg.engineMode === 'cloud_neural' && enCfg.cloudSpec) {
+    triedEnCloud = true;
     const cloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken, options);
-    if (cloudOk || myToken !== playbackToken) return cloudOk;
+    if (cloudOk) {
+      clearFailureIfHealthy('cloud_neural');
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
+    hadPrimaryFailure = true;
   }
   const zhEnginePref = zhCfg ? (options.zhEngine || settings.zhEngine || 'auto') : 'browser';
   const isDialogueCharacterCast = Boolean(options.useCharacterVoice || options.dsp || options.cloudVoiceId);
@@ -2154,6 +2485,7 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
   // prefer that crystal-clear human Neural voice directly instead of WSOLA pitch-shifting a fallback MP3!
   const hasNativeNeuralMatchForZh = Boolean(
     zhCfg?.voice &&
+    !isVoiceQuarantined(zhCfg.voice) &&
     zhCfg.voiceMeta?.isNeural &&
     zhCfg.voiceMeta?.gender === zhCfg.personaObj?.gender &&
     (zhCfg.voiceMeta?.region === zhCfg.zhRegion || (zhCfg.zhRegion === 'zh-SG' && zhCfg.voiceMeta?.region === 'zh-CN'))
@@ -2164,22 +2496,34 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     zhCfg.zhRegion !== 'zh-HK' &&
     (zhEnginePref === 'cloud_hd' ||
       (isDialogueCharacterCast && !hasNativeNeuralMatchForZh) ||
-      (!isDialogueCharacterCast && !zhCfg.voice));
+      (!isDialogueCharacterCast && (!zhCfg.voice || isVoiceQuarantined(zhCfg.voice))));
   if (shouldUseZhCloud) {
+    triedZhCloud = true;
     const zhCloudOpts = isDialogueCharacterCast
       ? options
       : { ...options, dsp: { semitones: 0, lowGainDb: 0, midGainDb: 0, highGainDb: 0 } };
     const zhCloudOk = await tryPlayChineseCharacterCloudTts(cleanText, zhCfg, zhCloudOpts, myToken);
-    if (zhCloudOk || myToken !== playbackToken) return zhCloudOk;
+    if (zhCloudOk) {
+      clearFailureIfHealthy('zh_cloud');
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
+    hadPrimaryFailure = true;
   }
   const viEnginePref = viCfg ? (options.viEngine || settings.viEngine || 'auto') : 'auto';
   if (viCfg && viEnginePref !== 'local_ai' && viEnginePref !== 'browser') {
     const viCloudOk = await tryPlayVietnameseCloudTts(cleanText, viCfg, myToken);
-    if (viCloudOk || myToken !== playbackToken) return viCloudOk;
+    if (viCloudOk) {
+      clearFailureIfHealthy('vi_cloud_neural');
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
   }
   if (viCfg && viEnginePref === 'local_ai') {
     try {
-      return await playViaLocalVietnameseAi();
+      const ok = await playViaLocalVietnameseAi();
+      if (ok) clearFailureIfHealthy('vi_local_ai');
+      return ok;
     } catch (err) {
       console.warn('[NativeSpeechEngine] Local Vietnamese AI TTS error:', err);
       if (typeof window !== 'undefined') {
@@ -2191,71 +2535,192 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     }
   }
 
-  // 2. Web Speech API with authentic per-clause prosody contour
-  const speakWebClause = (clauseText, clausePitch, clauseRate) => {
-    return new Promise((resolve) => {
-      if (myToken !== playbackToken || !('speechSynthesis' in window)) {
-        resolve(false);
-        return;
-      }
-      try {
-        const utterance = new SpeechSynthesisUtterance(clauseText);
-        if (isVietnamese) {
-          utterance.lang = 'vi-VN';
-          if (viCfg.voice) utterance.voice = viCfg.voice;
-        } else if (isChinese) {
-          utterance.lang = zhCfg.zhRegion;
-          if (zhCfg.voice) utterance.voice = zhCfg.voice;
-        } else {
-          utterance.lang = enCfg.accentProfile.langCode;
-          if (enCfg.voice) utterance.voice = enCfg.voice;
-        }
-        const clampedRate = Math.max(0.35, Math.min(1.8, clauseRate));
-        utterance.rate = clampedRate;
-        utterance.pitch = Math.max(0.5, Math.min(1.8, clausePitch));
-        utterance.volume = effectiveVolume;
-
-        let done = false;
-        let guardTimer = null;
-        let extensionsLeft = 4;
-        const finish = (ok) => {
-          if (done) return;
-          done = true;
-          if (guardTimer) clearTimeout(guardTimer);
-          resolve(ok);
-        };
-        // Generous per-language duration calculation so long Hanzi/VI/EN sentences NEVER resolve early & cut off!
-        const msPerChar = isChinese ? 460 : isVietnamese ? 185 : 155;
-        const guardMs = Math.min(60000, Math.max(6000, Math.ceil((clauseText.length * msPerChar) / Math.max(0.45, clampedRate)) + 6000));
-        const scheduleGuard = (waitMs) => {
-          guardTimer = setTimeout(() => {
-            if (done) return;
-            // If browser speechSynthesis is STILL actively speaking, extend gracefully instead of cutting off!
-            if (myToken === playbackToken && extensionsLeft > 0 && window.speechSynthesis?.speaking) {
-              extensionsLeft -= 1;
-              scheduleGuard(4500);
-              return;
-            }
-            finish(true);
-          }, waitMs);
-        };
-        scheduleGuard(guardMs);
-        utterance.onend = () => finish(true);
-        utterance.onerror = () => finish(false);
-        window.speechSynthesis.speak(utterance);
-      } catch (err) {
-        console.warn('[NativeSpeechEngine] WebSpeech error:', err);
-        resolve(false);
-      }
-    });
+  // 2. Self-Healing Web Speech API with cancel->speak race guard, GC anchor, real `onstart` watchdog & alternate-voice retry
+  const pickAlternateBrowserVoice = (failedVoice) => {
+    const voices = getRawSpeechVoices();
+    const failedKey = String(failedVoice?.voiceURI || failedVoice?.name || '');
+    const matcher = isVietnamese
+      ? (v) => v.lang && /^vi\b|^vi[-_]/i.test(v.lang)
+      : isChinese
+      ? (v) => v.lang && /^(zh|yue|cmn)/i.test(v.lang)
+      : (v) => v.lang && v.lang.toLowerCase().startsWith('en');
+    const pool = voices.filter((v) => matcher(v) && String(v.voiceURI || v.name || '') !== failedKey && !isVoiceQuarantined(v));
+    if (pool.length === 0) return null;
+    // If an online voice just stalled/failed, strongly prefer an offline OS localService voice!
+    if (failedVoice && !failedVoice.localService) {
+      const localAlt = pool.find((v) => v.localService);
+      if (localAlt) return localAlt;
+    }
+    return pool[0];
   };
 
-  const playViaWebSpeech = async () => {
+  const speakWebClause = async (clauseText, clausePitch, clauseRate, { overrideVoice = undefined, skipAltRetry = false } = {}) => {
+    if (myToken !== playbackToken || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return false;
+    }
+    // Chromium bug fix: calling speak() in the exact same tick as cancel() silently drops/freezes the utterance!
+    const sinceCancel = Date.now() - lastSynthCancelAt;
+    if (sinceCancel < 55) {
+      await new Promise((r) => setTimeout(r, 60 - sinceCancel));
+      if (myToken !== playbackToken) return false;
+    }
+
+    const chosenVoice = overrideVoice !== undefined
+      ? overrideVoice
+      : isVietnamese
+      ? viCfg.voice
+      : isChinese
+      ? zhCfg.voice
+      : enCfg.voice;
+
+    const runAttempt = (voiceObj) =>
+      new Promise((resolve) => {
+        if (myToken !== playbackToken || !('speechSynthesis' in window)) {
+          resolve({ ok: false, reason: 'cancelled' });
+          return;
+        }
+        try {
+          if (window.speechSynthesis.paused) {
+            try { window.speechSynthesis.resume(); } catch {}
+          }
+          const utterance = new SpeechSynthesisUtterance(clauseText);
+          if (isVietnamese) {
+            utterance.lang = 'vi-VN';
+          } else if (isChinese) {
+            utterance.lang = zhCfg.zhRegion;
+          } else {
+            utterance.lang = enCfg.accentProfile.langCode;
+          }
+          if (voiceObj) utterance.voice = voiceObj;
+
+          const clampedRate = Math.max(0.35, Math.min(1.8, clauseRate));
+          utterance.rate = clampedRate;
+          utterance.pitch = Math.max(0.5, Math.min(1.8, clausePitch));
+          utterance.volume = effectiveVolume;
+
+          // Anchor utterance so Chromium GC never drops callbacks mid-sentence
+          activeUtterances.add(utterance);
+
+          let done = false;
+          let started = false;
+          let guardTimer = null;
+          let startWatchdog = null;
+          let resumeHeartbeat = null;
+          let extensionsLeft = 4;
+
+          const finish = (ok, reason = '') => {
+            if (done) return;
+            done = true;
+            activeUtterances.delete(utterance);
+            if (guardTimer) clearTimeout(guardTimer);
+            if (startWatchdog) clearTimeout(startWatchdog);
+            if (resumeHeartbeat) clearInterval(resumeHeartbeat);
+            resolve({ ok, reason });
+          };
+
+          // Real `onstart` watchdog: detects wedged/deadlocked Chromium speechSynthesis in ~2.5s instead of hanging in silence!
+          const startLimitMs = voiceObj && !voiceObj.localService ? 3200 : 2200;
+          startWatchdog = setTimeout(() => {
+            if (done || started) return;
+            if (myToken !== playbackToken) {
+              finish(false, 'cancelled');
+              return;
+            }
+            if (window.speechSynthesis?.speaking) {
+              // Some browsers omit `onstart` occasionally while actually speaking
+              started = true;
+              return;
+            }
+            if (voiceObj) quarantineVoice(voiceObj, 90000);
+            try {
+              if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+              window.speechSynthesis.cancel();
+              lastSynthCancelAt = Date.now();
+            } catch {}
+            finish(false, 'webspeech_start_timeout');
+          }, startLimitMs);
+
+          utterance.onstart = () => {
+            started = true;
+            if (startWatchdog) {
+              clearTimeout(startWatchdog);
+              startWatchdog = null;
+            }
+            // Prevent Chrome's 14s online-voice silent pause bug on long sentences
+            resumeHeartbeat = setInterval(() => {
+              if (done || myToken !== playbackToken) return;
+              try {
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+              } catch {}
+            }, 9000);
+          };
+
+          const msPerChar = isChinese ? 460 : isVietnamese ? 185 : 155;
+          const guardMs = Math.min(60000, Math.max(6000, Math.ceil((clauseText.length * msPerChar) / Math.max(0.45, clampedRate)) + 6000));
+          const scheduleGuard = (waitMs) => {
+            guardTimer = setTimeout(() => {
+              if (done) return;
+              if (myToken === playbackToken && extensionsLeft > 0 && window.speechSynthesis?.speaking) {
+                extensionsLeft -= 1;
+                scheduleGuard(4500);
+                return;
+              }
+              // NEVER falsely report success if audio never started!
+              finish(started, started ? '' : 'webspeech_guard_silent');
+            }, waitMs);
+          };
+          scheduleGuard(guardMs);
+
+          utterance.onend = () => finish(true);
+          utterance.onerror = (ev) => {
+            const errCode = String(ev?.error || 'error');
+            if ((errCode === 'canceled' || errCode === 'interrupted') && myToken !== playbackToken) {
+              finish(false, 'cancelled');
+              return;
+            }
+            if (voiceObj) quarantineVoice(voiceObj, 90000);
+            finish(false, `webspeech_${errCode}`);
+          };
+
+          window.speechSynthesis.speak(utterance);
+        } catch (err) {
+          console.warn('[NativeSpeechEngine] WebSpeech error:', err);
+          resolve({ ok: false, reason: 'webspeech_exception' });
+        }
+      });
+
+    const first = await runAttempt(chosenVoice);
+    if (first.ok || myToken !== playbackToken || skipAltRetry) {
+      return first.ok;
+    }
+
+    // Auto-Heal Retry inside WebSpeech: reset stuck synth queue & try an alternate healthy browser voice!
+    const altVoice = pickAlternateBrowserVoice(chosenVoice);
+    if (altVoice && myToken === playbackToken) {
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.cancel();
+        lastSynthCancelAt = Date.now();
+      } catch {}
+      await new Promise((r) => setTimeout(r, 70));
+      if (myToken !== playbackToken) return false;
+      const retry = await runAttempt(altVoice);
+      if (retry.ok) {
+        recordHealSuccess(
+          first.reason || 'webspeech_voice_failed',
+          `Giọng trình duyệt bị kẹt — đã tự đổi sang "${altVoice.name}"!`,
+          'web_speech_alt'
+        );
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const playViaWebSpeech = async ({ forceDefaultVoice = false } = {}) => {
     // VIETNAMESE: Never chop short sentences into pitch-shifted WebSpeech fragments — neural browser voices
     // sound 10x more natural & preserve all 6 tones when speaking one coherent normalized sentence!
     if (isVietnamese) {
-      // If NO real vi-VN voice exists on this browser/OS (e.g. Chrome on Windows without vi-VN pack),
-      // DO NOT fall back to English "Microsoft David" — automatically synthesize real Vietnamese with local AI MMS-TTS!
       if (!viCfg.voice) {
         try {
           return await playViaLocalVietnameseAi();
@@ -2293,8 +2758,23 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
 
       for (let i = 0; i < segments.length; i += 1) {
         if (myToken !== playbackToken) return false;
-        const ok = await speakWebClause(segments[i], naturalPitch, naturalRate);
-        if (!ok) return false;
+        const ok = await speakWebClause(segments[i], naturalPitch, naturalRate, {
+          overrideVoice: forceDefaultVoice ? null : undefined,
+          skipAltRetry: forceDefaultVoice
+        });
+        if (!ok) {
+          // Auto-Heal Vietnamese: if browser vi-VN voice died, escalate straight to Local AI MMS-TTS!
+          if (myToken === playbackToken && i === 0) {
+            try {
+              const aiOk = await playViaLocalVietnameseAi();
+              if (aiOk) {
+                recordHealSuccess('vi_webspeech_failed', 'Giọng Việt trình duyệt bị lỗi — đã tự chuyển sang AI Việt offline!', 'vi_local_ai');
+                return true;
+              }
+            } catch {}
+          }
+          return false;
+        }
         if (i < segments.length - 1 && myToken === playbackToken) {
           await new Promise((r) => setTimeout(r, Math.min(260, viCfg.viBreathPauseMs || 175)));
         }
@@ -2325,19 +2805,20 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
 
     setLastPlaybackSource({
       engine: 'web_speech',
-      label: isVietnamese
-        ? `${viCfg.voice?.name || 'vi-VN'} • ${viCfg.personaObj.shortTitle}`
-        : isChinese
-          ? `${zhCfg.voice?.name || zhCfg.zhRegion} • ${zhCfg.personaObj.shortTitle}`
-          : `${enCfg.voice?.name || enCfg.accentProfile.langCode} • ${enCfg.persona.shortTitle}`,
-      accent: isVietnamese ? viCfg.viRegion : isChinese ? zhCfg.zhRegion : enCfg.accent,
+      label: isChinese
+        ? `${zhCfg.voice?.name || zhCfg.zhRegion} • ${zhCfg.personaObj.shortTitle}`
+        : `${enCfg.voice?.name || enCfg.accentProfile.langCode} • ${enCfg.persona.shortTitle}`,
+      accent: isChinese ? zhCfg.zhRegion : enCfg.accent,
       cached: false
     });
 
     for (let i = 0; i < plan.length; i += 1) {
       if (myToken !== playbackToken) return false;
       const step = plan[i];
-      const ok = await speakWebClause(step.text, step.pitch, step.rate);
+      const ok = await speakWebClause(step.text, step.pitch, step.rate, {
+        overrideVoice: forceDefaultVoice ? null : undefined,
+        skipAltRetry: forceDefaultVoice
+      });
       if (!ok) return false;
       if (step.pauseAfterMs > 0 && myToken === playbackToken) {
         await new Promise((r) => setTimeout(r, step.pauseAfterMs));
@@ -2353,19 +2834,129 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     if (studioUrl) {
       setLastPlaybackSource({ engine: 'studio_mp3', label: `Từ điển Studio (${enCfg.accent})`, accent: enCfg.accent, cached: false });
       const ok = await playAudioUrl(studioUrl, enCfg.effectiveRate, enCfg.volume, myToken);
-      if (ok || myToken !== playbackToken) return ok;
+      if (ok) {
+        clearFailureIfHealthy('studio_mp3');
+        return true;
+      }
+      if (myToken !== playbackToken) return false;
     }
   }
 
   const webOk = await playViaWebSpeech();
-  if (!webOk && isSingleEnglishWord && enCfg.accentProfile.humanVoiceType && myToken === playbackToken) {
-    const studioUrl = getNativeHumanAudioUrl(cleanText, enCfg.accent);
+  if (webOk) {
+    if (hadPrimaryFailure) {
+      recordHealSuccess('primary_cloud_fallback', 'Đã tự chuyển sang giọng hệ thống dự phòng để phát âm mượt mà!', 'web_speech');
+    } else {
+      clearFailureIfHealthy('web_speech');
+    }
+    return true;
+  }
+  if (myToken !== playbackToken) return false;
+
+  // =========================================================================
+  // 4. AUTOMATIC MULTI-TIER AUDIO SELF-HEAL ESCALATION LADDER
+  // =========================================================================
+  // Tier A (Chinese): If WebSpeech failed & Cloud wasn't tried yet, escalate to Cloud Mandarin MP3 (+ direct <audio> fallback)!
+  if (isChinese && !triedZhCloud && zhCfg.zhRegion !== 'zh-HK') {
+    triedZhCloud = true;
+    const zhCloudOpts = isDialogueCharacterCast
+      ? options
+      : { ...options, dsp: { semitones: 0, lowGainDb: 0, midGainDb: 0, highGainDb: 0 } };
+    const cloudRescueOk = await tryPlayChineseCharacterCloudTts(cleanText, zhCfg, zhCloudOpts, myToken);
+    if (cloudRescueOk) {
+      recordHealSuccess(
+        'zh_webspeech_failed',
+        'Giọng trình duyệt bị treo — đã tự sửa bằng giọng Cloud tiếng Trung!',
+        'zh_cloud_auto_heal'
+      );
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
+  }
+
+  // Tier A (English): If WebSpeech failed & Cloud Neural HD wasn't tried yet, escalate to Cloud Neural HD!
+  if (enCfg && !triedEnCloud && enCfg.cloudSpec) {
+    triedEnCloud = true;
+    const enCloudOk = await tryPlayCloudNeuralTts(cleanText, enCfg, myToken, { ...options, instant: false });
+    if (enCloudOk) {
+      recordHealSuccess(
+        'en_webspeech_failed',
+        'Giọng trình duyệt bị treo — đã tự sửa bằng giọng Cloud Neural HD!',
+        'cloud_neural_auto_heal'
+      );
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
+  }
+
+  // Tier B: Soft-reset stuck WebAudio + SpeechSynthesis hardware & try Direct MP3 Rescue (Youdao ZH/EN)!
+  softResetSpeechHardwareOnly();
+  if (isChinese && cleanText.length <= 90) {
+    const directZhUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&le=zh`;
+    const directZhOk = await playAudioUrl(directZhUrl, zhCfg.zhRate, zhCfg.zhVolume, myToken, null, zhCfg.personaObj, {
+      forceDirectHardware: true,
+      stallTimeoutMs: 4500
+    });
+    if (directZhOk) {
+      setLastPlaybackSource({ engine: 'youdao_zh_rescue', label: 'Auto-Fix MP3 Tiếng Trung Trực Tiếp', accent: zhCfg.zhRegion, cached: false });
+      recordHealSuccess(
+        'zh_direct_mp3_rescue',
+        'Đã tự động sửa lỗi âm thanh bằng nguồn phát MP3 tiếng Trung dự phòng!',
+        'youdao_zh_rescue'
+      );
+      return true;
+    }
+    if (myToken !== playbackToken) return false;
+  }
+
+  if (enCfg && cleanText.split(/\s+/).length <= 8) {
+    const studioUrl = getNativeHumanAudioUrl(cleanText, enCfg.accentProfile.humanVoiceType ? enCfg.accent : 'US');
     if (studioUrl) {
-      setLastPlaybackSource({ engine: 'studio_mp3', label: `Từ điển Studio (${enCfg.accent})`, accent: enCfg.accent, cached: false });
-      return playAudioUrl(studioUrl, enCfg.effectiveRate, enCfg.volume, myToken);
+      setLastPlaybackSource({ engine: 'studio_mp3', label: `Auto-Fix Từ điển MP3 (${enCfg.accent})`, accent: enCfg.accent, cached: false });
+      const mp3Ok = await playAudioUrl(studioUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona, {
+        forceDirectHardware: true,
+        stallTimeoutMs: 4500
+      });
+      if (mp3Ok) {
+        recordHealSuccess(
+          'en_direct_mp3_rescue',
+          'Đã tự động sửa lỗi âm thanh bằng nguồn MP3 phát âm trực tiếp!',
+          'studio_mp3_rescue'
+        );
+        return true;
+      }
+      if (myToken !== playbackToken) return false;
     }
   }
-  return webOk;
+
+  // Tier C: Final clean retry via OS default WebSpeech after hardware reset
+  await new Promise((r) => setTimeout(r, 85));
+  if (myToken !== playbackToken) return false;
+  const finalRescueOk = await playViaWebSpeech({ forceDefaultVoice: true });
+  if (finalRescueOk) {
+    recordHealSuccess(
+      'hard_reset_webspeech',
+      'Đã tự reset bộ phát âm trình duyệt và đọc thành công!',
+      'web_speech_reset'
+    );
+    return true;
+  }
+
+  // All automatic tiers exhausted while still current utterance -> surface 1-click Auto-Heal Recovery Pill!
+  if (myToken === playbackToken) {
+    lastFailedSpeechRequest = {
+      text: cleanText,
+      options: { ...options },
+      lang: isChinese ? 'zh' : isVietnamese ? 'vi' : 'en'
+    };
+    emitAudioHealth({
+      status: 'failed',
+      lastErrorCode: 'all_audio_tiers_failed',
+      lastErrorVi: 'Âm thanh đang bị kẹt (có thể do mới đổi tai nghe Bluetooth hoặc trình duyệt tạm khóa loa). Bấm "Tự sửa & Đọc lại" ngay!',
+      lastTextPreview: cleanText.slice(0, 40)
+    });
+  }
+  return false;
 }
 
 // ============================================================================
@@ -2769,5 +3360,28 @@ if (typeof window !== 'undefined') {
   try {
     window.addEventListener('pointerdown', warmAudioOnFirstGesture, { capture: true, passive: true });
     window.addEventListener('keydown', warmAudioOnFirstGesture, { capture: true, passive: true });
+  } catch {}
+
+  // Proactive Auto-Heal: refresh audio contexts & clear wedged synth after Bluetooth HFP<->A2DP switches, mic tests, or laptop wake!
+  const markHardwareTransition = () => {
+    sharedAudioCtxDirty = true;
+    markCharacterDspAudioDirty();
+    if (!isSpeechActiveNow() && 'speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.getVoices();
+      } catch {}
+    }
+  };
+  try {
+    window.addEventListener('kids-mic-session-ended', markHardwareTransition);
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', markHardwareTransition);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') markHardwareTransition();
+      });
+    }
   } catch {}
 }

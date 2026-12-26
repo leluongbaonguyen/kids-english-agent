@@ -2452,6 +2452,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 onPlaySample={() => speakZh(speakTargetZh, speakTargetVoice)}
                 onStartOrStopMic={() => handleVoiceShadowing('auto')}
                 onCancelMic={stopSpeechSession}
+                onRetryMic={() => handleVoiceShadowing('auto')}
                 onRetryBrowserMode={() => handleVoiceShadowing('browser_only')}
                 onInspectUnit={(unitObj) => {
                   const ch = String(unitObj?.char || '').trim();

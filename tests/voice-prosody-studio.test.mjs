@@ -47,7 +47,11 @@ import {
   prefetchEnglishAudio,
   getEnglishAudioCacheStats,
   cycleEnglishAccent,
-  speakEnglishInstant
+  speakEnglishInstant,
+  AUDIO_HEALTH_EVENT,
+  buildAudioRecoveryPlan,
+  getAudioHealthSnapshot,
+  resetAudioSubsystemsAndHeal
 } from '../client/src/services/nativeSpeechEngine.js';
 import {
   encodeFloat32ToWavBlob,
@@ -666,4 +670,56 @@ test('Instant Zero-Latency Authentic English Audio Engine & Full-System Game Wir
       `${rel} must be wired to the instant native English audio engine`
     );
   }
+});
+
+test('Automatic Multi-Tier Audio Self-Healing covers WebSpeech stall, frozen AudioContext, Cloud fallback & 1-click recovery pill', () => {
+  assert.equal(AUDIO_HEALTH_EVENT, 'kids-audio-health-changed');
+
+  const zhWebPlan = buildAudioRecoveryPlan('zh', 'web_speech');
+  assert.deepEqual(zhWebPlan, [
+    'web_speech',
+    'web_speech_alt_voice',
+    'zh_cloud_dsp',
+    'zh_cloud_direct_audio',
+    'youdao_zh_direct',
+    'hard_reset_web_speech'
+  ]);
+
+  const zhCloudPlan = buildAudioRecoveryPlan('zh', 'zh_cloud');
+  assert.equal(zhCloudPlan[0], 'zh_cloud_dsp');
+  assert.equal(zhCloudPlan[1], 'zh_cloud_direct_audio');
+  assert.ok(zhCloudPlan.includes('youdao_zh_direct'));
+
+  const enPlan = buildAudioRecoveryPlan('en', 'cloud_neural');
+  assert.ok(enPlan.includes('web_speech_alt_voice') && enPlan.includes('youdao_en_direct'));
+
+  const viPlan = buildAudioRecoveryPlan('vi', 'vi_cloud');
+  assert.ok(viPlan.includes('vi_local_ai'));
+
+  const before = getAudioHealthSnapshot();
+  const healed = resetAudioSubsystemsAndHeal();
+  assert.equal(healed.status, 'healed');
+  assert.equal(healed.healCount, before.healCount + 1);
+
+  const speechSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/nativeSpeechEngine.js'), 'utf8');
+  const dspSrc = fs.readFileSync(path.join(ROOT, 'client/src/services/characterAudioDspEngine.js'), 'utf8');
+  const pillSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/VietnameseTtsStatusPill.jsx'), 'utf8');
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'worker/index.js'), 'utf8');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server/src/index.js'), 'utf8');
+
+  // Verify Chromium speechSynthesis race-guard, GC anchor, onstart watchdog & voice quarantine
+  assert.ok(speechSrc.includes('activeUtterances') && speechSrc.includes('quarantinedVoiceURIs'));
+  assert.ok(speechSrc.includes('webspeech_start_timeout') && speechSrc.includes('lastSynthCancelAt'));
+  assert.ok(speechSrc.includes('kids-mic-session-ended') && speechSrc.includes('zh_cloud_direct_audio'));
+
+  // Verify dead/frozen WebAudio AudioContext clock watchdog & auto-recreation
+  assert.ok(dspSrc.includes('ensureHealthyAudioContext') && dspSrc.includes('clockWatchdog') && dspSrc.includes('resetCharacterDspAudioContext'));
+
+  // Verify global Auto-Heal Pill stays lazy-decoupled from boot bundle & offers 1-click retry
+  assert.ok(!pillSrc.includes("from '../services/nativeSpeechEngine.js'"), 'Status pill must stay lazy-decoupled from boot bundle');
+  assert.ok(pillSrc.includes('data-audio-auto-heal-pill="true"') && pillSrc.includes('data-audio-auto-heal-retry-btn="true"'));
+
+  // Verify both Cloudflare Worker and Express local server have Youdao Mandarin backup if Google TTS fails
+  assert.ok(workerSrc.includes('dict.youdao.com/dictvoice?audio=') && workerSrc.includes('&le=zh'));
+  assert.ok(serverSrc.includes('dict.youdao.com/dictvoice?audio=') && serverSrc.includes('&le=zh'));
 });

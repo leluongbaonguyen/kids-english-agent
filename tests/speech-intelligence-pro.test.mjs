@@ -16,6 +16,10 @@ import {
   normalizeSpeechPcm,
   processRecordedPcmForWhisper
 } from '../client/src/services/speechAudioDsp.js';
+import {
+  classifyMicDeviceKind,
+  buildAudioConstraints
+} from '../client/src/services/speechCaptureEngine.js';
 
 function readText(relPath) {
   return fs.readFileSync(path.resolve(relPath), 'utf8');
@@ -59,11 +63,55 @@ test('Speech Audio DSP removes DC offset, boosts quiet voices safely, trims dead
   const riff = Buffer.from(full.wavBase64, 'base64').subarray(0, 4).toString('ascii');
   assert.equal(riff, 'RIFF');
 
-  // Truly silent input must be flagged as silent (do NOT amplify quantization hiss into fake speech!)
+  // Truly silent input must be flagged as digital silence (do NOT amplify quantization hiss into fake speech!)
   const silentBuf = new Float32Array(16000).fill(0);
   const silentRes = processRecordedPcmForWhisper(silentBuf, 16000);
+  assert.equal(silentRes.telemetry.isDigitalSilence, true);
   assert.equal(silentRes.telemetry.qualityStatus, 'silent');
   assert.equal(silentRes.wavBase64, '');
+
+  // Quiet Bluetooth/laptop headset (-38 dB, amp=0.012) MUST pass into Auto-Gain instead of being falsely rejected as silent!
+  const quietHeadset = new Float32Array(sr * 1.5);
+  for (let i = 0; i < quietHeadset.length; i += 1) {
+    const t = i / sr;
+    const isVoice = t >= 0.3 && t <= 1.2;
+    quietHeadset[i] = isVoice ? 0.012 * Math.sin(2 * Math.PI * 195 * t) : 0.0002 * Math.sin(2 * Math.PI * 60 * t);
+  }
+  const quietRes = processRecordedPcmForWhisper(quietHeadset, sr);
+  assert.equal(quietRes.telemetry.isDigitalSilence, false);
+  assert.equal(quietRes.telemetry.qualityStatus, 'too_quiet', `Quiet -38dB headset must classify too_quiet, got ${quietRes.telemetry.qualityStatus}`);
+  assert.ok(quietRes.telemetry.voicedDurationMs >= 500, `Quiet headset voicedDurationMs must detect speech, got ${quietRes.telemetry.voicedDurationMs}`);
+  assert.ok(quietRes.wavBase64.length > 1000, 'Quiet headset must still be auto-gained and encoded for Whisper');
+
+  // Short crisp single syllable (~90ms voiced) MUST NOT be discarded as silent!
+  const shortSyl = new Float32Array(16000 * 0.6);
+  for (let i = 3200; i < 4640; i += 1) {
+    shortSyl[i] = 0.09 * Math.sin((2 * Math.PI * 240 * i) / 16000);
+  }
+  const shortRes = processRecordedPcmForWhisper(shortSyl, 16000);
+  assert.notEqual(shortRes.telemetry.qualityStatus, 'silent', 'Short 90ms single syllable must not be rejected as silent');
+  assert.ok(shortRes.wavBase64.length > 500);
+});
+
+test('Mic Device Classifier & Constraints Builder prioritize real headsets over virtual idle mics and support Raw Audio mode', () => {
+  const btHeadset = classifyMicDeviceKind('Headset (ERAZER EP210 Pro)', 'dev_bt');
+  const realtek = classifyMicDeviceKind('Microphone (Realtek(R) Audio)', 'dev_rtk');
+  const camoVirtual = classifyMicDeviceKind('Microphone (Camo)', 'dev_camo');
+
+  assert.equal(btHeadset.isBluetoothHeadset, true);
+  assert.equal(btHeadset.isVirtual, false);
+  assert.equal(camoVirtual.isVirtual, true);
+  assert.ok(btHeadset.priority > realtek.priority && realtek.priority > camoVirtual.priority, 'Headsets must rank ahead of built-in and virtual mics');
+
+  const exactConstraints = buildAudioConstraints({ deviceId: 'dev_bt', rawAudio: false, exactDevice: true });
+  assert.deepEqual(exactConstraints.audio.deviceId, { exact: 'dev_bt' });
+  assert.equal(exactConstraints.audio.echoCancellation, true);
+
+  const rawConstraints = buildAudioConstraints({ deviceId: 'dev_rtk', rawAudio: true, exactDevice: true });
+  assert.deepEqual(rawConstraints.audio.deviceId, { exact: 'dev_rtk' });
+  assert.equal(rawConstraints.audio.echoCancellation, false);
+  assert.equal(rawConstraints.audio.noiseSuppression, false);
+  assert.equal(rawConstraints.audio.autoGainControl, false);
 });
 
 test('Multi-Language DP Pronunciation Scorer handles Traditional->Simplified ZH, order enforcement, phonetic traps & 5-axis rubric', () => {
@@ -159,13 +207,15 @@ test('System-Wide Unified Speech Engine Wiring across ALL 6 modules with ZERO fa
   const videoSrc = readText('client/src/components/VideoTranscriptStudioPage.jsx');
   const serverSrc = readText('server/src/index.js');
 
-  // Universal capture includes MediaRecorder backup, DSP chain, Mic Health Test & zero-conflict mobile handling
+  // Universal capture includes MediaRecorder backup, DSP chain, Mic Health Test, Device Picker, Auto-Scan & zero-conflict mobile handling
   assert.ok(captureSrc.includes('MediaRecorder') && captureSrc.includes('processRecordedPcmForWhisper') && captureSrc.includes('runMicHealthTest'));
+  assert.ok(captureSrc.includes('listAudioInputDevices') && captureSrc.includes('scanAndSelectWorkingMic') && captureSrc.includes('setPreferredMicDeviceId') && captureSrc.includes('setRawMicMode'));
   assert.ok(captureSrc.includes('isMobileTouchDevice') && captureSrc.includes('browser_only'));
 
-  // Pro Studio UI exposes 5-axis rubric, 12-bar spectrum, self replay, mic test & zero backdrop-blur
+  // Pro Studio UI exposes 5-axis rubric, 12-bar spectrum, self replay, mic selector, auto-scan, mic test & zero backdrop-blur
   assert.ok(studioUiSrc.includes('data-speech-pro-report="true"') && studioUiSrc.includes('data-speech-rubric-grid="true"'));
   assert.ok(studioUiSrc.includes('data-speech-replay-self-btn="true"') && studioUiSrc.includes('data-speech-mic-test-btn="true"'));
+  assert.ok(studioUiSrc.includes('data-speech-mic-select="true"') && studioUiSrc.includes('data-speech-mic-scan-btn="true"'));
   assert.ok(!studioUiSrc.includes('backdrop-blur'), 'SpeechAssessmentStudio must not add backdrop-blur overhead');
 
   // ALL 6 system modules use unified startUniversalSpeechCapture (ZERO fake simulateVoiceRecognition!)

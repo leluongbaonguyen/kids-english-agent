@@ -19,7 +19,7 @@ import {
   getAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
-import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
+import { startUniversalSpeechCapture, setPreferredMicDeviceId } from '../services/speechCaptureEngine.js';
 import {
   resolveCharacterVoice,
   resolveUserDialogueVoice,
@@ -958,7 +958,23 @@ export default function LiveTopicDialoguePanel({
             {micErrorMsg && (
               <div className="rounded-xl bg-amber-950/65 border border-amber-400/50 px-3 py-2 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex-1 min-w-[180px]">⚠️ {micErrorMsg}</span>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {Array.isArray(lastMicDiag?.alternativeDevices) &&
+                    lastMicDiag.alternativeDevices.slice(0, 2).map((dev) => (
+                      <button
+                        key={dev.deviceId}
+                        type="button"
+                        onClick={() => {
+                          setPreferredMicDeviceId(dev.deviceId);
+                          setMicErrorMsg('');
+                          setLastMicDiag(null);
+                          startVoiceListening('auto');
+                        }}
+                        className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/50 text-emerald-100 text-[10.5px] font-black cursor-pointer"
+                      >
+                        {dev.isBluetoothHeadset ? '🎧' : '🎤'} Dùng: {dev.label}
+                      </button>
+                    ))}
                   {lastMicDiag?.audioUrl && (
                     <button
                       type="button"
@@ -971,7 +987,7 @@ export default function LiveTopicDialoguePanel({
                     </button>
                   )}
                   {lastMicDiag &&
-                    ['local_stt_unavailable', 'whisper_error', 'network_error'].includes(lastMicDiag.diagnosticCode) &&
+                    ['local_stt_unavailable', 'whisper_error', 'network_error', 'mic_silent', 'mic_muted', 'no_speech_detected'].includes(lastMicDiag.diagnosticCode) &&
                     typeof window !== 'undefined' &&
                     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) && (
                       <button

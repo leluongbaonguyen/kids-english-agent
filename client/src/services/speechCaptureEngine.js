@@ -16,6 +16,389 @@ import { apiRequest } from './apiClient.js';
 import { processRecordedPcmForWhisper } from './speechAudioDsp.js';
 import { recordSpeechAttempt } from './speechTelemetryStore.js';
 
+export const PREFERRED_MIC_STORAGE_KEY = 'kids_speech_mic_device_id_v1';
+export const RAW_MIC_MODE_STORAGE_KEY = 'kids_speech_mic_raw_mode_v1';
+export const MIC_PREFS_CHANGED_EVENT = 'kids:speech-mic-changed';
+
+const VIRTUAL_MIC_RX = /\b(camo|virtual|vb-audio|vb-cable|cable output|voicemeeter|obs|broadcast|stereo mix|what u hear|loopback|droidcam|iriun|epoccam|ndi|snap camera)\b/i;
+const BT_HEADSET_RX = /hands-free|headset|bluetooth|airpods|buds|earbuds|erazer|bose|sony wh|jbl|anker|soundcore|tws|hfp/i;
+const HARDWARE_PRIORITY_RX = /headset|usb|array|external|condenser|yeti|shure|rode|hyperx|logitech|razer|jabra|plantronics|poly|erazer|airpods|buds/i;
+
+function emitMicPrefsChanged() {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(MIC_PREFS_CHANGED_EVENT, {
+        detail: {
+          deviceId: getPreferredMicDeviceId(),
+          rawAudio: getRawMicMode()
+        }
+      })
+    );
+  } catch {}
+}
+
+export function getPreferredMicDeviceId() {
+  try {
+    return String(localStorage.getItem(PREFERRED_MIC_STORAGE_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function setPreferredMicDeviceId(deviceId = '') {
+  const clean = String(deviceId || '').trim();
+  const value = clean === 'auto' ? '' : clean;
+  try {
+    if (value) localStorage.setItem(PREFERRED_MIC_STORAGE_KEY, value);
+    else localStorage.removeItem(PREFERRED_MIC_STORAGE_KEY);
+  } catch {}
+  emitMicPrefsChanged();
+  return value;
+}
+
+export function getRawMicMode() {
+  try {
+    return localStorage.getItem(RAW_MIC_MODE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setRawMicMode(enabled = false) {
+  const flag = Boolean(enabled);
+  try {
+    if (flag) localStorage.setItem(RAW_MIC_MODE_STORAGE_KEY, '1');
+    else localStorage.removeItem(RAW_MIC_MODE_STORAGE_KEY);
+  } catch {}
+  emitMicPrefsChanged();
+  return flag;
+}
+
+export function classifyMicDeviceKind(label = '', deviceId = '') {
+  const text = String(label || '').trim();
+  const id = String(deviceId || '').trim();
+  const isDefault = id === 'default' || /^(default|mặc định)\s*[-–]/i.test(text);
+  const isCommunications = id === 'communications' || /^(communications|liên lạc)\s*[-–]/i.test(text);
+  const isVirtual = VIRTUAL_MIC_RX.test(text);
+  const isBluetoothHeadset = BT_HEADSET_RX.test(text);
+  let priority = 60;
+  if (isVirtual) {
+    priority = 10;
+  } else if (isBluetoothHeadset || HARDWARE_PRIORITY_RX.test(text)) {
+    priority = isCommunications ? 95 : 88;
+  } else if (isCommunications) {
+    priority = 80;
+  } else if (isDefault) {
+    priority = 50;
+  }
+  return {
+    isVirtual,
+    isBluetoothHeadset,
+    isDefault,
+    isCommunications,
+    priority
+  };
+}
+
+export function buildAudioConstraints({ deviceId = '', rawAudio = false, exactDevice = false } = {}) {
+  const cleanId = String(deviceId || '').trim();
+  const audio = rawAudio
+    ? {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    : {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      };
+  if (cleanId && cleanId !== 'auto') {
+    audio.deviceId = exactDevice ? { exact: cleanId } : { ideal: cleanId };
+  }
+  return { audio };
+}
+
+function normalizeDeviceLabelBase(label = '') {
+  return String(label || '')
+    .replace(/^(default|communications|mặc định|liên lạc)\s*[-–]\s*/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+export async function listAudioInputDevices({ requestPermission = false } = {}) {
+  if (typeof navigator === 'undefined' || !navigator?.mediaDevices?.enumerateDevices) {
+    return [];
+  }
+  try {
+    let rawList = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d && d.kind === 'audioinput');
+    if (
+      requestPermission &&
+      navigator.mediaDevices.getUserMedia &&
+      (rawList.length === 0 || rawList.every((d) => !String(d.label || '').trim()))
+    ) {
+      let tempStream = null;
+      try {
+        tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {}
+      if (tempStream) {
+        try { tempStream.getTracks().forEach((t) => t.stop()); } catch {}
+        rawList = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d && d.kind === 'audioinput');
+      }
+    }
+
+    const concreteBaseNames = new Set(
+      rawList
+        .filter((d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+        .map((d) => normalizeDeviceLabelBase(d.label))
+        .filter(Boolean)
+    );
+
+    const seenIds = new Set();
+    const out = [];
+    rawList.forEach((d, idx) => {
+      const id = String(d.deviceId || '').trim();
+      if (!id || seenIds.has(id)) return;
+      const rawLabel = String(d.label || '').trim();
+      const base = normalizeDeviceLabelBase(rawLabel);
+      // Skip redundant "Default - X" / "Communications - X" wrapper rows if concrete device X is present
+      if ((id === 'default' || id === 'communications') && base && concreteBaseNames.has(base)) {
+        return;
+      }
+      seenIds.add(id);
+      const label = rawLabel || (id === 'default' ? 'Micro mặc định hệ thống' : `Micro #${idx + 1}`);
+      const meta = classifyMicDeviceKind(label, id);
+      out.push({
+        deviceId: id,
+        groupId: String(d.groupId || ''),
+        label,
+        ...meta
+      });
+    });
+
+    out.sort((a, b) => b.priority - a.priority || a.label.localeCompare(b.label));
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function getAlternativeDevices(devices = [], currentDeviceId = '', currentLabel = '') {
+  const curId = String(currentDeviceId || '').trim();
+  const curBase = normalizeDeviceLabelBase(currentLabel);
+  return (Array.isArray(devices) ? devices : []).filter((d) => {
+    if (!d || !d.deviceId) return false;
+    if (curId && d.deviceId === curId) return false;
+    if (curBase && normalizeDeviceLabelBase(d.label) === curBase) return false;
+    return true;
+  });
+}
+
+async function openAudioStreamWithFallback({ deviceId = '', rawAudio = false } = {}) {
+  const cleanId = String(deviceId || '').trim();
+  const attempts = [];
+  if (cleanId && cleanId !== 'auto') {
+    attempts.push({
+      constraints: buildAudioConstraints({ deviceId: cleanId, rawAudio, exactDevice: true }),
+      rawAudioUsed: rawAudio,
+      fellBackToDefault: false
+    });
+    attempts.push({
+      constraints: { audio: { deviceId: { exact: cleanId } } },
+      rawAudioUsed: false,
+      fellBackToDefault: false
+    });
+  }
+  attempts.push({
+    constraints: buildAudioConstraints({ deviceId: '', rawAudio, exactDevice: false }),
+    rawAudioUsed: rawAudio,
+    fellBackToDefault: Boolean(cleanId && cleanId !== 'auto')
+  });
+  attempts.push({
+    constraints: { audio: true },
+    rawAudioUsed: false,
+    fellBackToDefault: Boolean(cleanId && cleanId !== 'auto')
+  });
+
+  let lastErr = null;
+  for (const attempt of attempts) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(attempt.constraints);
+      const track = stream.getAudioTracks?.()[0] || null;
+      const settings = typeof track?.getSettings === 'function' ? track.getSettings() : {};
+      return {
+        stream,
+        track,
+        deviceIdUsed: String(settings?.deviceId || cleanId || '').trim(),
+        deviceLabel: String(track?.label || '').trim(),
+        trackMuted: Boolean(track && (track.muted || track.enabled === false)),
+        rawAudioUsed: attempt.rawAudioUsed,
+        fellBackToDefault: attempt.fellBackToDefault
+      };
+    } catch (err) {
+      lastErr = err;
+      const name = String(err?.name || '');
+      // Permission denied or hardware busy won't be fixed by relaxing constraints
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error('Không thể mở thiết bị Micro.');
+}
+
+async function captureQuickClipFromStream(
+  stream,
+  { durationMs = 2400, stopEarlyOnVoice = false, onLevel, onSpectrum } = {}
+) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  try {
+    if (ctx.state === 'suspended') await ctx.resume();
+  } catch {}
+  const src = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.65;
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+
+  const pcmChunks = [];
+  let totalSamples = 0;
+  let pcmPeakSeen = 0;
+  const sr = ctx.sampleRate || 48000;
+
+  let mediaRecorder = null;
+  const recorderChunks = [];
+  let recorderStoppedPromise = Promise.resolve();
+  try {
+    if (typeof MediaRecorder !== 'undefined') {
+      const mime = pickSupportedRecorderMime();
+      mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recorderChunks.push(ev.data);
+      };
+      recorderStoppedPromise = new Promise((resolve) => {
+        mediaRecorder.onstop = () => resolve();
+        mediaRecorder.onerror = () => resolve();
+      });
+      mediaRecorder.start(250);
+    }
+  } catch {
+    mediaRecorder = null;
+  }
+
+  proc.onaudioprocess = (ev) => {
+    const ch = ev.inputBuffer.getChannelData(0);
+    const copy = new Float32Array(ch.length);
+    let cPeak = 0;
+    for (let i = 0; i < ch.length; i += 1) {
+      const v = ch[i];
+      copy[i] = v;
+      const av = v < 0 ? -v : v;
+      if (av > cPeak) cPeak = av;
+    }
+    if (cPeak > pcmPeakSeen) pcmPeakSeen = cPeak;
+    pcmChunks.push(copy);
+    totalSamples += copy.length;
+  };
+
+  src.connect(analyser);
+  src.connect(proc);
+  const g = ctx.createGain();
+  g.gain.value = 0.00001;
+  proc.connect(g);
+  g.connect(ctx.destination);
+
+  const timeData = new Uint8Array(analyser.fftSize);
+  const freqData = new Uint8Array(analyser.frequencyBinCount);
+  const startedAt = Date.now();
+  let voiceFrames = 0;
+
+  await new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearInterval(timer);
+      clearTimeout(hardTimeout);
+      resolve();
+    };
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      analyser.getByteTimeDomainData(timeData);
+      let sq = 0;
+      for (let i = 0; i < timeData.length; i += 1) {
+        const n = (timeData[i] - 128) / 128;
+        sq += n * n;
+      }
+      const rms = Math.sqrt(sq / timeData.length);
+      onLevel?.(Math.min(100, Math.round(rms * 520)));
+      if (onSpectrum) {
+        analyser.getByteFrequencyData(freqData);
+        const bars = [];
+        for (let b = 0; b < 12; b += 1) bars.push(Math.min(100, Math.round((freqData[b * 6] || 0) / 2.0)));
+        onSpectrum(bars);
+      }
+      if (stopEarlyOnVoice && elapsed >= 450 && rms >= 0.0065) {
+        voiceFrames += 1;
+        if (voiceFrames >= 3 && elapsed >= 750) {
+          finish();
+        }
+      }
+    }, 60);
+    const hardTimeout = setTimeout(finish, durationMs);
+  });
+
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try {
+      mediaRecorder.stop();
+      await Promise.race([recorderStoppedPromise, new Promise((r) => setTimeout(r, 320))]);
+    } catch {}
+  }
+
+  try { proc.disconnect(); } catch {}
+  try { src.disconnect(); } catch {}
+  try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+  if (typeof window !== 'undefined') {
+    try { window.dispatchEvent(new CustomEvent('kids-mic-session-ended')); } catch {}
+  }
+  onLevel?.(0);
+  onSpectrum?.(new Array(12).fill(0));
+
+  let rawPcm = new Float32Array(0);
+  let effectiveRate = sr;
+  if (totalSamples > 800 && pcmPeakSeen >= 0.0008) {
+    rawPcm = new Float32Array(totalSamples);
+    let off = 0;
+    for (const c of pcmChunks) {
+      rawPcm.set(c, off);
+      off += c.length;
+    }
+  }
+
+  if ((rawPcm.length < 1600 || pcmPeakSeen < 0.0008) && recorderChunks.length > 0) {
+    try {
+      const blob = new Blob(recorderChunks, { type: recorderChunks[0]?.type || 'audio/webm' });
+      const arrBuf = await blob.arrayBuffer();
+      const decodeCtx = new AudioCtx();
+      try {
+        const decoded = await decodeCtx.decodeAudioData(arrBuf.slice(0));
+        if (decoded && decoded.length > 800) {
+          rawPcm = decoded.getChannelData(0).slice(0);
+          effectiveRate = decoded.sampleRate || 48000;
+        }
+      } finally {
+        try { decodeCtx.close(); } catch {}
+      }
+    } catch {}
+  }
+
+  try { ctx.close(); } catch {}
+  return { rawPcm, sampleRate: effectiveRate };
+}
+
 function unwrapEnvelope(res) {
   const inner = res?.data ?? res;
   return inner?.data && typeof inner.data === 'object' && !Array.isArray(inner.data) && inner.ok === undefined
@@ -434,11 +817,13 @@ export async function startUniversalSpeechCapture({
   lang = 'zh-CN',
   expectedText = '',
   autoStopOnSilence = true,
-  silenceStopMs = 1650,
+  silenceStopMs = 1950,
   maxDurationMs = 15000,
   moduleId = 'general',
   recordHistory = true,
   mode = 'auto', // 'auto' | 'browser_only'
+  deviceId,
+  rawAudio,
   onLevel,
   onSpectrum,
   onElapsed,
@@ -482,24 +867,39 @@ export async function startUniversalSpeechCapture({
     return null;
   }
 
-  let stream;
+  const requestedDeviceId = deviceId !== undefined ? String(deviceId || '').trim() : getPreferredMicDeviceId();
+  const requestedRawAudio = rawAudio !== undefined ? Boolean(rawAudio) : getRawMicMode();
+
+  let opened;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        channelCount: 1
-      }
+    opened = await openAudioStreamWithFallback({
+      deviceId: requestedDeviceId,
+      rawAudio: requestedRawAudio
     });
   } catch (err) {
     onError?.(classifyMicErrorVi(err));
     return null;
   }
 
-  const audioTrack = stream.getAudioTracks?.()[0] || null;
-  const deviceLabel = String(audioTrack?.label || '').trim();
-  const isTrackMuted = Boolean(audioTrack && (audioTrack.muted || audioTrack.enabled === false));
+  // If user is on Auto mode and the OS default mic track reports muted, proactively try an unmuted real mic!
+  if (!requestedDeviceId && opened.trackMuted) {
+    const candidates = await listAudioInputDevices();
+    const alt = getAlternativeDevices(candidates, opened.deviceIdUsed, opened.deviceLabel).find((d) => !d.isVirtual);
+    if (alt) {
+      try {
+        const nextOpened = await openAudioStreamWithFallback({ deviceId: alt.deviceId, rawAudio: requestedRawAudio });
+        if (!nextOpened.trackMuted) {
+          try { opened.stream.getTracks().forEach((t) => t.stop()); } catch {}
+          opened = nextOpened;
+        } else {
+          try { nextOpened.stream.getTracks().forEach((t) => t.stop()); } catch {}
+        }
+      } catch {}
+    }
+  }
+
+  const { stream, track: audioTrack, deviceIdUsed, deviceLabel, trackMuted: isTrackMuted, rawAudioUsed } = opened;
+  const deviceMeta = classifyMicDeviceKind(deviceLabel, deviceIdUsed);
 
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const audioCtx = new AudioCtx();
@@ -552,10 +952,12 @@ export async function startUniversalSpeechCapture({
   const noiseSamples = [];
   let calibratedNoiseRms = 0.006;
 
-  // Optional non-blocking browser SpeechRecognition ONLY on desktop (prevents mobile OS mic-lock collision!)
+  // Optional non-blocking browser SpeechRecognition ONLY on desktop non-Bluetooth mics
+  // (avoids mobile mic-lock AND Windows Bluetooth HFP WASAPI dual-capture silence!)
   let recognition = null;
   let srFinal = '';
   let srInterim = '';
+  let srErrorCode = '';
   let srTimer = null;
   let srEndedResolve = null;
   const srEndedPromise = new Promise((resolve) => {
@@ -563,7 +965,8 @@ export async function startUniversalSpeechCapture({
   });
 
   const isMobile = isMobileTouchDevice();
-  if (!isMobile) {
+  const skipConcurrentSr = isMobile || deviceMeta.isBluetoothHeadset;
+  if (!skipConcurrentSr) {
     srTimer = setTimeout(() => {
       if (settled || cancelled) return;
       try {
@@ -595,7 +998,8 @@ export async function startUniversalSpeechCapture({
             onInterim?.(combined);
           }
         };
-        recognition.onerror = () => {
+        recognition.onerror = (ev) => {
+          srErrorCode = String(ev?.error || 'unknown');
           // Never kill real WAV recording on SpeechRecognition errors
         };
         recognition.onend = () => {
@@ -606,7 +1010,7 @@ export async function startUniversalSpeechCapture({
         recognition = null;
         srEndedResolve?.();
       }
-    }, 160);
+    }, 180);
   } else {
     srEndedResolve?.();
   }
@@ -647,6 +1051,9 @@ export async function startUniversalSpeechCapture({
     try { processor.disconnect(); } catch {}
     try { source.disconnect(); } catch {}
     try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('kids-mic-session-ended')); } catch {}
+    }
   };
 
   const finishAndScore = async () => {
@@ -710,11 +1117,18 @@ export async function startUniversalSpeechCapture({
 
     // Early honest short-circuit ONLY if BOTH audio is truly silent AND browser heard nothing
     if (!dsp.wavBase64 && !transcriptHint) {
+      const allDevices = await listAudioInputDevices();
+      const altDevices = getAlternativeDevices(allDevices, deviceIdUsed, deviceLabel);
       onPhase?.('idle');
-      const diagCode = isTrackMuted ? 'mic_muted' : (dsp.telemetry.qualityStatus === 'too_short' ? 'too_short' : 'mic_silent');
-      const tip = isTrackMuted
-        ? `Micro "${deviceLabel || 'hệ thống'}" đang bị tắt tiếng (Mute). Hãy bật lại công tắc Micro rồi thử lại!`
-        : dsp.telemetry.qualityTipVi;
+      const diagCode = (isTrackMuted || dsp.telemetry.isDigitalSilence)
+        ? 'mic_muted'
+        : (dsp.telemetry.qualityStatus === 'too_short' ? 'too_short' : 'mic_silent');
+      const altHint = altDevices.length > 0
+        ? ` Phát hiện ${altDevices.length} Micro khác (${altDevices[0].label}) — hãy bấm đổi Micro ngay bên dưới!`
+        : ' Hãy kiểm tra Cài đặt Âm thanh Windows (Sound → Input) xem Micro có đang bị tắt tiếng (Mute) không!';
+      const tip = (isTrackMuted || dsp.telemetry.isDigitalSilence)
+        ? `Micro "${deviceLabel || 'hệ thống'}" đang thu im lặng tuyệt đối (0 dB — có thể đang bị tắt tiếng Mute hoặc chọn nhầm thiết bị).${altHint}`
+        : `${dsp.telemetry.qualityTipVi}${altDevices.length > 0 ? altHint : ''}`;
       onFinish?.({
         ok: true,
         noSpeechDetected: true,
@@ -729,7 +1143,14 @@ export async function startUniversalSpeechCapture({
         praiseVi: 'Chưa thu được âm thanh từ Micro',
         tipVi: tip,
         diagnosticCode: diagCode,
+        deviceId: deviceIdUsed,
         deviceLabel,
+        isDigitalSilence: Boolean(dsp.telemetry.isDigitalSilence),
+        isTrackMuted,
+        rawAudioUsed,
+        srErrorCode,
+        devices: allDevices,
+        alternativeDevices: altDevices,
         durationMs,
         audioUrl: dsp.audioUrl,
         acousticMetrics: dsp.telemetry,
@@ -751,8 +1172,21 @@ export async function startUniversalSpeechCapture({
       onPhase?.('idle');
 
       if (serverRes && serverRes.ok) {
+        const extraDiag = serverRes.noSpeechDetected
+          ? {
+              devices: await listAudioInputDevices(),
+              rawAudioUsed,
+              deviceId: deviceIdUsed,
+              isDigitalSilence: Boolean(dsp.telemetry.isDigitalSilence),
+              isTrackMuted
+            }
+          : { deviceId: deviceIdUsed, rawAudioUsed };
+        if (extraDiag.devices) {
+          extraDiag.alternativeDevices = getAlternativeDevices(extraDiag.devices, deviceIdUsed, deviceLabel);
+        }
         const finalOut = {
           ...serverRes,
+          ...extraDiag,
           durationMs,
           deviceLabel,
           audioUrl: dsp.audioUrl,
@@ -894,16 +1328,16 @@ export async function startUniversalSpeechCapture({
     }
     const rms = Math.sqrt(sumSq / timeData.length);
 
-    // Calibrate room noise floor during the first 240ms
-    if (elapsed <= 240) {
+    // Calibrate room noise floor on non-zero samples during initial ~450ms (ignores BT HFP SCO warmup zeros!)
+    if (elapsed <= 480 && rms > 0.0002) {
       noiseSamples.push(rms);
       const sorted = [...noiseSamples].sort((a, b) => a - b);
-      calibratedNoiseRms = Math.max(0.003, Math.min(0.04, sorted[Math.floor(sorted.length * 0.5)] || 0.006));
+      calibratedNoiseRms = Math.max(0.0018, Math.min(0.035, sorted[Math.floor(sorted.length * 0.5)] || 0.004));
     }
 
-    const adaptiveThresh = Math.max(0.011, calibratedNoiseRms * 2.35);
-    // Visual level normalized generously so quiet mics still animate visibly
-    const level = Math.min(100, Math.round((rms / Math.max(0.08, adaptiveThresh * 6)) * 100));
+    const adaptiveThresh = Math.max(0.0045, calibratedNoiseRms * 2.15);
+    // Visual level normalized generously so quiet headset/laptop mics animate clearly
+    const level = Math.min(100, Math.round((rms / Math.max(0.045, adaptiveThresh * 5.5)) * 100));
     onLevel?.(level);
 
     if (onSpectrum) {
@@ -914,24 +1348,33 @@ export async function startUniversalSpeechCapture({
       for (let b = 0; b < 12; b += 1) {
         let acc = 0;
         for (let k = 0; k < step; k += 1) acc += freqData[b * step + k] || 0;
-        bars.push(Math.min(100, Math.round((acc / step / 255) * 115)));
+        bars.push(Math.min(100, Math.round((acc / step / 255) * 125)));
       }
       onSpectrum(bars);
     }
 
-    if (rms >= adaptiveThresh) {
+    // Ignore brief button-click / BT SCO connect pop during first 320ms before arming auto-stop VAD
+    if (elapsed >= 320 && rms >= adaptiveThresh) {
       voicedFrameStreak += 1;
-      if (voicedFrameStreak >= 3) {
+      if (voicedFrameStreak >= 4) {
         speechDetected = true;
         lastVoiceMs = now;
         onSignalState?.('voice_active');
       }
     } else {
       voicedFrameStreak = 0;
-      if (elapsed > 260) {
-        onSignalState?.(speechDetected ? 'listening' : (elapsed > 2200 && pcmPeakSeen < 0.005 ? 'quiet' : 'listening'));
+      if (elapsed > 340) {
+        if (speechDetected) {
+          onSignalState?.('listening');
+        } else if (elapsed > 1350 && pcmPeakSeen < 0.0005) {
+          onSignalState?.('dead_mic');
+        } else if (elapsed > 2200 && pcmPeakSeen < 0.0035) {
+          onSignalState?.('quiet');
+        } else {
+          onSignalState?.('listening');
+        }
       }
-      if (autoStopOnSilence && speechDetected && elapsed >= 1100 && now - lastVoiceMs >= silenceStopMs) {
+      if (autoStopOnSilence && speechDetected && elapsed >= 1300 && now - lastVoiceMs >= silenceStopMs) {
         finishAndScore();
       }
     }
@@ -957,109 +1400,226 @@ export async function startUniversalSpeechCapture({
 }
 
 /**
- * 2-Second Interactive Mic Health Self-Test:
- * Lets ANY user verify immediately whether their hardware mic captures real voice,
- * measures dB & SNR, and generates a playable replay clip!
+ * Interactive Mic Health Self-Test (V32.0):
+ * - Tests selected (or default) microphone with dual WebAudio + MediaRecorder capture
+ * - Automatically retries Raw Audio mode (disabling WebRTC AEC/NS/AGC) if Windows Realtek/BT drivers output digital silence
+ * - Lists ALL alternative microphones on the computer so the user can 1-click switch immediately!
  */
-export async function runMicHealthTest({ durationMs = 2200, onLevel, onSpectrum } = {}) {
+export async function runMicHealthTest({
+  durationMs = 2600,
+  deviceId,
+  rawAudio,
+  autoRetryRaw = true,
+  onLevel,
+  onSpectrum,
+  onStage
+} = {}) {
   if (typeof window === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
     return {
       ok: false,
       status: 'unsupported',
       labelVi: 'Trình duyệt không hỗ trợ thu âm',
-      tipVi: 'Hãy mở web bằng Chrome, Edge hoặc Safari phiên bản mới nhất.'
+      tipVi: 'Hãy mở web bằng Chrome, Edge hoặc Safari phiên bản mới nhất.',
+      devices: [],
+      alternativeDevices: []
     };
   }
-  let stream;
+
+  const targetDeviceId = deviceId !== undefined ? String(deviceId || '').trim() : getPreferredMicDeviceId();
+  const targetRaw = rawAudio !== undefined ? Boolean(rawAudio) : getRawMicMode();
+
+  let opened;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-    });
+    opened = await openAudioStreamWithFallback({ deviceId: targetDeviceId, rawAudio: targetRaw });
   } catch (err) {
     return {
       ok: false,
       status: 'denied',
       labelVi: 'Chưa có quyền truy cập Micro',
-      tipVi: classifyMicErrorVi(err)
+      tipVi: classifyMicErrorVi(err),
+      devices: await listAudioInputDevices(),
+      alternativeDevices: []
     };
   }
 
-  const track = stream.getAudioTracks?.()[0];
-  const deviceLabel = String(track?.label || 'Micro hệ thống').trim();
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AudioCtx();
-  try {
-    if (ctx.state === 'suspended') await ctx.resume();
-  } catch {}
-  const src = ctx.createMediaStreamSource(stream);
-  const analyser = ctx.createAnalyser();
-  analyser.fftSize = 512;
-  const proc = ctx.createScriptProcessor(4096, 1, 1);
-  const chunks = [];
-  let total = 0;
-  proc.onaudioprocess = (ev) => {
-    const ch = ev.inputBuffer.getChannelData(0);
-    const copy = new Float32Array(ch.length);
-    copy.set(ch);
-    chunks.push(copy);
-    total += copy.length;
-  };
-  src.connect(analyser);
-  src.connect(proc);
-  const g = ctx.createGain();
-  g.gain.value = 0.00001;
-  proc.connect(g);
-  g.connect(ctx.destination);
+  onStage?.('testing');
+  let clip = await captureQuickClipFromStream(opened.stream, { durationMs, onLevel, onSpectrum });
+  let dsp = processRecordedPcmForWhisper(clip.rawPcm, clip.sampleRate);
+  let rawAudioUsed = opened.rawAudioUsed;
 
-  const timeData = new Uint8Array(analyser.fftSize);
-  const freqData = new Uint8Array(analyser.frequencyBinCount);
-  const timer = setInterval(() => {
-    analyser.getByteTimeDomainData(timeData);
-    let sq = 0;
-    for (let i = 0; i < timeData.length; i += 1) {
-      const n = (timeData[i] - 128) / 128;
-      sq += n * n;
-    }
-    onLevel?.(Math.min(100, Math.round(Math.sqrt(sq / timeData.length) * 420)));
-    if (onSpectrum) {
-      analyser.getByteFrequencyData(freqData);
-      const bars = [];
-      for (let b = 0; b < 12; b += 1) bars.push(Math.min(100, Math.round((freqData[b * 6] || 0) / 2.2)));
-      onSpectrum(bars);
-    }
-  }, 60);
-
-  await new Promise((r) => setTimeout(r, durationMs));
-  clearInterval(timer);
-  try { proc.disconnect(); } catch {}
-  try { src.disconnect(); } catch {}
-  try { stream.getTracks().forEach((t) => t.stop()); } catch {}
-  const sr = ctx.sampleRate || 48000;
-  try { ctx.close(); } catch {}
-  onLevel?.(0);
-  onSpectrum?.(new Array(12).fill(0));
-
-  const merged = new Float32Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    merged.set(c, off);
-    off += c.length;
+  // Auto-recovery for Realtek/Windows WASAPI AEC bug: if non-muted stream gave pure 0 dB, try Raw Audio mode once!
+  if (autoRetryRaw && !rawAudioUsed && dsp.telemetry.isDigitalSilence && !opened.trackMuted) {
+    try {
+      onStage?.('retrying_raw');
+      const rawOpened = await openAudioStreamWithFallback({
+        deviceId: opened.deviceIdUsed || targetDeviceId,
+        rawAudio: true
+      });
+      const rawClip = await captureQuickClipFromStream(rawOpened.stream, {
+        durationMs: 1600,
+        stopEarlyOnVoice: true,
+        onLevel,
+        onSpectrum
+      });
+      const rawDsp = processRecordedPcmForWhisper(rawClip.rawPcm, rawClip.sampleRate);
+      if (!rawDsp.telemetry.isDigitalSilence && rawDsp.telemetry.qualityStatus !== 'silent') {
+        clip = rawClip;
+        dsp = rawDsp;
+        rawAudioUsed = true;
+        setRawMicMode(true);
+      }
+    } catch {}
   }
-  const dsp = processRecordedPcmForWhisper(merged, sr);
+
+  const devices = await listAudioInputDevices();
+  const deviceLabel = opened.deviceLabel || 'Micro hệ thống';
+  const alternativeDevices = getAlternativeDevices(devices, opened.deviceIdUsed, deviceLabel);
   const qs = dsp.telemetry.qualityStatus;
   const healthy = qs === 'good' || qs === 'too_quiet' || qs === 'clipped';
+
+  let labelVi = healthy
+    ? `✅ Micro hoạt động tốt (${dsp.telemetry.peakDb} dB • SNR ${dsp.telemetry.snrDb} dB${rawAudioUsed ? ' • Mic Thô' : ''})`
+    : dsp.telemetry.isDigitalSilence || opened.trackMuted
+    ? '🔇 Micro đang bị tắt tiếng (0 dB / Im lặng tuyệt đối)'
+    : '⚠️ Micro không thu được tiếng (Im lặng)';
+
+  let tipVi = dsp.telemetry.qualityTipVi;
+  if (!healthy && alternativeDevices.length > 0) {
+    tipVi = `Thiết bị "${deviceLabel}" đang không có tín hiệu (${dsp.telemetry.peakDb} dB). Máy bạn có ${alternativeDevices.length} Micro khác — bấm chọn "${alternativeDevices[0].label}" hoặc bấm "Tự dò Micro" ngay bên dưới!`;
+  } else if (!healthy && (dsp.telemetry.isDigitalSilence || opened.trackMuted)) {
+    tipVi = `Thiết bị "${deviceLabel}" đang thu 0 dB (có thể đang bị Mute trong Windows Settings → System → Sound → Input). Hãy mở khóa Mute hoặc cắm tai nghe có Mic!`;
+  }
 
   return {
     ok: healthy,
     status: qs,
+    deviceId: opened.deviceIdUsed,
     deviceLabel,
+    isDigitalSilence: Boolean(dsp.telemetry.isDigitalSilence),
+    isTrackMuted: opened.trackMuted,
+    rawAudioUsed,
     peakDb: dsp.telemetry.peakDb,
     snrDb: dsp.telemetry.snrDb,
     voicedDurationMs: dsp.telemetry.voicedDurationMs,
     audioUrl: dsp.audioUrl,
-    labelVi: healthy
-      ? `✅ Micro hoạt động tốt (${dsp.telemetry.peakDb} dB • SNR ${dsp.telemetry.snrDb} dB)`
-      : '⚠️ Micro không thu được tiếng (Im lặng)',
-    tipVi: dsp.telemetry.qualityTipVi
+    devices,
+    alternativeDevices,
+    labelVi,
+    tipVi
+  };
+}
+
+/**
+ * 1-Click Auto-Scanner: probes all detected microphones (real headsets/USB/array first, virtual mics last)
+ * while the user speaks "A lô 1 2 3" and automatically selects & saves the first working microphone!
+ */
+export async function scanAndSelectWorkingMic({
+  perDeviceMs = 1800,
+  preferAlternateOf = '',
+  onProgress,
+  onLevel,
+  onSpectrum
+} = {}) {
+  if (typeof window === 'undefined' || !navigator?.mediaDevices?.getUserMedia) {
+    return {
+      ok: false,
+      labelVi: 'Trình duyệt không hỗ trợ dò Micro',
+      tipVi: 'Hãy dùng Chrome, Edge hoặc Safari phiên bản mới nhất.',
+      devices: []
+    };
+  }
+
+  const devices = await listAudioInputDevices({ requestPermission: true });
+  if (devices.length === 0) {
+    return {
+      ok: false,
+      labelVi: 'Không tìm thấy thiết bị Micro nào',
+      tipVi: 'Hãy kiểm tra kết nối tai nghe/Micro và quyền truy cập Micro của trình duyệt.',
+      devices: []
+    };
+  }
+
+  const avoidId = String(preferAlternateOf || '').trim();
+  const ordered = [...devices].sort((a, b) => {
+    const aAvoid = avoidId && a.deviceId === avoidId ? 1 : 0;
+    const bAvoid = avoidId && b.deviceId === avoidId ? 1 : 0;
+    if (aAvoid !== bAvoid) return aAvoid - bAvoid;
+    return b.priority - a.priority;
+  });
+
+  const rawMode = getRawMicMode();
+  let bestFallback = null;
+
+  for (let i = 0; i < ordered.length; i += 1) {
+    const dev = ordered[i];
+    onProgress?.({
+      index: i + 1,
+      total: ordered.length,
+      device: dev,
+      message: `Đang dò (${i + 1}/${ordered.length}): ${dev.label} — hãy nói "A lô 1 2 3"…`
+    });
+
+    try {
+      const opened = await openAudioStreamWithFallback({ deviceId: dev.deviceId, rawAudio: rawMode });
+      const clip = await captureQuickClipFromStream(opened.stream, {
+        durationMs: perDeviceMs,
+        stopEarlyOnVoice: true,
+        onLevel,
+        onSpectrum
+      });
+      const dsp = processRecordedPcmForWhisper(clip.rawPcm, clip.sampleRate);
+      const qs = dsp.telemetry.qualityStatus;
+      const healthy = qs === 'good' || qs === 'too_quiet' || qs === 'clipped';
+
+      if (healthy) {
+        setPreferredMicDeviceId(dev.deviceId);
+        return {
+          ok: true,
+          status: qs,
+          selectedDevice: dev,
+          deviceId: dev.deviceId,
+          deviceLabel: dev.label,
+          peakDb: dsp.telemetry.peakDb,
+          snrDb: dsp.telemetry.snrDb,
+          voicedDurationMs: dsp.telemetry.voicedDurationMs,
+          audioUrl: dsp.audioUrl,
+          devices,
+          alternativeDevices: getAlternativeDevices(devices, dev.deviceId, dev.label),
+          labelVi: `✅ Đã tự chuyển sang Micro hoạt động: ${dev.label} (${dsp.telemetry.peakDb} dB)`,
+          tipVi: 'Hệ thống đã lưu Micro này cho tất cả bài luyện nói — bạn bấm "Bấm Nói & Chấm Điểm" ngay được rồi!'
+        };
+      }
+
+      if (!dsp.telemetry.isDigitalSilence && (!bestFallback || dsp.telemetry.peakAmplitude > bestFallback.dsp.telemetry.peakAmplitude)) {
+        bestFallback = { dev, dsp };
+      }
+    } catch {}
+  }
+
+  if (bestFallback) {
+    setPreferredMicDeviceId(bestFallback.dev.deviceId);
+    return {
+      ok: true,
+      status: 'too_quiet',
+      selectedDevice: bestFallback.dev,
+      deviceId: bestFallback.dev.deviceId,
+      deviceLabel: bestFallback.dev.label,
+      peakDb: bestFallback.dsp.telemetry.peakDb,
+      snrDb: bestFallback.dsp.telemetry.snrDb,
+      audioUrl: bestFallback.dsp.audioUrl,
+      devices,
+      alternativeDevices: getAlternativeDevices(devices, bestFallback.dev.deviceId, bestFallback.dev.label),
+      labelVi: `⚠️ Đã chọn Micro nhạy nhất: ${bestFallback.dev.label} (${bestFallback.dsp.telemetry.peakDb} dB)`,
+      tipVi: 'Tín hiệu hơi nhỏ nhưng hệ thống đã bật kích âm tự động (Auto-Gain) — hãy nói to gần Micro hơn nhé!'
+    };
+  }
+
+  return {
+    ok: false,
+    status: 'silent',
+    devices,
+    alternativeDevices: devices,
+    labelVi: `🔇 Đã thử cả ${ordered.length} Micro nhưng đều không thu được tiếng`,
+    tipVi: 'Hãy nói to trong lúc dò, hoặc mở Windows Settings → System → Sound → Input để bỏ tắt tiếng (Unmute) cho Micro / bật tai nghe Bluetooth!'
   };
 }

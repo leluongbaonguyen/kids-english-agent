@@ -8,12 +8,23 @@ import {
   Mic,
   RefreshCw,
   RotateCcw,
+  Search,
+  Sliders,
   Sparkles,
   Square,
   Volume2,
   X
 } from 'lucide-react';
-import { runMicHealthTest } from '../services/speechCaptureEngine.js';
+import {
+  runMicHealthTest,
+  scanAndSelectWorkingMic,
+  listAudioInputDevices,
+  getPreferredMicDeviceId,
+  setPreferredMicDeviceId,
+  getRawMicMode,
+  setRawMicMode,
+  MIC_PREFS_CHANGED_EVENT
+} from '../services/speechCaptureEngine.js';
 import { convertPinyinSyllableToVi } from '../utils/pinyinToVi.js';
 
 const RUBRIC_META = [
@@ -391,6 +402,7 @@ export default function SpeechAssessmentDock({
   onPlaySample,
   onStartOrStopMic,
   onCancelMic,
+  onRetryMic,
   onRetryBrowserMode,
   onInspectUnit,
   micBtnSlot = null,
@@ -399,27 +411,111 @@ export default function SpeechAssessmentDock({
   extraFooterClass = ''
 }) {
   const [testingMic, setTestingMic] = useState(false);
+  const [scanningMic, setScanningMic] = useState(false);
+  const [scanStatusText, setScanStatusText] = useState('');
   const [micTestReport, setMicTestReport] = useState(null);
   const [testSpectrum, setTestSpectrum] = useState(() => new Array(12).fill(0));
+  const [micDevices, setMicDevices] = useState([]);
+  const [selectedMicId, setSelectedMicId] = useState(() => getPreferredMicDeviceId());
+  const [rawMicMode, setRawMicModeState] = useState(() => getRawMicMode());
   const diagAudioRef = useRef(null);
 
   useEffect(() => {
+    let alive = true;
+    const refreshDevices = async () => {
+      const list = await listAudioInputDevices();
+      if (alive) setMicDevices(list);
+    };
+    refreshDevices();
+
+    const onPrefsChanged = () => {
+      if (!alive) return;
+      setSelectedMicId(getPreferredMicDeviceId());
+      setRawMicModeState(getRawMicMode());
+    };
+    const onDeviceChange = () => refreshDevices();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(MIC_PREFS_CHANGED_EVENT, onPrefsChanged);
+    }
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+    }
     return () => {
+      alive = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(MIC_PREFS_CHANGED_EVENT, onPrefsChanged);
+      }
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.removeEventListener) {
+        navigator.mediaDevices.removeEventListener('devicechange', onDeviceChange);
+      }
       try { diagAudioRef.current?.pause(); } catch {}
     };
   }, []);
 
-  const handleRunMicTest = async () => {
-    if (testingMic || isRecording || isScoring) return;
+  useEffect(() => {
+    if (Array.isArray(lastDiagnostic?.devices) && lastDiagnostic.devices.length > 0) {
+      setMicDevices(lastDiagnostic.devices);
+    }
+  }, [lastDiagnostic]);
+
+  const busyHardware = testingMic || scanningMic || isRecording || isScoring;
+
+  const handleRunMicTest = async (overrideDeviceId) => {
+    if (busyHardware) return;
     setTestingMic(true);
     setMicTestReport(null);
     const res = await runMicHealthTest({
-      durationMs: 2200,
+      durationMs: 2600,
+      deviceId: typeof overrideDeviceId === 'string' ? overrideDeviceId : undefined,
       onSpectrum: (bars) => setTestSpectrum(bars)
     });
     setTestingMic(false);
     setTestSpectrum(new Array(12).fill(0));
+    if (Array.isArray(res?.devices) && res.devices.length > 0) {
+      setMicDevices(res.devices);
+    }
+    setRawMicModeState(getRawMicMode());
     setMicTestReport(res);
+  };
+
+  const handleScanWorkingMic = async () => {
+    if (busyHardware) return;
+    setScanningMic(true);
+    setScanStatusText('Đang dò các thiết bị Micro trên máy — hãy nói "A lô 1 2 3"…');
+    setMicTestReport(null);
+    const res = await scanAndSelectWorkingMic({
+      preferAlternateOf: micTestReport?.deviceId || lastDiagnostic?.deviceId || selectedMicId,
+      onProgress: (p) => {
+        if (p?.message) setScanStatusText(p.message);
+      },
+      onSpectrum: (bars) => setTestSpectrum(bars)
+    });
+    setScanningMic(false);
+    setScanStatusText('');
+    setTestSpectrum(new Array(12).fill(0));
+    if (Array.isArray(res?.devices) && res.devices.length > 0) {
+      setMicDevices(res.devices);
+    }
+    setSelectedMicId(getPreferredMicDeviceId());
+    if (res?.ok) {
+      onClearError?.();
+    }
+    setMicTestReport(res);
+  };
+
+  const handleSelectMicDevice = (nextId, { runTestAfter = false } = {}) => {
+    const saved = setPreferredMicDeviceId(nextId);
+    setSelectedMicId(saved);
+    onClearError?.();
+    if (runTestAfter) {
+      handleRunMicTest(saved);
+    }
+  };
+
+  const handleToggleRawMode = () => {
+    const next = setRawMicMode(!rawMicMode);
+    setRawMicModeState(next);
   };
 
   const playUrlQuick = (url) => {
@@ -431,7 +527,7 @@ export default function SpeechAssessmentDock({
     } catch {}
   };
 
-  const activeBars = testingMic
+  const activeBars = (testingMic || scanningMic)
     ? testSpectrum
     : Array.isArray(micSpectrum) && micSpectrum.length === 12
     ? micSpectrum
@@ -442,6 +538,8 @@ export default function SpeechAssessmentDock({
   const signalBadge =
     micSignalState === 'voice_active'
       ? { label: '🟢 Đang thu rõ giọng', cls: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/45' }
+      : micSignalState === 'dead_mic'
+      ? { label: '🔇 Micro Im lặng (0%) — Có thể bị Mute hoặc sai thiết bị!', cls: 'text-rose-200 bg-rose-500/20 border-rose-400/55' }
       : micSignalState === 'quiet'
       ? { label: '⚠️ Giọng hơi nhỏ — nói gần Mic hơn', cls: 'text-amber-200 bg-amber-500/20 border-amber-400/50' }
       : micSignalState === 'calibrating'
@@ -450,10 +548,19 @@ export default function SpeechAssessmentDock({
 
   const showBrowserModeRecovery =
     lastDiagnostic &&
-    ['local_stt_unavailable', 'whisper_error', 'network_error'].includes(lastDiagnostic.diagnosticCode) &&
+    ['local_stt_unavailable', 'whisper_error', 'network_error', 'mic_silent', 'mic_muted', 'no_speech_detected'].includes(lastDiagnostic.diagnosticCode) &&
     typeof window !== 'undefined' &&
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition) &&
     typeof onRetryBrowserMode === 'function';
+
+  const diagAlternativeDevices = Array.isArray(lastDiagnostic?.alternativeDevices) && lastDiagnostic.alternativeDevices.length > 0
+    ? lastDiagnostic.alternativeDevices
+    : micDevices.filter((d) => d.deviceId !== (lastDiagnostic?.deviceId || selectedMicId));
+
+  const formatMicOptionLabel = (d) => {
+    const prefix = d.isBluetoothHeadset ? '🎧 ' : d.isVirtual ? '📱(Ảo) ' : '🎤 ';
+    return `${prefix}${d.label}`;
+  };
 
   const WrapperTag = embedded ? 'div' : 'footer';
   const wrapperProps = embedded
@@ -491,16 +598,33 @@ export default function SpeechAssessmentDock({
                   {targetMode === 'reply' ? '⇄ Câu nhân vật' : '⇄ Lời bạn chọn'}
                 </button>
               )}
+              {micDevices.length > 0 && (
+                <select
+                  data-speech-mic-select="true"
+                  value={selectedMicId}
+                  disabled={busyHardware}
+                  onChange={(e) => handleSelectMicDevice(e.target.value, { runTestAfter: false })}
+                  className="max-w-[130px] sm:max-w-[185px] px-1.5 py-0 rounded bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 text-[9.5px] font-bold cursor-pointer disabled:opacity-50 truncate focus:outline-none focus:border-cyan-400"
+                  title="Chọn thiết bị Micro thu âm (tai nghe Bluetooth / Micro máy / USB)"
+                >
+                  <option value="">🎤 Micro: Tự động</option>
+                  {micDevices.map((d) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {formatMicOptionLabel(d)}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 data-speech-mic-test-btn="true"
-                disabled={testingMic || isRecording || isScoring}
-                onClick={handleRunMicTest}
+                disabled={busyHardware}
+                onClick={() => handleRunMicTest()}
                 className="px-1.5 py-0 rounded bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-amber-200 text-[9.5px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
-                title="Kiểm tra nhanh phần cứng Micro trong 2 giây"
+                title="Kiểm tra nhanh phần cứng Micro trong 2.5 giây"
               >
                 <Activity className="w-2.5 h-2.5 text-emerald-400" />
-                <span className="hidden sm:inline">{testingMic ? 'Đang thử…' : 'Test Mic'}</span>
+                <span>{testingMic ? 'Đang thử…' : 'Test Mic'}</span>
               </button>
             </div>
           </div>
@@ -520,8 +644,8 @@ export default function SpeechAssessmentDock({
         </div>
       )}
 
-      {/* 2. Live 12-Bar Voice Spectrum HUD (when Recording or Testing Mic) */}
-      {(isRecording || testingMic) && (
+      {/* 2. Live 12-Bar Voice Spectrum HUD (when Recording, Testing or Scanning Mic) */}
+      {(isRecording || testingMic || scanningMic) && (
         <div
           data-speech-live-spectrum="true"
           className="rounded-xl bg-gradient-to-r from-rose-950/75 via-[#13173a] to-indigo-950/75 border border-rose-400/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 animate-fadeIn"
@@ -538,16 +662,28 @@ export default function SpeechAssessmentDock({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${testingMic ? 'text-emerald-200 bg-emerald-500/20 border-emerald-400/50' : signalBadge.cls}`}>
-                  {testingMic ? '🧪 Hãy nói "A lô 1 2 3" để kiểm tra Micro…' : signalBadge.label}
+                <span
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${
+                    scanningMic
+                      ? 'text-cyan-200 bg-cyan-500/20 border-cyan-400/50'
+                      : testingMic
+                      ? 'text-emerald-200 bg-emerald-500/20 border-emerald-400/50'
+                      : signalBadge.cls
+                  }`}
+                >
+                  {scanningMic
+                    ? `🔍 ${scanStatusText || 'Đang dò Micro hoạt động…'}`
+                    : testingMic
+                    ? '🧪 Hãy nói to "A lô 1 2 3" để kiểm tra Micro…'
+                    : signalBadge.label}
                 </span>
-                {!testingMic && (
+                {!testingMic && !scanningMic && (
                   <span className="font-mono-code text-[10.5px] font-black text-amber-200">
                     {formatTimerSec(micElapsedMs)}
                   </span>
                 )}
               </div>
-              {micInterim && !testingMic && (
+              {micInterim && !testingMic && !scanningMic && (
                 <div className="text-[11px] font-bold text-white truncate mt-0.5">
                   &ldquo;{micInterim}&rdquo;
                 </div>
@@ -555,7 +691,7 @@ export default function SpeechAssessmentDock({
             </div>
           </div>
 
-          {!testingMic && onCancelMic && (
+          {!testingMic && !scanningMic && onCancelMic && (
             <button
               type="button"
               onClick={onCancelMic}
@@ -567,45 +703,89 @@ export default function SpeechAssessmentDock({
         </div>
       )}
 
-      {/* 3. 2-Second Mic Health Test Result Banner */}
+      {/* 3. Interactive Mic Health Test Result Banner (with 1-Click Mic Switching & Auto-Scan!) */}
       {micTestReport && (
         <div
-          className={`rounded-xl border px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 animate-fadeIn ${
+          className={`rounded-xl border px-3 py-2 text-[11px] space-y-1.5 animate-fadeIn ${
             micTestReport.ok
               ? 'bg-emerald-950/65 border-emerald-400/50 text-emerald-100'
-              : 'bg-amber-950/70 border-amber-400/55 text-amber-100'
+              : 'bg-amber-950/75 border-amber-400/55 text-amber-100'
           }`}
         >
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="font-black flex items-center gap-1.5 flex-wrap">
-              {micTestReport.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : null}
-              <span>{micTestReport.labelVi}</span>
-              {micTestReport.deviceLabel && (
-                <span className="text-[10px] font-normal opacity-80 truncate">({micTestReport.deviceLabel})</span>
-              )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="font-black flex items-center gap-1.5 flex-wrap">
+                {micTestReport.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" /> : null}
+                <span>{micTestReport.labelVi}</span>
+                {micTestReport.deviceLabel && (
+                  <span className="text-[10px] font-normal opacity-80 truncate">({micTestReport.deviceLabel})</span>
+                )}
+              </div>
+              <div className="opacity-90 leading-snug">{micTestReport.tipVi}</div>
             </div>
-            <div className="opacity-90">{micTestReport.tipVi}</div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {micTestReport.audioUrl && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {micTestReport.audioUrl && (
+                <button
+                  type="button"
+                  onClick={() => playUrlQuick(micTestReport.audioUrl)}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-400/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/50 text-cyan-100 font-black cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Headphones className="w-3 h-3" />
+                  <span>Nghe thử</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => playUrlQuick(micTestReport.audioUrl)}
-                className="px-2.5 py-1 rounded-lg bg-cyan-400/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/50 text-cyan-100 font-black cursor-pointer inline-flex items-center gap-1"
+                onClick={() => setMicTestReport(null)}
+                className="p-1 text-slate-300 hover:text-white cursor-pointer"
+                aria-label="Đóng kết quả kiểm tra Mic"
               >
-                <Headphones className="w-3 h-3" />
-                <span>Nghe thử</span>
+                <X className="w-3.5 h-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setMicTestReport(null)}
-              className="p-1 text-slate-300 hover:text-white cursor-pointer"
-              aria-label="Đóng kết quả kiểm tra Mic"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            </div>
           </div>
+
+          {!micTestReport.ok && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
+              {Array.isArray(micTestReport.alternativeDevices) &&
+                micTestReport.alternativeDevices.slice(0, 3).map((dev) => (
+                  <button
+                    key={dev.deviceId}
+                    type="button"
+                    disabled={busyHardware}
+                    onClick={() => handleSelectMicDevice(dev.deviceId, { runTestAfter: true })}
+                    className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/50 text-emerald-100 text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition"
+                    title={`Chuyển ngay sang ${dev.label} và thử lại`}
+                  >
+                    <span>{dev.isBluetoothHeadset ? '🎧' : '🎤'} Dùng: {dev.label}</span>
+                  </button>
+                ))}
+              <button
+                type="button"
+                data-speech-mic-scan-btn="true"
+                disabled={busyHardware}
+                onClick={handleScanWorkingMic}
+                className="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-100 text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition"
+              >
+                <Search className="w-3 h-3" />
+                <span>Tự dò Micro có tiếng</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyHardware}
+                onClick={handleToggleRawMode}
+                className={`px-2 py-1 rounded-lg border text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition ${
+                  rawMicMode
+                    ? 'bg-pink-500/25 border-pink-400/55 text-pink-100'
+                    : 'bg-slate-900/90 border-white/15 text-slate-300 hover:text-white'
+                }`}
+                title="Tắt lọc ồn trình duyệt (AEC/NS) — khắc phục lỗi Realtek/Bluetooth bị im lặng trên Windows"
+              >
+                <Sliders className="w-3 h-3" />
+                <span>Mic Thô: {rawMicMode ? 'Đang bật' : 'Tắt'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -621,40 +801,86 @@ export default function SpeechAssessmentDock({
         />
       )}
 
-      {/* 5. Honest Diagnostic & Recovery Banner */}
+      {/* 5. Honest Diagnostic & Recovery Banner (with 1-Click Alternative Mic Switching!) */}
       {micErrorMsg && (
         <div
           data-speech-diagnostic-banner="true"
-          className="rounded-xl bg-amber-950/70 border border-amber-400/55 px-3 py-2 text-[11px] text-amber-100 flex flex-wrap items-center justify-between gap-2 animate-fadeIn"
+          className="rounded-xl bg-amber-950/75 border border-amber-400/55 px-3 py-2 text-[11px] text-amber-100 space-y-1.5 animate-fadeIn"
         >
-          <span className="flex-1 min-w-[180px] leading-snug">⚠️ {micErrorMsg}</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {lastDiagnostic?.audioUrl && (
-              <button
-                type="button"
-                onClick={() => playUrlQuick(lastDiagnostic.audioUrl)}
-                className="px-2 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-100 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Headphones className="w-3 h-3" />
-                <span>Nghe lại file thu</span>
-              </button>
-            )}
-            {showBrowserModeRecovery && (
-              <button
-                type="button"
-                onClick={onRetryBrowserMode}
-                className="px-2 py-1 rounded-lg bg-cyan-400/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/50 text-cyan-100 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Thử nhận diện Trình duyệt</span>
-              </button>
-            )}
-            {onClearError && (
-              <button type="button" onClick={onClearError} className="text-amber-200 p-0.5 cursor-pointer" aria-label="Đóng thông báo">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex-1 min-w-[180px] leading-snug">⚠️ {micErrorMsg}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {lastDiagnostic?.audioUrl && (
+                <button
+                  type="button"
+                  onClick={() => playUrlQuick(lastDiagnostic.audioUrl)}
+                  className="px-2 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-100 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Headphones className="w-3 h-3" />
+                  <span>Nghe lại file thu</span>
+                </button>
+              )}
+              {showBrowserModeRecovery && (
+                <button
+                  type="button"
+                  onClick={onRetryBrowserMode}
+                  className="px-2 py-1 rounded-lg bg-cyan-400/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-300/50 text-cyan-100 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>Thử nhận diện Trình duyệt</span>
+                </button>
+              )}
+              {onClearError && (
+                <button type="button" onClick={onClearError} className="text-amber-200 p-0.5 cursor-pointer" aria-label="Đóng thông báo">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
+
+          {(diagAlternativeDevices.length > 0 ||
+            ['mic_silent', 'mic_muted', 'no_speech_detected'].includes(lastDiagnostic?.diagnosticCode)) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
+              {diagAlternativeDevices.slice(0, 3).map((dev) => (
+                <button
+                  key={dev.deviceId}
+                  type="button"
+                  disabled={busyHardware}
+                  onClick={() => {
+                    handleSelectMicDevice(dev.deviceId, { runTestAfter: false });
+                    if (typeof onRetryMic === 'function') onRetryMic();
+                    else handleRunMicTest(dev.deviceId);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-slate-950 border border-emerald-400/50 text-emerald-100 text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition"
+                >
+                  <span>{dev.isBluetoothHeadset ? '🎧' : '🎤'} Đổi sang: {dev.label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                data-speech-mic-scan-btn="true"
+                disabled={busyHardware}
+                onClick={handleScanWorkingMic}
+                className="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-100 text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition"
+              >
+                <Search className="w-3 h-3" />
+                <span>Tự dò Micro</span>
+              </button>
+              <button
+                type="button"
+                disabled={busyHardware}
+                onClick={handleToggleRawMode}
+                className={`px-2 py-1 rounded-lg border text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1 transition ${
+                  rawMicMode
+                    ? 'bg-pink-500/25 border-pink-400/55 text-pink-100'
+                    : 'bg-slate-900/90 border-white/15 text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sliders className="w-3 h-3" />
+                <span>Mic Thô: {rawMicMode ? 'Bật' : 'Tắt'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -674,7 +900,7 @@ export default function SpeechAssessmentDock({
           <button
             type="button"
             data-scenario-mic-btn="true"
-            disabled={isScoring || testingMic}
+            disabled={isScoring || testingMic || scanningMic}
             onClick={onStartOrStopMic}
             className={`flex-1 min-w-0 h-9 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black inline-flex items-center justify-center gap-2 cursor-pointer transition shadow-lg ${
               isRecording

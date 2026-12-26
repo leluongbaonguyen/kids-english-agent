@@ -3170,20 +3170,45 @@ export default {
               return parts.slice(0, 4);
             };
             const chunks = splitZhChunks(safeText, 155);
+            const fetchZhChunkAudio = async (chunkStr) => {
+              const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(spec.lang)}&q=${encodeURIComponent(chunkStr)}`;
+              try {
+                const gRes = await fetch(gUrl, {
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                    Referer: 'https://translate.google.com/'
+                  }
+                });
+                if (gRes.ok) {
+                  const arr = new Uint8Array(await gRes.arrayBuffer());
+                  if (arr.byteLength >= 64) return { bytes: arr, provider: 'google-tts' };
+                }
+              } catch {}
+
+              // Auto-Heal Backup Provider #2: Youdao Mandarin TTS MP3 (clean native voice when Google rate-limits!)
+              const yUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(chunkStr)}&le=zh`;
+              try {
+                const yRes = await fetch(yUrl, {
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                    Referer: 'https://dict.youdao.com/'
+                  }
+                });
+                if (yRes.ok) {
+                  const arr = new Uint8Array(await yRes.arrayBuffer());
+                  if (arr.byteLength >= 64) return { bytes: arr, provider: 'youdao-zh' };
+                }
+              } catch {}
+              return null;
+            };
+
             const bufs = [];
             for (const ch of chunks) {
-              const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(spec.lang)}&q=${encodeURIComponent(ch)}`;
-              const gRes = await fetch(gUrl, {
-                headers: {
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                  Referer: 'https://translate.google.com/'
-                }
-              });
-              if (!gRes.ok) {
-                return jsonResponse({ ok: false, error: `Cloud Mandarin TTS phản hồi HTTP ${gRes.status}` }, 502, reqHeaders);
+              const hit = await fetchZhChunkAudio(ch);
+              if (!hit) {
+                return jsonResponse({ ok: false, error: 'Cloud Mandarin TTS tạm thời không phản hồi từ cả 2 nguồn phát.' }, 502, reqHeaders);
               }
-              const arr = new Uint8Array(await gRes.arrayBuffer());
-              if (arr.byteLength >= 64) bufs.push(arr);
+              bufs.push(hit.bytes);
             }
             if (bufs.length > 0) {
               const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
