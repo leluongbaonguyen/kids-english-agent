@@ -181,7 +181,10 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   assert.ok(pvz.includes('opt.isCorrect'), 'PvZ quiz must check canonical option.isCorrect field from superArenaEngine');
   assert.ok(pvz.includes('PvzPlantCardThumb'));
   assert.ok(pvz.includes('drawPvzLawnAndEnvironment'));
-  assert.ok(pvz.includes("useState('day')"), 'PvZ must default to lush sunny day lawn instead of dark muddy red!');
+  assert.ok(pvz.includes("data-pvz-quiz-sources=\"true\""));
+  assert.ok(pvz.includes("data-pvz-autoread-btn=\"true\""));
+  assert.ok(pvz.includes('drawPvzRichQuestion'));
+  assert.ok(fs.existsSync(path.resolve('client/public/games/pvz/lawn-night.jpg')), 'Hand-painted PvZ board must exist on disk');
   assert.ok(!pvz.includes('backdrop-blur'));
   assert.ok(!pvz.includes('speakVietnamese'));
   assert.ok(!pvz.includes("'vi-VN'"));
@@ -205,5 +208,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v89'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v90'"));
 });

@@ -99,13 +99,13 @@ export function createInitialPvzState({ level = 1, hellState = null } = {}) {
   const safeLv = Math.max(1, Math.min(100, Number(level) || 1));
   const totalWaves = Math.min(14, 5 + Math.floor(safeLv / 12) + (hellState?.isHellActive ? 2 : 0));
   return {
-    sun: hellState?.isHellActive ? 175 : 225,
+    sun: hellState?.isHellActive ? 225 : 300,
     score: 0,
     killed: 0,
     wave: 1,
     totalWaves,
-    waveTimer: 5.5,
-    sunDropTimer: 3.5,
+    waveTimer: 7.0,
+    sunDropTimer: 3.0,
     plants: [], // { uid, plantId, row, col, hp, maxHp, atkCd, sunCd, boosted }
     zombies: [], // { uid, zId, row, x (0..9.2), hp, maxHp, speed, dmg, slowSec, eatCd }
     projectiles: [], // { uid, row, x, dmg, kind, slow, splash }
@@ -203,8 +203,12 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
   if (st.wave <= st.totalWaves) {
     st.waveTimer -= safeDt;
     if (st.waveTimer <= 0) {
-      const count = Math.min(10, Math.round((2 + st.wave * 0.85) * Math.min(1.6, st.hellMult)));
-      const maxZIdx = Math.min(PVZ_ZOMBIES.length - 1, Math.floor(2 + (st.wave / st.totalWaves) * (PVZ_ZOMBIES.length - 3) + st.level * 0.03));
+      const count = st.wave === 1
+        ? 2
+        : Math.min(10, Math.round((2 + st.wave * 0.85) * Math.min(1.5, st.hellMult)));
+      const maxZIdx = st.wave === 1
+        ? 2 // Fair Wave 1: Basic, Flag & Cone only — never swarms Bucketheads immediately!
+        : Math.min(PVZ_ZOMBIES.length - 1, Math.floor(2 + (st.wave / st.totalWaves) * (PVZ_ZOMBIES.length - 2)));
       for (let i = 0; i < count; i += 1) {
         const zSpec = st.wave === st.totalWaves && i === 0
           ? PVZ_ZOMBIES[PVZ_ZOMBIES.length - 1]

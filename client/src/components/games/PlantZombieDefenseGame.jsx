@@ -9,7 +9,8 @@ import {
   Shovel,
   Flame,
   Volume2,
-  Moon
+  Moon,
+  BookOpen
 } from 'lucide-react';
 import { GameTopBar } from './GameStudioHud.jsx';
 import PvzPlantCardThumb from './PvzPlantCardThumb.jsx';
@@ -34,22 +35,27 @@ import {
   stepPlantZombieSimulation
 } from '../../services/plantZombieEngine.js';
 import {
+  PVZ_QUIZ_SOURCES,
+  drawPvzRichQuestion
+} from '../../services/pvzQuestionBankAdapter.js';
+import { recordArenaSessionResult } from '../../services/superArenaStorage.js';
+import {
   getGameHellState,
   GAME_HELL_TIERS,
   setGameHellTier,
   subscribeGameHellUpdates
 } from '../../services/gameHellModeEngine.js';
-import { getNextUniqueExerciseBatch } from '../../services/superArenaEngine.js';
 import { awardLearningStars } from '../../services/learningProgressHub.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { playClickSound, playMatchSound, playVictorySound, playMismatchSound } from '../../utils/gameAudio.js';
 
 const CANVAS_W = 1020;
 const CANVAS_H = 540;
-const LAWN_X = 92;
-const LAWN_Y = 48;
-const CELL_W = 94;
-const CELL_H = 88;
+// Precisely calibrated to the hand-painted 5×9 checkerboard in `/games/pvz/lawn-night.jpg`!
+const LAWN_X = 164;
+const LAWN_Y = 124;
+const CELL_W = 76;
+const CELL_H = 73;
 
 const PVZ_RULES = [
   { title: 'Trả Lời Câu Hỏi Để Trồng Cây', detail: 'Chọn 1 trong 36 loài cây rồi bấm vào ô cỏ 5×9. Trả lời ĐÚNG câu hỏi Anh/Trung → giảm ngay -25 Nắng & cây được cường hóa (+35% Máu, +25% Sát thương)!' },
@@ -68,17 +74,43 @@ export default function PlantZombieDefenseGame({
   const [hellState, setHellState] = useState(() => getGameHellState('pvz_defense'));
   useEffect(() => subscribeGameHellUpdates(() => setHellState(getGameHellState('pvz_defense'))), []);
 
-  // Default to lush sunlit vibrant backyard lawn so plants & VFX pop crisply!
-  const [themeMode, setThemeMode] = useState('day'); // 'day' | 'night' | 'blood'
+  // Default to crisp hand-painted moonlight board (`night` matches authentic artwork natively; user can switch day/blood!)
+  const [themeMode, setThemeMode] = useState('night'); // 'day' | 'night' | 'blood'
   const [roleFilter, setRoleFilter] = useState('all');
   const [selectedPlantId, setSelectedPlantId] = useState('pea_scout');
   const [shovelMode, setShovelMode] = useState(false);
   const [quizEnabled, setQuizEnabled] = useState(true);
+  const [quizSourceId, setQuizSourceId] = useState('all');
+  const [autoRead, setAutoRead] = useState(true);
   const [autoSun, setAutoSun] = useState(true);
   const [paused, setPaused] = useState(false);
   const [speedMult, setSpeedMult] = useState(1);
   const [pendingQuiz, setPendingQuiz] = useState(null);
+  const [quizFeedback, setQuizFeedback] = useState(null); // { ok, answerDisplay, explanationVi }
+  const qIndexRef = useRef(0);
   const [toast, setToast] = useState('');
+
+  const readQuestionAloud = (ex, rate = 0.95) => {
+    if (!ex) return;
+    const text = String(ex.audioText || ex.term || ex.prompt || '').trim();
+    if (!text) return;
+    try {
+      if (ex.lang === 'zh' || /[\u4e00-\u9fff]/.test(text)) {
+        speakChineseWord(text, '');
+      } else {
+        speakWord(text, { lang: 'en', instant: true, rate });
+      }
+    } catch {}
+  };
+
+  // Auto-read aloud immediately whenever a new question pops up!
+  useEffect(() => {
+    if (!pendingQuiz?.ex || !autoRead) return undefined;
+    const timer = setTimeout(() => {
+      readQuestionAloud(pendingQuiz.ex, 0.95);
+    }, 90);
+    return () => clearTimeout(timer);
+  }, [pendingQuiz?.ex?.id, autoRead]);
 
   const simRef = useRef(createInitialPvzState({ level: Math.max(1, tier * 8), hellState }));
   const vfxRef = useRef({ particles: [], shockwaves: [], floatTexts: [], shakeSec: 0, shakeMag: 0 });
@@ -311,10 +343,10 @@ export default function PlantZombieDefenseGame({
           );
         }
 
-        // 3. Detailed steel rotary lawnmowers
+        // 3. Detailed steel rotary lawnmowers parked cleanly on the left stone curb edge!
         for (const m of st.mowers) {
           if (!m.active && !m.running) continue;
-          const mx = LAWN_X + m.x * CELL_W + 24;
+          const mx = LAWN_X + m.x * CELL_W + 4;
           const my = LAWN_Y + m.row * CELL_H + CELL_H * 0.54;
           drawPvzLawnmower(ctx, m, mx, my, tick);
         }
@@ -324,7 +356,7 @@ export default function PlantZombieDefenseGame({
           const spec = getPvzPlantById(pl.plantId);
           const px = LAWN_X + (pl.col + 0.5) * CELL_W;
           const py = LAWN_Y + (pl.row + 0.54) * CELL_H;
-          drawPvzPlant(ctx, spec, px, py, 1.05, tick, {
+          drawPvzPlant(ctx, spec, px, py, 0.94, tick, {
             boosted: pl.boosted,
             recoil: pl.recoil || 0,
             hpRatio: pl.hp / Math.max(1, pl.maxHp)
@@ -432,18 +464,18 @@ export default function PlantZombieDefenseGame({
     }
 
     if (quizEnabled) {
-      const batch = getNextUniqueExerciseBatch({
-        mode: 'mcq',
+      qIndexRef.current += 1;
+      const ex = drawPvzRichQuestion({
+        sourceId: quizSourceId,
         langFilter,
         tier: Math.max(1, tier),
-        count: 1,
-        seenIds: arenaState?.seenByMode?.mcq || [],
-        sessionSalt: Date.now() + row * 19 + col * 31,
-        sourceBucket: 'game_garden'
+        arenaState,
+        questionIndex: qIndexRef.current,
+        sessionSalt: Date.now() + row * 19 + col * 31
       });
-      const ex = batch?.[0];
       if (ex && Array.isArray(ex.options) && ex.options.length >= 2) {
         playClickSound();
+        setQuizFeedback(null);
         setPendingQuiz({ row, col, plant, ex });
         return;
       }
@@ -460,30 +492,47 @@ export default function PlantZombieDefenseGame({
   };
 
   const handleAnswerQuiz = (opt) => {
-    if (!pendingQuiz) return;
+    if (!pendingQuiz || quizFeedback) return;
     const { row, col, plant, ex } = pendingQuiz;
     const st = simRef.current;
     const isCorrect = typeof opt === 'object' && opt !== null && 'isCorrect' in opt
       ? Boolean(opt.isCorrect)
-      : String(opt?.value ?? opt?.label ?? opt) === String(ex.answer ?? ex.correctAnswer ?? ex.correctOption);
-    setPendingQuiz(null);
+      : String(opt?.value ?? opt?.label ?? opt) === String(ex.answerDisplay || '');
+
+    // Record answer straight into global Arena XP / Stars / Wrong Book!
+    try {
+      const saved = recordArenaSessionResult({
+        mode: ex.mode || 'mcq',
+        gameId: 'garden',
+        tier: Math.max(1, tier),
+        solved: 1,
+        correct: isCorrect ? 1 : 0,
+        sessionBestStreak: isCorrect ? 1 : 0,
+        exerciseIds: ex.uid ? [ex.uid] : []
+      });
+      if (saved?.state) onStateUpdated?.(saved);
+    } catch {}
+
     if (isCorrect) {
       const res = placePlantOnGrid(st, plant.id, row, col, { freeDiscount: 25, boosted: true });
       playMatchSound();
-      if (res.ok) {
-        notify(`✅ CHÍNH XÁC! Trồng ${plant.name} GIẢM -25☀️ + CƯỜNG HÓA (+35% HP, +25% Sát thương)!`);
-      } else {
-        notify(`☀️ Đúng rồi nhưng vẫn thiếu Nắng (${Math.max(0, plant.cost - 25)}☀️).`);
-      }
+      if (res.ok) notify(`✅ CHÍNH XÁC! Trồng ${plant.name} GIẢM -25☀️ + CƯỜNG HÓA!`);
     } else {
       const res = placePlantOnGrid(st, plant.id, row, col, { freeDiscount: 0, boosted: false });
       playMismatchSound();
-      if (res.ok) {
-        notify(`❌ Chưa đúng! Vẫn trồng ${plant.name} giá đầy đủ ${plant.cost}☀️ (không cường hóa).`);
-      } else {
-        notify(`❌ Chưa đúng & không đủ ${plant.cost}☀️ để trồng ${plant.name}!`);
-      }
+      if (res.ok) notify(`❌ Chưa đúng! Trồng ${plant.name} giá đầy đủ ${plant.cost}☀️.`);
+      else notify(`❌ Chưa đúng & thiếu ${plant.cost}☀️ để trồng ${plant.name}!`);
     }
+
+    setQuizFeedback({
+      ok: isCorrect,
+      answerDisplay: ex.answerDisplay,
+      explanationVi: ex.explanationVi
+    });
+    setTimeout(() => {
+      setQuizFeedback(null);
+      setPendingQuiz(null);
+    }, isCorrect ? 1150 : 1850);
   };
 
   return (
@@ -540,6 +589,16 @@ export default function PlantZombieDefenseGame({
             }`}
           >
             🧠 {quizEnabled ? 'Hỏi Đáp Bật' : 'Trồng Nhanh'}
+          </button>
+          <button
+            type="button"
+            data-pvz-autoread-btn="true"
+            onClick={() => setAutoRead((a) => !a)}
+            className={`arena-tactile-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-black cursor-pointer ${
+              autoRead ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-slate-950 border-white/15 text-slate-300'
+            }`}
+          >
+            <Volume2 className="w-3.5 h-3.5" /> {autoRead ? 'Tự Đọc: Bật' : 'Tự Đọc: Tắt'}
           </button>
           <button
             type="button"
@@ -601,6 +660,30 @@ export default function PlantZombieDefenseGame({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* All-System Question Bank Selector Strip (22,000+ Questions!) */}
+      <div className="arena-panel rounded-2xl px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto" data-pvz-quiz-sources="true">
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-black text-cyan-200 whitespace-nowrap mr-1 shrink-0">
+          <BookOpen className="w-3.5 h-3.5" /> Kho câu hỏi:
+        </span>
+        {PVZ_QUIZ_SOURCES.map((src) => (
+          <button
+            key={src.id}
+            type="button"
+            title={src.desc}
+            onClick={() => {
+              playClickSound();
+              setQuizSourceId(src.id);
+              setQuizEnabled(true);
+            }}
+            className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
+              quizSourceId === src.id ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-950 border-white/15 text-slate-300'
+            }`}
+          >
+            {src.label}
+          </button>
+        ))}
       </div>
 
       {/* Role Filter + 36 Illustrated Live-Portrait Plant Cards */}
@@ -666,66 +749,102 @@ export default function PlantZombieDefenseGame({
           className="w-full h-auto block cursor-crosshair select-none touch-manipulation"
         />
 
-        {/* Quiz-to-Plant Overlay */}
+        {/* Super-Detailed Auto-Reading Quiz-to-Plant Overlay */}
         {pendingQuiz && (
           <div
             data-pvz-quiz-modal="true"
             className="absolute inset-0 bg-slate-950/88 flex items-center justify-center p-3"
           >
-            <div className="w-full max-w-md rounded-2xl border-2 border-amber-300/75 bg-[#121633] p-4 space-y-3">
+            <div className="w-full max-w-lg rounded-2xl border-2 border-amber-300/80 bg-[#121633] p-4 space-y-3 shadow-2xl">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <PvzPlantCardThumb spec={pendingQuiz.plant} size={36} />
-                  <Shield className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="text-xs font-black text-amber-200 truncate">
-                    Trả lời để trồng: {pendingQuiz.plant.name} (-25☀️ nếu đúng!)
-                  </span>
+                  <PvzPlantCardThumb spec={pendingQuiz.plant} size={38} />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-black text-cyan-300 truncate">{pendingQuiz.ex.sourceLabel || pendingQuiz.ex.badge}</div>
+                    <div className="text-xs font-black text-amber-200 truncate">
+                      Trồng {pendingQuiz.plant.name} (-25☀️ &amp; +35% HP nếu đúng!)
+                    </div>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ex = pendingQuiz.ex;
-                    if (ex.lang === 'zh') speakChineseWord(ex.term || ex.prompt || '', '');
-                    else speakWord(ex.term || ex.prompt || '', { lang: 'en', instant: true });
-                  }}
-                  className="p-1.5 rounded-lg bg-cyan-500/25 border border-cyan-300/40 text-cyan-100 cursor-pointer"
-                  aria-label="Nghe câu hỏi"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="text-sm font-black text-white leading-snug">
-                {pendingQuiz.ex.prompt || pendingQuiz.ex.question || pendingQuiz.ex.term}
-              </div>
-              {pendingQuiz.ex.promptSub && (
-                <div className="text-[11px] text-cyan-200/90 -mt-1.5">
-                  {pendingQuiz.ex.promptSub}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => readQuestionAloud(pendingQuiz.ex, 0.72)}
+                    className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 text-[10px] font-black cursor-pointer"
+                    title="Đọc chậm"
+                  >
+                    🐢 0.75×
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => readQuestionAloud(pendingQuiz.ex, 0.95)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/25 border border-cyan-300/50 text-cyan-100 text-[10px] font-black cursor-pointer"
+                    aria-label="Đọc lại câu hỏi"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> Đọc
+                  </button>
                 </div>
-              )}
+              </div>
+
+              <div className="rounded-xl bg-slate-950/75 border border-white/15 p-3 space-y-1">
+                {pendingQuiz.ex.visualEmoji && (
+                  <div className="text-3xl text-center mb-1">{pendingQuiz.ex.visualEmoji}</div>
+                )}
+                <div className="text-sm sm:text-base font-black text-white leading-snug">
+                  {pendingQuiz.ex.prompt}
+                </div>
+                {pendingQuiz.ex.promptSub && (
+                  <div className="text-[11px] text-cyan-200/90">
+                    {pendingQuiz.ex.promptSub}
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {pendingQuiz.ex.options.slice(0, 4).map((opt, idx) => {
-                  const label = typeof opt === 'string' ? opt : opt?.label || opt?.text || String(opt);
-                  const sub = typeof opt === 'object' && opt?.sub ? opt.sub : '';
+                  const isRight = Boolean(opt.isCorrect);
+                  const cls = quizFeedback
+                    ? isRight
+                      ? 'border-emerald-300 bg-emerald-600/35 text-emerald-100'
+                      : 'border-white/10 bg-slate-950/60 text-slate-400'
+                    : 'border-white/20 bg-slate-900 hover:bg-emerald-600/35 hover:border-emerald-300 text-white';
                   return (
                     <button
-                      key={`${label}_${idx}`}
+                      key={`${opt.id}_${idx}`}
                       type="button"
+                      disabled={Boolean(quizFeedback)}
                       onClick={() => handleAnswerQuiz(opt)}
-                      className="py-2 px-3 rounded-xl border border-white/20 bg-slate-900 hover:bg-emerald-600/35 hover:border-emerald-300 text-xs font-bold text-left text-white cursor-pointer transition"
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold text-left cursor-pointer transition ${cls}`}
                     >
-                      <div>{String.fromCharCode(65 + idx)}. {label}</div>
-                      {sub && <div className="text-[10px] font-normal text-amber-200/80 mt-0.5">{sub}</div>}
+                      <div>{String.fromCharCode(65 + idx)}. {opt.label}</div>
+                      {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5">{opt.sub}</div>}
                     </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => setPendingQuiz(null)}
-                className="w-full py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300 cursor-pointer"
-              >
-                Hủy trồng
-              </button>
+
+              {quizFeedback && (
+                <div className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                  quizFeedback.ok
+                    ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
+                    : 'bg-rose-950/90 border-rose-400 text-rose-100'
+                }`}>
+                  <div>{quizFeedback.ok ? '✅ CHÍNH XÁC! Cây được giảm -25☀️ & CƯỜNG HÓA!' : `❌ Đáp án đúng: ${quizFeedback.answerDisplay}`}</div>
+                  {quizFeedback.explanationVi && (
+                    <div className="text-[11px] font-normal opacity-90 mt-0.5">{quizFeedback.explanationVi}</div>
+                  )}
+                </div>
+              )}
+
+              {!quizFeedback && (
+                <button
+                  type="button"
+                  onClick={() => setPendingQuiz(null)}
+                  className="w-full py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-slate-300 cursor-pointer"
+                >
+                  Hủy trồng
+                </button>
+              )}
             </div>
           </div>
         )}
