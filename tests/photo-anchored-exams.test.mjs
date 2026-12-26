@@ -153,7 +153,7 @@ test('PhotoAnchoredExamBuilderPanel is wired cleanly into HSK & English suites w
   assert.ok(hskSrc.includes('PhotoAnchoredExamBuilderPanel') && hskSrc.includes('!exam.isPhotoAnchored'));
   assert.ok(enSrc.includes('PhotoAnchoredExamBuilderPanel') && enSrc.includes('examObj?.isPhotoAnchored'));
   assert.ok(enSrc.includes("question.skill === 'listening'") && enSrc.includes('optText'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v72'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v73'"));
 });
 
 test('Zero Vietnamese answer options AND zero stale cbt-exams.json cache or Pinyin spoilers (v70)', async () => {

@@ -251,7 +251,7 @@ test('Account isolation, cross-system links, zero-lag CSS & SW v56 invariants ho
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes("data-exam-center-spotlight=\"true\""));
   assert.ok(readText('client/src/components/SystemVerticalSidebar.jsx').includes("id: 'english_exams'"));
   assert.ok(readText('client/src/components/AppLauncherDrawer.jsx').includes("id: 'english_exams'"));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v72'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v73'"));
 
   // Verify v63 zero-clip answer panes (options A/B/C/D NEVER sliced off by inner max-h scroll trap) & high-contrast audio deck
   const hskBodySrcV63 = readText('client/src/components/HskCbtQuestionBody.jsx');

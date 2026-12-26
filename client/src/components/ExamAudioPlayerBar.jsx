@@ -266,51 +266,74 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
   if (turns.length === 0) return null;
 
   const activeTurn = activeTurnIdx >= 0 ? (isSegmentMode ? segments[activeTurnIdx] : turns[activeTurnIdx]) : null;
-  const lastDoneIdx = doneSegSet.size > 0 ? Math.max(...Array.from(doneSegSet)) : -1;
   const currentSeg = segments[currentSegIdx] || segments[0];
   const primaryBtnText = isPlaying
-    ? 'Dừng Phần Này'
+    ? 'Dừng'
     : isSegmentMode
     ? doneSegSet.size === 0
-      ? `Phát ${currentSeg?.shortLabel || 'P1'} (Rồi Dừng)`
+      ? `Phát ${currentSeg?.shortLabel || 'P1'}`
       : doneSegSet.size >= segments.length
-      ? `Phát Lại Từ Đầu (${segments.length} Phần)`
+      ? 'Phát Lại'
       : `Phát Tiếp ${currentSeg?.shortLabel || `P${currentSegIdx + 1}`} (${currentSegIdx + 1}/${segments.length})`
     : playCount > 0
-    ? 'Nghe Lại Toàn Bộ'
-    : 'Phát Audio Đề Thi';
+    ? 'Nghe Lại'
+    : 'Phát Audio';
 
   const headerTitle =
     titleLabel ||
     (isEn
-      ? `LISTENING AUDIO · ${accent} Native (${segments.length} trọng tâm)`
-      : `听力录音 · CTI Standard (${segments.length} trọng tâm)`);
+      ? `LISTENING · ${accent} Native`
+      : '听力录音 · CTI Standard');
+
+  const compactStatusText =
+    status === 'chime'
+      ? 'Chuông hiệu...'
+      : isPlaying && activeTurn
+      ? `Đang phát: ${activeTurn.shortLabel || activeTurn.focusTitle || activeTurn.speakerLabel}`
+      : status === 'error'
+      ? statusNote || 'Lỗi âm thanh — bấm sửa bên dưới'
+      : status === 'paused_segment'
+      ? currentSegIdx > 0 && doneSegSet.size < segments.length
+        ? `Đã dừng sau ${segments[Math.max(0, currentSegIdx - 1)]?.shortLabel || 'P1'} (${doneSegSet.size}/${segments.length})`
+        : doneSegSet.size >= segments.length
+        ? `Hoàn tất ${segments.length}/${segments.length} phần`
+        : 'Đã tạm dừng'
+      : isSegmentMode
+      ? `Phần ${currentSegIdx + 1}/${segments.length} · tự dừng`
+      : isStrictExam
+      ? `Tối đa ${maxPlays} lượt nghe`
+      : 'Sẵn sàng phát';
+
+  const showRepairBtn = status === 'error' || healing;
+  const showTranscriptBtn = (!isStrictExam || submitted) && (transcript || turns.length > 0);
+  const segCols = Math.min(4, Math.max(1, segments.length));
 
   return (
     <div
       data-exam-audio-deck="true"
       className={
         paperMode
-          ? 'rounded-xl border border-[#D4BC8B] bg-[#FAF3E3] p-2.5 sm:p-3 space-y-2 text-[#1A120B]'
-          : 'rounded-xl border border-[#594626] bg-[#131020] p-2.5 sm:p-3 space-y-2 text-[#FAF3E3]'
+          ? 'rounded-xl border border-[#D4BC8B] bg-[#FAF3E3] p-3 space-y-2 text-[#1A120B]'
+          : 'rounded-xl border border-[#594626] bg-[#131020] p-3 space-y-2 text-[#FAF3E3]'
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
+      {/* Row 1: Single Non-Wrapping Symmetrical Header */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
             isPlaying
               ? 'bg-emerald-600 text-white border-emerald-500'
               : paperMode
               ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#C99B3B]'
               : 'bg-sky-600 text-white border-sky-400/60'
           }`}>
-            {isPlaying ? <Radio className="h-3.5 w-3.5" /> : <Headphones className="h-3.5 w-3.5" />}
+            {isPlaying ? <Radio className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
           </span>
-          <div className="min-w-0">
-            <div className={`text-[11.5px] font-extrabold tracking-tight truncate ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
+          <div className="min-w-0 flex-1">
+            <div className={`text-xs font-extrabold tracking-tight truncate ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
               {headerTitle}
             </div>
-            <div className={`text-[10.5px] font-semibold truncate ${
+            <div className={`text-[11px] font-semibold truncate ${
               status === 'error'
                 ? 'text-rose-400'
                 : status === 'paused_segment'
@@ -319,90 +342,74 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
                 ? 'text-[#6A533E]'
                 : 'text-sky-300'
             }`}>
-              {status === 'chime'
-                ? 'Chuông hiệu phòng thi...'
-                : isPlaying && activeTurn
-                ? `Đang phát: ${activeTurn.focusTitle || activeTurn.speakerLabel}`
-                : status === 'paused_segment' || status === 'error'
-                ? statusNote || 'Đã dừng sau trọng tâm hiện tại.'
-                : isSegmentMode
-                ? `Chế độ Theo Phần: phát đúng 1 trọng tâm rồi tự dừng (${currentSegIdx + 1}/${segments.length})`
-                : isStrictExam
-                ? `Quy chế thi thật: nghe tối đa ${maxPlays} lần`
-                : 'Chế độ toàn bộ: phát liền mạch hết bài'}
+              {compactStatusText}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {isStrictExam ? (
-            <span className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-bold ${
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isStrictExam && (
+            <span className={`h-8 px-2.5 rounded-lg border text-xs font-mono font-extrabold inline-flex items-center justify-center ${
               canReplay
                 ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-sky-200 border-slate-600'
-                : 'bg-rose-50 text-rose-700 border-rose-300'
+                : 'bg-rose-950/70 text-rose-200 border-rose-500/50'
             }`}>
-              Lượt nghe: {playCount}/{maxPlays}
-            </span>
-          ) : (
-            <span className={`px-2.5 py-1 rounded-md border text-[11px] font-bold ${
-              paperMode ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-            }`}>
-              Nghe tự do
+              {playCount}/{maxPlays}
             </span>
           )}
 
           <button
             type="button"
             onClick={() => setChimeEnabled((v) => !v)}
-            className={`px-2 py-1 rounded-md border text-[11px] font-bold cursor-pointer flex items-center gap-1 ${
+            title={chimeEnabled ? 'Tắt chuông hiệu' : 'Bật chuông hiệu'}
+            aria-label={chimeEnabled ? 'Tắt chuông hiệu' : 'Bật chuông hiệu'}
+            className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center cursor-pointer shrink-0 ${
               chimeEnabled
                 ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-amber-200 border-slate-600'
                 : paperMode ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-slate-950 text-slate-500 border-slate-800'
             }`}
           >
-            {chimeEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
-            <span className="hidden sm:inline">Chuông</span>
+            {chimeEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
           </button>
         </div>
       </div>
 
-      {/* Mode Switcher: Segment-by-Segment (Stop after focus part) vs Full Track */}
+      {/* Row 2 & 3: Equal-Width Mode Switcher + Equal-Width Segment Pills */}
       {hasMultipleSegments && (
-        <div data-audio-focus-stepper="true" className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className={`inline-flex rounded-lg border overflow-hidden text-[10.5px] font-extrabold ${
-              paperMode ? 'bg-white border-[#D4BC8B]' : 'bg-slate-950 border-white/15'
-            }`}>
-              <button
-                type="button"
-                onClick={() => changeFocusMode('segment')}
-                className={`px-2.5 py-1 cursor-pointer transition-colors ${
-                  focusMode === 'segment'
-                    ? 'bg-[#8B1E24] text-[#FFF8E7]'
-                    : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Theo Phần (Dừng)
-              </button>
-              <button
-                type="button"
-                onClick={() => changeFocusMode('full')}
-                className={`px-2.5 py-1 cursor-pointer transition-colors ${
-                  focusMode === 'full'
-                    ? 'bg-[#8B1E24] text-[#FFF8E7]'
-                    : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                Toàn Bộ
-              </button>
-            </div>
-            <span className={`text-[10.5px] font-mono font-bold ${paperMode ? 'text-[#6A533E]' : 'text-amber-200/80'}`}>
-              Đã nghe: {doneSegSet.size}/{segments.length} phần
-            </span>
+        <div data-audio-focus-stepper="true" className="space-y-2">
+          <div className={`grid grid-cols-2 rounded-lg border overflow-hidden text-xs font-extrabold ${
+            paperMode ? 'bg-white border-[#D4BC8B]' : 'bg-slate-950 border-white/15'
+          }`}>
+            <button
+              type="button"
+              onClick={() => changeFocusMode('segment')}
+              className={`h-8 px-2 cursor-pointer transition-colors truncate ${
+                focusMode === 'segment'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7]'
+                  : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Theo Phần (Dừng)
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFocusMode('full')}
+              className={`h-8 px-2 cursor-pointer transition-colors truncate ${
+                focusMode === 'full'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7]'
+                  : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Toàn Bộ
+            </button>
           </div>
 
           {isSegmentMode && (
-            <div className="flex items-center gap-1 overflow-x-auto mobile-chip-rail">
+            <div
+              data-audio-equal-segments="true"
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${segCols}, minmax(0, 1fr))` }}
+            >
               {segments.map((seg, idx) => {
                 const isActive = idx === activeTurnIdx && isPlaying;
                 const isNext = !isPlaying && idx === currentSegIdx;
@@ -414,7 +421,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
                     data-audio-segment-pill={idx}
                     onClick={() => playSegmentByIndex(idx, { countPlayIfFirst: doneSegSet.size === 0 })}
                     title={isStrictExam && !submitted ? seg.focusTitle : `${seg.focusTitle}: ${seg.text.slice(0, 80)}`}
-                    className={`px-2 py-1 rounded-md border text-[10.5px] font-extrabold shrink-0 cursor-pointer transition-colors ${
+                    className={`h-8 px-2 rounded-lg border text-xs font-extrabold truncate cursor-pointer transition-colors ${
                       isActive
                         ? 'bg-emerald-500 text-slate-950 border-white shadow'
                         : isNext
@@ -435,8 +442,8 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
         </div>
       )}
 
-      {/* Controls — Compact Single-Row High-Contrast Audio Deck */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Row 4: Symmetrical Equal-Height Primary Play + Optional Speed Selector (Zero Orphans!) */}
+      <div className={speedLocked ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
         <button
           type="button"
           data-exam-touch-btn="true"
@@ -449,7 +456,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
               handlePlay(null);
             }
           }}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 border transition ${
+          className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 border transition truncate ${
             isPlaying
               ? 'bg-rose-700 hover:bg-rose-800 text-white border-rose-400/50 cursor-pointer'
               : (isSegmentMode || canReplay)
@@ -457,28 +464,17 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
               : 'bg-slate-700/50 text-slate-400 border-slate-600 cursor-not-allowed'
           }`}
         >
-          {isPlaying ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
-          <span>{primaryBtnText}</span>
+          {isPlaying ? <Square className="h-3.5 w-3.5 fill-current shrink-0" /> : <Volume2 className="h-3.5 w-3.5 shrink-0" />}
+          <span className="truncate">{primaryBtnText}</span>
         </button>
 
-        {isSegmentMode && !isPlaying && lastDoneIdx >= 0 && (
-          <button
-            type="button"
-            onClick={() => playSegmentByIndex(lastDoneIdx)}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
-              paperMode
-                ? 'bg-white hover:bg-slate-100 border-[#D4BC8B] text-[#7A1C22]'
-                : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-200'
-            }`}
-          >
-            ↻ Nghe lại {segments[lastDoneIdx]?.shortLabel}
-          </button>
-        )}
-
         {!speedLocked && (
-          <div className={`flex items-center rounded-lg border overflow-hidden text-[11px] font-bold ${
-            paperMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'
-          }`}>
+          <div
+            className={`h-9 grid rounded-lg border overflow-hidden text-xs font-bold ${
+              paperMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'
+            }`}
+            style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+          >
             {[
               { val: 0.75, label: '0.75×' },
               { val: 1.0, label: '1.0×' },
@@ -488,10 +484,10 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
                 key={sp.val}
                 type="button"
                 onClick={() => setSpeed(sp.val)}
-                className={`px-2.5 py-1.5 cursor-pointer ${
+                className={`h-full px-1 cursor-pointer transition-colors ${
                   speed === sp.val
-                    ? 'bg-slate-900 text-white'
-                    : paperMode ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300 hover:bg-slate-800'
+                    ? 'bg-slate-800 text-white'
+                    : paperMode ? 'text-slate-700 hover:bg-slate-100' : 'text-slate-300 hover:bg-slate-800/70'
                 }`}
               >
                 {sp.label}
@@ -499,42 +495,43 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
             ))}
           </div>
         )}
-
-        <button
-          type="button"
-          disabled={healing}
-          onClick={handleAutoHeal}
-          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-            status === 'error'
-              ? 'bg-amber-500 text-slate-950 border-amber-600'
-              : paperMode
-              ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-              : 'bg-slate-800 hover:bg-slate-700 text-amber-200 border-slate-600'
-          }`}
-        >
-          <Wrench className="h-3.5 w-3.5" />
-          <span>{healing ? 'Đang sửa...' : 'Tự Sửa Âm'}</span>
-        </button>
-
-        {(!isStrictExam || submitted) && (transcript || turns.length > 0) && (
-          <button
-            type="button"
-            onClick={() => setShowTranscript((v) => !v)}
-            className={`ml-auto px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-              paperMode
-                ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
-            }`}
-          >
-            {showTranscript ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>{showTranscript ? 'Ẩn Tape Script' : 'Xem Tape Script'}</span>
-          </button>
-        )}
       </div>
 
-      {/* Segmented Linear Progress Track */}
+      {/* Contextual Actions ONLY when actually needed (Repair on Error / Transcript when allowed) */}
+      {(showRepairBtn || showTranscriptBtn) && (
+        <div className={showRepairBtn && showTranscriptBtn ? 'grid grid-cols-2 gap-1.5' : 'grid grid-cols-1 gap-1.5'}>
+          {showRepairBtn && (
+            <button
+              type="button"
+              disabled={healing}
+              onClick={handleAutoHeal}
+              className="h-8 px-3 rounded-lg border text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer bg-amber-500 text-slate-950 border-amber-600"
+            >
+              <Wrench className="h-3.5 w-3.5 shrink-0" />
+              <span>{healing ? 'Đang sửa...' : 'Tự Sửa Âm'}</span>
+            </button>
+          )}
+
+          {showTranscriptBtn && (
+            <button
+              type="button"
+              onClick={() => setShowTranscript((v) => !v)}
+              className={`h-8 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                paperMode
+                  ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+              }`}
+            >
+              {showTranscript ? <EyeOff className="h-3.5 w-3.5 shrink-0" /> : <Eye className="h-3.5 w-3.5 shrink-0" />}
+              <span>{showTranscript ? 'Ẩn Tape Script' : 'Xem Tape Script'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Row 5: Segmented Linear Progress Track */}
       {isSegmentMode ? (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {segments.map((seg, idx) => {
             const isActive = idx === activeTurnIdx && isPlaying;
             const isDone = doneSegSet.has(idx);

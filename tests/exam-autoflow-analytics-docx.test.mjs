@@ -273,7 +273,7 @@ test('Both HSK & English Exam Suites wire Mobile Bottom-Sheet Palette, Auto-Flow
 
   // Verify mobile CSS safety & SW v64
   assert.ok(mobCss.includes('overflow-x: clip;') && mobCss.includes('--mob-exam-sticky-top') && mobCss.includes('[data-exam-touch-btn="true"]'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v72'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v73'"));
 
   // Ensure evaluateCbtQuestion matches our assumption
   assert.equal(evaluateCbtQuestion({ type: 'mcq', correctIndex: 1 }, 1).correct, true);
@@ -302,9 +302,13 @@ test('Focused Segment-by-Segment Audio Playback & Standalone ExamRulesGuidePage 
   });
   assert.ok(enMonoSegs.length >= 2, `Long English monologue must split into >= 2 focused segments, got ${enMonoSegs.length}`);
 
-  // 3. ExamAudioPlayerBar exposes Segment (Stop) vs Full mode & stepper pills
+  // 3. ExamAudioPlayerBar exposes Segment (Stop) vs Full mode, equal-width grid & hides contextual clutter (v73)
   const audioBarSrc = readText('client/src/components/ExamAudioPlayerBar.jsx');
   assert.ok(audioBarSrc.includes('data-audio-focus-stepper="true"'));
+  assert.ok(audioBarSrc.includes('data-audio-equal-segments="true"'));
+  assert.ok(audioBarSrc.includes("const showRepairBtn = status === 'error' || healing;"));
+  assert.ok(!audioBarSrc.includes('Đã nghe: {doneSegSet.size}'));
+  assert.ok(!audioBarSrc.includes('↻ Nghe lại '));
   assert.ok(audioBarSrc.includes('Theo Phần (Dừng)'));
   assert.ok(audioBarSrc.includes('playExamAudioSegment'));
 
