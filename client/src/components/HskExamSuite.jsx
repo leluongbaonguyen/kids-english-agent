@@ -1392,7 +1392,7 @@ export default function HskExamSuite({
               <CoVietCornerFrame
                 paperMode={paperMode}
                 dataAttr={{ 'data-hsk-question-card': 'true' }}
-                className="p-4 sm:p-6 space-y-4 min-w-0"
+                className="p-3 sm:p-4 space-y-3 min-w-0"
               >
                 <HskCbtQuestionBody
                   question={currentQ}
@@ -1444,7 +1444,7 @@ export default function HskExamSuite({
                 />
 
                 {/* Question Bottom Controls */}
-                <div className={`pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
+                <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

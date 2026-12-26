@@ -251,7 +251,15 @@ test('Account isolation, cross-system links, zero-lag CSS & SW v56 invariants ho
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes("data-exam-center-spotlight=\"true\""));
   assert.ok(readText('client/src/components/SystemVerticalSidebar.jsx').includes("id: 'english_exams'"));
   assert.ok(readText('client/src/components/AppLauncherDrawer.jsx').includes("id: 'english_exams'"));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v62'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v63'"));
+
+  // Verify v63 zero-clip answer panes (options A/B/C/D NEVER sliced off by inner max-h scroll trap) & high-contrast audio deck
+  const hskBodySrcV63 = readText('client/src/components/HskCbtQuestionBody.jsx');
+  const enSuiteSrcV63 = readText('client/src/components/EnglishProExamSuite.jsx');
+  const audioBarSrcV63 = readText('client/src/components/ExamAudioPlayerBar.jsx');
+  assert.ok(hskBodySrcV63.includes('data-no-clip-answers="true"') && !hskBodySrcV63.includes('max-h-[calc(100vh-268px)]'), 'HskCbtQuestionBody must never clip answer options A-D inside a short max-h container');
+  assert.ok(enSuiteSrcV63.includes('data-no-clip-answers="true"') && !enSuiteSrcV63.includes('max-h-[calc(100vh-268px)]'), 'EnglishProExamSuite must never clip answer options A-D inside a short max-h container');
+  assert.ok(audioBarSrcV63.includes('bg-[#8B1E24]') && audioBarSrcV63.includes('bg-amber-400'), 'ExamAudioPlayerBar must have high-contrast Play button & progress bar in dark mode');
 
   // Verify v61 zero-crop full-frame visuals, Cosmic Dark system default & 8-tier difficulty ladder
   assert.ok(visualSrc.includes('data-zero-crop-photo="true"') && visualSrc.includes('aspect-video') && visualSrc.includes('object-contain'));

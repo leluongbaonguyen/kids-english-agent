@@ -366,9 +366,15 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
       data-viewport-exam-body="true"
       className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
     >
-      {/* LEFT 50% PANE: DSLR PHOTO / CHART / DIALOGUE / OFFICIAL CTI READING TEXT (Self-contained viewport height!) */}
+      {/* LEFT 50% PANE: DSLR PHOTO / CHART / DIALOGUE / OFFICIAL CTI READING TEXT (Never clips photos!) */}
       {hasLeftPane && (
-        <div className="space-y-3 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+        <div
+          className={
+            hasPassage || shouldShowDialogueCard
+              ? 'space-y-2.5 min-w-0 lg:max-h-[76vh] lg:overflow-y-auto lg:pr-1 custom-scrollbar'
+              : 'space-y-2.5 min-w-0'
+          }
+        >
           {resolvedVisual && <ExamVisualArtwork visual={resolvedVisual} compact={true} paperMode={paperMode} />}
 
           {shouldShowDialogueCard && (
@@ -441,8 +447,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         </div>
       )}
 
-      {/* RIGHT 50% PANE (OR FULL WIDTH): AUDIO + PROMINENT QUESTION STEM + 4 BOLD OPTIONS */}
-      <div className="space-y-3 min-w-0 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+      {/* RIGHT 50% PANE (OR FULL WIDTH): ZERO-CLIP AUDIO + PROMINENT QUESTION STEM + ALL 4 OPTIONS FULLY VISIBLE */}
+      <div data-no-clip-answers="true" className="space-y-2.5 min-w-0">
         {shouldShowAudio && (
           <ExamAudioPlayerBar
             lang="zh"
@@ -461,8 +467,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         )}
 
         {/* Official Numbered Question Stem — Cổ Việt Red Seal + Prominent High-Contrast Ink */}
-        <div className={`rounded-xl border p-3.5 sm:p-4 space-y-2 ${panelCls}`}>
-          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+        <div className={`rounded-xl border p-3 space-y-1.5 ${panelCls}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
             <div className="flex items-center gap-2 flex-wrap">
               <CoVietRedSeal text={`第 ${qIdx + 1} 题`} sub={`CÂU ${qIdx + 1}`} />
               <span className={`text-xs font-extrabold ${paperMode ? 'text-[#6A4A2E]' : 'text-amber-300'}`}>
@@ -533,13 +539,13 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-3 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-2.5 sm:p-3 rounded-xl border-2 text-left flex items-center gap-2.5 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-black text-sm shrink-0 ${badgeCls}`}>
+                  <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[15.5px] sm:text-[17px] font-extrabold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
+                    <div className="text-[15px] sm:text-[16px] font-extrabold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
                       {opt.text}
                     </div>
                     {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (opt.pinyin || opt.vi) && (

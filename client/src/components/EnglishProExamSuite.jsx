@@ -422,9 +422,15 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
       data-viewport-exam-body="true"
       className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
     >
-      {/* LEFT 50% PANE: OFFICIAL ACADEMIC READING PAPER / DSLR PHOTO / CHART / BUSINESS DOC (Viewport-Fitted!) */}
+      {/* LEFT 50% PANE: OFFICIAL ACADEMIC READING PAPER / DSLR PHOTO / CHART / BUSINESS DOC (Never clips photos!) */}
       {hasLeftPane && (
-        <div className="space-y-3 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+        <div
+          className={
+            question.passageEn
+              ? 'space-y-2.5 min-w-0 lg:max-h-[76vh] lg:overflow-y-auto lg:pr-1 custom-scrollbar'
+              : 'space-y-2.5 min-w-0'
+          }
+        >
           {question.visual && <ExamVisualArtwork visual={question.visual} compact={true} paperMode={paperMode} />}
           {question.passageEn && (
             <div className={`rounded-xl border p-4 sm:p-5 space-y-2.5 shadow-sm ${panelCls}`}>
@@ -462,8 +468,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         </div>
       )}
 
-      {/* RIGHT 50% PANE: AUDIO + PROMINENT QUESTION STEM + 4 BOLD OPTIONS */}
-      <div className="space-y-3 min-w-0 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+      {/* RIGHT 50% PANE: ZERO-CLIP AUDIO + PROMINENT QUESTION STEM + ALL 4 OPTIONS FULLY VISIBLE */}
+      <div data-no-clip-answers="true" className="space-y-2.5 min-w-0">
         {hasAudio && (
           <ExamAudioPlayerBar
             lang="en"
@@ -483,8 +489,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         )}
 
         {/* Official Numbered Question Box */}
-        <div className={`rounded-xl border p-3.5 sm:p-4 space-y-2 ${panelCls}`}>
-          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+        <div className={`rounded-xl border p-3 space-y-1.5 ${panelCls}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
             <div className="flex items-center gap-2 min-w-0 flex-wrap">
               <CoVietRedSeal text={`Q${qIdx + 1}`} sub="OFFICIAL" />
               <span className={`text-xs font-extrabold truncate ${paperMode ? 'text-[#6A4A2E]' : 'text-amber-300'}`}>
@@ -545,12 +551,12 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-3 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-2.5 sm:p-3 rounded-xl border-2 text-left flex items-center gap-2.5 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-black text-sm shrink-0 ${badgeCls}`}>
+                  <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
-                  <span className="text-[15px] sm:text-[16px] font-bold leading-snug flex-1">{opt.text}</span>
+                  <span className="text-[14.5px] sm:text-[15.5px] font-bold leading-snug flex-1">{opt.text}</span>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
                     <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   )}
@@ -1728,7 +1734,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_268px] gap-4 items-start">
               {/* Cổ Việt Giấy Dó Official Exam Paper Container */}
-              <CoVietCornerFrame paperMode={paperMode} className="p-4 sm:p-6 space-y-4 min-w-0">
+              <CoVietCornerFrame paperMode={paperMode} className="p-3 sm:p-4 space-y-3 min-w-0">
                 <EnglishQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -1747,7 +1753,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   paperMode={paperMode}
                 />
 
-                <div className={`pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
+                <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

@@ -151,30 +151,30 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
       data-exam-audio-deck="true"
       className={
         paperMode
-          ? 'rounded-xl border border-slate-300 bg-slate-50 p-3.5 space-y-2.5 text-slate-900'
-          : 'rounded-xl border border-slate-700 bg-slate-900 p-3.5 space-y-2.5 text-slate-100'
+          ? 'rounded-xl border border-[#D4BC8B] bg-[#FAF3E3] p-2.5 sm:p-3 space-y-2 text-[#1A120B]'
+          : 'rounded-xl border border-[#594626] bg-[#131020] p-2.5 sm:p-3 space-y-2 text-[#FAF3E3]'
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
             isPlaying
-              ? 'bg-emerald-600 text-white border-emerald-700'
+              ? 'bg-emerald-600 text-white border-emerald-500'
               : paperMode
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-sky-600 text-white border-sky-500'
+              ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#C99B3B]'
+              : 'bg-sky-600 text-white border-sky-400/60'
           }`}>
-            {isPlaying ? <Radio className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
+            {isPlaying ? <Radio className="h-3.5 w-3.5" /> : <Headphones className="h-3.5 w-3.5" />}
           </span>
           <div className="min-w-0">
-            <div className={`text-xs font-extrabold tracking-tight truncate ${paperMode ? 'text-slate-900' : 'text-white'}`}>
+            <div className={`text-[11.5px] font-extrabold tracking-tight truncate ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
               {headerTitle}
             </div>
-            <div className={`text-[11px] font-semibold truncate ${
+            <div className={`text-[10.5px] font-semibold truncate ${
               status === 'error'
-                ? 'text-rose-600'
+                ? 'text-rose-400'
                 : paperMode
-                ? 'text-slate-600'
+                ? 'text-[#6A533E]'
                 : 'text-sky-300'
             }`}>
               {status === 'chime'
@@ -222,21 +222,21 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
         </div>
       </div>
 
-      {/* Controls */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Controls — Compact Single-Row High-Contrast Audio Deck */}
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           disabled={!isPlaying && !canReplay}
           onClick={() => handlePlay(null)}
-          className={`px-4 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition ${
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 border transition ${
             isPlaying
-              ? 'bg-rose-700 hover:bg-rose-800 text-white cursor-pointer'
+              ? 'bg-rose-700 hover:bg-rose-800 text-white border-rose-400/50 cursor-pointer'
               : canReplay
-              ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
-              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+              ? 'bg-[#8B1E24] hover:bg-[#A61C22] text-[#FFF8E7] border-[#F5D38A]/50 shadow-sm cursor-pointer'
+              : 'bg-slate-700/50 text-slate-400 border-slate-600 cursor-not-allowed'
           }`}
         >
-          {isPlaying ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-4 w-4" />}
+          {isPlaying ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
           <span>{isPlaying ? 'Dừng Audio' : playCount > 0 ? 'Nghe Lại' : 'Phát Audio Đề Thi'}</span>
         </button>
 
@@ -298,9 +298,9 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
       </div>
 
       {/* Linear Progress Track */}
-      <div className={`h-1.5 rounded-full overflow-hidden ${paperMode ? 'bg-slate-200' : 'bg-slate-800'}`}>
+      <div className={`h-1.5 rounded-full overflow-hidden ${paperMode ? 'bg-[#E6D6B5]' : 'bg-slate-800'}`}>
         <div
-          className={`h-full transition-all duration-300 ${status === 'error' ? 'bg-rose-600' : 'bg-slate-900'}`}
+          className={`h-full transition-all duration-300 ${status === 'error' ? 'bg-rose-500' : paperMode ? 'bg-[#8B1E24]' : 'bg-amber-400'}`}
           style={{ width: `${isPlaying ? Math.max(12, progressPct) : playCount > 0 ? 100 : 0}%` }}
         />
       </div>
