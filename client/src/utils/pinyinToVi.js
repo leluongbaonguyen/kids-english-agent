@@ -605,13 +605,21 @@ function isValidPlainPinyinSyllable(s) {
   if (cached !== undefined) return cached;
 
   let plain = '';
+  let toneMarkCount = 0;
   const lower = s.toLowerCase();
   for (let idx = 0; idx < lower.length; idx += 1) {
     const ch = lower[idx];
-    plain += TONE_VOWEL_MAP[ch] ? TONE_VOWEL_MAP[ch][0] : ch;
+    const mapped = TONE_VOWEL_MAP[ch];
+    if (mapped) {
+      plain += mapped[0];
+      if (mapped[1] > 0) toneMarkCount += 1;
+    } else {
+      plain += ch;
+    }
   }
   let valid = false;
-  if (plain) {
+  // A single Mandarin Pinyin syllable can NEVER carry more than 1 tone-marked vowel (fixes shíèr -> shí + èr)
+  if (plain && toneMarkCount <= 1) {
     if (plain === 'er') {
       valid = true;
     } else {
@@ -621,6 +629,14 @@ function isValidPlainPinyinSyllable(s) {
           if (cand.startsWith(init)) {
             const fin = cand.slice(init.length);
             if (!fin && (init === 'y' || init === 'w')) return false;
+            // Retroflex/alveolar sibilants NEVER combine with palatal i-glides (ie/ia/iao/ian/iang/in/ing/iong/iu)
+            if (
+              (init === 'zh' || init === 'ch' || init === 'sh' || init === 'r' || init === 'z' || init === 'c' || init === 's') &&
+              fin.length > 1 &&
+              fin[0] === 'i'
+            ) {
+              return false;
+            }
             return NORMALIZED_FINALS.has(fin);
           }
         }
@@ -711,7 +727,9 @@ export function applyMandarinToneSandhiToItems(items = []) {
     spokenContour: it.toneContour || (TONE_META[it.tone]?.contour ?? '•'),
     spokenVi: it.vi ?? it.text ?? '',
     sandhiApplied: false,
-    sandhiNote: ''
+    sandhiNote: '',
+    isHalfThird: false,
+    halfThirdNote: ''
   }));
 
   for (let i = 0; i < out.length - 1; i += 1) {
@@ -777,6 +795,13 @@ export function applyMandarinToneSandhiToItems(items = []) {
       cur.sandhiApplied = true;
       cur.sandhiNote = `Biến điệu 3+3: "${cur.pinyin}" đứng trước Thanh 3 ("${nxt.pinyin}") → đọc vút lên thành Thanh 2 "${shiftedVi}"`;
       cur.tags = Array.from(new Set([...(cur.tags || []), '🔄 Biến điệu 3+3']));
+      continue;
+    }
+
+    // Rule 4 (Prosodic Coaching): Half-Third Tone (21) when Tone 3 precedes Tone 1, 2, 4, or Neutral
+    if (cur.tone === 3 && nxt.tone !== 3) {
+      cur.isHalfThird = true;
+      cur.halfThirdNote = `Nửa Thanh 3 (21): "${cur.pinyin}" đứng trước "${nxt.pinyin}" nên chỉ hạ giọng trầm gọn rồi nối sang chữ sau, không hất đuôi lên.`;
     }
   }
 
@@ -933,9 +958,193 @@ export function getCharacterReadingBreakdown(hanziWord = '', pinyinWord = '') {
 }
 
 /**
+ * Group high-impact pronunciation pitfalls in a sentence specifically for Vietnamese learners
+ * (Tone Sandhi, Aspirated stops, Retroflexes, Rounded ü, Apical -i→ư, Half-Third, Neutral tones).
+ */
+export function buildVietnamesePitfallRadar(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const buckets = {
+    sandhi: {
+      id: 'sandhi',
+      icon: '🔄',
+      title: 'Biến điệu bản xứ',
+      badgeCls: 'bg-amber-500/20 border-amber-400/50 text-amber-200',
+      advice: 'Đổi dấu thanh tự nhiên theo cụm để nói trôi chảy như người bản xứ.',
+      samples: []
+    },
+    aspirated: {
+      id: 'aspirated',
+      icon: '💨',
+      title: 'Nhóm bật hơi mạnh (p/t/k/q/ch/c)',
+      badgeCls: 'bg-rose-500/18 border-rose-400/45 text-rose-200',
+      advice: 'Đẩy luồng hơi gió rõ ràng ra trước miệng để phân biệt dứt khoát với b/d/g/j/zh/z.',
+      samples: []
+    },
+    retroflex: {
+      id: 'retroflex',
+      icon: '👅',
+      title: 'Nhóm uốn lưỡi (zh/ch/sh/r)',
+      badgeCls: 'bg-cyan-500/18 border-cyan-400/45 text-cyan-200',
+      advice: 'Cong đầu lưỡi chạm vòm miệng cứng, không đọc bẹt thẳng như z/c/s.',
+      samples: []
+    },
+    umlaut: {
+      id: 'umlaut',
+      icon: '👄',
+      title: 'Vần tròn môi ü (yu/ju/qu/xu/lü/nü)',
+      badgeCls: 'bg-fuchsia-500/18 border-fuchsia-400/45 text-fuchsia-200',
+      advice: 'Chu môi tròn nhỏ như huýt sáo chữ "u" nhưng lưỡi phát âm "uy / uyê / uyên".',
+      samples: []
+    },
+    apical_i: {
+      id: 'apical_i',
+      icon: '🔊',
+      title: 'Đuôi -i đọc thành "ư"',
+      badgeCls: 'bg-emerald-500/18 border-emerald-400/45 text-emerald-200',
+      advice: 'Sau zh/ch/sh/r/z/c/s, chữ "i" đọc gọn thành "ư" — tuyệt đối không đọc "i".',
+      samples: []
+    },
+    half_third: {
+      id: 'half_third',
+      icon: '↘',
+      title: 'Nửa Thanh 3 (21)',
+      badgeCls: 'bg-purple-500/18 border-purple-400/45 text-purple-200',
+      advice: 'Khi đứng trước chữ khác (không phải Thanh 3), chỉ hạ giọng trầm rồi nối luôn, không hất lên.',
+      samples: []
+    },
+    neutral: {
+      id: 'neutral',
+      icon: '•',
+      title: 'Thanh nhẹ đọc lướt',
+      badgeCls: 'bg-slate-700/55 border-slate-500/45 text-slate-200',
+      advice: 'Đọc ngắn bằng nửa âm thường, thả lỏng giọng nhẹ tênh để câu nói tự nhiên.',
+      samples: []
+    }
+  };
+
+  const seenPerBucket = {};
+  const pushUnique = (bucketKey, item) => {
+    const k = `${item.char || ''}:${item.pinyin || ''}`;
+    if (!seenPerBucket[bucketKey]) seenPerBucket[bucketKey] = new Set();
+    if (seenPerBucket[bucketKey].has(k)) return;
+    seenPerBucket[bucketKey].add(k);
+    buckets[bucketKey].samples.push({
+      char: item.char && item.char !== '·' ? item.char : '',
+      pinyin: item.pinyin,
+      spokenVi: item.spokenVi || item.vi || '',
+      tone: item.tone,
+      spokenTone: item.spokenTone ?? item.tone
+    });
+  };
+
+  for (const it of items) {
+    if (!it || it.isLiteral || it.isPunct) continue;
+    if (it.sandhiApplied) pushUnique('sandhi', it);
+    if (it.tags?.includes('💨 Bật hơi')) pushUnique('aspirated', it);
+    if (it.tags?.includes('👅 Uốn lưỡi')) pushUnique('retroflex', it);
+    if (it.tags?.includes('👄 Tròn môi ü')) pushUnique('umlaut', it);
+    if (it.tags?.includes('🔊 Đọc là "ư"')) pushUnique('apical_i', it);
+    if (it.isHalfThird) pushUnique('half_third', it);
+    if (it.tone === 0 && !it.sandhiApplied) pushUnique('neutral', it);
+  }
+
+  return Object.values(buckets).filter((b) => b.samples.length > 0);
+}
+
+/**
+ * Split a Chinese + Pinyin sentence into natural speaking-rhythm clauses (paired by punctuation)
+ * so learners can shadow and read each clause smoothly in Vietnamese phonetics.
+ */
+export function splitChineseSentenceIntoClauses(hanziText = '', pinyinText = '', precomputedItems = null) {
+  const cleanHz = String(hanziText || '').trim();
+  const rawPy = String(pinyinText || '').trim();
+  const markedPy = /[1-5]/.test(rawPy) ? convertNumberedPinyinToToneMarks(rawPy) : rawPy;
+  const items = Array.isArray(precomputedItems) ? precomputedItems : getCharacterReadingBreakdown(cleanHz, markedPy);
+  if (!cleanHz && !markedPy) return [];
+
+  const splitByClausePunct = (str) => {
+    const out = [];
+    const re = /[^，。！？；：,.!?;:]+[，。！？；：,.!?;:]*/g;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      const seg = m[0].trim();
+      if (seg) out.push(seg);
+    }
+    return out;
+  };
+
+  const hzClauses = cleanHz ? splitByClausePunct(cleanHz) : [];
+  const pyClauses = markedPy ? splitByClausePunct(markedPy) : [];
+
+  // Group precomputed syllable items by clauseBreakAfter so Tone Sandhi state stays 100% consistent
+  const itemGroups = [];
+  let bucket = [];
+  for (const it of items) {
+    bucket.push(it);
+    if (it.clauseBreakAfter) {
+      itemGroups.push(bucket);
+      bucket = [];
+    }
+  }
+  if (bucket.length > 0) itemGroups.push(bucket);
+
+  const count = Math.max(hzClauses.length, pyClauses.length, itemGroups.length);
+  if (count <= 1) {
+    const spokenVi = convertPinyinSentenceToVi(markedPy, { applySandhi: true, hanziContext: cleanHz });
+    return [{
+      index: 0,
+      zh: cleanHz,
+      pinyin: markedPy,
+      spokenVi,
+      items
+    }];
+  }
+
+  if (hzClauses.length === pyClauses.length && hzClauses.length > 0) {
+    return hzClauses.map((zhSeg, idx) => {
+      const pySeg = pyClauses[idx] || '';
+      const spokenVi = convertPinyinSentenceToVi(pySeg, { applySandhi: true, hanziContext: zhSeg });
+      return {
+        index: idx,
+        zh: zhSeg,
+        pinyin: pySeg,
+        spokenVi,
+        items: itemGroups[idx] || []
+      };
+    });
+  }
+
+  // Safe fallback if Hanzi & Pinyin punctuation differ slightly: group by itemGroups
+  if (itemGroups.length > 1) {
+    return itemGroups.map((grp, idx) => {
+      const zhSeg = hzClauses[idx] || grp.map((x) => (x.char && x.char !== '·' ? x.char : '')).join('');
+      const pySeg = pyClauses[idx] || grp.map((x) => x.pinyin).join(' ');
+      const spokenVi = pyClauses[idx]
+        ? convertPinyinSentenceToVi(pyClauses[idx], { applySandhi: true, hanziContext: zhSeg })
+        : grp.map((x) => x.spokenVi || x.vi || '').join(' ');
+      return {
+        index: idx,
+        zh: zhSeg,
+        pinyin: pySeg,
+        spokenVi,
+        items: grp
+      };
+    });
+  }
+
+  return [{
+    index: 0,
+    zh: cleanHz,
+    pinyin: markedPy,
+    spokenVi: convertPinyinSentenceToVi(markedPy, { applySandhi: true, hanziContext: cleanHz }),
+    items
+  }];
+}
+
+/**
  * Full Chinese -> Vietnamese phonetic analysis for any word or sentence.
  * Returns base reading, spoken reading (with Tone Sandhi), per-syllable coaching cards,
- * and deduplicated high-priority pronunciation tips.
+ * speaking-rhythm clauses, Vietnamese learner pitfall radar, and deduplicated priority tips.
  */
 export function analyzeChineseToViReading(hanziText = '', pinyinText = '') {
   const cleanHanzi = String(hanziText || '').trim();
@@ -946,6 +1155,8 @@ export function analyzeChineseToViReading(hanziText = '', pinyinText = '') {
   const baseVi = convertPinyinSentenceToVi(markedPinyin, { applySandhi: false, hanziContext: cleanHanzi });
   const spokenVi = convertPinyinSentenceToVi(markedPinyin, { applySandhi: true, hanziContext: cleanHanzi });
   const sandhiNotes = items.filter((it) => it.sandhiApplied && it.sandhiNote).map((it) => it.sandhiNote);
+  const pitfallRadar = buildVietnamesePitfallRadar(items);
+  const clauses = splitChineseSentenceIntoClauses(cleanHanzi, markedPinyin, items);
 
   const tipSet = new Set();
   for (const it of items) {
@@ -973,7 +1184,177 @@ export function analyzeChineseToViReading(hanziText = '', pinyinText = '') {
     hasSandhi: sandhiNotes.length > 0,
     sandhiNotes,
     items,
+    clauses,
+    pitfallRadar,
     summaryTips: Array.from(tipSet)
+  };
+}
+
+/**
+ * Sentence-wide token-aligned Vietnamese phonetic engine for clickable Hanzi ruby tokens
+ * (e.g. Daily Scenarios 20-page dialogues). Applies authentic cross-token Mandarin Tone Sandhi
+ * (3+3, 不+T4, 一, plus Half-Third detection) across the entire turn and maps exact Vietnamese
+ * readings + articulation metadata back to every individual token.
+ */
+export function buildTokenAlignedViPhonetics(tokens = [], fallbackZh = '', fallbackPinyin = '') {
+  const safeTokens = Array.isArray(tokens) ? tokens : [];
+  if (safeTokens.length === 0) {
+    return {
+      tokenMap: [],
+      sentenceAnalysis: analyzeChineseToViReading(fallbackZh, fallbackPinyin)
+    };
+  }
+
+  const PUNCT_TEST_RE = /[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]/;
+  const flatSyllables = [];
+  const tokenPlans = [];
+
+  for (let tIdx = 0; tIdx < safeTokens.length; tIdx += 1) {
+    const tk = safeTokens[tIdx] || {};
+    const zh = String(tk.zh || '');
+    const rawPy = String(tk.pinyin || '').trim();
+    const isHanzi = /[\u4E00-\u9FFF]/.test(zh);
+
+    if (!isHanzi || !rawPy) {
+      if (PUNCT_TEST_RE.test(zh) && flatSyllables.length > 0) {
+        flatSyllables[flatSyllables.length - 1].clauseBreakAfter = true;
+      }
+      tokenPlans.push({ isHanzi, wordGroups: [], hasTrailingPunct: false });
+      continue;
+    }
+
+    const hanziChars = Array.from(zh).filter((c) => /[\u4E00-\u9FFF]/.test(c));
+    const markedPy = /[1-5]/.test(rawPy) ? convertNumberedPinyinToToneMarks(rawPy) : rawPy;
+    const rawParts = markedPy.split(/\s+/).filter(Boolean);
+    const wordGroups = [];
+    let charCursor = 0;
+
+    for (let pIdx = 0; pIdx < rawParts.length; pIdx += 1) {
+      const part = rawParts[pIdx];
+      const stripped = part.replace(/^[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+|[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+$/g, '');
+      const hasTrailBreak = /[,.!?;:()[\]“”""«»—–/·，。！？；：（）【】、]+$/.test(part);
+      if (!stripped) {
+        if (flatSyllables.length > 0) flatSyllables[flatSyllables.length - 1].clauseBreakAfter = true;
+        continue;
+      }
+      if (/^[0-9]+$/.test(stripped) || (/^[A-Z0-9-]+$/.test(stripped) && stripped.length <= 4)) {
+        wordGroups.push({ literal: stripped });
+        continue;
+      }
+      const sylls = splitPinyinWordToSyllables(stripped);
+      const indices = [];
+      for (let sIdx = 0; sIdx < sylls.length; sIdx += 1) {
+        const syl = sylls[sIdx];
+        const conv = convertPinyinSyllableToVi(syl);
+        const flatIdx = flatSyllables.length;
+        flatSyllables.push({
+          ...conv,
+          char: hanziChars[charCursor] || '·',
+          pinyin: syl,
+          vi: conv.text,
+          clauseBreakAfter: hasTrailBreak && sIdx === sylls.length - 1
+        });
+        charCursor += 1;
+        indices.push(flatIdx);
+      }
+      wordGroups.push({ indices });
+    }
+
+    if (PUNCT_TEST_RE.test(zh.slice(-1)) && flatSyllables.length > 0) {
+      flatSyllables[flatSyllables.length - 1].clauseBreakAfter = true;
+    }
+
+    tokenPlans.push({ isHanzi, wordGroups });
+  }
+
+  const resolved = applyMandarinToneSandhiToItems(flatSyllables);
+
+  const tokenMap = tokenPlans.map((plan, tIdx) => {
+    const tk = safeTokens[tIdx] || {};
+    if (!plan.isHanzi || plan.wordGroups.length === 0) {
+      return {
+        isHanzi: plan.isHanzi,
+        spokenVi: '',
+        baseVi: '',
+        hasSandhi: false,
+        isHalfThird: false,
+        sandhiNotes: [],
+        tags: [],
+        syllables: [],
+        tooltip: ''
+      };
+    }
+    const syllObjs = [];
+    const spokenWords = [];
+    const baseWords = [];
+    for (const grp of plan.wordGroups) {
+      if (grp.literal) {
+        spokenWords.push(grp.literal);
+        baseWords.push(grp.literal);
+        continue;
+      }
+      const spParts = [];
+      const bsParts = [];
+      for (const idx of grp.indices) {
+        const s = resolved[idx];
+        if (!s) continue;
+        syllObjs.push(s);
+        spParts.push(s.spokenVi || s.vi || '');
+        bsParts.push(s.vi || s.text || '');
+      }
+      if (spParts.length > 0) spokenWords.push(spParts.join('-'));
+      if (bsParts.length > 0) baseWords.push(bsParts.join('-'));
+    }
+
+    const spokenVi = spokenWords.join(' ');
+    const baseVi = baseWords.join(' ');
+    const sandhiNotes = syllObjs.filter((s) => s.sandhiApplied && s.sandhiNote).map((s) => s.sandhiNote);
+    const hasSandhi = sandhiNotes.length > 0;
+    const isHalfThird = syllObjs.some((s) => s.isHalfThird);
+    const tags = Array.from(new Set(syllObjs.flatMap((s) => s.tags || [])));
+    const tipBits = [
+      `Đọc Việt: "${spokenVi}"`,
+      hasSandhi ? sandhiNotes[0] : '',
+      tags.length > 0 ? tags.slice(0, 3).join(' • ') : '',
+      'Bấm để nghe & tra từ điển + nét viết'
+    ].filter(Boolean);
+
+    return {
+      isHanzi: true,
+      spokenVi,
+      baseVi,
+      hasSandhi,
+      isHalfThird,
+      sandhiNotes,
+      tags,
+      syllables: syllObjs,
+      tooltip: `${tk.zh || ''} (${tk.pinyin || ''}) — ${tipBits.join(' | ')}`
+    };
+  });
+
+  const fullZh = fallbackZh || safeTokens.map((tk) => tk?.zh || '').join('');
+  const reconstructedPinyin = safeTokens
+    .map((tk) => {
+      const py = String(tk?.pinyin || '').trim();
+      if (py) return py;
+      const z = String(tk?.zh || '').trim();
+      if (z === '，') return ',';
+      if (z === '。') return '.';
+      if (z === '！') return '!';
+      if (z === '？') return '?';
+      if (z === '；') return ';';
+      if (z === '：') return ':';
+      return '';
+    })
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+([,.!?;:])/g, '$1');
+  const fullPinyin = fallbackPinyin || reconstructedPinyin;
+  const sentenceAnalysis = analyzeChineseToViReading(fullZh, fullPinyin);
+
+  return {
+    tokenMap,
+    sentenceAnalysis
   };
 }
 

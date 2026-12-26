@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { runMicHealthTest } from '../services/speechCaptureEngine.js';
+import { convertPinyinSyllableToVi } from '../utils/pinyinToVi.js';
 
 const RUBRIC_META = [
   { key: 'accuracy', label: 'Chính xác', icon: '🎯' },
@@ -266,17 +267,21 @@ export function SpeechPronunciationReportCard({
                   : item.status === 'miss'
                   ? 'Chưa nghe rõ — bấm để nghe mẫu'
                   : 'Phát âm chuẩn';
+              const viSyl = item.pinyin ? convertPinyinSyllableToVi(item.pinyin).text : '';
               return (
                 <button
                   key={`${item.char}_${idx}`}
                   type="button"
                   onClick={() => onInspectUnit?.(item)}
-                  title={`${item.char}${item.pinyin ? ` (${item.pinyin})` : ''}: ${reasonHint}`}
+                  title={`${item.char}${item.pinyin ? ` (${item.pinyin}${viSyl ? ` → ${viSyl}` : ''})` : ''}: ${reasonHint}`}
                   className={`px-1.5 py-0.5 rounded-lg border text-xs font-black cursor-pointer transition inline-flex flex-col items-center leading-tight ${cls}`}
                 >
                   <span>{item.char}</span>
                   {item.pinyin && (
                     <span className="text-[8.5px] font-mono-code opacity-80">{item.pinyin}</span>
+                  )}
+                  {viSyl && viSyl !== item.pinyin && (
+                    <span className="text-[8.5px] font-black text-pink-200">{viSyl}</span>
                   )}
                 </button>
               );
@@ -366,6 +371,7 @@ export function SpeechPronunciationReportCard({
 export default function SpeechAssessmentDock({
   targetText = '',
   targetPinyin = '',
+  targetViPhonetic = '',
   targetRoleLabel = '',
   canSwitchTarget = false,
   targetMode = 'auto', // 'character' | 'reply'
@@ -459,43 +465,58 @@ export default function SpeechAssessmentDock({
 
   return (
     <WrapperTag {...wrapperProps}>
-      {/* 1. Target Sentence Strip + 1-Tap Mic Health Check */}
+      {/* 1. Target Sentence Strip + Vietnamese Phonetic Reading Cue + 1-Tap Mic Health Check */}
       {targetText && (
-        <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-950/75 border border-white/[0.08] rounded-xl px-2.5 py-1.5">
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[9.5px] font-black shrink-0">
-              {targetRoleLabel || 'Câu luyện nói'}
-            </span>
-            <span className="font-black text-white truncate">{targetText}</span>
-            {targetPinyin && (
-              <span className="hidden md:inline font-mono-code text-[10px] text-rose-300 truncate">
-                ({targetPinyin})
+        <div className="bg-slate-950/75 border border-white/[0.08] rounded-xl px-2.5 py-1.5 space-y-1 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[9.5px] font-black shrink-0">
+                {targetRoleLabel || 'Câu luyện nói'}
               </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {canSwitchTarget && onToggleTargetMode && (
+              <span className="font-black text-white truncate">{targetText}</span>
+              {targetPinyin && (
+                <span className="hidden md:inline font-mono-code text-[10px] text-rose-300 truncate">
+                  ({targetPinyin})
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canSwitchTarget && onToggleTargetMode && (
+                <button
+                  type="button"
+                  onClick={onToggleTargetMode}
+                  className="px-2 py-0.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-black cursor-pointer transition"
+                  title="Chuyển câu chấm điểm giữa lời Nhân vật và lời đáp của Bạn"
+                >
+                  {targetMode === 'reply' ? '⇄ Câu nhân vật' : '⇄ Lời bạn chọn'}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onToggleTargetMode}
-                className="px-2 py-0.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-black cursor-pointer transition"
-                title="Chuyển câu chấm điểm giữa lời Nhân vật và lời đáp của Bạn"
+                data-speech-mic-test-btn="true"
+                disabled={testingMic || isRecording || isScoring}
+                onClick={handleRunMicTest}
+                className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-amber-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
+                title="Kiểm tra nhanh phần cứng Micro trong 2 giây"
               >
-                {targetMode === 'reply' ? '⇄ Câu nhân vật' : '⇄ Lời bạn chọn'}
+                <Activity className="w-3 h-3 text-emerald-400" />
+                <span className="hidden sm:inline">{testingMic ? 'Đang thử…' : 'Test Mic'}</span>
               </button>
-            )}
-            <button
-              type="button"
-              data-speech-mic-test-btn="true"
-              disabled={testingMic || isRecording || isScoring}
-              onClick={handleRunMicTest}
-              className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-300 hover:text-amber-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
-              title="Kiểm tra nhanh phần cứng Micro trong 2 giây"
-            >
-              <Activity className="w-3 h-3 text-emerald-400" />
-              <span className="hidden sm:inline">{testingMic ? 'Đang thử…' : 'Test Mic'}</span>
-            </button>
+            </div>
           </div>
+          {targetViPhonetic && (
+            <div
+              data-speech-target-vi-phonetic="true"
+              className="flex items-baseline gap-1.5 text-[10.5px] pt-0.5 border-t border-white/[0.06]"
+            >
+              <span className="px-1.5 py-[1px] rounded bg-pink-500/20 border border-pink-400/40 text-pink-200 text-[9.5px] font-black shrink-0">
+                🗣️ Đọc Việt
+              </span>
+              <span className="font-bold text-pink-100 leading-snug truncate">
+                {targetViPhonetic}
+              </span>
+            </div>
+          )}
         </div>
       )}
 

@@ -50,6 +50,12 @@ import {
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import SpeechAssessmentDock from './SpeechAssessmentStudio.jsx';
 import LiveTopicDialoguePanel from './LiveTopicDialoguePanel.jsx';
+import ScenarioViPhoneticCoachPanel from './ScenarioViPhoneticCoachPanel.jsx';
+import ChineseViReadingCard from './ChineseViReadingCard.jsx';
+import {
+  buildTokenAlignedViPhonetics,
+  convertPinyinSentenceToVi
+} from '../utils/pinyinToVi.js';
 
 const SMART_RESUME_STORAGE_KEY = 'kids_scenarios_smart_resume_v1';
 
@@ -489,6 +495,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [stepIdx, setStepIdx] = useState(0);
   const [selectedChoices, setSelectedChoices] = useState({});
   const [showPinyin, setShowPinyin] = useState(true);
+  const [showViPhonetic, setShowViPhonetic] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
   const [showDictDrawer, setShowDictDrawer] = useState(false);
   const [showPageDrawer, setShowPageDrawer] = useState(false);
@@ -501,6 +508,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [showGrammarBox, setShowGrammarBox] = useState(false);
   const [showVisualExample, setShowVisualExample] = useState(false);
   const [showVoiceLab, setShowVoiceLab] = useState(false);
+  const [showPhoneticCoach, setShowPhoneticCoach] = useState(false);
+  const [phoneticCoachTarget, setPhoneticCoachTarget] = useState('turn');
   const [testingVoiceId, setTestingVoiceId] = useState(null);
   const [focusedSpeaker, setFocusedSpeaker] = useState(null);
   const [speedIdx, setSpeedIdx] = useState(1);
@@ -681,6 +690,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       setShowVisualExample(false);
       setShowGrammarBox(false);
       setShowVoiceLab(false);
+      setShowPhoneticCoach(false);
+      setPhoneticCoachTarget('turn');
       setTestingVoiceId(null);
       setAutoAdvancePaused(false);
       clearAutoAdvanceTimer();
@@ -795,6 +806,37 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     [activeSpeakerVoice, userVoicePref]
   );
 
+  // Sentence-wide token-aligned Vietnamese phonetics with automatic cross-token Tone Sandhi
+  const turnPhonetics = useMemo(
+    () =>
+      buildTokenAlignedViPhonetics(
+        currentTurn?.tokens || [],
+        currentTurn?.zh || '',
+        currentTurn?.pinyin || ''
+      ),
+    [currentTurn]
+  );
+
+  const choiceViPhoneticMap = useMemo(() => {
+    const rec = {};
+    for (const ch of currentTurn?.choices || []) {
+      if (ch?.key && ch?.pinyin) {
+        rec[ch.key] = convertPinyinSentenceToVi(ch.pinyin, { hanziContext: ch.zh });
+      }
+    }
+    return rec;
+  }, [currentTurn]);
+
+  const visualExampleViPhonetic = useMemo(
+    () =>
+      currentTurn?.visualExample?.pinyin
+        ? convertPinyinSentenceToVi(currentTurn.visualExample.pinyin, {
+            hanziContext: currentTurn.visualExample.zh
+          })
+        : '',
+    [currentTurn]
+  );
+
   const handleToggleCharacterFocus = useCallback((speakerName) => {
     if (!speakerName) return;
     setFocusedSpeaker((prev) => (prev === speakerName ? null : speakerName));
@@ -814,6 +856,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
     setSpeechTargetMode('auto');
     setDictSearchResult(null);
     setShowVoiceLab(false);
+    setShowPhoneticCoach(false);
+    setPhoneticCoachTarget('turn');
     setTestingVoiceId(null);
     setAutoAdvancePaused(false);
     const nextTokens = activeScenario.turns[bounded]?.tokens || [];
@@ -1214,6 +1258,15 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 </button>
               </div>
               <div className="text-sm font-mono-code font-black text-rose-300">{activeDictEntry.pinyin || '—'}</div>
+              {activeDictEntry.pinyin && (
+                <ChineseViReadingCard
+                  hanzi={activeDictEntry.zh}
+                  pinyin={activeDictEntry.pinyin}
+                  meaning={activeDictEntry.defs?.[0] || activeDictEntry.vi || ''}
+                  onWriteChar={handleJumpToFullWriting}
+                  compact
+                />
+              )}
               <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
               <div className="space-y-1">
                 {(activeDictEntry.defs?.length ? activeDictEntry.defs : [activeDictEntry.vi || 'Từ giao tiếp đời thường']).map((d, i) => (
@@ -1285,6 +1338,11 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
       speechTargetMode === 'reply' ? Boolean(pickedChoice) : speechTargetMode === 'character' ? false : Boolean(pickedChoice);
     const speakTargetZh = effectiveReplyMode ? pickedChoice.zh : currentTurn.zh;
     const speakTargetPinyin = effectiveReplyMode ? (pickedChoice.pinyin || '') : (currentTurn.pinyin || '');
+    const speakTargetViPhonetic = effectiveReplyMode
+      ? choiceViPhoneticMap[pickedChoice.key] ||
+        convertPinyinSentenceToVi(pickedChoice.pinyin || '', { hanziContext: pickedChoice.zh })
+      : turnPhonetics.sentenceAnalysis.spokenVi ||
+        convertPinyinSentenceToVi(currentTurn.pinyin || '', { hanziContext: currentTurn.zh });
     const speakTargetVoice = effectiveReplyMode ? activeUserVoice : activeSpeakerVoice;
     const speakTargetRoleLabel = effectiveReplyMode ? '🧑 Lời bạn chọn' : `🎭 ${currentTurn.speaker || 'Nhân vật'}`;
 
@@ -1373,6 +1431,20 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     }`}
                   >
                     Pinyin
+                  </button>
+
+                  <button
+                    type="button"
+                    data-scenario-vi-phonetic-toggle="true"
+                    onClick={() => setShowViPhonetic((v) => !v)}
+                    className={`px-2 h-7 rounded-lg border text-[11px] font-black cursor-pointer transition ${
+                      showViPhonetic
+                        ? 'bg-pink-500 text-white border-pink-300 shadow'
+                        : 'bg-slate-900 text-slate-400 border-white/15 hover:text-white'
+                    }`}
+                    title="Bật/tắt phiên âm tiếng Việt siêu chi tiết (tự động biến điệu bản xứ)"
+                  >
+                    🇻🇳 Đọc Việt
                   </button>
 
                   <button
@@ -1550,6 +1622,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                         setShowFullHistory((v) => !v);
                         setShowVisualExample(false);
                         setShowGrammarBox(false);
+                        setShowVoiceLab(false);
+                        setShowPhoneticCoach(false);
                       }}
                       className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
                         showFullHistory
@@ -1568,6 +1642,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                         setShowVisualExample((v) => !v);
                         setShowFullHistory(false);
                         setShowGrammarBox(false);
+                        setShowVoiceLab(false);
+                        setShowPhoneticCoach(false);
                       }}
                       className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
                         showVisualExample
@@ -1586,6 +1662,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       setShowFullHistory(false);
                       setShowVisualExample(false);
                       setShowVoiceLab(false);
+                      setShowPhoneticCoach(false);
                     }}
                     className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
                       showGrammarBox
@@ -1598,12 +1675,34 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
                   <button
                     type="button"
+                    data-scenario-phonetic-coach-btn="true"
+                    onClick={() => {
+                      setPhoneticCoachTarget('turn');
+                      setShowPhoneticCoach((v) => !v);
+                      setShowFullHistory(false);
+                      setShowVisualExample(false);
+                      setShowGrammarBox(false);
+                      setShowVoiceLab(false);
+                    }}
+                    className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
+                      showPhoneticCoach
+                        ? 'bg-pink-500 text-white border-pink-200 shadow'
+                        : 'bg-slate-950/80 border-pink-400/50 text-pink-200 hover:bg-slate-900'
+                    }`}
+                    title="Mở Studio Phiên Âm Tiếng Việt Siêu Chi Tiết: phân tích từng chữ, cao độ 5 thanh, khẩu hình môi–lưỡi & biến điệu bản xứ"
+                  >
+                    🗣️ Soi phiên âm
+                  </button>
+
+                  <button
+                    type="button"
                     data-scenario-voice-lab-btn="true"
                     onClick={() => {
                       setShowVoiceLab((v) => !v);
                       setShowFullHistory(false);
                       setShowVisualExample(false);
                       setShowGrammarBox(false);
+                      setShowPhoneticCoach(false);
                     }}
                     className={`px-2 py-0.5 rounded-full border text-[10.5px] font-black cursor-pointer transition ${
                       showVoiceLab
@@ -1728,9 +1827,19 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                             <Volume2 className="w-3 h-3" />
                           </button>
                         </div>
+                        {showViPhonetic && ht.pinyin && (
+                          <div className="text-[10.5px] font-bold text-pink-200/95">
+                            🗣️ {convertPinyinSentenceToVi(ht.pinyin, { hanziContext: ht.zh })}
+                          </div>
+                        )}
                         {histReply && (
-                          <div className="pl-2.5 border-l-2 border-emerald-400/50 text-emerald-200/90">
-                            → Bạn đáp: {histReply.zh}
+                          <div className="pl-2.5 border-l-2 border-emerald-400/50 text-emerald-200/90 space-y-0.5">
+                            <div>→ Bạn đáp: {histReply.zh}</div>
+                            {showViPhonetic && histReply.pinyin && (
+                              <div className="text-[10px] font-bold text-pink-200/90">
+                                🗣️ {convertPinyinSentenceToVi(histReply.pinyin, { hanziContext: histReply.zh })}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1782,6 +1891,11 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       <div className="text-[11px] font-mono-code font-bold text-rose-300">{currentTurn.visualExample.pinyin}</div>
                     )}
                     <div className="text-sm font-black text-white">{currentTurn.visualExample.zh}</div>
+                    {showViPhonetic && visualExampleViPhonetic && (
+                      <div className="text-[11px] font-bold text-pink-200 bg-pink-500/12 border border-pink-400/30 rounded-lg px-2 py-0.5 leading-snug">
+                        🗣️ {visualExampleViPhonetic}
+                      </div>
+                    )}
                     {showTranslation && currentTurn.visualExample.vi && (
                       <div className="text-xs text-emerald-100/90">💡 {currentTurn.visualExample.vi}</div>
                     )}
@@ -1817,6 +1931,22 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </div>
                   )}
                 </div>
+              )}
+
+              {showPhoneticCoach && (
+                <ScenarioViPhoneticCoachPanel
+                  speakerName={currentTurn.speaker}
+                  speakerVoice={activeSpeakerVoice}
+                  userVoice={activeUserVoice}
+                  turnZh={currentTurn.zh}
+                  turnPinyin={currentTurn.pinyin}
+                  turnVi={currentTurn.vi}
+                  choices={currentTurn.choices || []}
+                  initialTargetKey={phoneticCoachTarget}
+                  onWriteChar={handleJumpToFullWriting}
+                  onClose={() => setShowPhoneticCoach(false)}
+                  addToast={addToast}
+                />
               )}
 
               {showVoiceLab && (
@@ -1964,17 +2094,21 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                     </div>
                   </div>
 
-                  {/* Clickable Hanzi + Pinyin right above every word */}
+                  {/* Clickable Hanzi + Pinyin above + Aligned Vietnamese Phonetic Reading below every word */}
                   <div
                     data-scenario-dialogue-tokens="true"
-                    className="flex flex-wrap items-end gap-x-0.5 gap-y-1 leading-none py-0.5"
+                    className="flex flex-wrap items-end gap-x-1 gap-y-1.5 leading-none py-0.5"
                   >
                     {(currentTurn.tokens || []).map((tk, idx) => {
                       const isHanzi = /[\u4e00-\u9fff]/.test(tk.zh);
                       const isSelected = activeDictEntry?.zh === tk.zh && showDictDrawer;
+                      const tokPhonetic = turnPhonetics.tokenMap[idx] || null;
                       if (!isHanzi) {
                         return (
-                          <span key={`${tk.zh}_${idx}`} className="text-lg sm:text-[22px] font-black text-slate-300 pb-0.5">
+                          <span
+                            key={`${tk.zh}_${idx}`}
+                            className={`text-lg sm:text-[22px] font-black text-slate-300 ${showViPhonetic ? 'pb-4' : 'pb-0.5'}`}
+                          >
                             {tk.zh}
                           </span>
                         );
@@ -1996,7 +2130,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                               ? 'bg-rose-500/25 border-rose-400 text-white shadow'
                               : 'bg-transparent border-transparent hover:bg-amber-400/15 hover:border-amber-300/45 text-white'
                           }`}
-                          title={`Tra từ "${tk.zh}" (${tk.pinyin || ''}) & xem nét viết`}
+                          title={tokPhonetic?.tooltip || `Tra từ "${tk.zh}" (${tk.pinyin || ''}) & xem nét viết`}
                         >
                           {showPinyin && (
                             <span className="text-[10px] sm:text-[10.5px] font-mono-code font-bold text-rose-300 mb-0.5">
@@ -2004,10 +2138,75 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                             </span>
                           )}
                           <span className="text-lg sm:text-[22px] font-black tracking-wide">{tk.zh}</span>
+                          {showViPhonetic && tokPhonetic?.spokenVi && (
+                            <span
+                              data-token-vi-phonetic="true"
+                              className={`mt-0.5 px-1 py-[1px] rounded text-[9.5px] sm:text-[10.5px] font-black leading-tight border ${
+                                tokPhonetic.hasSandhi
+                                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                                  : 'bg-pink-500/15 border-pink-400/35 text-pink-200'
+                              }`}
+                            >
+                              {tokPhonetic.hasSandhi ? `🔄 ${tokPhonetic.spokenVi}` : tokPhonetic.spokenVi}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
                   </div>
+
+                  {/* Compact 1-Line Full-Sentence Vietnamese Phonetic Strip + Instant Mouth-Shape Coach CTA */}
+                  {showViPhonetic && turnPhonetics.sentenceAnalysis.spokenVi && (
+                    <div
+                      data-scenario-vi-phonetic-strip="true"
+                      className="rounded-xl bg-pink-950/35 border border-pink-400/35 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]"
+                    >
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+                        <span className="px-1.5 py-0.5 rounded-md bg-pink-500/25 border border-pink-400/45 text-pink-100 text-[10px] font-black shrink-0">
+                          🇻🇳 Đọc liền câu
+                        </span>
+                        <span className="font-bold text-pink-100 leading-snug">
+                          {turnPhonetics.sentenceAnalysis.spokenVi}
+                        </span>
+                        {turnPhonetics.sentenceAnalysis.hasSandhi && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[9.5px] font-black shrink-0">
+                            🔄 Biến điệu
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakChineseWord(currentTurn.zh, '', {
+                              ...(activeSpeakerVoice?.speechOptions || { bilingual: false }),
+                              slow: true,
+                              speedMultiplier: 0.68
+                            })
+                          }
+                          className="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-400/45 text-amber-200 text-[10px] font-black cursor-pointer transition"
+                          title="Nghe chậm 0.68× để đọc theo từng âm tiết tiếng Việt"
+                        >
+                          🐢 Chậm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPhoneticCoachTarget('turn');
+                            setShowPhoneticCoach((v) => !v);
+                            setShowFullHistory(false);
+                            setShowVisualExample(false);
+                            setShowGrammarBox(false);
+                            setShowVoiceLab(false);
+                          }}
+                          className="px-2 py-0.5 rounded-md bg-pink-500/25 hover:bg-pink-500 hover:text-white border border-pink-400/50 text-pink-100 text-[10px] font-black cursor-pointer transition"
+                          title="Mở phân tích khẩu hình môi–lưỡi, cao độ 5 thanh & ngắt nhịp từng vế"
+                        >
+                          {showPhoneticCoach ? '▲ Ẩn soi âm' : '🔍 Soi khẩu hình →'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {showTranslation && (
                     <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
@@ -2127,22 +2326,51 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                               </span>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              speakZh(ch.zh, activeUserVoice);
-                            }}
-                            className="p-1 rounded-md bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0 transition"
-                            title={`Nghe thử bằng giọng của Bạn (${activeUserVoice.shortLabel})`}
-                          >
-                            <Volume2 className="w-3 h-3" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {showViPhonetic && choiceViPhoneticMap[ch.key] && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPhoneticCoachTarget(ch.key);
+                                  setShowPhoneticCoach(true);
+                                  setShowFullHistory(false);
+                                  setShowVisualExample(false);
+                                  setShowGrammarBox(false);
+                                  setShowVoiceLab(false);
+                                }}
+                                className="px-1.5 py-0.5 rounded-md bg-pink-500/20 hover:bg-pink-500 text-pink-200 hover:text-white border border-pink-400/40 text-[10px] font-black cursor-pointer transition"
+                                title={`Soi khẩu hình & phiên âm chi tiết từng chữ của đáp án ${ch.key}`}
+                              >
+                                🗣️
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakZh(ch.zh, activeUserVoice);
+                              }}
+                              className="p-1 rounded-md bg-slate-950/90 text-cyan-300 hover:bg-cyan-400 hover:text-slate-950 border border-white/10 cursor-pointer shrink-0 transition"
+                              title={`Nghe thử bằng giọng của Bạn (${activeUserVoice.shortLabel})`}
+                            >
+                              <Volume2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="text-[13px] sm:text-sm font-black text-white leading-snug">
                           {ch.zh}
                         </div>
+
+                        {showViPhonetic && choiceViPhoneticMap[ch.key] && (
+                          <div
+                            data-choice-vi-phonetic={ch.key}
+                            className="rounded-lg bg-pink-950/35 border border-pink-400/30 px-2 py-1 text-[10.5px] font-bold text-pink-200 leading-snug"
+                          >
+                            🗣️ {choiceViPhoneticMap[ch.key]}
+                          </div>
+                        )}
                       </div>
 
                       {showTranslation && (
@@ -2197,6 +2425,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 embedded
                 targetText={speakTargetZh}
                 targetPinyin={speakTargetPinyin}
+                targetViPhonetic={showViPhonetic ? speakTargetViPhonetic : ''}
                 targetRoleLabel={speakTargetRoleLabel}
                 canSwitchTarget={Boolean(pickedChoice)}
                 targetMode={effectiveReplyMode ? 'reply' : 'character'}
@@ -2366,6 +2595,16 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                   </div>
 
                   <MiniStrokePreviewBox wordZh={activeDictEntry.zh} onOpenFullWriting={handleJumpToFullWriting} />
+
+                  {activeDictEntry.pinyin && (
+                    <ChineseViReadingCard
+                      hanzi={activeDictEntry.zh}
+                      pinyin={activeDictEntry.pinyin}
+                      meaning={activeDictEntry.defs?.[0] || activeDictEntry.vi || ''}
+                      onWriteChar={handleJumpToFullWriting}
+                      compact
+                    />
+                  )}
 
                   <div className="space-y-1">
                     {(activeDictEntry.defs?.length

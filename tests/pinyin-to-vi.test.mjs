@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   convertPinyinSyllableToVi,
@@ -7,6 +9,9 @@ import {
   convertNumberedPinyinToToneMarks,
   getCharacterReadingBreakdown,
   analyzeChineseToViReading,
+  buildTokenAlignedViPhonetics,
+  buildVietnamesePitfallRadar,
+  splitChineseSentenceIntoClauses,
   transcribeAnyChineseInput,
   PINYIN_TO_VI_RULES_GUIDE,
   MANDARIN_TONE_GUIDE,
@@ -141,4 +146,99 @@ test('Zero raw Pinyin diacritics leak into viPhonetic or exampleViPhonetic acros
   assert.equal(byHz('学习')?.viPhonetic, 'xuyế-xí');
   assert.equal(byHz('留学生')?.viPhonetic, 'liếu-xuyế-sâng');
   assert.equal(byHz('教授')?.viPhonetic, 'chiạo-sậu');
+});
+
+test('V3.0 fixes multi-tone glued syllables (shíèr -> sứ-ợ(r)), cross-token sandhi, half-third, clauses & pitfall radar', () => {
+  // Multi-tone-mark syllable guard fixes shíèr / bāshíèr / dìèr
+  assert.equal(convertPinyinSentenceToVi('shíèr', { hanziContext: '十二' }), 'sứ-ợ(r)');
+  assert.equal(convertPinyinSentenceToVi('bāshíèr fēn', { hanziContext: '八十二分' }), 'pa-sứ-ợ(r) phân');
+  assert.equal(convertPinyinSentenceToVi('dìèr', { hanziContext: '第二' }), 'tị-ợ(r)');
+
+  // Cross-token Tone Sandhi across clickable dialogue ruby tokens (3+3+3 -> 2+2+3)
+  const crossSandhi = buildTokenAlignedViPhonetics([
+    { zh: '我', pinyin: 'wǒ' },
+    { zh: '也', pinyin: 'yě' },
+    { zh: '想', pinyin: 'xiǎng' },
+    { zh: '骂', pinyin: 'mà' }
+  ]);
+  assert.equal(crossSandhi.tokenMap[0].spokenVi, 'uố');
+  assert.equal(crossSandhi.tokenMap[0].hasSandhi, true);
+  assert.equal(crossSandhi.tokenMap[1].spokenVi, 'yế');
+  assert.equal(crossSandhi.tokenMap[1].hasSandhi, true);
+  assert.equal(crossSandhi.tokenMap[2].spokenVi, 'xiảng');
+  assert.equal(crossSandhi.tokenMap[2].isHalfThird, true);
+
+  // Page 11 flagship scenario turn: full token alignment, 4 rhythm clauses, & Vietnamese pitfall radar
+  const page11Tokens = [
+    { zh: '小兄弟', pinyin: 'xiǎoxiōngdì' }, { zh: '，' }, { zh: '真的', pinyin: 'zhēnde' },
+    { zh: '不好意思', pinyin: 'bùhǎoyìsi' }, { zh: '！' }, { zh: '刚才', pinyin: 'gāngcái' },
+    { zh: '我', pinyin: 'wǒ' }, { zh: '太', pinyin: 'tài' }, { zh: '着急', pinyin: 'zháojí' },
+    { zh: '了', pinyin: 'le' }, { zh: '，' }, { zh: '冲你', pinyin: 'chòng nǐ' },
+    { zh: '发脾气', pinyin: 'fāpíqi' }, { zh: '真不应该。', pinyin: 'zhēn bù yīnggāi.' }
+  ];
+  const p11 = buildTokenAlignedViPhonetics(
+    page11Tokens,
+    '小兄弟，真的不好意思！刚才我太着急了，冲你发脾气真不应该。',
+    'Xiǎoxiōngdì, zhēnde bùhǎoyìsi! Gāngcái wǒ tài zháojí le, chòng nǐ fāpíqi zhēn bù yīnggāi.'
+  );
+  assert.equal(p11.tokenMap[0].spokenVi, 'xiảo-xiung-tị');
+  assert.equal(p11.tokenMap[3].spokenVi, 'pụ-hảo-ị-xư');
+  assert.equal(p11.tokenMap[11].spokenVi, 'chụng nỉ');
+  assert.equal(p11.tokenMap[12].spokenVi, 'pha-phí-chi');
+  assert.equal(p11.sentenceAnalysis.clauses.length, 4);
+  const radarIds = p11.sentenceAnalysis.pitfallRadar.map((g) => g.id);
+  assert.ok(radarIds.includes('aspirated'), 'Must detect aspirated stops (c/t/ch/p/q)');
+  assert.ok(radarIds.includes('retroflex'), 'Must detect retroflexes (zh/ch)');
+  assert.ok(radarIds.includes('apical_i'), 'Must detect apical -i -> ư (si)');
+  assert.ok(radarIds.includes('half_third'), 'Must detect Half-Third tone (21)');
+  assert.ok(radarIds.includes('neutral'), 'Must detect neutral tones (de/si/le/qi)');
+
+  // Standalone clause splitter & pitfall radar work on multi-clause reply with Tone Sandhi (理解 -> lí-chiể)
+  const clauses = splitChineseSentenceIntoClauses(
+    '没关系张先生，孩子生病当父母的都会急，互相理解就好！祝宝宝早日退烧！',
+    'Méiguānxi Zhāng xiānsheng, háizi shēngbìng dāng fùmǔ de dōu huì jí, hùxiāng lǐjiě jiù hǎo! Zhù bǎobao zǎorì tuìshāo!'
+  );
+  assert.equal(clauses.length, 4);
+  assert.ok(clauses[2].spokenVi.includes('lí-chiể'), `Expected 3+3 sandhi lí-chiể in clause 3, got: ${clauses[2].spokenVi}`);
+  const radar = buildVietnamesePitfallRadar(
+    analyzeChineseToViReading('没关系，互相理解！', 'Méiguānxi, hùxiāng lǐjiě!').items
+  );
+  assert.ok(radar.some((r) => r.id === 'sandhi'), 'Radar must highlight 3+3 sandhi in 理解');
+});
+
+test('Daily Scenarios Studio, Phonetic Coach Panel, Speech Dock & Live AI Chat wire Vietnamese phonetics cleanly', () => {
+  const studioSrc = fs.readFileSync(path.resolve('client/src/components/DailyScenariosStudioPage.jsx'), 'utf8');
+  const coachSrc = fs.readFileSync(path.resolve('client/src/components/ScenarioViPhoneticCoachPanel.jsx'), 'utf8');
+  const speechSrc = fs.readFileSync(path.resolve('client/src/components/SpeechAssessmentStudio.jsx'), 'utf8');
+  const liveSrc = fs.readFileSync(path.resolve('client/src/components/LiveTopicDialoguePanel.jsx'), 'utf8');
+
+  assert.ok(
+    studioSrc.includes('data-scenario-vi-phonetic-toggle="true"') &&
+      studioSrc.includes('data-scenario-phonetic-coach-btn="true"') &&
+      studioSrc.includes('data-token-vi-phonetic="true"') &&
+      studioSrc.includes('data-scenario-vi-phonetic-strip="true"') &&
+      studioSrc.includes('data-choice-vi-phonetic=') &&
+      studioSrc.includes('ScenarioViPhoneticCoachPanel') &&
+      studioSrc.includes('ChineseViReadingCard'),
+    'DailyScenariosStudioPage must wire toggle, ruby tokens, choices, coach panel & dictionary phonetic card'
+  );
+  assert.ok(
+    coachSrc.includes('data-scenario-phonetic-coach="true"') &&
+      coachSrc.includes('TonePitchCurveSvg') &&
+      coachSrc.includes('data-phonetic-clause-card="true"') &&
+      coachSrc.includes('data-phonetic-mouth-coach="true"') &&
+      coachSrc.includes('data-phonetic-pitfall-radar="true"'),
+    'ScenarioViPhoneticCoachPanel must include SVG pitch curves, rhythm clauses, mouth coach & pitfall radar'
+  );
+  assert.ok(!coachSrc.includes('backdrop-blur') && !coachSrc.includes('animate-bounce'), 'Coach panel must stay zero-lag');
+  assert.ok(
+    speechSrc.includes('targetViPhonetic') && speechSrc.includes('data-speech-target-vi-phonetic="true"'),
+    'SpeechAssessmentDock must render targetViPhonetic cue above the mic button'
+  );
+  assert.ok(
+    liveSrc.includes('data-live-vi-phonetic-toggle="true"') &&
+      liveSrc.includes('data-live-msg-vi-phonetic="true"') &&
+      liveSrc.includes('ChineseViReadingCard'),
+    'LiveTopicDialoguePanel must render Vietnamese phonetics and expandable mouth-shape coach'
+  );
 });

@@ -27,6 +27,8 @@ import {
   cycleUserDialogueVoicePref,
   VOICE_SHOWCASE_SAMPLES
 } from '../services/dialogueVoiceCastingEngine.js';
+import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
+import ChineseViReadingCard from './ChineseViReadingCard.jsx';
 
 const SPEECH_LANG_OPTIONS = [
   { id: 'zh-CN', short: '🇨🇳 Trung', hint: 'Đang thu âm tiếng Trung' },
@@ -69,6 +71,8 @@ export default function LiveTopicDialoguePanel({
   });
   const [speechLang, setSpeechLang] = useState('zh-CN');
   const [showPinyin, setShowPinyin] = useState(true);
+  const [showViPhonetic, setShowViPhonetic] = useState(true);
+  const [expandedPhoneticMsgId, setExpandedPhoneticMsgId] = useState(null);
   const [showTranslation, setShowTranslation] = useState(true);
   const [inputText, setInputText] = useState('');
   const [livePhase, setLivePhase] = useState('idle'); // 'idle' | 'speaking' | 'listening' | 'scoring' | 'thinking'
@@ -595,6 +599,17 @@ export default function LiveTopicDialoguePanel({
 
             <button
               type="button"
+              data-live-vi-phonetic-toggle="true"
+              onClick={() => setShowViPhonetic((v) => !v)}
+              className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${showViPhonetic ? 'bg-pink-500 text-white border-pink-300 shadow' : 'bg-slate-900 text-slate-400 border-white/15'
+                }`}
+              title="Bật/tắt phiên âm tiếng Việt siêu chi tiết trong hội thoại"
+            >
+              🇻🇳 Đọc Việt
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowTranslation((v) => !v)}
               className={`px-2.5 h-8 rounded-xl border text-xs font-black cursor-pointer transition ${showTranslation ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-slate-900 text-slate-400 border-white/15'
                 }`}
@@ -779,6 +794,37 @@ export default function LiveTopicDialoguePanel({
                         <div className="text-xs font-mono-code font-bold text-rose-300">{msg.pinyin}</div>
                       )}
 
+                      {showViPhonetic && msg.pinyin && (
+                        <div className="space-y-1.5">
+                          <div
+                            data-live-msg-vi-phonetic="true"
+                            className="rounded-xl bg-pink-950/35 border border-pink-400/35 px-2.5 py-1.5 flex items-start justify-between gap-2"
+                          >
+                            <div className="text-xs font-bold text-pink-100 leading-snug">
+                              🗣️ {convertPinyinSentenceToVi(msg.pinyin, { hanziContext: msg.zh })}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedPhoneticMsgId((cur) => (cur === msg.id ? null : msg.id))
+                              }
+                              className="px-2 py-0.5 rounded-md bg-pink-500/25 hover:bg-pink-500 text-pink-100 hover:text-white border border-pink-400/45 text-[10px] font-black shrink-0 cursor-pointer transition"
+                              title="Mở phân tích khẩu hình từng âm tiết tiếng Việt"
+                            >
+                              {expandedPhoneticMsgId === msg.id ? '▲ Ẩn' : '🔍 Soi âm'}
+                            </button>
+                          </div>
+                          {expandedPhoneticMsgId === msg.id && (
+                            <ChineseViReadingCard
+                              hanzi={msg.zh}
+                              pinyin={msg.pinyin}
+                              meaning={msg.vi}
+                              compact
+                            />
+                          )}
+                        </div>
+                      )}
+
                       {showTranslation && (
                         <div className="pt-1.5 border-t border-white/10 space-y-0.5">
                           <div className="text-xs sm:text-sm font-bold text-emerald-100 leading-relaxed">{msg.vi}</div>
@@ -864,6 +910,11 @@ export default function LiveTopicDialoguePanel({
                         )}
                         {showPinyin && msg.coach.betterPinyin && (
                           <div className="text-[11px] font-mono-code text-rose-300">{msg.coach.betterPinyin}</div>
+                        )}
+                        {showViPhonetic && msg.coach.betterPinyin && (
+                          <div className="text-[11px] font-bold text-pink-200 bg-pink-500/12 border border-pink-400/30 rounded-lg px-2 py-0.5 leading-snug">
+                            🗣️ {convertPinyinSentenceToVi(msg.coach.betterPinyin, { hanziContext: msg.coach.betterZh })}
+                          </div>
                         )}
                         {msg.coach.tipVi && (
                           <div className="text-[11px] text-emerald-200">{msg.coach.tipVi}</div>
@@ -1011,6 +1062,11 @@ export default function LiveTopicDialoguePanel({
                     className="shrink-0 w-[210px] sm:w-auto rounded-xl border border-white/15 bg-slate-950/80 hover:border-cyan-400 hover:bg-[#16234d] px-2.5 py-1.5 text-left transition cursor-pointer disabled:opacity-50"
                   >
                     <div className="text-xs font-black text-white line-clamp-1">{qr.zh}</div>
+                    {showViPhonetic && qr.pinyin && (
+                      <div className="text-[10.5px] font-bold text-pink-200 line-clamp-1">
+                        🗣️ {convertPinyinSentenceToVi(qr.pinyin, { hanziContext: qr.zh })}
+                      </div>
+                    )}
                     {showTranslation && (
                       <div className="text-[10.5px] text-slate-300 line-clamp-1">{qr.vi}</div>
                     )}
