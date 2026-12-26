@@ -225,7 +225,9 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     let lastAppliedGlow = '';
     let lastAppliedPoolKey = '';
 
-    const isDinoActiveNow = () => document.documentElement?.dataset?.dinoActive === 'true';
+    const isDinoActiveNow = () =>
+      document.documentElement?.dataset?.dinoActive === 'true' ||
+      document.documentElement?.getAttribute('data-perf-tier') === 'lite';
 
     const spawnParticle = (
       x,
@@ -816,7 +818,7 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     <div
       data-cute-cursor-layer="true"
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-[2147483640] overflow-hidden"
+      className="cute-cursor-fx-layer fixed inset-0 pointer-events-none z-[2147483640] overflow-hidden"
       style={{ contain: 'strict' }}
     >
       {/* 1. Context-Aware Hover Halo + Orbiting Theme Sparkles (Buttons / Text Caret / 3D Cards) */}

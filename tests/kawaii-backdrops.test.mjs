@@ -57,12 +57,12 @@ test('KAWAII_BACKDROPS_CATALOG exports exactly 20 unique, eye-comfort soft dayli
   assert.equal(resolveKawaiiBackdrop('').id, DEFAULT_KAWAII_BACKDROP_ID);
 });
 
-test('Dual-Mode themeEngine & toggle support BOTH Soft Daylight Pearl (20 light) and original Cosmic Dark (20 dark)', async () => {
+test('Dual-Mode themeEngine & toggle support Cosmic Dark default (20 dark) and Soft Daylight Pearl (20 light)', async () => {
   assert.ok(UI_THEMES.daylight && UI_THEMES.cosmic, 'Both Soft Daylight Pearl and Cosmic Dark themes must be registered');
-  assert.equal(getSavedUiTheme(), 'daylight');
+  assert.equal(getSavedUiTheme(), 'cosmic');
   assert.equal(applyUiTheme('cosmic', false), 'cosmic');
   assert.equal(applyUiTheme('daylight', false), 'daylight');
-  assert.equal(toggleUiTheme(), 'cosmic');
+  assert.equal(toggleUiTheme(), 'daylight');
 
   // Verify all 20 restored Cosmic Dark backdrops stay authentic dark velvet (luminance < 0.14)
   assert.equal(KAWAII_BACKDROPS_DARK_CATALOG.length, 20, 'Must preserve all 20 original Cosmic Dark backdrops');
@@ -82,7 +82,7 @@ test('Dual-Mode themeEngine & toggle support BOTH Soft Daylight Pearl (20 light)
     readFile(path.join(rootDir, 'client/src/components/AuthGateScreen.jsx'), 'utf8'),
     readFile(path.join(rootDir, 'client/src/components/AdminLoginPage.jsx'), 'utf8')
   ]);
-  assert.ok(htmlSrc.includes('data-theme="daylight"') && htmlSrc.includes('kids_ui_theme_v41'), 'index.html must hydrate saved daylight/cosmic theme before paint');
+  assert.ok(htmlSrc.includes('data-theme="cosmic"') && htmlSrc.includes('kids_ui_theme_v41'), 'index.html must default to cosmic dark and hydrate saved theme before paint');
   assert.ok(indexCss.includes('@import "./styles/softDaylightLayout.css";') && indexCss.includes('#0b071c'), 'index.css must retain cosmic dark base & load softDaylightLayout.css');
   assert.ok(daylightCss.includes('html[data-theme="daylight"]') && !daylightCss.includes(':root,\nhtml[data-theme="daylight"]'), 'softDaylightLayout.css must scope strictly to html[data-theme="daylight"]');
   assert.ok(appSrc.includes('applyUiTheme(getSavedUiTheme(), false)'), 'App.jsx must initialize saved dual-mode theme');

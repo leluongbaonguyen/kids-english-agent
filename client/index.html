@@ -1,12 +1,17 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="daylight">
+<html lang="vi" data-theme="cosmic">
   <head>
     <meta charset="UTF-8" />
     <script>
       (function () {
         try {
+          if (localStorage.getItem('kids_ui_theme_dark_v61') !== '1') {
+            localStorage.setItem('kids_ui_theme_v41', 'cosmic');
+            localStorage.removeItem('kids_ui_theme_user_pinned_v41');
+            localStorage.setItem('kids_ui_theme_dark_v61', '1');
+          }
           var saved = localStorage.getItem('kids_ui_theme_v41');
-          var theme = saved === 'cosmic' ? 'cosmic' : 'daylight';
+          var theme = saved === 'daylight' ? 'daylight' : 'cosmic';
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme === 'cosmic' ? 'dark' : 'light';
         } catch (e) {}
@@ -26,9 +31,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Kids Academy" />
-    <meta name="theme-color" content="#f5f3ee" />
+    <meta name="theme-color" content="#0b071c" />
     <link rel="manifest" href="/manifest.json" />
     <title>Kids Academy Pro — Học Viện Song Ngữ 3D • Sáng Dịu &amp; Cosmic Dark ✨</title>
     <link rel="preload" as="image" type="image/webp" href="/mascots/astral_moon_fox.webp" fetchpriority="high" />
@@ -39,17 +44,17 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -58,14 +63,14 @@
     <div id="root">
       <div
         data-boot-loading="true"
-        style="min-height:100dvh;width:100%;background:radial-gradient(circle at 22% 18%,rgba(167,139,250,0.16),transparent 46%),radial-gradient(circle at 80% 14%,rgba(125,211,252,0.18),transparent 48%),#f5f3ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#1e2438;text-align:center;"
+        style="min-height:100dvh;width:100%;background:radial-gradient(circle at 22% 18%,rgba(244,114,182,0.22),transparent 46%),radial-gradient(circle at 80% 14%,rgba(56,189,248,0.20),transparent 48%),#0b071c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;font-family:'Be Vietnam Pro','Plus Jakarta Sans',system-ui,-apple-system,sans-serif;color:#f8fafc;text-align:center;"
       >
         <div style="position:relative;width:76px;height:76px;display:flex;align-items:center;justify-content:center;">
-          <div style="position:absolute;inset:0;border-radius:9999px;border:3px solid rgba(99,102,241,0.18);border-top-color:#6366f1;border-right-color:#ec4899;animation:kidsBootSpin 0.9s linear infinite;"></div>
-          <img src="/mascots/astral_moon_fox.webp" alt="Kids Academy Pro" width="56" height="56" style="width:56px;height:56px;border-radius:18px;object-fit:cover;box-shadow:0 10px 24px rgba(79,70,229,0.20);border:2px solid rgba(255,255,255,0.85);" />
+          <div style="position:absolute;inset:0;border-radius:9999px;border:3px solid rgba(99,102,241,0.22);border-top-color:#818cf8;border-right-color:#f472b6;animation:kidsBootSpin 0.9s linear infinite;"></div>
+          <img src="/mascots/astral_moon_fox.webp" alt="Kids Academy Pro" width="56" height="56" style="width:56px;height:56px;border-radius:18px;object-fit:cover;box-shadow:0 10px 24px rgba(79,70,229,0.35);border:2px solid rgba(255,255,255,0.25);" />
         </div>
-        <div data-boot-title="true" style="font-size:15px;font-weight:800;letter-spacing:0.01em;color:#1e2438;">Đang mở Kids Academy Pro...</div>
-        <div data-boot-sub="true" style="font-size:12px;font-weight:600;color:#5b6782;">Đang chuẩn bị không gian học &amp; linh vật của bạn</div>
+        <div data-boot-title="true" style="font-size:15px;font-weight:800;letter-spacing:0.01em;color:#ffffff;">Đang mở Kids Academy Pro...</div>
+        <div data-boot-sub="true" style="font-size:12px;font-weight:600;color:#cbd5e1;">Đang chuẩn bị không gian học &amp; linh vật của bạn</div>
         <button id="kids-boot-recover-btn" type="button" onclick="if('caches' in window){caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}).finally(function(){location.replace(location.pathname+'?_r='+Date.now()+location.hash)})}else{location.reload()}" style="display:none;margin-top:6px;padding:9px 18px;border-radius:12px;border:1px solid #94a3b8;background:#0f172a;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;">Làm mới ứng dụng (Xóa cache cũ)</button>
         <style>@keyframes kidsBootSpin{to{transform:rotate(360deg)}}</style>
         <script>setTimeout(function(){var b=document.getElementById('kids-boot-recover-btn');if(b)b.style.display='inline-block';},6500);</script>

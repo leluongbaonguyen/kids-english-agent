@@ -255,8 +255,73 @@ export function getAllEnglishExamsSummary() {
     toeic: EXAMS_PER_TRACK,
     vstep: EXAMS_PER_TRACK,
     total: EXAMS_PER_TRACK * 3,
+    sectionSuperPerSkill: 100,
+    sectionSuperTotal: (4 + 2 + 4) * 100, // 400 IELTS + 200 TOEIC + 400 VSTEP = 1,000
+    grandTotal: EXAMS_PER_TRACK * 3 + 1000,
     topicsCount: ENGLISH_TOPICS_25.length
   };
+}
+
+export const SUPER_EXAMS_PER_SECTION = 100;
+const SECTION_SUPER_CACHE = new Map();
+
+const SECTION_SERIES_4 = [
+  'Cambridge / Official Core Series',
+  'Intensive Speed & Trap Mastery',
+  'Band 8.0+ / Executive Distinction',
+  'Real CBT Simulation Benchmark'
+];
+
+/**
+ * Deterministic 100-Super-Exam Catalog FOR EVERY INDIVIDUAL SECTION (Listening / Reading / Writing / Speaking)
+ * across IELTS (4×100=400), TOEIC (2×100=200), and VSTEP (4×100=400) = 1,000 Section Super Exams!
+ */
+export function getEnglishSectionSuperCatalog(track = 'ielts', skill = 'listening') {
+  const tKey = ENGLISH_TRACK_META[track] ? track : 'ielts';
+  const meta = ENGLISH_TRACK_META[tKey];
+  const sKey = meta.skills.includes(skill) ? skill : meta.skills[0];
+  const cacheKey = `${tKey}:${sKey}`;
+  if (SECTION_SUPER_CACHE.has(cacheKey)) return SECTION_SUPER_CACHE.get(cacheKey);
+
+  const skMeta = ENGLISH_SKILL_META[sKey] || ENGLISH_SKILL_META.listening;
+  const durationMin = meta.sectionDurationsMin?.[sKey] || 45;
+  const list = [];
+
+  for (let i = 0; i < SUPER_EXAMS_PER_SECTION; i += 1) {
+    const num = i + 1;
+    const pad = String(num).padStart(3, '0');
+    const topic = ENGLISH_TOPICS_25[i % ENGLISH_TOPICS_25.length];
+    const ser = SECTION_SERIES_4[Math.floor(i / ENGLISH_TOPICS_25.length) % SECTION_SERIES_4.length];
+    const targetBand =
+      tKey === 'ielts' ? IELTS_BANDS[i % IELTS_BANDS.length]
+      : tKey === 'toeic' ? TOEIC_TARGETS[i % TOEIC_TARGETS.length]
+      : VSTEP_TARGETS[i % VSTEP_TARGETS.length];
+
+    list.push({
+      id: `${tKey}-super-${sKey}-${pad}`,
+      track: tKey,
+      focusSkill: sKey,
+      isSectionSuper: true,
+      examNumber: num,
+      seed: (tKey === 'ielts' ? 51000 : tKey === 'toeic' ? 61000 : 71000) + (sKey.charCodeAt(0) * 1009) + num * 7919,
+      title: `Siêu Đề ${meta.code} · ${skMeta.label} #${pad}: ${topic.name}`,
+      subtitle: `${ser} · 100 câu chuyên sâu ${skMeta.label} · ${topic.vi} · ${durationMin} phút`,
+      topicId: topic.id,
+      topicName: topic.name,
+      topicVi: topic.vi,
+      topicIcon: topic.icon,
+      subFormat: `Chuyên ${skMeta.label}`,
+      targetBand,
+      accent: topic.accent,
+      durationMinutes: durationMin,
+      officialDurationMinutes: durationMin,
+      skills: [sKey],
+      strictAudioPlays: meta.strictAudioPlays
+    });
+  }
+
+  SECTION_SUPER_CACHE.set(cacheKey, list);
+  return list;
 }
 
 /**

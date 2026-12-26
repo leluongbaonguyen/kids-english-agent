@@ -13,6 +13,7 @@ import {
   EXAMS_PER_TRACK,
   ENGLISH_TOPICS_25,
   getEnglishExamCatalog,
+  getEnglishSectionSuperCatalog,
   getAllEnglishExamsSummary,
   buildOfficialEnglishSectionTimers,
   ratioToIeltsBand,
@@ -23,6 +24,17 @@ import {
 } from '../client/src/constants/englishExamsBlueprint.js';
 import { buildEnglishExamFromMeta } from '../client/src/services/englishExamContentBank.js';
 import { expandHskExamTo100, HSK_TARGET_QUESTIONS } from '../client/src/services/hsk100QuestionComposer.js';
+import {
+  HSK_SUPER_SECTIONS,
+  getHskLevelSuperCatalog,
+  getHskSectionSuperCatalog,
+  getHskSuperCatalogTotals,
+  buildHskSuperExam
+} from '../client/src/services/hskSuperExamsCatalog.js';
+import {
+  EXAM_DIFFICULTY_TIERS,
+  applyDifficultyToExam
+} from '../client/src/services/examDifficultyLadder.js';
 import { buildOfficialHskSectionTimers, getTierBlueprint } from '../client/src/constants/hskCbtBlueprints.js';
 import { HSK_EXAMS_DATABASE } from '../client/src/constants/hskExamsDatabase.js';
 
@@ -239,7 +251,24 @@ test('Account isolation, cross-system links, zero-lag CSS & SW v56 invariants ho
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes("data-exam-center-spotlight=\"true\""));
   assert.ok(readText('client/src/components/SystemVerticalSidebar.jsx').includes("id: 'english_exams'"));
   assert.ok(readText('client/src/components/AppLauncherDrawer.jsx').includes("id: 'english_exams'"));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v59'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v62'"));
+
+  // Verify v61 zero-crop full-frame visuals, Cosmic Dark system default & 8-tier difficulty ladder
+  assert.ok(visualSrc.includes('data-zero-crop-photo="true"') && visualSrc.includes('aspect-video') && visualSrc.includes('object-contain'));
+  assert.ok(!visualSrc.includes('h-[176px]'), 'ExamVisualArtwork must NEVER chop photos with fixed short height object-cover');
+  assert.ok(readText('client/src/services/themeEngine.js').includes("DEFAULT_UI_THEME = 'cosmic'"));
+  assert.ok(readText('client/index.html').includes('data-theme="cosmic"'));
+  assert.ok(readText('worker/systemAdminDO.js').includes("uiThemeMode: 'cosmic'"));
+  assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('useState(false); // Cosmic Dark'));
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('useState(false); // Cosmic Dark'));
+  assert.ok(readText('client/src/components/CoVietExamDecor.jsx').includes('CoVietDifficultyLadderBar'));
+
+  // Verify v60 viewport-fit cockpit, prominent fonts, draft recovery & zero odd grids
+  assert.ok(readText('client/index.html').includes('Be+Vietnam+Pro') && readText('client/index.html').includes('Noto+Serif'));
+  assert.ok(readText('client/src/components/HskCbtQuestionBody.jsx').includes('data-viewport-exam-body="true"'));
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('data-viewport-exam-body="true"'));
+  assert.ok(!readText('client/src/components/HskExamSuite.jsx').includes('lg:grid-cols-5'), 'HskExamSuite must have ZERO odd lg:grid-cols-5 grids');
+  assert.ok(acctSrc.includes("'kids_hsk_exam_draft_v1'") && acctSrc.includes("'kids_english_exam_draft_v1'"));
 });
 
 test('Every HSK Flagship CBT (1–9) & Legacy HSK (2–3) exam expands cleanly to EXACT 100 UNIQUE dialogue-driven questions & official CTI 3.0 real-time section budgets', async () => {
@@ -282,4 +311,101 @@ test('Every HSK Flagship CBT (1–9) & Legacy HSK (2–3) exam expands cleanly t
   assert.equal(buildOfficialEnglishSectionTimers('ielts', [{ skill: 'listening' }, { skill: 'reading' }, { skill: 'writing' }, { skill: 'speaking' }]).totalSec, 165 * 60);
   assert.equal(buildOfficialEnglishSectionTimers('toeic', [{ skill: 'listening' }, { skill: 'reading' }]).totalSec, 120 * 60);
   assert.equal(buildOfficialEnglishSectionTimers('vstep', [{ skill: 'listening' }, { skill: 'reading' }, { skill: 'writing' }, { skill: 'speaking' }]).totalSec, 172 * 60);
+});
+
+test('+100 Super Exams Per Every Section & Tier: 1,200 HSK Super Exams + 1,000 English Section Super Exams (0 duplicate IDs/titles, exact 100 unique Qs each)', async () => {
+  const localShardLoader = async (lv) => {
+    const file = lv === 7 ? 'level-7-9.json' : `level-${lv}.json`;
+    return JSON.parse(fs.readFileSync(path.resolve('client/public/data/hsk30', file), 'utf8'));
+  };
+
+  // 1. Verify 1,200 HSK Super Exams (7×100 Level + 5×100 Section)
+  const hskTotals = getHskSuperCatalogTotals();
+  assert.equal(hskTotals.levelSuperTotal, 700);
+  assert.equal(hskTotals.sectionSuperTotal, 500);
+  assert.equal(hskTotals.grandTotalSuper, 1200);
+
+  const seenHskIds = new Set();
+  for (let lv = 1; lv <= 7; lv += 1) {
+    const cat = getHskLevelSuperCatalog(lv);
+    assert.equal(cat.length, 100, `HSK level ${lv} super catalog must have 100 exams`);
+    for (const ex of cat) {
+      assert.ok(!seenHskIds.has(ex.id), `Duplicate HSK super ID: ${ex.id}`);
+      seenHskIds.add(ex.id);
+    }
+  }
+  for (const sec of HSK_SUPER_SECTIONS) {
+    const cat = getHskSectionSuperCatalog(sec.id);
+    assert.equal(cat.length, 100, `HSK section ${sec.id} super catalog must have 100 exams`);
+    for (const ex of cat) {
+      assert.ok(!seenHskIds.has(ex.id), `Duplicate HSK section super ID: ${ex.id}`);
+      seenHskIds.add(ex.id);
+    }
+    // Verify sample build produces EXACT 100 UNIQUE questions 100% focused on that section!
+    const built = await buildHskSuperExam(cat[0], { shardLoader: localShardLoader });
+    assert.equal(built.questions.length, 100, `HSK ${sec.id} super exam must have 100 questions`);
+    const uPrompts = new Set(built.questions.map((q) => String(q.promptZh || '').trim()));
+    assert.equal(uPrompts.size, 100, `HSK ${sec.id} super exam must have 100 unique prompts, got ${uPrompts.size}`);
+    assert.ok(built.questions.every((q) => q.skill === sec.id), `HSK ${sec.id} super exam must be 100% ${sec.id} questions`);
+  }
+  assert.equal(seenHskIds.size, 1200);
+
+  // 2. Verify +1,000 English Section Super Exams (400 IELTS + 200 TOEIC + 400 VSTEP)
+  const seenEnIds = new Set();
+  const trackSections = [
+    ['ielts', ['listening', 'reading', 'writing', 'speaking']],
+    ['toeic', ['listening', 'reading']],
+    ['vstep', ['listening', 'reading', 'writing', 'speaking']]
+  ];
+  for (const [track, skills] of trackSections) {
+    for (const sk of skills) {
+      const cat = getEnglishSectionSuperCatalog(track, sk);
+      assert.equal(cat.length, 100, `${track}/${sk} must have exact 100 super exams`);
+      for (const ex of cat) {
+        assert.ok(!seenEnIds.has(ex.id), `Duplicate English section super ID: ${ex.id}`);
+        seenEnIds.add(ex.id);
+      }
+      const built = buildEnglishExamFromMeta(cat[0]);
+      assert.equal(built.questions.length, 100, `${track}/${sk} #1 must have 100 questions`);
+      const uPrompts = new Set(built.questions.map((q) => String(q.promptEn || '').trim()));
+      assert.equal(uPrompts.size, 100, `${track}/${sk} #1 must have 100 unique prompts, got ${uPrompts.size}`);
+      assert.ok(built.questions.every((q) => q.skill === sk), `${track}/${sk} super exam must be 100% ${sk} questions`);
+    }
+  }
+  assert.equal(seenEnIds.size, 1000);
+});
+
+test('8-Tier Difficulty Ladder (Basic -> Hell -> Milky Way Galaxy -> Cosmic Universe) scales timers & injects ultra-hard questions while preserving 100 unique Qs', async () => {
+  assert.equal(EXAM_DIFFICULTY_TIERS.length, 8, 'Difficulty ladder must be strictly EVEN (8 tiers)');
+  assert.equal(EXAM_DIFFICULTY_TIERS[0].id, 'basic');
+  assert.equal(EXAM_DIFFICULTY_TIERS[5].id, 'hell');
+  assert.equal(EXAM_DIFFICULTY_TIERS[6].id, 'galaxy');
+  assert.equal(EXAM_DIFFICULTY_TIERS[7].id, 'cosmic_universe');
+
+  const localShardLoader = async (lv) => {
+    const file = lv === 7 ? 'level-7-9.json' : `level-${lv}.json`;
+    return JSON.parse(fs.readFileSync(path.resolve('client/public/data/hsk30', file), 'utf8'));
+  };
+
+  // Test HSK Basic vs Cosmic Universe
+  const baseHsk = await buildHskSuperExam(getHskLevelSuperCatalog(4)[0], { shardLoader: localShardLoader });
+  const basicHsk = applyDifficultyToExam(baseHsk, 'basic', 'zh');
+  const cosmicHsk = applyDifficultyToExam(baseHsk, 'cosmic_universe', 'zh');
+
+  assert.equal(cosmicHsk.questions.length, 100);
+  assert.equal(new Set(cosmicHsk.questions.map((q) => String(q.promptZh || '').trim())).size, 100);
+  assert.ok(cosmicHsk.sectionTimers.totalSec < basicHsk.sectionTimers.totalSec, 'Cosmic Universe timer must be much tighter than Basic');
+  assert.equal(cosmicHsk.audioRate, 1.3);
+  assert.equal(cosmicHsk.strictAudioPlays, 1);
+  assert.ok(cosmicHsk.questions.some((q) => String(q.id).includes('cosmic-hsk-')), 'Cosmic Universe must inject curated ultra-hard HSK questions');
+
+  // Test English Basic vs Cosmic Universe
+  const baseEn = buildEnglishExamFromMeta(getEnglishExamCatalog('ielts')[0]);
+  const basicEn = applyDifficultyToExam(baseEn, 'basic', 'en');
+  const cosmicEn = applyDifficultyToExam(baseEn, 'cosmic_universe', 'en');
+
+  assert.equal(cosmicEn.questions.length, 100);
+  assert.equal(new Set(cosmicEn.questions.map((q) => String(q.promptEn || '').trim())).size, 100);
+  assert.ok(cosmicEn.sectionTimers.totalSec < basicEn.sectionTimers.totalSec);
+  assert.ok(cosmicEn.questions.some((q) => String(q.id).includes('cosmic-en-')), 'Cosmic Universe must inject curated ultra-hard English questions');
 });

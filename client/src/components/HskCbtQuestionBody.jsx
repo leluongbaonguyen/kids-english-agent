@@ -111,7 +111,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
   memorySecondsLeft = null,
   memoryHidden = false,
   onHidePassageNow,
-  paperMode = true
+  paperMode = false
 }) {
   const qType = question.type || 'mcq';
   const isStrictExam = examMode === 'exam' && !submitted;
@@ -132,10 +132,10 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
 
   const textSizeCls =
     fontScale === 'lg'
-      ? 'text-xl sm:text-[22px] leading-[1.85]'
+      ? 'text-[21px] sm:text-[24px] leading-[1.7] tracking-[0.02em]'
       : fontScale === 'sm'
-      ? 'text-sm sm:text-base leading-[1.7]'
-      : 'text-base sm:text-[18px] leading-[1.8]';
+      ? 'text-[16px] sm:text-[17.5px] leading-[1.6] tracking-[0.015em]'
+      : 'text-[18.5px] sm:text-[21px] leading-[1.65] tracking-[0.02em]';
 
   const [showWritingSample, setShowWritingSample] = useState(false);
 
@@ -344,33 +344,47 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
 
   const hasPassage = Boolean(question.passageZh);
   const hidePassageNow = hasPassage && Boolean(question.memoryReadSec) && memoryHidden && !submitted;
-  const hasLeftPane = hasPassage || Boolean(resolvedVisual && (level >= 4 || resolvedVisual.type === 'line_chart' || resolvedVisual.type === 'bar_chart'));
-
-  // Official Cổ Việt Giấy Dó Paper vs Classic Dark Ink Tokens
-  const panelCls = paperMode
-    ? 'bg-[#FFFDF8] border-[#D8C49B] text-[#1F1915]'
-    : 'bg-[#171321] border-[#4F3E22] text-[#F5ECD9]';
-  const subPanelCls = paperMode
-    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#2B231D]'
-    : 'bg-[#120F1A] border-[#3F311B] text-slate-200';
-  const mutedText = paperMode ? 'text-[#6A5745]' : 'text-slate-400';
-
   const hasDialogueTurns = Array.isArray(question.dialogueTurns) && question.dialogueTurns.length > 0;
   const shouldShowDialogueCard =
     hasDialogueTurns &&
     (question.skill !== 'listening' || !isStrictExam || submitted);
 
+  // Viewport-Fitted Split Cockpit: put photo/chart/passage/dialogue in Left 50% pane so ALL 4 options fit on ONE screen!
+  const hasLeftPane = Boolean(hasPassage || resolvedVisual || shouldShowDialogueCard);
+
+  // Official Cổ Việt Giấy Dó Paper vs Classic Dark Ink Tokens (High-Contrast Prominent Ink)
+  const panelCls = paperMode
+    ? 'bg-[#FFFDF8] border-[#D4BC8B] text-[#1A120B]'
+    : 'bg-[#171321] border-[#594626] text-[#FAF3E3]';
+  const subPanelCls = paperMode
+    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#261B12]'
+    : 'bg-[#120F1A] border-[#3F311B] text-slate-100';
+  const mutedText = paperMode ? 'text-[#6A533E]' : 'text-amber-200/80';
+
   return (
-    <div className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start' : 'space-y-4'}>
-      {/* LEFT PANE: OFFICIAL CTI READING DOCUMENT / STATISTICAL CHART */}
+    <div
+      data-viewport-exam-body="true"
+      className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
+    >
+      {/* LEFT 50% PANE: DSLR PHOTO / CHART / DIALOGUE / OFFICIAL CTI READING TEXT (Self-contained viewport height!) */}
       {hasLeftPane && (
-        <div className="space-y-3.5 lg:sticky lg:top-20">
-          {resolvedVisual && <ExamVisualArtwork visual={resolvedVisual} />}
+        <div className="space-y-3 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+          {resolvedVisual && <ExamVisualArtwork visual={resolvedVisual} compact={true} paperMode={paperMode} />}
+
+          {shouldShowDialogueCard && (
+            <CoVietDialogueCard
+              turns={question.dialogueTurns}
+              showPinyin={showPinyinHint}
+              paperMode={paperMode}
+              onPlayTurn={!isStrictExam ? (lineZh) => playQuestionAudio(lineZh, false) : undefined}
+              title={question.skill === 'listening' ? '听力对话实录 · Hội Thoại Nam–Nữ' : '阅读情景对话 · Hội Thoại Thực Tế'}
+            />
+          )}
 
           {hasPassage && (
-            <div className={`rounded-xl border p-5 space-y-3 shadow-sm ${panelCls}`}>
-              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
-                <span className={`text-xs font-extrabold uppercase tracking-wider ${paperMode ? 'text-[#8B1E24]' : 'text-rose-300'}`}>
+            <div className={`rounded-xl border p-4 space-y-2.5 shadow-sm ${panelCls}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+                <span className={`text-xs font-extrabold uppercase tracking-wider ${paperMode ? 'text-[#8B1E24]' : 'text-amber-300'}`}>
                   阅读材料 · Văn Bản Đề Thi CTI
                 </span>
                 {question.memoryReadSec && !submitted && (
@@ -399,8 +413,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               </div>
 
               {hidePassageNow ? (
-                <div className="py-10 text-center space-y-2">
-                  <div className={`text-sm font-extrabold ${paperMode ? 'text-slate-900' : 'text-white'}`}>
+                <div className="py-8 text-center space-y-2">
+                  <div className={`text-sm font-extrabold ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
                     Đã hết thời gian đọc ghi nhớ văn bản HSK 6 (缩写)
                   </div>
                   <p className={`text-xs ${mutedText}`}>
@@ -410,13 +424,13 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               ) : (
                 <>
                   <div
-                    className={`whitespace-pre-line font-medium ${textSizeCls}`}
+                    className={`whitespace-pre-line font-semibold ${textSizeCls}`}
                     style={{ fontFamily: 'var(--font-zh)' }}
                   >
                     {question.passageZh}
                   </div>
                   {showPinyinHint && question.passagePinyin && (
-                    <div className={`pt-2.5 border-t text-xs leading-relaxed ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-sky-300'}`}>
+                    <div className={`pt-2 border-t text-xs font-semibold leading-relaxed ${paperMode ? 'border-[#E6D6B5] text-[#8B1E24]' : 'border-[#4B3A20] text-amber-300'}`}>
                       {question.passagePinyin}
                     </div>
                   )}
@@ -427,10 +441,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
         </div>
       )}
 
-      {/* RIGHT PANE (OR SINGLE PANE): OFFICIAL CTI QUESTION SHEET */}
-      <div className="space-y-4 min-w-0">
-        {!hasLeftPane && resolvedVisual && <ExamVisualArtwork visual={resolvedVisual} />}
-
+      {/* RIGHT 50% PANE (OR FULL WIDTH): AUDIO + PROMINENT QUESTION STEM + 4 BOLD OPTIONS */}
+      <div className="space-y-3 min-w-0 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
         {shouldShowAudio && (
           <ExamAudioPlayerBar
             lang="zh"
@@ -448,23 +460,12 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
           />
         )}
 
-        {/* Structured Cổ Việt Multi-Turn Dialogue Card (Visible in Reading / Practice / Review; hidden in Strict Listening Exam) */}
-        {shouldShowDialogueCard && (
-          <CoVietDialogueCard
-            turns={question.dialogueTurns}
-            showPinyin={showPinyinHint}
-            paperMode={paperMode}
-            onPlayTurn={!isStrictExam ? (lineZh) => playQuestionAudio(lineZh, false) : undefined}
-            title={question.skill === 'listening' ? '听力对话实录 · Kịch Bản Hội Thoại Nam–Nữ' : '阅读情景对话 · Hội Thoại Thực Tế Nam–Nữ'}
-          />
-        )}
-
-        {/* Official Numbered Question Stem — Cổ Việt Red Seal + Ivory Paper */}
-        <div className={`rounded-xl border p-4 sm:p-5 space-y-2 ${panelCls}`}>
+        {/* Official Numbered Question Stem — Cổ Việt Red Seal + Prominent High-Contrast Ink */}
+        <div className={`rounded-xl border p-3.5 sm:p-4 space-y-2 ${panelCls}`}>
           <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
             <div className="flex items-center gap-2 flex-wrap">
               <CoVietRedSeal text={`第 ${qIdx + 1} 题`} sub={`CÂU ${qIdx + 1}`} />
-              <span className={`text-xs font-extrabold ${paperMode ? 'text-[#5A4532]' : 'text-amber-200'}`}>
+              <span className={`text-xs font-extrabold ${paperMode ? 'text-[#6A4A2E]' : 'text-amber-300'}`}>
                 {question.section}
               </span>
             </div>
@@ -484,46 +485,46 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
             )}
           </div>
           <div
-            className={`font-bold whitespace-pre-line pt-1 ${textSizeCls}`}
+            className={`font-extrabold whitespace-pre-line pt-0.5 ${textSizeCls}`}
             style={{ fontFamily: 'var(--font-zh)' }}
           >
             {question.promptZh}
           </div>
           {showPinyinHint && question.promptPinyin && (
-            <div className={`pt-1.5 text-xs sm:text-sm font-medium leading-relaxed ${paperMode ? 'text-[#6A5745]' : 'text-sky-300'}`}>
+            <div className={`pt-1 text-xs sm:text-sm font-bold leading-relaxed ${paperMode ? 'text-[#8B1E24]' : 'text-amber-300'}`}>
               {question.promptPinyin}
             </div>
           )}
         </div>
 
-        {/* 1. MCQ / MATCHING / TRUE_FALSE / ERROR_SPOT — Authentic Official CTI Radio Bubbles */}
+        {/* 1. MCQ / MATCHING / TRUE_FALSE / ERROR_SPOT — High-Contrast Prominent Optical Bubbles */}
         {(qType === 'mcq' || qType === 'matching' || qType === 'true_false' || qType === 'error_spot') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && (question.options?.[0]?.text?.length || 0) > 36) ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && (question.options?.[0]?.text?.length || 0) > 34) ? '' : 'sm:grid-cols-2'} gap-2.5`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
               const isCorrect = oIdx === question.correctIndex;
               const letter = String.fromCharCode(65 + oIdx);
               let cls = paperMode
-                ? 'border-slate-300 bg-white hover:border-slate-500 hover:bg-slate-50 text-slate-900'
-                : 'border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-100';
+                ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
+                : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
               let badgeCls = paperMode
-                ? 'bg-slate-100 border-slate-300 text-slate-700'
-                : 'bg-slate-800 border-slate-600 text-slate-200';
+                ? 'bg-[#FAF3E3] border-[#C99B3B] text-[#7A1C22]'
+                : 'bg-[#262035] border-[#7A5E2B] text-amber-200';
 
               if (submitted || (examMode === 'practice' && answer !== undefined && answer !== null)) {
                 if (isCorrect) {
-                  cls = paperMode ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
-                  badgeCls = 'bg-emerald-600 border-emerald-700 text-white';
+                  cls = paperMode ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
+                  badgeCls = 'bg-emerald-700 border-emerald-800 text-white';
                 } else if (isSelected && !isCorrect) {
-                  cls = paperMode ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
-                  badgeCls = 'bg-rose-600 border-rose-700 text-white';
+                  cls = paperMode ? 'border-rose-700 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
+                  badgeCls = 'bg-rose-700 border-rose-800 text-white';
                 }
               } else if (isSelected) {
-                cls = paperMode ? 'border-[#8B1E24] bg-rose-50/70 text-slate-950' : 'border-amber-400 bg-amber-500/15 text-white';
-                badgeCls = 'bg-[#8B1E24] border-[#8B1E24] text-white';
+                cls = paperMode ? 'border-[#8B1E24] bg-[#FDF1E8] text-[#1A120B] ring-2 ring-[#C99B3B]/60' : 'border-amber-400 bg-amber-500/20 text-white ring-2 ring-amber-400/40';
+                badgeCls = 'bg-[#8B1E24] border-[#6F1319] text-[#FFF8E7]';
               }
 
               return (
@@ -532,26 +533,26 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-3.5 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-3 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-8 h-8 rounded-full border flex items-center justify-center font-extrabold text-xs shrink-0 ${badgeCls}`}>
+                  <span className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-black text-sm shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm sm:text-base font-bold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
+                    <div className="text-[15.5px] sm:text-[17px] font-extrabold leading-snug" style={{ fontFamily: 'var(--font-zh)' }}>
                       {opt.text}
                     </div>
                     {(showPinyinHint || submitted || (examMode === 'practice' && answer !== undefined)) && (opt.pinyin || opt.vi) && (
-                      <div className={`text-[11.5px] mt-0.5 leading-snug ${paperMode ? 'text-slate-600' : 'text-sky-300'}`}>
+                      <div className={`text-xs font-semibold mt-0.5 leading-snug ${paperMode ? 'text-[#7A1C22]' : 'text-amber-200'}`}>
                         {opt.pinyin ? `${opt.pinyin}` : ''}{opt.pinyin && opt.vi ? ' · ' : ''}{opt.vi || ''}
                       </div>
                     )}
                   </div>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   )}
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isSelected && !isCorrect && (
-                    <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                    <XCircle className="h-5 w-5 text-rose-700 shrink-0" />
                   )}
                 </button>
               );

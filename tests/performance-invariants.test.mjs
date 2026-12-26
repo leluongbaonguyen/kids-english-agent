@@ -67,6 +67,24 @@ test('Animated 3D canvas background is completely removed and devicePerformanceE
     perfSrc.includes('cores >= 12'),
     'Auto ultra tier must require high-core desktop hardware so 4-8 core laptops default to balanced'
   );
+  assert.ok(
+    perfSrc.includes('detectLegacyGpu') && perfSrc.includes("AUTO_PERF_DEFAULT_MIGRATION_KEY = 'kids_perf_auto_v62'"),
+    'devicePerformanceEngine must detect legacy GPUs and default all devices to auto-adaptive mode'
+  );
+  assert.ok(
+    perfSrc.includes("curTier === 'balanced' ? 'lite'") && perfSrc.includes('longtask_freeze_shield'),
+    'Auto FPS/Long-Task governor must step down balanced -> lite on older/stalling devices'
+  );
+  const mainSrc = await read('client/src/main.jsx');
+  assert.ok(
+    mainSrc.includes('applyDocumentAttributes()'),
+    'main.jsx must stamp data-perf-tier on Frame 0 before first React paint'
+  );
+  const gpuCss = await read('client/src/styles/zeroLossGpuPerf.css');
+  assert.ok(
+    gpuCss.includes('html[data-perf-tier="lite"] .kawaii-backdrop-svg') && gpuCss.includes('html[data-perf-tier="lite"][data-antilag-auto="engaged"]'),
+    'zeroLossGpuPerf.css must shield old devices on lite tier by stripping heavy SVG/blur/shadow paints'
+  );
   const probeBlock = perfSrc.match(/function runShortFpsProbe\(\) \{([\s\S]*?)\n\}/);
   assert.ok(probeBlock, 'runShortFpsProbe must exist');
   assert.equal(

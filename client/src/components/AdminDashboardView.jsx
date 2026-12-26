@@ -2736,9 +2736,9 @@ export default function AdminDashboardView({
                 activeBackdropId={sysConfig.kawaiiBackdropId || DEFAULT_KAWAII_BACKDROP_ID}
                 previewBackdropId={previewBackdropId}
                 onPreviewBackdrop={onPreviewBackdrop}
-                activeUiThemeMode={sysConfig.uiThemeMode || 'daylight'}
+                activeUiThemeMode={sysConfig.uiThemeMode || 'cosmic'}
                 onPublishUiThemeMode={(nextMode) => {
-                  const safeMode = nextMode === 'cosmic' ? 'cosmic' : 'daylight';
+                  const safeMode = nextMode === 'daylight' ? 'daylight' : 'cosmic';
                   setSysConfig((prev) => ({ ...prev, uiThemeMode: safeMode }));
                   runLiveMutation(
                     () => adminApi.updateConfig({ uiThemeMode: safeMode }),

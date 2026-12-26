@@ -32,6 +32,7 @@ import {
   ENGLISH_TOPICS_25,
   ENGLISH_CBT_EVENT,
   getEnglishExamCatalog,
+  getEnglishSectionSuperCatalog,
   getAllEnglishExamsSummary,
   buildOfficialEnglishSectionTimers,
   evaluateEnglishQuestion,
@@ -68,8 +69,17 @@ import {
   CoVietRedSeal,
   CoVietCornerFrame,
   CoVietLiveTimerStrip,
-  CoVietTimeReportTable
+  CoVietTimeReportTable,
+  CoVietExamDraftBanner,
+  CoVietQuickShortcutBar,
+  CoVietPrintCertButton,
+  CoVietDifficultyLadderBar
 } from './CoVietExamDecor.jsx';
+import { saveExamDraft, loadExamDraft, clearExamDraft } from '../services/examDraftRecovery.js';
+import {
+  DEFAULT_EXAM_DIFFICULTY,
+  applyDifficultyToExam
+} from '../services/examDifficultyLadder.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { saveAutopilotResume } from '../services/systemAutopilotEngine.js';
@@ -181,7 +191,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   onRecordAudioPlay,
   track,
   onOpenLongman,
-  paperMode = true
+  paperMode = false
 }) {
   const qType = question.type || 'mcq';
   const chrome = TRACK_EXAM_CHROME[track] || TRACK_EXAM_CHROME.ielts;
@@ -196,10 +206,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 
   const textSizeCls =
     fontScale === 'lg'
-      ? 'text-[17px] sm:text-[18.5px] leading-[1.85]'
+      ? 'text-[18px] sm:text-[20px] leading-[1.78]'
       : fontScale === 'sm'
-      ? 'text-[13px] sm:text-[14px] leading-[1.7]'
-      : 'text-[14.5px] sm:text-[15.5px] leading-[1.8]';
+      ? 'text-[14px] sm:text-[15px] leading-[1.65]'
+      : 'text-[16px] sm:text-[17.5px] leading-[1.72]';
 
   const [showSample, setShowSample] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -401,27 +411,33 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   const hasLeftPane = Boolean(question.passageEn || question.visual);
 
   const panelCls = paperMode
-    ? 'bg-white border-slate-300 text-slate-900'
-    : 'bg-slate-900 border-slate-700 text-slate-100';
+    ? 'bg-[#FFFDF8] border-[#D4BC8B] text-[#1A120B]'
+    : 'bg-[#171321] border-[#594626] text-[#FAF3E3]';
   const subPanelCls = paperMode
-    ? 'bg-slate-50 border-slate-300 text-slate-800'
-    : 'bg-slate-950 border-slate-700 text-slate-200';
+    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#261B12]'
+    : 'bg-[#120F1A] border-[#3F311B] text-slate-100';
 
   return (
-    <div className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start' : 'space-y-4'}>
-      {/* LEFT PANE: OFFICIAL ACADEMIC READING PAPER / CHART / BUSINESS DOCUMENT */}
+    <div
+      data-viewport-exam-body="true"
+      className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
+    >
+      {/* LEFT 50% PANE: OFFICIAL ACADEMIC READING PAPER / DSLR PHOTO / CHART / BUSINESS DOC (Viewport-Fitted!) */}
       {hasLeftPane && (
-        <div className="space-y-3.5 lg:sticky lg:top-20">
-          {question.visual && <ExamVisualArtwork visual={question.visual} />}
+        <div className="space-y-3 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
+          {question.visual && <ExamVisualArtwork visual={question.visual} compact={true} paperMode={paperMode} />}
           {question.passageEn && (
-            <div className={`rounded-xl border p-5 sm:p-6 space-y-3 shadow-sm ${panelCls}`}>
-              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
+            <div className={`rounded-xl border p-4 sm:p-5 space-y-2.5 shadow-sm ${panelCls}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
                 <div className="space-y-0.5">
-                  <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <div className={`text-[10.5px] font-extrabold uppercase tracking-wider ${paperMode ? 'text-[#8B1E24]' : 'text-amber-300'}`}>
                     Official Reading Text
                   </div>
                   {question.passageTitle && (
-                    <h4 className={`text-base sm:text-lg font-extrabold font-serif ${paperMode ? 'text-slate-900' : 'text-white'}`}>
+                    <h4
+                      className={`text-base sm:text-lg font-extrabold ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}
+                      style={{ fontFamily: 'var(--font-coviet-serif)' }}
+                    >
                       {question.passageTitle}
                     </h4>
                   )}
@@ -431,14 +447,14 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                     type="button"
                     onClick={() => speakEnglishInstant(question.passageEn.slice(0, 320), { accent: 'UK' })}
                     className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer ${
-                      paperMode ? 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700' : 'bg-slate-800 border-slate-600 text-sky-200'
+                      paperMode ? 'bg-[#FAF3E3] hover:bg-[#F2E5C9] border-[#D4BC8B] text-[#7A1C22]' : 'bg-slate-800 border-slate-600 text-amber-200'
                     }`}
                   >
                     <Volume2 className="h-3 w-3 inline mr-1" /> Listen excerpt
                   </button>
                 )}
               </div>
-              <div className={`whitespace-pre-line font-serif ${textSizeCls}`}>
+              <div className={`whitespace-pre-line font-medium ${textSizeCls}`} style={{ fontFamily: 'var(--font-coviet-serif)' }}>
                 {question.passageEn}
               </div>
             </div>
@@ -446,8 +462,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         </div>
       )}
 
-      {/* RIGHT PANE: OFFICIAL QUESTION SHEET */}
-      <div className="space-y-4 min-w-0">
+      {/* RIGHT 50% PANE: AUDIO + PROMINENT QUESTION STEM + 4 BOLD OPTIONS */}
+      <div className="space-y-3 min-w-0 lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto lg:pr-1 custom-scrollbar">
         {hasAudio && (
           <ExamAudioPlayerBar
             lang="en"
@@ -467,13 +483,11 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         )}
 
         {/* Official Numbered Question Box */}
-        <div className={`rounded-xl border p-4 sm:p-5 space-y-2 ${panelCls}`}>
-          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
-            <div className="flex items-center gap-2 min-w-0">
-              <span className={`px-2.5 py-0.5 rounded text-xs font-extrabold shrink-0 ${chrome.brandBadge}`}>
-                Question {qIdx + 1}
-              </span>
-              <span className={`text-xs font-bold truncate ${paperMode ? 'text-slate-700' : 'text-slate-300'}`}>
+        <div className={`rounded-xl border p-3.5 sm:p-4 space-y-2 ${panelCls}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <CoVietRedSeal text={`Q${qIdx + 1}`} sub="OFFICIAL" />
+              <span className={`text-xs font-extrabold truncate ${paperMode ? 'text-[#6A4A2E]' : 'text-amber-300'}`}>
                 {question.section}
               </span>
             </div>
@@ -482,7 +496,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                 type="button"
                 onClick={() => speakEnglishInstant(question.promptEn, { accent: question.accent || 'UK' })}
                 className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
-                  paperMode ? 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700' : 'bg-slate-800 border-slate-600 text-sky-200'
+                  paperMode ? 'bg-[#FAF3E3] hover:bg-[#F2E5C9] border-[#D4BC8B] text-[#7A1C22]' : 'bg-slate-800 border-slate-600 text-amber-200'
                 }`}
               >
                 <Volume2 className="h-3 w-3" />
@@ -490,39 +504,39 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               </button>
             )}
           </div>
-          <div className={`font-semibold whitespace-pre-line pt-1 ${textSizeCls}`}>
+          <div className={`font-bold whitespace-pre-line pt-0.5 ${textSizeCls}`}>
             {question.promptEn}
           </div>
         </div>
 
-        {/* 1. MCQ / TFNG / YNNG — Classic Optical Radio Bubbles */}
+        {/* 1. MCQ / TFNG / YNNG — Prominent High-Contrast Optical Bubbles */}
         {(qType === 'mcq' || qType === 'tfng' || qType === 'ynng' || qType === 'matching') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${(question.options || []).length === 3 || (question.options?.[0]?.text?.length || 0) > 48 ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${(question.options || []).length === 3 || (question.options?.[0]?.text?.length || 0) > 46 ? '' : 'sm:grid-cols-2'} gap-2.5`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
               const isCorrect = oIdx === question.correctIndex;
               const letter = opt.id || String.fromCharCode(65 + oIdx);
               let cls = paperMode
-                ? 'border-slate-300 bg-white hover:border-slate-500 hover:bg-slate-50 text-slate-900'
-                : 'border-slate-700 bg-slate-900 hover:border-slate-500 text-slate-100';
+                ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
+                : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
               let badgeCls = paperMode
-                ? 'bg-slate-100 border-slate-300 text-slate-700'
-                : 'bg-slate-800 border-slate-600 text-slate-200';
+                ? 'bg-[#FAF3E3] border-[#C99B3B] text-[#7A1C22]'
+                : 'bg-[#262035] border-[#7A5E2B] text-amber-200';
 
               if (submitted || (examMode === 'practice' && answer !== undefined && answer !== null)) {
                 if (isCorrect) {
-                  cls = paperMode ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
-                  badgeCls = 'bg-emerald-600 border-emerald-700 text-white';
+                  cls = paperMode ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
+                  badgeCls = 'bg-emerald-700 border-emerald-800 text-white';
                 } else if (isSelected && !isCorrect) {
-                  cls = paperMode ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
-                  badgeCls = 'bg-rose-600 border-rose-700 text-white';
+                  cls = paperMode ? 'border-rose-700 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
+                  badgeCls = 'bg-rose-700 border-rose-800 text-white';
                 }
               } else if (isSelected) {
-                cls = paperMode ? 'border-slate-900 bg-blue-50 text-slate-950' : 'border-amber-400 bg-amber-500/15 text-white';
-                badgeCls = 'bg-slate-900 border-slate-900 text-white';
+                cls = paperMode ? 'border-[#8B1E24] bg-[#FDF1E8] text-[#1A120B] ring-2 ring-[#C99B3B]/60' : 'border-amber-400 bg-amber-500/20 text-white ring-2 ring-amber-400/40';
+                badgeCls = 'bg-[#8B1E24] border-[#6F1319] text-[#FFF8E7]';
               }
 
               return (
@@ -531,17 +545,17 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-3.5 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-3 rounded-xl border-2 text-left flex items-center gap-3 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-8 h-8 rounded-full border flex items-center justify-center font-extrabold text-xs shrink-0 ${badgeCls}`}>
+                  <span className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-black text-sm shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
-                  <span className="text-sm font-semibold leading-snug flex-1">{opt.text}</span>
+                  <span className="text-[15px] sm:text-[16px] font-bold leading-snug flex-1">{opt.text}</span>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   )}
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isSelected && !isCorrect && (
-                    <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                    <XCircle className="h-5 w-5 text-rose-700 shrink-0" />
                   )}
                 </button>
               );
@@ -901,6 +915,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 
 export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addToast }) {
   const [hubTab, setHubTab] = useState('ielts');
+  const [sectionCatalogMode, setSectionCatalogMode] = useState('full'); // 'full' | 'listening' | 'reading' | 'writing' | 'speaking'
   const [searchQuery, setSearchQuery] = useState('');
   const [topicFilter, setTopicFilter] = useState('all');
   const [formatFilter, setFormatFilter] = useState('all');
@@ -910,11 +925,14 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [history, setHistory] = useState(() => loadEnglishCbtHistory());
   const [wrongBook, setWrongBook] = useState(() => loadEnglishWrongBook());
   const [wrongTrackFilter, setWrongTrackFilter] = useState('all');
+  const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('english'));
+  const [sheetFilter, setSheetFilter] = useState('all');
+  const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
 
   const [preExamLobby, setPreExamLobby] = useState(null);
   const [activeExam, setActiveExam] = useState(null);
   const [examMode, setExamMode] = useState('practice');
-  const [paperMode, setPaperMode] = useState(true); // Official White Exam Paper default!
+  const [paperMode, setPaperMode] = useState(false); // Cosmic Dark Cổ Việt Mực Đêm default!
   const [currentQIdx, setCurrentQIdx] = useState(0);
   const [sheetPage, setSheetPage] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -956,7 +974,16 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const bestByExamId = useMemo(() => getBestEnglishScoreById(history), [history]);
   const activeTrack = hubTab === 'toeic' || hubTab === 'vstep' ? hubTab : 'ielts';
   const activeTrackMeta = ENGLISH_TRACK_META[activeTrack];
-  const fullTrackCatalog = useMemo(() => getEnglishExamCatalog(activeTrack), [activeTrack]);
+  const fullTrackCatalog = useMemo(() => {
+    if (sectionCatalogMode !== 'full' && activeTrackMeta.skills.includes(sectionCatalogMode)) {
+      return getEnglishSectionSuperCatalog(activeTrack, sectionCatalogMode);
+    }
+    return getEnglishExamCatalog(activeTrack);
+  }, [activeTrack, activeTrackMeta, sectionCatalogMode]);
+
+  useEffect(() => {
+    setSectionCatalogMode('full');
+  }, [hubTab]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -974,7 +1001,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [hubTab, topicFilter, formatFilter, statusFilter, searchQuery]);
+  }, [hubTab, sectionCatalogMode, topicFilter, formatFilter, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCatalog.length / EXAMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -983,15 +1010,17 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     return filteredCatalog.slice(start, start + EXAMS_PER_PAGE);
   }, [filteredCatalog, safePage]);
 
-  const launchBuiltExam = useCallback((examObj, mode = 'practice') => {
+  const launchBuiltExam = useCallback((examObj, mode = 'practice', diffOverride = null) => {
     stopSpeaking();
-    const timers = examObj.sectionTimers || buildOfficialEnglishSectionTimers(examObj.track, examObj.questions || []);
+    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
+    const readyExam = examObj?.isWrongBookDrill ? examObj : applyDifficultyToExam(examObj, diffId, 'en');
+    const timers = readyExam.sectionTimers || buildOfficialEnglishSectionTimers(readyExam.track, readyExam.questions || []);
     const initElapsed = {};
     Object.keys(timers.budgetSec).forEach((sk) => { initElapsed[sk] = 0; });
     warnedMilestonesRef.current = new Set();
 
     setPreExamLobby(null);
-    setActiveExam(examObj);
+    setActiveExam(readyExam);
     setExamMode(mode);
     setCurrentQIdx(0);
     setSheetPage(0);
@@ -1012,7 +1041,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     setSecondsLeft(timers.totalSec);
     setElapsedSec(0);
     scrollToTop(true);
-  }, []);
+  }, [selectedDifficulty]);
 
   const handleSelectExamCard = useCallback((examMeta, mode = 'practice') => {
     if (mode === 'exam') {
@@ -1034,6 +1063,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       elapsedSec,
       scoreSummary: summary
     });
+    clearExamDraft('english');
+    setSavedDraft(null);
     setHistory(rec.history);
     setWrongBook(loadEnglishWrongBook());
     setLastSummary({ ...summary, wrongAdded: rec.wrongAdded });
@@ -1045,6 +1076,111 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
   const submitRef = useRef(handleSubmitExam);
   submitRef.current = handleSubmitExam;
+
+  const handleResumeEnglishDraft = useCallback(() => {
+    if (!savedDraft?.examMeta) {
+      clearExamDraft('english');
+      setSavedDraft(null);
+      return;
+    }
+    const built = buildEnglishExamFromMeta(savedDraft.examMeta, { fullLength: false });
+    launchBuiltExam(built, savedDraft.examMode || 'practice');
+    setAnswers(savedDraft.answers || {});
+    setFlaggedMap(savedDraft.flaggedMap || {});
+    setCurrentQIdx(Math.min((built.questions?.length || 100) - 1, savedDraft.currentQIdx || 0));
+    if (savedDraft.secondsLeft > 0) setSecondsLeft(savedDraft.secondsLeft);
+    if (savedDraft.elapsedSec > 0) setElapsedSec(savedDraft.elapsedSec);
+    if (savedDraft.sectionLeftSec && Object.keys(savedDraft.sectionLeftSec).length > 0) setSectionLeftSec(savedDraft.sectionLeftSec);
+    if (savedDraft.sectionElapsedSec && Object.keys(savedDraft.sectionElapsedSec).length > 0) setSectionElapsedSec(savedDraft.sectionElapsedSec);
+    addToast?.(`Đã khôi phục bài thi tại câu #${(savedDraft.currentQIdx || 0) + 1}`, 'success');
+  }, [savedDraft, launchBuiltExam, addToast]);
+
+  // Pro Auto-Save English Exam Draft
+  useEffect(() => {
+    if (!activeExam || submitted || activeExam.isWrongBookDrill) return;
+    const qs = activeExam.questions || [];
+    const ansCnt = qs.filter((_, idx) => {
+      const r = answers[idx];
+      if (r === undefined || r === null || r === '') return false;
+      if (typeof r === 'object' && !r.text && !r.recorded && !r.fluency) return false;
+      return true;
+    }).length;
+    if (ansCnt === 0 && currentQIdx === 0) return;
+    saveExamDraft('english', {
+      examId: activeExam.id,
+      examTitle: activeExam.title,
+      examKind: activeExam.isSectionSuper ? 'section_super' : 'full',
+      examMeta: {
+        id: activeExam.id,
+        track: activeExam.track,
+        focusSkill: activeExam.focusSkill || null,
+        isSectionSuper: Boolean(activeExam.isSectionSuper),
+        examNumber: activeExam.examNumber,
+        seed: activeExam.seed,
+        title: activeExam.title,
+        subtitle: activeExam.subtitle,
+        topicId: activeExam.topicId,
+        topicName: activeExam.topicName,
+        topicVi: activeExam.topicVi,
+        subFormat: activeExam.subFormat,
+        targetBand: activeExam.targetBand,
+        accent: activeExam.accent,
+        durationMinutes: activeExam.durationMinutes,
+        skills: activeExam.skills,
+        strictAudioPlays: activeExam.strictAudioPlays
+      },
+      examMode,
+      currentQIdx,
+      totalQuestions: qs.length,
+      answeredCount: ansCnt,
+      answers,
+      flaggedMap,
+      secondsLeft,
+      totalBudgetSec,
+      elapsedSec,
+      sectionBudgetSec,
+      sectionLeftSec,
+      sectionElapsedSec
+    });
+    setSavedDraft(loadExamDraft('english'));
+  }, [activeExam, submitted, answers, flaggedMap, currentQIdx, examMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pro Keyboard Shortcuts (1-4 / A-D select option, Left/Right nav, F flag)
+  useEffect(() => {
+    if (!activeExam || submitted) return undefined;
+    const onKeyDown = (e) => {
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      const qs = activeExam.questions || [];
+      const q = qs[currentQIdx];
+      if (!q) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stopSpeaking();
+        setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stopSpeaking();
+        setCurrentQIdx((i) => Math.max(0, i - 1));
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFlaggedMap((p) => ({ ...p, [currentQIdx]: !p[currentQIdx] }));
+      } else if (Array.isArray(q.options) && q.options.length > 0) {
+        const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+        const picked = keyMap[e.key.toLowerCase()];
+        if (picked !== undefined && picked < q.options.length) {
+          const isPracticeLocked = examMode === 'practice' && answers[currentQIdx] !== undefined && answers[currentQIdx] !== null;
+          if (!isPracticeLocked) {
+            e.preventDefault();
+            setAnswers((prev) => ({ ...prev, [currentQIdx]: picked }));
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeExam, submitted, currentQIdx, examMode, answers]);
 
   useEffect(() => {
     setSheetPage(Math.floor(currentQIdx / 24));
@@ -1273,6 +1409,11 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     {chrome.brandText}
                   </span>
                   <CoVietRedSeal text="CỔ VIỆT CBT" />
+                  {activeExam.difficultyMeta && (
+                    <span className={`px-2 py-0.5 rounded border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
+                      {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
+                    </span>
+                  )}
                   <span className="text-[11px] font-semibold text-[#F5D38A]">
                     {examMode === 'exam' ? 'Official Timed CBT' : 'Practice Mode'}
                   </span>
@@ -1389,11 +1530,12 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     <button
                       type="button"
                       onClick={() => launchBuiltExam(activeExam, examMode)}
-                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>Thi Lại Đề Này</span>
                     </button>
+                    <CoVietPrintCertButton label="In / Lưu Chứng Chỉ PDF" />
                     <button
                       type="button"
                       onClick={() => openGlobalMistakeNotebook({ tab: 'questions' })}
@@ -1549,6 +1691,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               elapsedSec={elapsedSec}
               currentQElapsedSec={questionTimeMap[currentQIdx] || 0}
               targetSecPerQuestion={tMeta.secPerQuestionTarget || 75}
+              answeredPct={Math.round((answeredCount / Math.max(1, questions.length)) * 100)}
               examMode={examMode}
               paperMode={paperMode}
               warningText={timeWarningBanner}
@@ -1657,29 +1800,75 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     </button>
                   )}
                 </div>
+
+                <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={Boolean(currentQ.audioTurns?.length || currentQ.audioText)} />
               </CoVietCornerFrame>
 
-              {/* Official Question Navigator Sidebar (24-cell Paged for crisp 100-Q navigation) */}
+              {/* Official Question Navigator Sidebar (Smart Filter + 24-cell Paged) */}
               {(() => {
                 const SHEET_SIZE = 24;
-                const totalSheetPages = Math.max(1, Math.ceil(questions.length / SHEET_SIZE));
+                const isItemAnswered = (idx) => {
+                  const r = answers[idx];
+                  return r !== undefined && r !== null && r !== '' && !(typeof r === 'object' && !r.text && !r.recorded && !r.fluency);
+                };
+                const filteredIndices = questions
+                  .map((_, idx) => idx)
+                  .filter((idx) => {
+                    if (sheetFilter === 'unanswered') return !isItemAnswered(idx);
+                    if (sheetFilter === 'flagged') return Boolean(flaggedMap[idx]);
+                    return true;
+                  });
+                const totalSheetPages = Math.max(1, Math.ceil(filteredIndices.length / SHEET_SIZE));
                 const safeSheetPage = Math.min(sheetPage, totalSheetPages - 1);
-                const sliceStart = safeSheetPage * SHEET_SIZE;
-                const sliceQs = questions.slice(sliceStart, sliceStart + SHEET_SIZE);
+                const sliceIndices = filteredIndices.slice(safeSheetPage * SHEET_SIZE, (safeSheetPage + 1) * SHEET_SIZE);
+                const nextUnansweredIdx = questions.findIndex((_, idx) => idx > currentQIdx && !isItemAnswered(idx));
+                const firstUnansweredIdx = nextUnansweredIdx >= 0 ? nextUnansweredIdx : questions.findIndex((_, idx) => !isItemAnswered(idx));
+
                 return (
-                  <aside className={`rounded-2xl border-2 p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
-                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1F1915]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                  <aside className={`rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
                   }`}>
                     <div className="flex items-center justify-between text-xs font-extrabold">
                       <span>Question Palette</span>
-                      <span className="font-mono text-slate-600">{answeredCount}/{questions.length}</span>
+                      <span className="font-mono text-[#8B1E24]">{answeredCount}/{questions.length}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: 'all', label: `All (${questions.length})` },
+                        { id: 'unanswered', label: `Empty (${questions.length - answeredCount})` },
+                        { id: 'flagged', label: `Flag (${flaggedCount})` }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => { setSheetFilter(f.id); setSheetPage(0); }}
+                          className={`px-2 py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
+                            sheetFilter === f.id
+                              ? `${chrome.activeChip}`
+                              : paperMode
+                              ? 'bg-[#FAF3E3] text-[#4A3B2C] border-[#D8C49B]'
+                              : 'bg-slate-900 text-slate-300 border-slate-700'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={firstUnansweredIdx < 0}
+                        onClick={() => { if (firstUnansweredIdx >= 0) { stopSpeaking(); setCurrentQIdx(firstUnansweredIdx); } }}
+                        className="px-2 py-1 rounded-md text-[10px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                      >
+                        → Next Empty
+                      </button>
                     </div>
 
                     {totalSheetPages > 1 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-1">
+                      <div className="grid grid-cols-2 gap-1">
                         {Array.from({ length: totalSheetPages }).map((_, pIdx) => {
                           const fromN = pIdx * SHEET_SIZE + 1;
-                          const toN = Math.min(questions.length, (pIdx + 1) * SHEET_SIZE);
+                          const toN = Math.min(filteredIndices.length, (pIdx + 1) * SHEET_SIZE);
                           const isPg = pIdx === safeSheetPage;
                           return (
                             <button
@@ -1694,7 +1883,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                                   : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
                               }`}
                             >
-                              {fromN}–{toN}
+                              {sheetFilter === 'all' ? `${fromN}–${toN}` : `Page ${pIdx + 1}`}
                             </button>
                           );
                         })}
@@ -1702,23 +1891,22 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     )}
 
                     <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-                      {sliceQs.map((q, offset) => {
-                        const idx = sliceStart + offset;
-                        const r = answers[idx];
-                        const isAns = r !== undefined && r !== null && r !== '' && !(typeof r === 'object' && !r.text && !r.recorded && !r.fluency);
+                      {sliceIndices.map((idx) => {
+                        const q = questions[idx];
+                        const isAns = isItemAnswered(idx);
                         const isCur = idx === currentQIdx;
                         const isFlag = Boolean(flaggedMap[idx]);
                         return (
                           <button
-                            key={q.id || idx}
+                            key={q?.id || idx}
                             type="button"
                             onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                            className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${
+                            className={`relative h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${
                               isCur
                                 ? `${chrome.activeChip} ring-2 ring-amber-400`
                                 : isAns
-                                ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
-                                : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
+                                ? paperMode ? 'bg-emerald-100 text-emerald-950 border-emerald-500' : 'bg-emerald-800 text-white border-emerald-500'
+                                : paperMode ? 'bg-white text-[#3B2B1E] border-[#D4BC8B] hover:border-[#8B1E24]' : 'bg-slate-900 text-slate-300 border-slate-700'
                             }`}
                           >
                             {idx + 1}
@@ -1727,7 +1915,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                         );
                       })}
                     </div>
-                    <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
+                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-400'}`}>
                       <div>Đậm: Đang làm</div>
                       <div>Xanh: Đã trả lời</div>
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
@@ -1748,13 +1936,24 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   // =========================================================================
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl p-5 sm:p-6 border border-slate-700 bg-gradient-to-br from-[#0e1525] via-[#131b2e] to-[#1a1f36] shadow-xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <CoVietExamDraftBanner
+        draft={savedDraft}
+        onResume={handleResumeEnglishDraft}
+        onDiscard={() => {
+          clearExamDraft('english');
+          setSavedDraft(null);
+        }}
+      />
+
+      <div className="rounded-3xl overflow-hidden border-2 border-[#C99B3B]/65 bg-gradient-to-br from-[#0e1525] via-[#131b2e] to-[#231521] shadow-xl">
+        <CoVietMeanderStrip tone="gold" />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
+              <CoVietRedSeal text="KHẢO THÍ QUỐC TẾ" sub="CỔ VIỆT CBT" />
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold uppercase tracking-wider">
                 <Globe className="h-3.5 w-3.5" />
-                <span>International CBT Examination Center</span>
+                <span>2,500 Bộ Đề (1,500 Full + 1,000 Siêu Đề Từng Phần)</span>
               </span>
               {onNavigateTab && (
                 <button
@@ -1779,34 +1978,38 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading leading-tight">
-              TRUNG TÂM 1,500 BỘ ĐỀ THI CHUẨN QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white leading-tight" style={{ fontFamily: 'var(--font-coviet-serif)' }}>
+              TRUNG TÂM 2,500 BỘ ĐỀ THI QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Mỗi đề thi gồm <strong className="text-amber-300">ĐÚNG 100 CÂU KHÁC NHAU (0 trùng lặp)</strong> trên giấy thi trắng chuẩn quốc tế <strong className="text-white">CD-IELTS (500 đề · Band 0–9)</strong>, <strong className="text-white">ETS TOEIC 7-Part theo 25 Topic (500 đề · 10–990đ)</strong> và <strong className="text-white">MOET VSTEP B1–C1 (500 đề · Thang 10)</strong> — kèm ảnh chụp thực tế DSLR sắc nét, biểu đồ học thuật, tài liệu Email/Memo, Sơ đồ Mind-Map, Studio Audio đa giọng và AI Whisper chấm nói 5 trục.
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Bao gồm <strong className="text-[#F5D38A]">1,500 Đề Tổng Hợp (500 IELTS · 500 TOEIC · 500 VSTEP)</strong> + <strong className="text-emerald-300">1,000 Siêu Đề Chuyên Từng Phần (100 đề/phần Listening · Reading · Writing · Speaking)</strong> — mỗi đề đúng <strong className="text-white">100 câu độc nhất</strong>, đồng hồ thời gian thật từng phần, lưu nháp tự động &amp; giao diện Giấy Dó Cổ Việt vừa màn hình.
             </p>
           </div>
 
           <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 min-w-[240px]">
-            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
-              <div className="text-lg sm:text-xl font-black text-amber-300 font-mono">{totals.total.toLocaleString('en-US')}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Tổng Bộ Đề</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-[#F5D38A] font-mono">{totals.grandTotal.toLocaleString('en-US')}</div>
+              <div className="text-[10px] text-slate-300 font-bold uppercase">Tổng Siêu Đề</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
-              <div className="text-lg sm:text-xl font-black text-sky-300 font-mono">{totals.topicsCount}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Chủ Đề Topic</div>
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-sky-300 font-mono">100 / Phần</div>
+              <div className="text-[10px] text-slate-300 font-bold uppercase">Đề Chuyên Phần</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-[#C99B3B]/45 text-center">
               <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono">{history.length}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Lượt Đã Thi</div>
+              <div className="text-[10px] text-slate-300 font-bold uppercase">Lượt Đã Thi</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-950/85 border border-slate-700 text-center">
+            <div className="p-3 rounded-xl bg-slate-950/85 border border-[#C99B3B]/45 text-center">
               <div className="text-lg sm:text-xl font-black text-rose-300 font-mono">{wrongBook.length}</div>
-              <div className="text-[10px] text-slate-400 font-bold uppercase">Sổ Câu Sai</div>
+              <div className="text-[10px] text-slate-300 font-bold uppercase">Sổ Câu Sai</div>
             </div>
           </div>
         </div>
+        <CoVietMeanderStrip tone="gold" />
       </div>
+
+      {/* 8-Tier Progressive Difficulty Ladder ("Cơ Bản -> Địa Ngục -> Thiên Ngân Hà -> Siêu Cấp Vũ Trụ") */}
+      <CoVietDifficultyLadderBar selectedId={selectedDifficulty} onSelect={setSelectedDifficulty} />
 
       {/* 4 Even Track Tabs */}
       <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1840,23 +2043,54 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       {/* TRACK CATALOG VIEW */}
       {hubTab !== 'analytics' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl border border-slate-700 bg-[#121626] flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="text-sm font-extrabold text-white">
-                {activeTrackMeta.name} · <span className="text-amber-300">{activeTrackMeta.scaleLabel}</span>
-              </div>
-              <p className="text-xs text-slate-300 leading-relaxed">{activeTrackMeta.summary}</p>
-            </div>
+          {/* Strictly EVEN Section Super-Exam Switcher (500 Full + 100 Super Exams per Section + Random) */}
+          <div
+            data-even-grid="true"
+            className={`grid grid-cols-2 ${activeTrackMeta.skills.length === 2 ? 'lg:grid-cols-4' : 'lg:grid-cols-6'} gap-2`}
+          >
+            <button
+              type="button"
+              onClick={() => setSectionCatalogMode('full')}
+              className={`p-3 rounded-xl border text-left cursor-pointer transition ${
+                sectionCatalogMode === 'full'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A] shadow'
+                  : 'bg-[#121626] text-slate-200 border-slate-700 hover:border-[#C99B3B]'
+              }`}
+            >
+              <div className="text-xs font-extrabold">🏛️ 500 Đề Full</div>
+              <div className="text-[10.5px] opacity-85 mt-0.5">Đủ kỹ năng · 100 câu/đề</div>
+            </button>
+            {activeTrackMeta.skills.map((sk) => {
+              const sm = ENGLISH_SKILL_META[sk] || ENGLISH_SKILL_META.reading;
+              const active = sectionCatalogMode === sk;
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  onClick={() => setSectionCatalogMode(sk)}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition ${
+                    active
+                      ? 'bg-[#F5D38A] text-[#3B171D] border-white font-black shadow'
+                      : 'bg-[#121626] text-slate-200 border-slate-700 hover:border-[#C99B3B]'
+                  }`}
+                >
+                  <div className="text-xs font-extrabold truncate">{sm.icon} +100 {sm.label.split(' ')[0]}</div>
+                  <div className={`text-[10.5px] mt-0.5 ${active ? 'text-[#5D1015] font-bold' : 'text-slate-400'}`}>
+                    100 siêu đề · 100 câu
+                  </div>
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={() => {
                 const pool = filteredCatalog.length > 0 ? filteredCatalog : fullTrackCatalog;
                 handleSelectExamCard(pool[Math.floor(Math.random() * pool.length)], 'exam');
               }}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5 shrink-0"
+              className="p-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-200 text-left cursor-pointer shadow"
             >
-              <Shuffle className="h-3.5 w-3.5" />
-              <span>Bốc Ngẫu Nhiên 1 Đề Thi</span>
+              <div className="text-xs font-black flex items-center gap-1"><Shuffle className="h-3.5 w-3.5" /> Bốc Ngẫu Nhiên</div>
+              <div className="text-[10.5px] font-bold mt-0.5">Thi ngay 1 đề chuẩn</div>
             </button>
           </div>
 

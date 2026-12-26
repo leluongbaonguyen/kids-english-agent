@@ -43,13 +43,30 @@ import {
 } from '../services/hskCbtStorageService.js';
 import { HSK30_TOTAL_WORDS } from '../services/hsk30VocabService.js';
 import { expandHskExamTo100, HSK_TARGET_QUESTIONS } from '../services/hsk100QuestionComposer.js';
+import {
+  HSK_SUPER_SECTIONS,
+  getHskLevelSuperCatalog,
+  getHskSectionSuperCatalog,
+  getHskSuperCatalogTotals,
+  buildHskSuperExam
+} from '../services/hskSuperExamsCatalog.js';
+import { saveExamDraft, loadExamDraft, clearExamDraft } from '../services/examDraftRecovery.js';
+import {
+  DEFAULT_EXAM_DIFFICULTY,
+  getExamDifficultyMeta,
+  applyDifficultyToExam
+} from '../services/examDifficultyLadder.js';
 import { playExamBellCue } from '../services/examAudioStudio.js';
 import {
   CoVietMeanderStrip,
   CoVietRedSeal,
   CoVietCornerFrame,
   CoVietLiveTimerStrip,
-  CoVietTimeReportTable
+  CoVietTimeReportTable,
+  CoVietExamDraftBanner,
+  CoVietQuickShortcutBar,
+  CoVietPrintCertButton,
+  CoVietDifficultyLadderBar
 } from './CoVietExamDecor.jsx';
 import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx';
 import { stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
@@ -184,11 +201,23 @@ export default function HskExamSuite({
   onNavigateTab,
   addToast
 }) {
-  const [hubTab, setHubTab] = useState('cbt'); // 'cbt' | 'legacy100' | 'history' | 'wrong_book'
+  const [hubTab, setHubTab] = useState('cbt'); // 'cbt' | 'super1200' | 'legacy100' | 'records'
+  const [recordsSubTab, setRecordsSubTab] = useState('history'); // 'history' | 'wrong_book'
   const [cbtLevelFilter, setCbtLevelFilter] = useState(initialLevel === 'all' ? 'all' : String(initialLevel));
   const [curatedExams, setCuratedExams] = useState([]);
   const [cbtLoading, setCbtLoading] = useState(true);
   const [cbtLoadErr, setCbtLoadErr] = useState('');
+
+  // +1,200 Super HSK Exams Catalog state (100/Level + 100/Section)
+  const [superScope, setSuperScope] = useState('section'); // 'section' | 'level'
+  const [superLevel, setSuperLevel] = useState(initialLevel === 'all' ? 2 : Math.min(7, Math.max(1, Number(initialLevel) || 2)));
+  const [superSection, setSuperSection] = useState('listening');
+  const [superSearch, setSuperSearch] = useState('');
+  const [superPage, setSuperPage] = useState(1);
+  const superTotals = useMemo(() => getHskSuperCatalogTotals(), []);
+  const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('hsk'));
+  const [sheetFilter, setSheetFilter] = useState('all'); // 'all' | 'unanswered' | 'flagged'
+  const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
 
   // Adaptive generator controls
   const [genLevel, setGenLevel] = useState(initialLevel === 'all' ? 1 : Number(initialLevel) || 1);
@@ -228,7 +257,7 @@ export default function HskExamSuite({
   const [flaggedMap, setFlaggedMap] = useState({}); // { qIdx: true }
   const [audioPlays, setAudioPlays] = useState({}); // { qIdx: number }
   const [fontScale, setFontScale] = useState('md'); // 'sm' | 'md' | 'lg'
-  const [paperMode, setPaperMode] = useState(true); // Official CTI White Exam Paper default
+  const [paperMode, setPaperMode] = useState(false); // Cosmic Dark Cổ Việt Mực Đêm default!
   const [showPinyinHint, setShowPinyinHint] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [lastAttemptSummary, setLastAttemptSummary] = useState(null);
@@ -361,7 +390,7 @@ export default function HskExamSuite({
     }
   }, []);
 
-  const launchExamNow = useCallback(async (exam, mode = 'practice') => {
+  const launchExamNow = useCallback(async (exam, mode = 'practice', diffOverride = null) => {
     stopSpeaking();
     let readyExam = exam;
     if (!exam.isWrongBookDrill && (exam.questions?.length || 0) < HSK_TARGET_QUESTIONS) {
@@ -374,8 +403,12 @@ export default function HskExamSuite({
         setExpandingExam(false);
       }
     }
+    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
+    if (!readyExam.isWrongBookDrill) {
+      readyExam = applyDifficultyToExam(readyExam, diffId, 'zh');
+    }
     const bp = getTierBlueprint(readyExam.level);
-    const strictLockPinyin = mode === 'exam' && !bp.strictPinyinAllowed && !readyExam.isLegacy;
+    const strictLockPinyin = mode === 'exam' && ((!bp.strictPinyinAllowed && !readyExam.isLegacy) || Boolean(readyExam.forceHidePinyin));
     const initMem = {};
     (readyExam.questions || []).forEach((q, idx) => {
       if (q.memoryReadSec) {
@@ -411,12 +444,159 @@ export default function HskExamSuite({
     setElapsedSec(0);
     setShowPinyinHint(!strictLockPinyin && (mode === 'practice' || bp.strictPinyinAllowed));
     scrollToTop(true);
-  }, []);
+  }, [selectedDifficulty]);
 
   // Auto-follow current question page in 24-cell Answer Sheet
   useEffect(() => {
     setSheetPage(Math.floor(currentQIdx / 24));
   }, [currentQIdx]);
+
+  // Filtered Super 1,200 HSK Catalog
+  const rawSuperCatalog = useMemo(() => {
+    return superScope === 'section'
+      ? getHskSectionSuperCatalog(superSection)
+      : getHskLevelSuperCatalog(superLevel);
+  }, [superScope, superSection, superLevel]);
+
+  const filteredSuperCatalog = useMemo(() => {
+    const q = superSearch.trim().toLowerCase();
+    if (!q) return rawSuperCatalog;
+    return rawSuperCatalog.filter((ex) =>
+      `${ex.examNumber} ${ex.codeLabel} ${ex.title} ${ex.subtitle} ${ex.themeVi} ${ex.themeZh}`.toLowerCase().includes(q)
+    );
+  }, [rawSuperCatalog, superSearch]);
+
+  useEffect(() => {
+    setSuperPage(1);
+  }, [superScope, superSection, superLevel, superSearch]);
+
+  const superTotalPages = Math.max(1, Math.ceil(filteredSuperCatalog.length / LEGACY_EXAMS_PER_PAGE));
+  const safeSuperPage = Math.min(superPage, superTotalPages);
+  const visibleSuperExams = useMemo(() => {
+    const start = (safeSuperPage - 1) * LEGACY_EXAMS_PER_PAGE;
+    return filteredSuperCatalog.slice(start, start + LEGACY_EXAMS_PER_PAGE);
+  }, [filteredSuperCatalog, safeSuperPage]);
+
+  const handleLaunchSuperExam = useCallback(async (meta, mode = 'practice') => {
+    if (expandingExam) return;
+    setExpandingExam(true);
+    try {
+      const built = await buildHskSuperExam(meta);
+      built._superMeta = meta;
+      if (mode === 'exam') {
+        setPreExamPrompt({ exam: built, mode: 'exam' });
+        scrollToTop(true);
+      } else {
+        await launchExamNow(built, 'practice');
+      }
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể khởi tạo siêu đề lúc này.', 'error');
+    } finally {
+      setExpandingExam(false);
+    }
+  }, [expandingExam, launchExamNow, addToast]);
+
+  const handleResumeDraft = useCallback(async () => {
+    if (!savedDraft) return;
+    let base = null;
+    if (savedDraft.examKind === 'super' && savedDraft.examMeta) {
+      base = await buildHskSuperExam(savedDraft.examMeta);
+      base._superMeta = savedDraft.examMeta;
+    } else if (savedDraft.examKind === 'legacy') {
+      const rawLeg = HSK_EXAMS_DATABASE.find((e) => e.id === savedDraft.examId);
+      if (rawLeg) base = normalizeLegacyExam(rawLeg);
+    } else {
+      base = curatedExams.find((e) => e.id === savedDraft.examId) || null;
+    }
+    if (!base) {
+      clearExamDraft('hsk');
+      setSavedDraft(null);
+      return;
+    }
+    await launchExamNow(base, savedDraft.examMode || 'practice');
+    setAnswers(savedDraft.answers || {});
+    setFlaggedMap(savedDraft.flaggedMap || {});
+    setCurrentQIdx(Math.min((base.questions?.length || 100) - 1, savedDraft.currentQIdx || 0));
+    if (savedDraft.secondsLeft > 0) setSecondsLeft(savedDraft.secondsLeft);
+    if (savedDraft.elapsedSec > 0) setElapsedSec(savedDraft.elapsedSec);
+    if (savedDraft.sectionLeftSec && Object.keys(savedDraft.sectionLeftSec).length > 0) setSectionLeftSec(savedDraft.sectionLeftSec);
+    if (savedDraft.sectionElapsedSec && Object.keys(savedDraft.sectionElapsedSec).length > 0) setSectionElapsedSec(savedDraft.sectionElapsedSec);
+    addToast?.(`Đã khôi phục bài thi tại câu #${(savedDraft.currentQIdx || 0) + 1}`, 'success');
+  }, [savedDraft, curatedExams, launchExamNow, addToast]);
+
+  // Pro Auto-Save Draft whenever answers / currentQIdx / flags change during an active exam
+  useEffect(() => {
+    if (!activeExam || submitted || activeExam.isWrongBookDrill) return;
+    const qs = activeExam.questions || [];
+    const ansCnt = qs.filter((_, idx) => {
+      const r = answers[idx];
+      if (r === undefined || r === null || r === '') return false;
+      if (Array.isArray(r) && r.length === 0) return false;
+      if (typeof r === 'object' && !Array.isArray(r) && !r.text && !r.recorded && !r.pronunciation) return false;
+      return true;
+    }).length;
+    if (ansCnt === 0 && currentQIdx === 0) return;
+    const examKind = activeExam._superMeta ? 'super' : activeExam.isLegacy ? 'legacy' : 'cbt';
+    saveExamDraft('hsk', {
+      examId: activeExam.id,
+      examTitle: activeExam.title,
+      examKind,
+      examMeta: activeExam._superMeta || null,
+      examMode,
+      currentQIdx,
+      totalQuestions: qs.length,
+      answeredCount: ansCnt,
+      answers,
+      flaggedMap,
+      secondsLeft,
+      totalBudgetSec,
+      elapsedSec,
+      sectionBudgetSec,
+      sectionLeftSec,
+      sectionElapsedSec
+    });
+    setSavedDraft(loadExamDraft('hsk'));
+  }, [activeExam, submitted, answers, flaggedMap, currentQIdx, examMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pro Keyboard Navigation (1-4 / A-D select option, Left/Right nav, F flag, R replay audio)
+  useEffect(() => {
+    if (!activeExam || submitted) return undefined;
+    const onKeyDown = (e) => {
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      const qs = activeExam.questions || [];
+      const q = qs[currentQIdx];
+      if (!q) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stopSpeaking();
+        setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stopSpeaking();
+        setCurrentQIdx((i) => Math.max(0, i - 1));
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFlaggedMap((p) => ({ ...p, [currentQIdx]: !p[currentQIdx] }));
+      } else if (e.key.toLowerCase() === 'r' && (q.audioText || q.transcriptZh)) {
+        e.preventDefault();
+        playQuestionAudio(q.audioText || q.transcriptZh, false);
+      } else if (Array.isArray(q.options) && q.options.length > 0) {
+        const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+        const picked = keyMap[e.key.toLowerCase()];
+        if (picked !== undefined && picked < q.options.length) {
+          const isPracticeLocked = examMode === 'practice' && answers[currentQIdx] !== undefined && answers[currentQIdx] !== null;
+          if (!isPracticeLocked) {
+            e.preventDefault();
+            setAnswers((prev) => ({ ...prev, [currentQIdx]: picked }));
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeExam, submitted, currentQIdx, examMode, answers]);
 
   const handleRequestStartExam = useCallback((exam, mode = 'practice') => {
     if (mode === 'exam' && !exam.isLegacy && !exam.isWrongBookDrill) {
@@ -514,6 +694,8 @@ export default function HskExamSuite({
         }
       });
     } catch {}
+    clearExamDraft('hsk');
+    setSavedDraft(null);
     setLastAttemptSummary({ ...summary, wrongAdded: recorded.wrongAdded });
     setSubmitted(true);
     setConfirmSubmitWarn(false);
@@ -809,6 +991,11 @@ export default function HskExamSuite({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <CoVietRedSeal text={`汉语水平考试 · ${bp.code}`} sub="CỔ VIỆT CBT" />
+                  {activeExam.difficultyMeta && (
+                    <span className={`px-2 py-0.5 rounded border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
+                      {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
+                    </span>
+                  )}
                   <span className="text-[11px] font-bold text-[#F5D38A]">
                     {examMode === 'exam' ? 'Phòng Thi Thời Gian Thật CTI 3.0' : 'Chế Độ Luyện Tập Hội Thoại'}
                   </span>
@@ -977,6 +1164,7 @@ export default function HskExamSuite({
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>Thi Lại Đề Này</span>
                     </button>
+                    <CoVietPrintCertButton />
                     {onOpenVocabForLevel && (
                       <button
                         type="button"
@@ -993,8 +1181,8 @@ export default function HskExamSuite({
                   </div>
                 </div>
 
-                {/* Per-Skill Score Breakdown */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3 border-t border-[#E6D6B5]">
+                {/* Per-Skill Score Breakdown (Strictly Even Grid) */}
+                <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-3 border-t border-[#E6D6B5]">
                   {lastAttemptSummary.skills.map((s) => {
                     const sm = SKILL_META[s.skill] || SKILL_META.reading;
                     return (
@@ -1162,6 +1350,7 @@ export default function HskExamSuite({
               elapsedSec={elapsedSec}
               currentQElapsedSec={questionTimeMap[currentQIdx] || 0}
               targetSecPerQuestion={bp.secPerQuestionTarget || 45}
+              answeredPct={Math.round((answeredCount / Math.max(1, questions.length)) * 100)}
               examMode={examMode}
               paperMode={paperMode}
               warningText={timeWarningBanner}
@@ -1240,7 +1429,7 @@ export default function HskExamSuite({
                   examMode={examMode}
                   showPinyinHint={showPinyinHint && !strictLockPinyin}
                   fontScale={fontScale}
-                  maxAudioPlays={bp.strictAudioPlays}
+                  maxAudioPlays={activeExam.strictAudioPlays || bp.strictAudioPlays}
                   audioPlayCount={audioPlays[currentQIdx] || 0}
                   onRecordAudioPlay={() =>
                     setAudioPlays((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }))
@@ -1313,29 +1502,77 @@ export default function HskExamSuite({
                     </button>
                   )}
                 </div>
+
+                <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={Boolean(currentQ.audioText || currentQ.skill === 'listening')} />
               </CoVietCornerFrame>
 
-              {/* Right Sidebar: Cổ Việt Giấy Dó Official CTI Answer Sheet (答题卡 — 24-cell Paged) */}
+              {/* Right Sidebar: Cổ Việt Giấy Dó Official CTI Answer Sheet (答题卡 — Smart Filter + 24-cell Paged) */}
               {(() => {
                 const SHEET_SIZE = 24;
-                const totalSheetPages = Math.max(1, Math.ceil(questions.length / SHEET_SIZE));
+                const isItemAnswered = (idx) => {
+                  const r = answers[idx];
+                  return r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && r.length === 0) &&
+                    !(typeof r === 'object' && !Array.isArray(r) && !r.text && !r.recorded && !r.pronunciation);
+                };
+                const filteredIndices = questions
+                  .map((_, idx) => idx)
+                  .filter((idx) => {
+                    if (sheetFilter === 'unanswered') return !isItemAnswered(idx);
+                    if (sheetFilter === 'flagged') return Boolean(flaggedMap[idx]);
+                    return true;
+                  });
+                const totalSheetPages = Math.max(1, Math.ceil(filteredIndices.length / SHEET_SIZE));
                 const safeSheetPage = Math.min(sheetPage, totalSheetPages - 1);
-                const sliceStart = safeSheetPage * SHEET_SIZE;
-                const sliceQs = questions.slice(sliceStart, sliceStart + SHEET_SIZE);
+                const sliceIndices = filteredIndices.slice(safeSheetPage * SHEET_SIZE, (safeSheetPage + 1) * SHEET_SIZE);
+                const nextUnansweredIdx = questions.findIndex((_, idx) => idx > currentQIdx && !isItemAnswered(idx));
+                const firstUnansweredIdx = nextUnansweredIdx >= 0 ? nextUnansweredIdx : questions.findIndex((_, idx) => !isItemAnswered(idx));
+
                 return (
-                  <aside className={`rounded-2xl border-2 p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
-                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1F1915]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                  <aside className={`rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
                   }`}>
                     <div className="flex items-center justify-between text-xs font-extrabold">
                       <span>答题卡 · Phiếu Trả Lời</span>
                       <span className="font-mono text-[#8B1E24]">{answeredCount}/{questions.length}</span>
                     </div>
 
+                    {/* Smart Quick-Jump & Filter Bar */}
+                    <div className="grid grid-cols-2 gap-1">
+                      {[
+                        { id: 'all', label: `Tất cả (${questions.length})` },
+                        { id: 'unanswered', label: `Chưa làm (${questions.length - answeredCount})` },
+                        { id: 'flagged', label: `Gắn cờ (${flaggedCount})` }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => { setSheetFilter(f.id); setSheetPage(0); }}
+                          className={`px-2 py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
+                            sheetFilter === f.id
+                              ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#8B1E24]'
+                              : paperMode
+                              ? 'bg-[#FAF3E3] text-[#4A3B2C] border-[#D8C49B]'
+                              : 'bg-slate-900 text-slate-300 border-slate-700'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={firstUnansweredIdx < 0}
+                        onClick={() => { if (firstUnansweredIdx >= 0) { stopSpeaking(); setCurrentQIdx(firstUnansweredIdx); } }}
+                        className="px-2 py-1 rounded-md text-[10px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                      >
+                        → Câu trống
+                      </button>
+                    </div>
+
                     {totalSheetPages > 1 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-1">
+                      <div className="grid grid-cols-2 gap-1">
                         {Array.from({ length: totalSheetPages }).map((_, pIdx) => {
                           const fromN = pIdx * SHEET_SIZE + 1;
-                          const toN = Math.min(questions.length, (pIdx + 1) * SHEET_SIZE);
+                          const toN = Math.min(filteredIndices.length, (pIdx + 1) * SHEET_SIZE);
                           const isPg = pIdx === safeSheetPage;
                           return (
                             <button
@@ -1350,7 +1587,7 @@ export default function HskExamSuite({
                                   : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
                               }`}
                             >
-                              {fromN}–{toN}
+                              {sheetFilter === 'all' ? `${fromN}–${toN}` : `Trang ${pIdx + 1}`}
                             </button>
                           );
                         })}
@@ -1358,24 +1595,22 @@ export default function HskExamSuite({
                     )}
 
                     <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-                      {sliceQs.map((q, offset) => {
-                        const idx = sliceStart + offset;
-                        const r = answers[idx];
-                        const isAns = r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && r.length === 0) &&
-                          !(typeof r === 'object' && !Array.isArray(r) && !r.text && !r.recorded && !r.pronunciation);
+                      {sliceIndices.map((idx) => {
+                        const q = questions[idx];
+                        const isAns = isItemAnswered(idx);
                         const isCur = idx === currentQIdx;
                         const isFlag = Boolean(flaggedMap[idx]);
 
                         return (
                           <button
-                            key={q.id || idx}
+                            key={q?.id || idx}
                             type="button"
                             onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                            className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${isCur
+                            className={`relative h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${isCur
                               ? 'bg-[#8B1E24] text-white border-[#8B1E24] ring-2 ring-amber-400'
                               : isAns
-                                ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
-                                : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
+                                ? paperMode ? 'bg-emerald-100 text-emerald-950 border-emerald-500' : 'bg-emerald-800 text-white border-emerald-500'
+                                : paperMode ? 'bg-white text-[#3B2B1E] border-[#D4BC8B] hover:border-[#8B1E24]' : 'bg-slate-900 text-slate-300 border-slate-700'
                               }`}
                           >
                             {idx + 1}
@@ -1387,7 +1622,7 @@ export default function HskExamSuite({
                       })}
                     </div>
 
-                    <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
+                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-400'}`}>
                       <div>Đỏ: Đang làm</div>
                       <div>Xanh: Đã trả lời</div>
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
@@ -1410,69 +1645,81 @@ export default function HskExamSuite({
 
   return (
     <div className="space-y-5">
-      {/* Top Hero Banner */}
-      <div className="rounded-[26px] p-4 sm:p-6 border border-purple-400/40 bg-gradient-to-br from-slate-950 via-[#1d1233] to-[#281224] shadow-xl">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Auto-Saved Unfinished Exam Recovery Banner */}
+      <CoVietExamDraftBanner
+        draft={savedDraft}
+        onResume={handleResumeDraft}
+        onDiscard={() => {
+          clearExamDraft('hsk');
+          setSavedDraft(null);
+        }}
+      />
+
+      {/* Top Cổ Việt × CTI 3.0 Hero Banner */}
+      <div className="rounded-[24px] overflow-hidden border-2 border-[#C99B3B]/65 bg-gradient-to-br from-[#1d0f18] via-[#2b1420] to-[#171224] shadow-xl">
+        <CoVietMeanderStrip tone="gold" />
+        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[11px] font-black uppercase tracking-wider">
-                <Target className="h-3.5 w-3.5" />
-                <span>Phòng Thi Mô Phỏng CBT Chuẩn Quốc Tế CTI 3.0 · HSK 1–9</span>
-              </div>
+              <CoVietRedSeal text="VĂN MIẾU · CTI 3.0" sub="HSK 1–9" />
               {onNavigateTab && (
                 <button
                   type="button"
                   onClick={() => onNavigateTab('english_exams')}
-                  className="px-3 py-1 rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 hover:brightness-110 text-slate-950 text-[11px] font-black cursor-pointer shadow transition"
+                  className="px-3 py-1 rounded-full bg-gradient-to-r from-[#F5D38A] to-amber-400 hover:brightness-110 text-[#3B171D] text-[11px] font-black cursor-pointer shadow transition"
                 >
-                  🇬🇧 1,500 Đề Thi Anh (IELTS · TOEIC · VSTEP) →
+                  🇬🇧 2,500 Siêu Đề Anh (IELTS · TOEIC · VSTEP) →
                 </button>
               )}
             </div>
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading leading-tight">
-              HỆ THỐNG THI MÔ PHỎNG HSK 1–9 CHUẨN CTI 3.0 &amp; 100 ĐỀ HSK 2–3
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#FFFDF7] leading-tight" style={{ fontFamily: 'var(--font-coviet-serif)' }}>
+              HỆ THỐNG KHẢO THÍ CỔ VIỆT — 1,314 SIÊU ĐỀ HSK 1–9 (100 CÂU HỘI THOẠI/ĐỀ)
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Đủ 7 bậc chuẩn mới <strong className="text-cyan-300">HSK 1 → HSK 7–9</strong> kèm <strong className="text-sky-300">Studio Audio đa giọng Nam–Nữ Bắc Kinh có chuông hiệu &amp; tự sửa lỗi phát âm</strong>, <strong className="text-pink-300">hình ảnh minh họa + biểu đồ số liệu HSK 7–9</strong>, <strong className="text-rose-300">AI Whisper 5 trục chấm nói HSKK</strong>, tạo đề thích ứng từ <strong className="text-amber-300">10,896 từ</strong> &amp; trọn bộ <strong className="text-emerald-300">100 Đề HSK 2–3</strong>.
+            <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+              Chuẩn <strong className="text-[#F5D38A]">CTI HSK 3.0 mới nhất (1–9)</strong> gồm <strong className="text-white">14 Đề Chuẩn Flagship</strong> + <strong className="text-[#F5D38A]">700 Siêu Đề Theo Cấp (100 đề/bậc)</strong> + <strong className="text-emerald-300">500 Siêu Đề Chuyên Từng Phần (100 đề/phần Nghe·Đọc·Viết·Dịch·Nói)</strong> + <strong className="text-cyan-300">100 Đề HSK 2–3</strong> — đồng hồ thời gian thật từng phần, lưu nháp tự động &amp; ảnh DSLR sắc nét.
             </p>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 shrink-0">
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/95 border border-cyan-500/35 text-center">
-              <div className="text-lg sm:text-xl font-black text-cyan-300 font-mono-code">1–9</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Cấp HSK 3.0</div>
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 min-w-[240px]">
+            <div className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-[#F5D38A] font-mono">{(14 + 100 + superTotals.grandTotalSuper).toLocaleString('en-US')}</div>
+              <div className="text-[9.5px] text-amber-100/80 font-bold uppercase">Tổng Bộ Đề HSK</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/95 border border-purple-500/35 text-center">
-              <div className="text-lg sm:text-xl font-black text-purple-300 font-mono-code">14+100</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Bộ Đề Sẵn</div>
+            <div className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-cyan-300 font-mono">100 / Phần</div>
+              <div className="text-[9.5px] text-amber-100/80 font-bold uppercase">Siêu Đề Chuyên Sâu</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/95 border border-emerald-500/35 text-center">
-              <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono-code">{cbtHistory.length}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Lượt Thi</div>
+            <div className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-emerald-300 font-mono">{cbtHistory.length}</div>
+              <div className="text-[9.5px] text-amber-100/80 font-bold uppercase">Lượt Đã Thi</div>
             </div>
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-slate-900/95 border border-rose-500/35 text-center">
-              <div className="text-lg sm:text-xl font-black text-rose-300 font-mono-code">{wrongBook.length}</div>
-              <div className="text-[9.5px] text-slate-400 font-bold uppercase">Sổ Câu Sai</div>
+            <div className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-[#C99B3B]/45 text-center">
+              <div className="text-lg sm:text-xl font-black text-rose-300 font-mono">{wrongBook.length}</div>
+              <div className="text-[9.5px] text-amber-100/80 font-bold uppercase">Sổ Câu Sai</div>
             </div>
           </div>
         </div>
+        <CoVietMeanderStrip tone="gold" />
       </div>
 
-      {/* Sub-Hub Switcher Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      {/* 8-Tier Progressive Difficulty Ladder ("Cơ Bản -> Địa Ngục -> Thiên Ngân Hà -> Siêu Cấp Vũ Trụ") */}
+      <CoVietDifficultyLadderBar selectedId={selectedDifficulty} onSelect={setSelectedDifficulty} />
+
+      {/* 4 Strictly EVEN Sub-Hub Switcher Tabs */}
+      <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[
-          { id: 'cbt', icon: '🏛️', label: 'Thi CBT HSK 1–9 (14 Đề + Tự Tạo)' },
+          { id: 'cbt', icon: '🏛️', label: 'Đề Chuẩn CTI 1–9 (14 Đề)' },
+          { id: 'super1200', icon: '👑', label: `Siêu Kho 1,200 Đề (100/Phần)` },
           { id: 'legacy100', icon: '📚', label: `Kho 100 Đề HSK 2–3 (${passedLegacyCount}/100)` },
-          { id: 'history', icon: '📊', label: `Lịch Sử Thi (${cbtHistory.length})` },
-          { id: 'wrong_book', icon: '📕', label: `Sổ Câu Sai (${wrongBook.length})` }
+          { id: 'records', icon: '📊', label: `Lịch Sử & Sổ Sai (${cbtHistory.length}/${wrongBook.length})` }
         ].map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setHubTab(t.id)}
-            className={`px-3 py-2.5 rounded-2xl text-xs font-black border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${hubTab === t.id
-              ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 border-white/60 shadow-lg'
-              : 'bg-slate-950 text-slate-300 border-white/10 hover:border-amber-400/50 hover:text-white'
+            className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${hubTab === t.id
+              ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A] shadow-lg'
+              : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B] hover:text-white'
               }`}
           >
             <span>{t.icon}</span>
@@ -1480,6 +1727,210 @@ export default function HskExamSuite({
           </button>
         ))}
       </div>
+
+      {/* TAB 2 (NEW): +1,200 SUPER HSK EXAMS (100 PER SECTION + 100 PER LEVEL) */}
+      {hubTab === 'super1200' && (
+        <div className="space-y-4">
+          <div data-even-grid="true" className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSuperScope('section')}
+              className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+                superScope === 'section'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A] shadow-lg'
+                  : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B]'
+              }`}
+            >
+              <div className="text-xs sm:text-sm font-black">🎯 500 Siêu Đề Chuyên Từng Phần Thi (100 Đề / Phần)</div>
+              <div className="text-[11px] opacity-85 mt-0.5">100 Nghe · 100 Đọc · 100 Viết · 100 Dịch · 100 Nói HSKK (100 câu/đề)</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuperScope('level')}
+              className={`p-3.5 rounded-xl border-2 text-left cursor-pointer transition-colors ${
+                superScope === 'level'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A] shadow-lg'
+                  : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B]'
+              }`}
+            >
+              <div className="text-xs sm:text-sm font-black">👑 700 Siêu Đề Tổng Hợp HSK 1 → 9 (100 Đề / Bậc)</div>
+              <div className="text-[11px] opacity-85 mt-0.5">Đủ 7 bậc HSK 1, 2, 3, 4, 5, 6 &amp; 7–9 · 100 câu hội thoại chuẩn CTI 3.0</div>
+            </button>
+          </div>
+
+          {superScope === 'section' ? (
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
+              {HSK_SUPER_SECTIONS.map((sec) => {
+                const active = superSection === sec.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setSuperSection(sec.id)}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${
+                      active
+                        ? 'bg-[#F5D38A] text-[#3B171D] border-white font-black shadow'
+                        : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B]'
+                    }`}
+                  >
+                    <div className="text-[11px] font-extrabold truncate">{sec.code}</div>
+                    <div className="text-xs font-black mt-0.5 truncate">{sec.shortLabel}</div>
+                    <div className={`text-[10px] mt-0.5 ${active ? 'text-[#5D1015]' : 'text-slate-400'}`}>100 câu · {sec.durationMin}p</div>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                disabled={expandingExam}
+                onClick={() => {
+                  const pickEx = rawSuperCatalog[Math.floor(Math.random() * rawSuperCatalog.length)];
+                  handleLaunchSuperExam(pickEx, 'exam');
+                }}
+                className="p-2.5 rounded-xl border border-amber-400/60 bg-gradient-to-br from-amber-500 to-rose-600 text-slate-950 text-left cursor-pointer shadow hover:brightness-110"
+              >
+                <div className="text-[11px] font-black">🎲 BỐC NGẪU NHIÊN</div>
+                <div className="text-xs font-black mt-0.5">Vào Phòng Thi Ngay</div>
+                <div className="text-[10px] font-bold mt-0.5">100 câu · Thời gian thật</div>
+              </button>
+            </div>
+          ) : (
+            <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {HSK_CBT_TIER_BLUEPRINTS.map((bp) => {
+                const active = superLevel === bp.level;
+                return (
+                  <button
+                    key={bp.level}
+                    type="button"
+                    onClick={() => setSuperLevel(bp.level)}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition ${
+                      active
+                        ? 'bg-[#F5D38A] text-[#3B171D] border-white font-black shadow'
+                        : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span>{bp.emoji} {bp.code}</span>
+                      <span className="font-mono text-[10px]">100 Đề</span>
+                    </div>
+                    <div className={`text-[10.5px] mt-0.5 ${active ? 'text-[#5D1015] font-bold' : 'text-slate-400'}`}>
+                      {bp.officialDurationMin}p chuẩn · {bp.cefr}
+                    </div>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                disabled={expandingExam}
+                onClick={() => {
+                  const pickEx = rawSuperCatalog[Math.floor(Math.random() * rawSuperCatalog.length)];
+                  handleLaunchSuperExam(pickEx, 'exam');
+                }}
+                className="p-2.5 rounded-xl border border-amber-400/60 bg-gradient-to-br from-amber-500 to-rose-600 text-slate-950 text-left cursor-pointer shadow hover:brightness-110"
+              >
+                <div className="text-xs font-black">🎲 Bốc 1 Siêu Đề</div>
+                <div className="text-[10.5px] font-bold mt-0.5">Vào phòng thi ngay →</div>
+              </button>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-white/15 bg-[#161224] p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={superSearch}
+                onChange={(e) => setSuperSearch(e.target.value)}
+                placeholder="Tìm số siêu đề (001..100) hoặc chủ đề (Tàu cao tốc, Công sở, Cổ Việt, Bệnh viện, Du học)..."
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-[#F5D38A] focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
+              />
+            </div>
+            <div className="text-xs text-amber-200 font-bold shrink-0">
+              Hiển thị <strong className="text-white">{filteredSuperCatalog.length}</strong> / 100 siêu đề · Trang {safeSuperPage}/{superTotalPages}
+            </div>
+          </div>
+
+          <div id="hsk-super-cards-top" data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {visibleSuperExams.map((meta) => {
+              const best = bestCbtById[meta.id];
+              return (
+                <div
+                  key={meta.id}
+                  data-exam-card="true"
+                  className="rounded-2xl border border-[#C99B3B]/35 hover:border-[#F5D38A] bg-[#171226] p-4 flex flex-col justify-between gap-3 transition-colors shadow-lg"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <CoVietRedSeal text={meta.codeLabel} />
+                      {best ? (
+                        <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/50 text-[10px] font-black font-mono">
+                          {best.totalScore}/{best.maxScore}
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] font-bold text-[#F5D38A] font-mono">100 Câu</span>
+                      )}
+                    </div>
+                    <h4 className="text-sm font-extrabold text-white leading-snug line-clamp-2">{meta.title}</h4>
+                    <p className="text-[11px] text-amber-100/80 leading-snug line-clamp-2">{meta.subtitle}</p>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-white/10 space-y-2">
+                    <div className="flex items-center justify-between text-[10.5px] text-slate-300 font-bold">
+                      <span>⏱️ {meta.durationMinutes}p thật</span>
+                      <span>📋 100 câu (0 trùng)</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={expandingExam}
+                        onClick={() => handleLaunchSuperExam(meta, 'exam')}
+                        className="px-2.5 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#a6232b] text-[#FFF8E7] border border-[#F5D38A]/45 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>Thi Thật</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={expandingExam}
+                        onClick={() => handleLaunchSuperExam(meta, 'practice')}
+                        className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-100 border border-slate-600 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>Luyện Tập</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {superTotalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 pb-2">
+              <button
+                type="button"
+                disabled={safeSuperPage <= 1}
+                onClick={() => { setSuperPage((p) => Math.max(1, p - 1)); scrollToVocabCards('hsk-super-cards-top', 88); }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Trang Trước</span>
+              </button>
+              <span className="px-4 py-2 rounded-xl bg-slate-900 border border-[#C99B3B]/40 text-xs font-black text-[#F5D38A] font-mono">
+                Trang {safeSuperPage} / {superTotalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safeSuperPage >= superTotalPages}
+                onClick={() => { setSuperPage((p) => Math.min(superTotalPages, p + 1)); scrollToVocabCards('hsk-super-cards-top', 88); }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-white disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                <span>Trang Sau</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: CBT HSK 1-9 */}
       {hubTab === 'cbt' && (
@@ -1808,9 +2259,36 @@ export default function HskExamSuite({
         </div>
       )}
 
-      {/* TAB 3: CBT HISTORY */}
-      {hubTab === 'history' && (
-        <div className="rounded-3xl border border-white/10 bg-[#141022] p-4 sm:p-5 space-y-3">
+      {/* TAB 4: RECORDS (HISTORY + WRONG BOOK COMBINED IN 2 EVEN SUB-TABS) */}
+      {hubTab === 'records' && (
+        <div className="space-y-4">
+          <div data-even-grid="true" className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setRecordsSubTab('history')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                recordsSubTab === 'history'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A]'
+                  : 'bg-[#161224] text-slate-300 border-white/15'
+              }`}
+            >
+              📊 Lịch Sử Thi CBT ({cbtHistory.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecordsSubTab('wrong_book')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                recordsSubTab === 'wrong_book'
+                  ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A]'
+                  : 'bg-[#161224] text-slate-300 border-white/15'
+              }`}
+            >
+              📕 Sổ Câu Sai Tự Động ({wrongBook.length})
+            </button>
+          </div>
+
+          {recordsSubTab === 'history' && (
+            <div className="rounded-3xl border border-white/10 bg-[#141022] p-4 sm:p-5 space-y-3">
           <h3 className="text-base font-black text-white flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-emerald-300" />
             <span>Lịch Sử Bài Thi CBT (Lưu &amp; Đồng Bộ Toàn Thiết Bị)</span>
@@ -1862,10 +2340,9 @@ export default function HskExamSuite({
             </div>
           )}
         </div>
-      )}
+          )}
 
-      {/* TAB 4: WRONG-ANSWER NOTEBOOK (SỔ CÂU SAI) */}
-      {hubTab === 'wrong_book' && (() => {
+          {recordsSubTab === 'wrong_book' && (() => {
         const filteredWrong = wrongFilterLv === 'all'
           ? wrongBook
           : wrongBook.filter((w) => w.level === Number(wrongFilterLv));
@@ -1949,6 +2426,8 @@ export default function HskExamSuite({
           </div>
         );
       })()}
+        </div>
+      )}
     </div>
   );
 }

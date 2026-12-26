@@ -163,12 +163,13 @@ const DEFAULT_SYSTEM_CONFIG = {
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
-  performanceOptimizeMode: 'balanced', // 'ultra_smooth' | 'balanced' | 'standard'
+  performanceOptimizeMode: 'standard', // 'standard' (Auto per device) | 'ultra_smooth' | 'balanced'
   performanceOptimizeSeq: 0,
   lastOptimizedAt: '',
   lastOptimizedBy: '',
   kawaiiBackdropId: 'cosmic_velvet_dream',
-  uiThemeMode: 'daylight',
+  uiThemeMode: 'cosmic',
+  darkDefaultMigratedV61: true,
   layoutMotifId: 'astral_moon_fox',
   borderAnimConfig: {
     mode: 'aurora_flow',
@@ -1495,7 +1496,12 @@ export class SystemAdminDO extends DurableObject {
       ? candidateMotif
       : DEFAULT_SYSTEM_CONFIG.layoutMotifId;
     const candidateThemeMode = String(merged.uiThemeMode || '').trim().toLowerCase();
-    merged.uiThemeMode = candidateThemeMode === 'cosmic' ? 'cosmic' : 'daylight';
+    if (!parsed?.darkDefaultMigratedV61) {
+      merged.uiThemeMode = 'cosmic';
+      merged.darkDefaultMigratedV61 = true;
+    } else {
+      merged.uiThemeMode = candidateThemeMode === 'daylight' ? 'daylight' : 'cosmic';
+    }
     this._cachedGlobalSettings = merged;
     return { ...merged };
   }
@@ -2570,7 +2576,8 @@ export class SystemAdminDO extends DurableObject {
       ? candidateMotif
       : 'astral_moon_fox';
     const candidateThemeMode = String(merged.uiThemeMode || '').trim().toLowerCase();
-    merged.uiThemeMode = candidateThemeMode === 'cosmic' ? 'cosmic' : 'daylight';
+    merged.uiThemeMode = candidateThemeMode === 'daylight' ? 'daylight' : 'cosmic';
+    merged.darkDefaultMigratedV61 = true;
     const rawBorder = merged.borderAnimConfig && typeof merged.borderAnimConfig === 'object' ? merged.borderAnimConfig : {};
     merged.borderAnimConfig = {
       mode: ['aurora_flow', 'royal_shimmer', 'neon_prism', 'hover_only', 'static_eco'].includes(rawBorder.mode)

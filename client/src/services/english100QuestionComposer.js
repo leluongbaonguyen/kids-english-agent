@@ -339,20 +339,66 @@ function buildVocabAcademicQuestion(v, pool, rng, idPrefix, track, skill, seqNum
   };
 }
 
+function buildVocabWritingPrompt(v, idPrefix, seqNum) {
+  const cleanWord = String(v.word || '').trim();
+  const cleanVi = String(v.meaning || '').trim();
+  const exEn = String(v.example || v.funnyExample || '').trim();
+  if (!cleanWord || !cleanVi) return null;
+  return {
+    id: `${idPrefix}-wr-${cleanWord.toLowerCase().replace(/[^a-z0-9]/g, '')}-${seqNum}`,
+    skill: 'writing',
+    section: 'WRITING · ACADEMIC SENTENCE & LEXICAL PRECISION',
+    type: 'writing',
+    minWords: 18,
+    targetVocabulary: [cleanWord],
+    promptEn: `Writing Precision #${seqNum} — Write a clear, formal academic sentence (minimum 18 words) using the keyword "${cleanWord}" ${v.ipa || ''} (${cleanVi}) accurately in context:`,
+    sampleAnswer: exEn || `In contemporary international discourse, understanding the strategic role of "${cleanWord}" helps institutions make transparent, well-informed decisions.`,
+    explanation: `Từ mục tiêu: "${cleanWord}" ${v.ipa || ''} = ${cleanVi}.${exEn ? ` Câu mẫu chuẩn ngữ cảnh: "${exEn}"` : ''}`,
+    examTipVi: 'Kết hợp từ mục tiêu với liên từ học thuật (furthermore, whereas, consequently) để tăng điểm Coherence & Lexical Resource.'
+  };
+}
+
+function buildVocabSpeakingPrompt(v, idPrefix, seqNum, accent = 'UK') {
+  const cleanWord = String(v.word || '').trim();
+  const cleanVi = String(v.meaning || '').trim();
+  const exEn = String(v.example || v.funnyExample || '').trim();
+  if (!cleanWord || !cleanVi) return null;
+  return {
+    id: `${idPrefix}-sp-${cleanWord.toLowerCase().replace(/[^a-z0-9]/g, '')}-${seqNum}`,
+    skill: 'speaking',
+    section: 'SPEAKING · FLUENCY & TOPIC RESPONSE (AI Whisper 5-Axis)',
+    type: 'speaking',
+    prepSec: 15,
+    speakSec: 45,
+    accent,
+    audioText: `Examiner: Speaking prompt number ${seqNum}. Could you share a real-life example or opinion using the expression ${cleanWord}?`,
+    promptEn: `Examiner Prompt #${seqNum} — Respond naturally for 30–45 seconds incorporating "${cleanWord}" ${v.ipa || ''} (${cleanVi}) with one concrete personal example:`,
+    sampleAnswer: exEn ? `${exEn} In my own daily experience, this idea has shaped how I plan my studies and communicate effectively.` : `From my perspective, "${cleanWord}" plays a meaningful role in everyday life, especially when balancing study goals and teamwork.`,
+    explanation: `Từ trọng tâm: "${cleanWord}" ${v.ipa || ''} = ${cleanVi}. Bấm ghi âm để AI Whisper chấm 5 trục phát âm chuẩn ${accent}.`,
+    examTipVi: 'Mở đầu trực tiếp bằng quan điểm rõ ràng rồi nối ngay ví dụ thực tế (For instance, ...).'
+  };
+}
+
 /**
- * Expand ANY IELTS / TOEIC / VSTEP exam seamlessly to EXACT 100 UNIQUE, ZERO-DUPLICATE QUESTIONS!
- * Preserves 100% of handcrafted flagship passages, charts, business docs, mind-maps & listening sets.
+ * Expand ANY IELTS / TOEIC / VSTEP exam (Full 1,500 Catalog OR 1,000 Section Super Exams)
+ * seamlessly to EXACT 100 UNIQUE, ZERO-DUPLICATE QUESTIONS!
  */
 export function expandEnglishExamTo100(baseExam, rng) {
   if (!baseExam || !Array.isArray(baseExam.questions)) return baseExam;
   const track = baseExam.track || 'ielts';
+  const focusSkill = baseExam.focusSkill || null;
   const idPrefix = String(baseExam.id || track).replace(/[^a-zA-Z0-9_-]/g, '');
 
   const chosen = [];
   const seenPrompts = new Set();
   const basePromptSeq = new Map();
 
-  for (const rawQ of baseExam.questions) {
+  // For Section Super Exams, retain ONLY flagship questions matching focusSkill!
+  const seedQuestions = focusSkill
+    ? baseExam.questions.filter((q) => (q.skill || 'reading') === focusSkill)
+    : baseExam.questions;
+
+  for (const rawQ of seedQuestions) {
     const q = { ...rawQ };
     const origKey = String(q.promptEn || '').trim();
     if (seenPrompts.has(origKey)) {
@@ -378,94 +424,102 @@ export function expandEnglishExamTo100(baseExam, rng) {
 
   const countSkill = (sk) => chosen.filter((q) => (q.skill || 'reading') === sk).length;
 
-  // Authentic official target distribution per 100-question exam
-  const targetListen = track === 'toeic' ? 45 : track === 'vstep' ? 35 : 30;
-  const targetRead = track === 'toeic' ? 55 : 40;
-
-  // 1. Add extra authentic Listening mini-dialogues & announcements (with real matched photos!)
-  for (const item of pickManyUnique(rng, EXTRA_ENGLISH_LISTENING_ITEMS, EXTRA_ENGLISH_LISTENING_ITEMS.length)) {
-    if (countSkill('listening') >= targetListen) break;
-    const shuf = shuffleWithCorrect(rng, item.options, item.correctIndex);
-    tryPush({
-      id: `${idPrefix}-xl-${chosen.length + 1}`,
-      skill: 'listening',
-      section: track === 'toeic'
-        ? 'PART 3–4 · WORKPLACE CONVERSATIONS & ANNOUNCEMENTS'
-        : track === 'vstep'
-        ? 'LISTENING · PART 1–2 — Announcements & Dialogues'
-        : 'LISTENING · PART 1–2 — Everyday Contexts',
-      type: 'mcq',
-      accent: item.accent,
-      visual: item.sceneKey ? { type: 'scene', sceneKey: item.sceneKey, badge: `${track.toUpperCase()} LISTENING`, caption: item.promptEn.slice(0, 48) } : undefined,
-      audioTurns: item.audioTurns,
-      transcript: item.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
-      promptEn: item.promptEn,
-      options: shuf.options,
-      correctIndex: shuf.correctIndex,
-      explanation: item.explanation,
-      examTipVi: 'Nghe trọn câu sau các từ nối chuyển hướng ("though / instead of / actually") để tránh bẫy gây nhiễu.'
-    });
-  }
-
-  // 2. Top up Listening to targetListen using rich vocabulary audio items from VOCABULARY_DATABASE
-  const vocabPool = pickManyUnique(rng, VOCABULARY_DATABASE || [], 320);
+  const targetListen = focusSkill ? (focusSkill === 'listening' ? 100 : 0) : (track === 'toeic' ? 45 : track === 'vstep' ? 35 : 30);
+  const vocabPool = pickManyUnique(rng, VOCABULARY_DATABASE || [], 420);
   let vCursor = 0;
   let audioSeq = 1;
-  while (countSkill('listening') < targetListen && vCursor < vocabPool.length) {
-    const v = vocabPool[vCursor++];
-    if (tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-l`, track, 'listening', audioSeq))) {
-      audioSeq += 1;
+
+  // 1. Listening dialogues & audio items (skipped when focusSkill !== 'listening')
+  if (!focusSkill || focusSkill === 'listening') {
+    for (const item of pickManyUnique(rng, EXTRA_ENGLISH_LISTENING_ITEMS, EXTRA_ENGLISH_LISTENING_ITEMS.length)) {
+      if (countSkill('listening') >= targetListen) break;
+      const shuf = shuffleWithCorrect(rng, item.options, item.correctIndex);
+      tryPush({
+        id: `${idPrefix}-xl-${chosen.length + 1}`,
+        skill: 'listening',
+        section: track === 'toeic'
+          ? 'PART 3–4 · WORKPLACE CONVERSATIONS & ANNOUNCEMENTS'
+          : track === 'vstep'
+          ? 'LISTENING · PART 1–2 — Announcements & Dialogues'
+          : 'LISTENING · PART 1–2 — Everyday Contexts',
+        type: 'mcq',
+        accent: item.accent,
+        visual: item.sceneKey ? { type: 'scene', sceneKey: item.sceneKey, badge: `${track.toUpperCase()} LISTENING`, caption: item.promptEn.slice(0, 48) } : undefined,
+        audioTurns: item.audioTurns,
+        transcript: item.audioTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+        promptEn: item.promptEn,
+        options: shuf.options,
+        correctIndex: shuf.correctIndex,
+        explanation: item.explanation,
+        examTipVi: 'Nghe trọn câu sau các từ nối chuyển hướng ("though / instead of / actually") để tránh bẫy gây nhiễu.'
+      });
+    }
+
+    while (countSkill('listening') < targetListen && vCursor < vocabPool.length) {
+      const v = vocabPool[vCursor++];
+      if (tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-l`, track, 'listening', audioSeq))) {
+        audioSeq += 1;
+      }
     }
   }
 
-  // 3. Add all 30 curated C1/C2/TOEIC-900 Advanced Grammar & Academic Collocation items
-  for (const g of pickManyUnique(rng, ADVANCED_GRAMMAR_AND_LEXIS_BANK, ADVANCED_GRAMMAR_AND_LEXIS_BANK.length)) {
-    if (chosen.length >= (track === 'toeic' ? ENGLISH_TARGET_QUESTIONS : ENGLISH_TARGET_QUESTIONS - 4)) break;
-    const shuf = shuffleWithCorrect(rng, g.opts.map((text) => ({ text })), g.c);
-    tryPush({
-      id: `${idPrefix}-ag-${chosen.length + 1}`,
-      skill: 'reading',
-      section: track === 'toeic'
-        ? 'PART 5 · INCOMPLETE SENTENCES — Advanced Grammar & Collocations'
-        : track === 'vstep'
-        ? 'READING & USE OF ENGLISH · B2–C1 Structure & Lexis'
-        : 'READING & ACADEMIC LEXIS · Band 7.5–9.0 Precision',
-      type: 'mcq',
-      promptEn: g.p,
-      options: shuf.options,
-      correctIndex: shuf.correctIndex,
-      explanation: g.exp,
-      examTipVi: 'Phân tích cấu trúc mệnh đề, đảo ngữ, thức giả định và collocation học thuật trước khi chọn đáp án.'
-    });
+  // 2. Reading & Academic Lexis / Grammar (when full exam OR focusSkill === 'reading')
+  if (!focusSkill || focusSkill === 'reading') {
+    const readCap = focusSkill === 'reading' ? ENGLISH_TARGET_QUESTIONS : (track === 'toeic' ? ENGLISH_TARGET_QUESTIONS : ENGLISH_TARGET_QUESTIONS - 4);
+    for (const g of pickManyUnique(rng, ADVANCED_GRAMMAR_AND_LEXIS_BANK, ADVANCED_GRAMMAR_AND_LEXIS_BANK.length)) {
+      if (chosen.length >= readCap) break;
+      const shuf = shuffleWithCorrect(rng, g.opts.map((text) => ({ text })), g.c);
+      tryPush({
+        id: `${idPrefix}-ag-${chosen.length + 1}`,
+        skill: 'reading',
+        section: track === 'toeic'
+          ? 'PART 5 · INCOMPLETE SENTENCES — Advanced Grammar & Collocations'
+          : track === 'vstep'
+          ? 'READING & USE OF ENGLISH · B2–C1 Structure & Lexis'
+          : 'READING & ACADEMIC LEXIS · Band 7.5–9.0 Precision',
+        type: 'mcq',
+        promptEn: g.p,
+        options: shuf.options,
+        correctIndex: shuf.correctIndex,
+        explanation: g.exp,
+        examTipVi: 'Phân tích cấu trúc mệnh đề, đảo ngữ, thức giả định và collocation học thuật trước khi chọn đáp án.'
+      });
+    }
+
+    const theoryPool = pickManyUnique(rng, Array.isArray(ENGLISH_THEORY_QUIZ_BANK) ? ENGLISH_THEORY_QUIZ_BANK : [], 70);
+    for (const tq of theoryPool) {
+      if (chosen.length >= readCap) break;
+      if (!tq?.question || !Array.isArray(tq.options) || tq.options.length < 3) continue;
+      const correctIdx = typeof tq.answerIndex === 'number'
+        ? tq.answerIndex
+        : tq.options.findIndex((o) => o === tq.answer);
+      if (correctIdx < 0) continue;
+      const shuf = shuffleWithCorrect(rng, tq.options.map((text) => ({ text: String(text) })), correctIdx);
+      tryPush({
+        id: `${idPrefix}-th-${chosen.length + 1}`,
+        skill: 'reading',
+        section: track === 'toeic' ? 'PART 5 · GRAMMAR ACCURACY' : 'READING & GRAMMAR · Structured Accuracy',
+        type: 'mcq',
+        promptEn: tq.question,
+        options: shuf.options,
+        correctIndex: shuf.correctIndex,
+        explanation: tq.explanation || `Đáp án đúng: ${tq.options[correctIdx]}`,
+        examTipVi: 'Kiểm tra dấu hiệu thì, dạng động từ và cấu trúc câu gốc.'
+      });
+    }
   }
 
-  // 4. Add curated English Theory Encyclopedia grammar quizzes (A2 → C2)
-  const theoryPool = pickManyUnique(rng, Array.isArray(ENGLISH_THEORY_QUIZ_BANK) ? ENGLISH_THEORY_QUIZ_BANK : [], 60);
-  for (const tq of theoryPool) {
-    if (chosen.length >= (track === 'toeic' ? ENGLISH_TARGET_QUESTIONS : ENGLISH_TARGET_QUESTIONS - 4)) break;
-    if (!tq?.question || !Array.isArray(tq.options) || tq.options.length < 3) continue;
-    const correctIdx = typeof tq.answerIndex === 'number'
-      ? tq.answerIndex
-      : tq.options.findIndex((o) => o === tq.answer);
-    if (correctIdx < 0) continue;
-    const shuf = shuffleWithCorrect(rng, tq.options.map((text) => ({ text: String(text) })), correctIdx);
-    tryPush({
-      id: `${idPrefix}-th-${chosen.length + 1}`,
-      skill: 'reading',
-      section: track === 'toeic'
-        ? 'PART 5 · GRAMMAR ACCURACY'
-        : 'READING & GRAMMAR · Structured Accuracy',
-      type: 'mcq',
-      promptEn: tq.question,
-      options: shuf.options,
-      correctIndex: shuf.correctIndex,
-      explanation: tq.explanation || `Đáp án đúng: ${tq.options[correctIdx]}`,
-      examTipVi: 'Kiểm tra dấu hiệu thì, dạng động từ và cấu trúc câu gốc.'
-    });
+  // 3. Dedicated Writing Section Super Exam top-up (100 unique writing prompts!)
+  if (focusSkill === 'writing') {
+    let wSeq = 1;
+    while (chosen.length < ENGLISH_TARGET_QUESTIONS && vCursor < vocabPool.length) {
+      const v = vocabPool[vCursor++];
+      if (tryPush(buildVocabWritingPrompt(v, idPrefix, wSeq))) wSeq += 1;
+    }
   }
 
-  // 5. Add extra Speaking prompts for IELTS & VSTEP (NOT TOEIC L&R)
-  if (track !== 'toeic') {
+  // 4. Speaking prompts (full IELTS/VSTEP OR 100 unique speaking prompts for Speaking Super Exams)
+  if ((!focusSkill && track !== 'toeic') || focusSkill === 'speaking') {
     for (const sp of EXTRA_SPEAKING_QUESTIONS) {
       if (chosen.length >= ENGLISH_TARGET_QUESTIONS) break;
       tryPush({
@@ -483,12 +537,19 @@ export function expandEnglishExamTo100(baseExam, rng) {
         examTipVi: 'Trả lời trực diện, mở rộng lý do kèm ví dụ thực tế và ghi âm để AI Whisper chấm 5 trục.'
       });
     }
+    if (focusSkill === 'speaking') {
+      let spSeq = 1;
+      while (chosen.length < ENGLISH_TARGET_QUESTIONS && vCursor < vocabPool.length) {
+        const v = vocabPool[vCursor++];
+        if (tryPush(buildVocabSpeakingPrompt(v, idPrefix, spSeq, baseExam.accent || 'UK'))) spSeq += 1;
+      }
+    }
   }
 
-  // 6. Top up Reading contextual cloze to reach EXACT 100 unique questions
+  // 5. Top up Reading contextual cloze to reach EXACT 100 unique questions
   while (chosen.length < ENGLISH_TARGET_QUESTIONS && vCursor < vocabPool.length) {
     const v = vocabPool[vCursor++];
-    tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-r`, track, 'reading'));
+    tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-r`, track, focusSkill === 'listening' ? 'listening' : 'reading', audioSeq++));
   }
 
   // Final skill ordering: Listening -> Reading -> Writing -> Speaking

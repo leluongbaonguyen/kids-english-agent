@@ -644,8 +644,50 @@ function buildHsk79TranslationItem(word, idPrefix, seqNum) {
   };
 }
 
+function buildSpeakingDialoguePrompt(word, idPrefix, seqNum) {
+  const ex = Array.isArray(word.ex) ? word.ex : null;
+  const themes = [
+    `Hãy nói 30–45 giây mô tả một tình huống đời sống sử dụng từ 「${word.s}」 (${word.p})`,
+    `Đóng vai nhân vật trả lời bạn thân về chủ đề liên quan đến 「${word.s}」 (${word.p})`,
+    `Nêu quan điểm cá nhân và ví dụ thực tế xoay quanh khái niệm 「${word.s}」 (${word.p})`
+  ];
+  const promptLine = themes[seqNum % themes.length];
+  return {
+    id: `${idPrefix}-spw-${word.n}`,
+    skill: 'speaking',
+    section: '四、口语 · HSKK 情景口语反应 (Phản xạ hội thoại & Chấm AI Whisper 5 trục)',
+    type: 'speaking',
+    prepSec: 15,
+    speakSec: 45,
+    audioText: ex?.[0] ? `${word.s}。${ex[0]}` : word.s,
+    promptZh: `【口语 #${seqNum}】请结合词语「${word.s}」进行中文口语表达：\n${promptLine}`,
+    promptPinyin: `${word.p} (${word.vi.split(';')[0].trim()})${word.vp ? ` · Đọc Việt: ${word.vp}` : ''}`,
+    sampleAnswer: ex?.[0] ? `${ex[0]} 在日常生活中，我经常用「${word.s}」来和朋友交流。` : `我觉得「${word.s}」在现代生活中非常重要，值得我们认真理解和运用。`,
+    sampleVi: ex?.[2] || `Ví dụ mẫu áp dụng trực tiếp từ khóa "${word.s}" (${word.vi}).`,
+    explanation: `Từ trọng tâm: 「${word.s}」 [${word.p}] = ${word.vi}. Ghi âm nói trôi chảy 2–3 câu hoàn chỉnh để AI chấm 5 trục.`,
+    examTipVi: 'Giữ nhịp nói đều, nhấn đúng thanh điệu từ khóa và mở rộng bằng 1 ví dụ cá nhân.'
+  };
+}
+
+function buildWritingSentenceBuildPrompt(word, idPrefix, seqNum) {
+  const ex = Array.isArray(word.ex) ? word.ex : null;
+  return {
+    id: `${idPrefix}-ws-${word.n}`,
+    skill: 'writing',
+    section: '三、书写 · 指定词语造句 (Đặt câu / Viết đoạn với từ khóa CTI)',
+    type: 'writing',
+    minChars: 10,
+    requiredWords: [word.s],
+    promptZh: `【书写 #${seqNum}】请使用指定词语「${word.s}」（${word.p}）写一句通顺、完整的中文对话句（至少 10 个汉字）：`,
+    promptPinyin: `Nghĩa: ${word.vi.split(';')[0].trim()} · Hán–Việt: ${word.hv || '—'}`,
+    sampleAnswer: ex?.[0] || `在日常生活中，我们经常会遇到与「${word.s}」有关的情况。`,
+    explanation: `Câu mẫu tham khảo dùng chuẩn 「${word.s}」: ${ex?.[0] || word.s}${ex?.[2] ? ` (${ex[2]})` : ''}.`,
+    examTipVi: 'Đặt từ khóa đúng vị trí từ loại trong câu (chủ ngữ / động từ / trạng ngữ) và kết thúc bằng dấu câu chuẩn.'
+  };
+}
+
 /**
- * Expand ANY HSK exam (Flagship CBT 1–9, Legacy 100 HSK 2–3, or Adaptive)
+ * Expand ANY HSK exam (Flagship CBT 1–9, Legacy 100 HSK 2–3, Level Super 700, or Section Super 500)
  * to EXACT 100 UNIQUE DIALOGUE-DRIVEN QUESTIONS aligned with CTI HSK 3.0 official structure & real-time timers!
  */
 export async function expandHskExamTo100(baseExam, options = {}) {
@@ -657,15 +699,16 @@ export async function expandHskExamTo100(baseExam, options = {}) {
   }
 
   const lv = Math.min(7, Math.max(1, Number(baseExam.level) || 2));
+  const focusSkill = options.focusSkill || baseExam.focusSkill || null;
   const bp = getTierBlueprint(lv);
-  const rng = createRng(hashSeed(`${baseExam.id || baseExam.title}:hsk100:v2dialogue`));
+  const rng = createRng(hashSeed(`${baseExam.id || baseExam.title}:hsk100:v2dialogue:${focusSkill || 'all'}`));
   const shardLoader = typeof options.shardLoader === 'function' ? options.shardLoader : loadHsk30Level;
 
-  const shardLevels = lv === 1 ? [1, 2] : lv === 2 ? [2, 1, 3] : [lv, Math.max(1, lv - 1)];
-  const loadedShards = await Promise.all(shardLevels.map((l) => Promise.resolve(shardLoader(l)).catch(() => [])));
+  const shardLevels = lv === 1 ? [1, 2, 3] : lv === 2 ? [2, 1, 3] : [lv, Math.max(1, lv - 1), Math.min(7, lv + 1)];
+  const loadedShards = await Promise.all([...new Set(shardLevels)].map((l) => Promise.resolve(shardLoader(l)).catch(() => [])));
   const primaryPool = loadedShards[0] || [];
   const combinedPool = loadedShards.flat().filter((w) => w && w.s && w.vi);
-  const pool = primaryPool.length >= 160 ? primaryPool : combinedPool;
+  const pool = primaryPool.length >= 220 ? primaryPool : combinedPool;
 
   const chosen = originalQs.map((q) => ({ ...q }));
   const seenPrompts = new Set(chosen.map((q) => String(q.promptZh || '').trim()));
@@ -682,14 +725,14 @@ export async function expandHskExamTo100(baseExam, options = {}) {
 
   const countSkill = (sk) => chosen.filter((q) => (q.skill || 'reading') === sk).length;
 
-  // Latest CTI HSK 3.0 per-level official skill allocation (totals exact 100 unique questions!)
-  const hasWriting = lv >= 2;
-  const hasSpeaking = lv >= 3;
-  const hasTranslation = lv === 7;
-  const TARGET_L = lv === 1 ? 45 : lv === 7 ? 30 : 35;
-  const TARGET_R = lv === 1 ? 55 : lv === 7 ? 35 : 40;
-  const TARGET_TR = hasTranslation ? 12 : 0;
-  const TARGET_SP = hasSpeaking ? (lv === 7 ? 3 : 3) : 0;
+  // Latest CTI HSK 3.0 per-level official skill allocation OR 100% single-section focus for Section Super Exams!
+  const hasWriting = focusSkill ? focusSkill === 'writing' : lv >= 2;
+  const hasSpeaking = focusSkill ? focusSkill === 'speaking' : lv >= 3;
+  const hasTranslation = focusSkill ? focusSkill === 'translation' : lv === 7;
+  const TARGET_L = focusSkill ? (focusSkill === 'listening' ? 100 : 0) : (lv === 1 ? 45 : lv === 7 ? 30 : 35);
+  const TARGET_R = focusSkill ? (focusSkill === 'reading' ? 100 : 0) : (lv === 1 ? 55 : lv === 7 ? 35 : 40);
+  const TARGET_TR = focusSkill ? (focusSkill === 'translation' ? 100 : 0) : (hasTranslation ? 12 : 0);
+  const TARGET_SP = focusSkill ? (focusSkill === 'speaking' ? 100 : 0) : (hasSpeaking ? 3 : 0);
 
   const idPrefix = String(baseExam.id || `hsk${lv}`).replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -797,12 +840,19 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && cursor < shuffledWords.length) {
       const w = shuffledWords[cursor++];
       if (usedWordNos.has(w.n)) continue;
-      const q = buildWordPinyinFillInput(w, idPrefix);
+      const q = buildWordPinyinFillInput(w, idPrefix) || buildWritingSentenceBuildPrompt(w, idPrefix, chosen.length + 1);
       if (tryPush(q)) usedWordNos.add(w.n);
+    }
+    let writeSeq = 1;
+    let wFb = 0;
+    while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && wFb < combinedPool.length) {
+      const w = combinedPool[wFb++];
+      if (usedWordNos.has(w.n)) continue;
+      if (tryPush(buildWritingSentenceBuildPrompt(w, idPrefix, writeSeq++))) usedWordNos.add(w.n);
     }
   }
 
-  // 7. HSK 3–9 Companion Speaking HSKK prompts
+  // 7. HSK 3–9 Companion Speaking HSKK prompts (or 100 Speaking prompts for Section Super Exams)
   if (hasSpeaking) {
     for (const sp of CURATED_HSKK_PROMPTS) {
       if (chosen.length >= HSK_TARGET_QUESTIONS) break;
@@ -822,14 +872,30 @@ export async function expandHskExamTo100(baseExam, options = {}) {
         examTipVi: 'Bấm ghi âm để AI Whisper chấm 5 trục phát âm chuẩn ngay trong phòng thi.'
       });
     }
+    let spSeq = 1;
+    let spCur = 0;
+    while (focusSkill === 'speaking' && chosen.length < HSK_TARGET_QUESTIONS && spCur < combinedPool.length) {
+      const w = combinedPool[spCur++];
+      if (usedWordNos.has(w.n)) continue;
+      if (tryPush(buildSpeakingDialoguePrompt(w, idPrefix, spSeq++))) usedWordNos.add(w.n);
+    }
   }
 
-  // Safety top-up if pool ever needed extra unique reading dialogues
+  // Safety top-up honoring focusSkill if pool needed extra items
   let fallbackCursor = 0;
   while (chosen.length < HSK_TARGET_QUESTIONS && fallbackCursor < combinedPool.length) {
     const w = combinedPool[fallbackCursor++];
     if (usedWordNos.has(w.n)) continue;
-    const q = buildReadingDialogueComprehensionMcq(w, combinedPool, rng, `${idPrefix}-fb`, readSeq++);
+    const q =
+      focusSkill === 'listening'
+        ? buildWordListeningDialogueMcq(w, combinedPool, rng, `${idPrefix}-fb`, listenSeq++)
+        : focusSkill === 'writing'
+        ? buildWritingSentenceBuildPrompt(w, `${idPrefix}-fb`, chosen.length + 1)
+        : focusSkill === 'translation'
+        ? buildHsk79TranslationItem(w, `${idPrefix}-fb`, trSeq++)
+        : focusSkill === 'speaking'
+        ? buildSpeakingDialoguePrompt(w, `${idPrefix}-fb`, chosen.length + 1)
+        : buildReadingDialogueComprehensionMcq(w, combinedPool, rng, `${idPrefix}-fb`, readSeq++);
     if (tryPush(q)) usedWordNos.add(w.n);
   }
 

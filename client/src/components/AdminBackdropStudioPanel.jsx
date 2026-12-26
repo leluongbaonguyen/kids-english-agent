@@ -33,7 +33,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewBackdropId = '',
   onPreviewBackdrop,
   onPublishBackdrop,
-  activeUiThemeMode = 'daylight',
+  activeUiThemeMode = 'cosmic',
   onPublishUiThemeMode,
   activeMotifId = DEFAULT_LAYOUT_MOTIF_ID,
   previewMotifId = '',

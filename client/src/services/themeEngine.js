@@ -11,8 +11,9 @@ import { useState, useEffect, useCallback } from 'react';
 
 export const THEME_STORAGE_KEY = 'kids_ui_theme_v41';
 export const THEME_USER_OVERRIDE_KEY = 'kids_ui_theme_user_pinned_v41';
+export const THEME_DARK_DEFAULT_MIGRATION_KEY = 'kids_ui_theme_dark_v61';
 export const THEME_CHANGED_EVENT = 'kids-ui-theme-changed';
-export const DEFAULT_UI_THEME = 'daylight';
+export const DEFAULT_UI_THEME = 'cosmic';
 
 export const UI_THEMES = {
   daylight: {
@@ -54,6 +55,12 @@ export function hasUserPinnedUiTheme() {
 export function getSavedUiTheme() {
   if (typeof window === 'undefined') return DEFAULT_UI_THEME;
   try {
+    if (window.localStorage.getItem(THEME_DARK_DEFAULT_MIGRATION_KEY) !== '1') {
+      window.localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_UI_THEME);
+      window.localStorage.removeItem(THEME_USER_OVERRIDE_KEY);
+      window.localStorage.setItem(THEME_DARK_DEFAULT_MIGRATION_KEY, '1');
+      return DEFAULT_UI_THEME;
+    }
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === 'cosmic' || stored === 'daylight') return stored;
   } catch {}
@@ -167,7 +174,7 @@ export function useUiTheme() {
     theme,
     isDark: theme === 'cosmic',
     isLight: theme === 'daylight',
-    meta: UI_THEMES[theme] || UI_THEMES.daylight,
+    meta: UI_THEMES[theme] || UI_THEMES.cosmic,
     setTheme,
     toggleTheme: toggle
   };
