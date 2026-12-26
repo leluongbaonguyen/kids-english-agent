@@ -7,6 +7,8 @@
  * - 9 Specialized Subclasses extending BaseGameLevelEngine for every single game in the system!
  */
 
+import { getGameHellState } from './gameHellModeEngine.js';
+
 export const MAX_GAME_LEVEL = 100;
 export const GAME_LEVELS_STORAGE_KEY = 'kids_game_levels_100_v1';
 export const GAME_LEVEL_UPDATED_EVENT = 'kids-game-levels-100-updated';
@@ -90,11 +92,16 @@ export class BaseGameLevelEngine {
     const realm = this.getRealm(lv);
     const isBoss = this.isBossLevel(lv);
     const isHell = realm.isHell;
-    // Smooth exponential-linear curve: gentle at Lv1..30, fierce at Lv71..100
-    const difficultyMult = Number((1 + t * 1.45 + Math.pow(t, 2.4) * 1.35 + (isBoss ? 0.18 : 0)).toFixed(2));
-    const rewardMult = Number((1 + t * 2.4 + (isBoss ? 0.5 : 0) + (isHell ? 0.8 : 0)).toFixed(2));
-    const timerSec = Math.max(8, Math.round(28 - t * 17 - (isHell ? 2 : 0)));
-    const passPct = Math.min(95, Math.round(60 + t * 28 + (isHell ? 5 : 0)));
+    const hellState = getGameHellState(this.#gameId);
+    const activeHell = isHell || hellState.isHellActive;
+    // Smooth exponential-linear curve: gentle at Lv1..30, terrifying at Lv71..100 + Hell Overdrive!
+    const baseDiff = 1 + t * 1.45 + Math.pow(t, 2.4) * 1.35 + (isBoss ? 0.18 : 0);
+    const difficultyMult = Number((baseDiff * hellState.speedMult).toFixed(2));
+    const baseReward = 1 + t * 2.4 + (isBoss ? 0.5 : 0) + (isHell ? 0.8 : 0);
+    const rewardMult = Number((baseReward * hellState.rewardMult).toFixed(2));
+    const rawTimer = Math.round((28 - t * 17 - (isHell ? 2 : 0)) * hellState.timerMult);
+    const timerSec = Math.max(5, rawTimer);
+    const passPct = Math.min(98, Math.round(60 + t * 28 + (activeHell ? 6 : 0)));
     return {
       gameId: this.#gameId,
       level: lv,
@@ -103,7 +110,12 @@ export class BaseGameLevelEngine {
       realm,
       academicTier: realm.tier,
       isBoss,
-      isHell,
+      isHell: activeHell,
+      hellTierId: hellState.tierId,
+      hellRewardMult: hellState.rewardMult,
+      hellSpeedMult: hellState.speedMult,
+      hellHazardMult: hellState.hazardMult,
+      hellObstaclesEnabled: hellState.hellObstaclesEnabled || isHell,
       difficultyMult,
       rewardMult,
       timerSec,

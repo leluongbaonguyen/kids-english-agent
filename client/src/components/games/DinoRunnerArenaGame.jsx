@@ -25,6 +25,7 @@ import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
 import { realtimeGameService } from '../../services/realtimeGameService.js';
 import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
+import { getGameHellState, subscribeGameHellUpdates } from '../../services/gameHellModeEngine.js';
 import { DinoBossController } from '../../services/dinoBossEngine.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
@@ -202,7 +203,12 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const [dinoSave, setDinoSave] = useState(() => loadDinoSave());
   const [gameLevel, setGameLevel] = useState(() => dinoLevelEngine.getProgress().currentLevel);
-  const levelConfig = useMemo(() => dinoLevelEngine.getConfig(gameLevel), [gameLevel]);
+  const [hellState, setHellState] = useState(() => getGameHellState('dino_runner'));
+  useEffect(() => {
+    setHellState(getGameHellState('dino_runner'));
+    return subscribeGameHellUpdates(() => setHellState(getGameHellState('dino_runner')));
+  }, []);
+  const levelConfig = useMemo(() => dinoLevelEngine.getConfig(gameLevel), [gameLevel, hellState.tierId, hellState.curses.length]);
   const levelConfigRef = useRef(levelConfig);
   levelConfigRef.current = levelConfig;
   const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'paused' | 'gate' | 'crashed'
@@ -1697,6 +1703,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       <div
         data-dino-stage="true"
         data-dino-fx-state={answerFx?.kind || 'none'}
+        data-hell-active={hellState.isHellActive ? 'true' : 'false'}
+        data-hell-tier={hellState.tierId}
+        data-curse-fog={hellState.curses.includes('cursed_fog') ? 'true' : 'false'}
         className={`relative ${
           isFullscreen
             ? 'dino-stage-fullscreen'

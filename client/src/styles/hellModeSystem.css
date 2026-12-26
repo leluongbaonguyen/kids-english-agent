@@ -1,0 +1,49 @@
+/* ============================================================================
+   HELL & NIGHTMARE OVERDRIVE VISUAL THEME FOR ALL 9 GAMES (v84)
+   Strictly zero-lag: pure CSS borders & subtle radial vignette,
+   60FPS lightweight painting, 100% responsive (320px–4K).
+   ============================================================================ */
+
+[data-hell-active="true"] {
+  border-color: rgba(239, 68, 68, 0.72) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 146, 60, 0.35),
+    0 0 22px -6px rgba(220, 38, 38, 0.45) !important;
+}
+
+[data-hell-tier="blood_moon"],
+[data-hell-tier="abyss"],
+[data-hell-tier="apocalypse"] {
+  position: relative;
+}
+
+[data-hell-tier="blood_moon"]::after,
+[data-hell-tier="abyss"]::after,
+[data-hell-tier="apocalypse"]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 15;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(127, 29, 29, 0.38) 100%);
+}
+
+[data-hell-tier="abyss"]::after {
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(59, 7, 100, 0.48) 100%);
+}
+
+[data-hell-tier="apocalypse"]::after {
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(153, 27, 27, 0.56) 100%);
+}
+
+[data-curse-fog="true"]::after {
+  background: radial-gradient(ellipse at center, transparent 34%, rgba(2, 6, 23, 0.74) 100%) !important;
+}
+
+/* Compact terrifying badges & responsive grids on narrow phones */
+@media (max-width: 640px) {
+  [data-hell-overdrive-panel="true"] {
+    padding: 10px !important;
+  }
+}

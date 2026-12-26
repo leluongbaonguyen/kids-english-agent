@@ -4,6 +4,7 @@ import { setAiLiveContext, clearAiLiveContext, openAiCopilot, inferGameIdFromTex
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import GameLevel100Bar from './GameLevel100Bar.jsx';
+import { getGameHellState, subscribeGameHellUpdates } from '../../services/gameHellModeEngine.js';
 
 /**
  * Unified AAA Studio Top HUD Bar — Ultra-Compact Cross-Device Layout (Portrait/Landscape/Desktop).
@@ -30,6 +31,12 @@ export function GameTopBar({
   const { isFullscreen, toggleFullscreen } = useActiveGameFullscreen();
   const coStudyRoom = useCoStudyRoom();
   const resolvedGameId = gameId || inferGameIdFromText(title, badge);
+  const [hellState, setHellState] = useState(() => getGameHellState(resolvedGameId));
+
+  useEffect(() => {
+    setHellState(getGameHellState(resolvedGameId));
+    return subscribeGameHellUpdates(() => setHellState(getGameHellState(resolvedGameId)));
+  }, [resolvedGameId]);
 
   useEffect(() => {
     if (!title) return undefined;
@@ -45,7 +52,13 @@ export function GameTopBar({
   }, [resolvedGameId, title, badge, objective]);
 
   return (
-    <div data-game-topbar="true" className={`arena-panel arena-reticle rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}>
+    <div
+      data-game-topbar="true"
+      data-hell-active={hellState.isHellActive ? 'true' : 'false'}
+      data-hell-tier={hellState.tierId}
+      data-curse-fog={hellState.curses.includes('cursed_fog') ? 'true' : 'false'}
+      className={`arena-panel arena-reticle rounded-2xl sm:rounded-3xl overflow-hidden bg-gradient-to-r ${accentGrad} text-white`}
+    >
       <div className="arena-kawaii-topstripe" aria-hidden="true" />
       <div data-game-topbar-row="true" className="arena-scanline-header px-2.5 py-1.5 sm:px-4 sm:py-2 gap-2 flex flex-col lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2 min-w-0">

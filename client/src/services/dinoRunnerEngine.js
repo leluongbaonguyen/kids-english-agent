@@ -4,6 +4,9 @@
  * and mathematically fair procedural wave generation for endless runs where Dino can die & restart.
  */
 import { DINO_EXTRA_OBSTACLES } from './dinoExtraObstacles.js';
+import { DINO_HELL_SUPER_OBSTACLES, getGameHellState } from './gameHellModeEngine.js';
+export { DINO_HELL_SUPER_OBSTACLES };
+export const DINO_HELL_SUPER_OBSTACLE_COUNT = DINO_HELL_SUPER_OBSTACLES.length;
 export { DINO_SCENERY_SCENES, SCENERY_SPAN_M, getSceneryAtDistance } from './dinoSceneryCatalog.js';
 
 export const DINO_UPGRADE_STORAGE_KEY = 'kids_dino_runner_upgrades_v1';
@@ -1066,8 +1069,18 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
   // Gradual obstacle unlock: first 180m stays friendly even on high levels, then escalates smoothly!
   const rampWeight = Math.min(1, safeDist / 220);
   const effectiveDist = safeDist + (lv - 1) * 11 * rampWeight;
+  const hellState = getGameHellState('dino_runner');
   const unlocked = DINO_OBSTACLES.filter((o) => effectiveDist >= o.minDist);
-  const pool = unlocked.length > 0 ? unlocked : [DINO_OBSTACLES[0]];
+  const useHellSuper = hellState.hellObstaclesEnabled || lv >= 75 || safeDist >= 1200;
+  const hellPool = useHellSuper ? DINO_HELL_SUPER_OBSTACLES : [];
+  const pool =
+    hellState.tierId === 'apocalypse'
+      ? hellPool
+      : hellState.isHellActive
+        ? [...unlocked, ...hellPool, ...hellPool]
+        : unlocked.length > 0
+          ? [...unlocked, ...hellPool]
+          : [DINO_OBSTACLES[0]];
 
   const roll = rng();
   const obstacles = [];
@@ -1165,7 +1178,7 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     extraProps = { zapPhase: rng() * Math.PI * 2 };
   } else if (spec.kind === 'duck_beam') {
     yOffset = 38;
-  } else if (spec.kind === 'meteor') {
+  } else if (spec.kind === 'meteor' || spec.kind === 'meteor_fall') {
     // Diagonal meteor starting top-right and targeting ahead on ground
     yOffset = 230;
     extraProps = {
@@ -1220,12 +1233,13 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     });
   }
 
-  // Gradual spacing curve: starts generous at 0m, tightens smoothly as distance & level climb!
+  // Gradual spacing curve: starts generous at 0m, tightens fiercely under Hell Overdrive (fair human floor 0.58s!)
   const distTighten = Math.min(1, safeDist / 1600);
-  const lvGapMult = Math.max(0.7, 1 - (((lv - 1) / 99) * 0.24 * (0.35 + 0.65 * distTighten)) - (lv >= 91 ? 0.04 : 0));
-  const minGapPx = (390 + Math.min(185, (safeSpeed - 310) * 0.62)) * lvGapMult;
-  const randExtraPx = rng() * 195 * lvGapMult;
-  const cooldownSec = Math.max(0.75, Math.min(2.5, (minGapPx + randExtraPx) / safeSpeed));
+  const lvGapMult = Math.max(0.66, 1 - (((lv - 1) / 99) * 0.24 * (0.35 + 0.65 * distTighten)) - (lv >= 91 ? 0.05 : 0));
+  const hellHazardDiv = Math.max(1, hellState.hazardMult || 1);
+  const minGapPx = ((390 + Math.min(185, (safeSpeed - 310) * 0.62)) * lvGapMult) / Math.min(1.55, Math.sqrt(hellHazardDiv));
+  const randExtraPx = (rng() * 195 * lvGapMult) / Math.min(1.5, Math.sqrt(hellHazardDiv));
+  const cooldownSec = Math.max(0.58, Math.min(2.5, (minGapPx + randExtraPx) / safeSpeed));
 
   return { obstacles, collectibles, cooldownSec };
 }

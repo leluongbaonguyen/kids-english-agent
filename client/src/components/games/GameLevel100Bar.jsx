@@ -7,6 +7,14 @@ import {
   getGameLevelEngine,
   subscribeGameLevelUpdates
 } from '../../services/gameLevelSystem.js';
+import {
+  GAME_HELL_TIERS,
+  GAME_CURSE_MODIFIERS,
+  getGameHellState,
+  setGameHellTier,
+  toggleGameCurseModifier,
+  subscribeGameHellUpdates
+} from '../../services/gameHellModeEngine.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { playClickSound } from '../../utils/gameAudio.js';
 
@@ -24,7 +32,9 @@ export default function GameLevel100Bar({
 }) {
   const engine = useMemo(() => getGameLevelEngine(gameId), [gameId]);
   const [progress, setProgress] = useState(() => engine.getProgress());
+  const [hellState, setHellState] = useState(() => getGameHellState(gameId));
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [modalTab, setModalTab] = useState('levels'); // 'levels' | 'hell'
   const [activeRealmIdx, setActiveRealmIdx] = useState(() =>
     Math.min(LEVEL_REALMS_100.length - 1, Math.floor((engine.clampLevel(level || progress.currentLevel) - 1) / 10))
   );
@@ -32,9 +42,13 @@ export default function GameLevel100Bar({
 
   useEffect(() => {
     const refresh = () => setProgress(engine.getProgress());
+    const refreshHell = () => setHellState(getGameHellState(gameId));
     refresh();
-    return subscribeGameLevelUpdates(refresh);
-  }, [engine]);
+    refreshHell();
+    const u1 = subscribeGameLevelUpdates(refresh);
+    const u2 = subscribeGameHellUpdates(refreshHell);
+    return () => { u1(); u2(); };
+  }, [engine, gameId]);
 
   const safeLevel = engine.clampLevel(level || progress.currentLevel);
   const cfg = useMemo(() => engine.getConfig(safeLevel), [engine, safeLevel]);
@@ -48,8 +62,9 @@ export default function GameLevel100Bar({
     onSelectLevel?.(clamped, engine.getConfig(clamped));
   };
 
-  const openModal = () => {
+  const openModal = (initialTab = 'levels') => {
     try { playClickSound(); } catch {}
+    setModalTab(initialTab);
     setActiveRealmIdx(Math.min(LEVEL_REALMS_100.length - 1, Math.floor((safeLevel - 1) / 10)));
     setPickerOpen(true);
   };
@@ -76,14 +91,14 @@ export default function GameLevel100Bar({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[10px] font-black">
-                      100 CẤP ĐỘ • CƠ BẢN → ĐỊA NGỤC 💀
+                      100 CẤP + ĐỊA NGỤC TẬN THẾ 💀
                     </span>
                     <span className="text-[11px] font-bold text-amber-300">
-                      ⭐ {progress.totalStars}/300 • Đã vượt {progress.clearedCount}/100
+                      ⭐ {progress.totalStars}/300 • Thưởng ×{hellState.rewardMult}
                     </span>
                   </div>
                   <h3 className="text-sm sm:text-base font-black text-white truncate mt-0.5">
-                    {engine.title} — Chọn Cấp Độ (1–100)
+                    {engine.title} — {modalTab === 'hell' ? 'Địa Ngục & Siêu Chướng Ngại' : 'Chọn Cấp Độ (1–100)'}
                   </h3>
                 </div>
                 <button
@@ -95,6 +110,128 @@ export default function GameLevel100Bar({
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {/* Dual Switch Tabs */}
+              <div data-even-grid="true" className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setModalTab('levels')}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    modalTab === 'levels'
+                      ? 'bg-cyan-400 text-slate-950 border-cyan-100'
+                      : 'bg-slate-900/80 text-slate-300 border-white/15'
+                  }`}
+                >
+                  🎯 100 Cấp Độ ({safeLevel}/100)
+                </button>
+                <button
+                  type="button"
+                  data-hell-tab-btn="true"
+                  onClick={() => setModalTab('hell')}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                    modalTab === 'hell'
+                      ? 'bg-gradient-to-r from-red-600 to-purple-700 text-white border-rose-300'
+                      : 'bg-rose-950/50 text-rose-200 border-rose-400/40'
+                  }`}
+                >
+                  💀 Địa Ngục &amp; Bẫy ({hellState.tier.shortName})
+                </button>
+              </div>
+
+              {modalTab === 'hell' ? (
+                <div data-hell-overdrive-panel="true" className="space-y-3 max-h-[60dvh] overflow-y-auto pr-0.5">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black text-rose-200 uppercase">
+                      1. Chọn Mức Độ Địa Ngục (Áp dụng ngay — mọi thiết bị)
+                    </div>
+                    <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {GAME_HELL_TIERS.map((tier) => {
+                        const on = hellState.tierId === tier.id;
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            data-hell-tier-option={tier.id}
+                            onClick={() => {
+                              try { playClickSound(); } catch {}
+                              const next = setGameHellTier(tier.id, gameId);
+                              setHellState(next);
+                              onSelectLevel?.(safeLevel, engine.getConfig(safeLevel));
+                            }}
+                            className={`p-2.5 rounded-xl border text-left cursor-pointer space-y-1 transition ${
+                              on
+                                ? 'bg-gradient-to-br from-rose-700/80 to-slate-950 border-amber-200 ring-1 ring-amber-300 text-white'
+                                : 'bg-slate-900/85 border-white/15 text-slate-200 hover:border-rose-400/60'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 text-xs font-black">
+                              <span className="truncate">{tier.emoji} {tier.name}</span>
+                              <span className="text-[10px] text-amber-300 font-mono shrink-0">×{tier.rewardMult}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-300 leading-snug line-clamp-2">{tier.descVi}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black text-amber-200 uppercase">
+                      2. Bật / Tắt 6 Lời Nguyền Cộng Dồn
+                    </div>
+                    <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {GAME_CURSE_MODIFIERS.map((c) => {
+                        const on = hellState.curses.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              try { playClickSound(); } catch {}
+                              const next = toggleGameCurseModifier(c.id, gameId);
+                              setHellState(next);
+                              onSelectLevel?.(safeLevel, engine.getConfig(safeLevel));
+                            }}
+                            className={`p-2 rounded-xl border text-left cursor-pointer text-[11px] space-y-0.5 ${
+                              on
+                                ? 'bg-purple-900/65 border-amber-300 text-white'
+                                : 'bg-slate-900/70 border-white/12 text-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 font-black">
+                              <span className="truncate">{c.emoji} {c.name}</span>
+                              <span className="text-[9.5px] text-emerald-300 font-mono shrink-0">+{c.bonusMult}×</span>
+                            </div>
+                            <div className="text-[9.5px] text-slate-300/90 leading-tight line-clamp-2">{c.descVi}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black text-cyan-200 uppercase">
+                      3. Siêu Chướng Ngại Độc Quyền ({hellState.superHazards.length} bẫy đáng sợ)
+                    </div>
+                    <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {hellState.superHazards.map((hz) => (
+                        <div key={hz.id} className="p-2 rounded-xl bg-black/45 border border-rose-500/35 text-[11px] space-y-0.5">
+                          <div className="font-black text-rose-200">{hz.icon} {hz.name}</div>
+                          <div className="text-[10px] text-slate-300 leading-snug">{hz.counterVi}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-400/50 flex flex-wrap items-center justify-between gap-2 text-[11px] font-black">
+                    <span className="text-rose-100">
+                      Tốc độ ×{hellState.speedMult} · Thời gian ×{hellState.timerMult} · Mật độ bẫy ×{hellState.hazardMult}
+                    </span>
+                    <span className="text-amber-300">Thưởng tổng: ×{hellState.rewardMult}</span>
+                  </div>
+                </div>
+              ) : (
+                <>
 
               {/* 10 Realm Tabs (2x5 even grid!) */}
               <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -205,6 +342,8 @@ export default function GameLevel100Bar({
                   Độ khó hiện tại: ×{cfg.difficultyMult} • Thời gian: {cfg.timerSec}s
                 </span>
               </div>
+                </>
+              )}
             </div>
           </div>,
           portalTarget || document.body
@@ -234,7 +373,7 @@ export default function GameLevel100Bar({
         <button
           type="button"
           data-level100-trigger="true"
-          onClick={openModal}
+          onClick={() => openModal('levels')}
           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border font-black cursor-pointer whitespace-nowrap transition ${realm.badgeCls}`}
           title={`Chọn 100 Cấp Độ (Cơ Bản -> Địa Ngục) • Đã vượt ${progress.clearedCount}/100`}
         >
@@ -242,6 +381,21 @@ export default function GameLevel100Bar({
           <span className="tabular-nums">Cấp {safeLevel}/100</span>
           <span className="hidden sm:inline">• {realm.emoji} {realm.name}</span>
           {cfg.isBoss && <span className="px-1 rounded bg-amber-400 text-slate-950 text-[9px]">BOSS</span>}
+        </button>
+
+        <button
+          type="button"
+          data-hell-mode-trigger="true"
+          onClick={() => openModal('hell')}
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border font-black cursor-pointer whitespace-nowrap transition ${
+            hellState.isHellActive
+              ? hellState.tier.badgeCls
+              : 'bg-rose-950/60 hover:bg-rose-800/70 border-rose-400/50 text-rose-200'
+          }`}
+          title="Mở Chế Độ Địa Ngục, Lời Nguyền & Siêu Chướng Ngại"
+        >
+          <span>{hellState.isHellActive ? hellState.tier.emoji : '💀'}</span>
+          <span className="hidden sm:inline">{hellState.isHellActive ? hellState.tier.shortName : 'Địa Ngục'}</span>
         </button>
 
         <button

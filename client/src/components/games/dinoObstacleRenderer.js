@@ -932,6 +932,216 @@ export function drawCuteObstacle(ctx, o, tick) {
       break;
     }
 
+    /* ============ 12 TERRIFYING HELL SUPER OBSTACLES (v84, 60FPS PURE VECTOR) ============ */
+    case 'reaper_scythe': {
+      ctx.fillStyle = '#1f1116';
+      ctx.fillRect(ox + 2, oy + 4, o.w - 4, 8);
+      ctx.beginPath();
+      ctx.moveTo(ox, oy + 12);
+      ctx.quadraticCurveTo(cx, oy + o.h + 12, ox + o.w, oy + 12);
+      ctx.quadraticCurveTo(cx, oy + 18, ox, oy + 12);
+      ctx.closePath();
+      fillStroke(ctx, '#dc2626', '#fef08a', 2);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(cx - 3, oy - 16, 6, 22);
+      break;
+    }
+
+    case 'hell_gate_portal': {
+      rRect(ctx, ox + 2, oy + 8, 12, o.h - 8, 3);
+      fillStroke(ctx, '#18181b', '#f97316', 2);
+      rRect(ctx, ox + o.w - 14, oy + 8, 12, o.h - 8, 3);
+      fillStroke(ctx, '#18181b', '#f97316', 2);
+      rRect(ctx, ox - 4, oy, o.w + 8, 14, 4);
+      fillStroke(ctx, '#7f1d1d', '#fde047', 2);
+      ctx.fillStyle = 'rgba(239,68,68,0.68)';
+      ctx.fillRect(ox + 14, oy + 14, o.w - 28, o.h - 14);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(ox + 19, oy + 22, o.w - 38, o.h - 26);
+      break;
+    }
+
+    case 'cursed_skull_meteor': {
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(cx - (GROUND_Y - cy) * 0.42, GROUND_Y, 19, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(220,38,38,0.55)';
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy - 12);
+      ctx.lineTo(cx + 42, cy - 34);
+      ctx.lineTo(cx + 14, cy + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+      fillStroke(ctx, '#f8fafc', '#7f1d1d', 2.2);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(cx - 6, cy - 2, 4, 0, Math.PI * 2);
+      ctx.arc(cx + 6, cy - 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'shadow_demon_wing': {
+      ctx.fillStyle = '#3b0764';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ox, oy + 2);
+      ctx.lineTo(ox + 10, cy + 8);
+      ctx.lineTo(cx, cy + 12);
+      ctx.lineTo(ox + o.w - 10, cy + 8);
+      ctx.lineTo(ox + o.w, oy + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx - 6, cy - 2, 3.2, 0, Math.PI * 2);
+      ctx.arc(cx + 6, cy - 2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'lava_geyser_spike': {
+      const spikes = 3;
+      const sw = o.w / spikes;
+      for (let i = 0; i < spikes; i += 1) {
+        const sx = ox + i * sw;
+        const tipH = i === 1 ? o.h : o.h * 0.72;
+        ctx.beginPath();
+        ctx.moveTo(sx + 1, GROUND_Y);
+        ctx.lineTo(sx + sw / 2, GROUND_Y - tipH);
+        ctx.lineTo(sx + sw - 1, GROUND_Y);
+        ctx.closePath();
+        fillStroke(ctx, '#1c1917', '#f97316', 2);
+      }
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(ox + 2, GROUND_Y - 8, o.w - 4, 8);
+      break;
+    }
+
+    case 'sawblade_inferno': {
+      ctx.translate(cx, cy);
+      ctx.rotate(tick * 0.25);
+      drawStar(ctx, 0, 0, o.w * 0.52, o.w * 0.34, 10);
+      fillStroke(ctx, '#991b1b', '#fecaca', 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      fillStroke(ctx, '#fde047', '#450a0a', 1.8);
+      break;
+    }
+
+    case 'void_eye_beam': {
+      ctx.fillStyle = 'rgba(168,85,247,0.34)';
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + 6);
+      ctx.lineTo(cx - 18, GROUND_Y);
+      ctx.lineTo(cx + 18, GROUND_Y);
+      ctx.lineTo(cx + 6, cy + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 24, 14, 0, 0, Math.PI * 2);
+      fillStroke(ctx, '#1e1b4b', '#e879f9', 2.2);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      fillStroke(ctx, '#ef4444', '#fef08a', 1.5);
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(cx - 2, cy - 6, 4, 12);
+      break;
+    }
+
+    case 'bone_cage_prison': {
+      rRect(ctx, ox + 4, oy + 4, o.w - 8, o.h - 4, 8);
+      fillStroke(ctx, '#1e1b24', '#e2e8f0', 2.2);
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 3.2;
+      for (let i = 1; i <= 3; i += 1) {
+        const bx = ox + 4 + ((o.w - 8) / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(bx, oy + 6);
+        ctx.lineTo(bx, GROUND_Y - 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx - 6, oy + 28, 3, 0, Math.PI * 2);
+      ctx.arc(cx + 6, oy + 28, 3, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'phantom_train': {
+      rRect(ctx, ox + 2, oy + 10, o.w - 4, o.h - 14, 8);
+      fillStroke(ctx, '#0f172a', '#22d3ee', 2.2);
+      rRect(ctx, ox + 10, oy, 16, 12, 3);
+      fillStroke(ctx, '#1e293b', '#22d3ee', 1.8);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(ox + 12, oy + 26, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(ox + 26, oy + 18, 16, 12);
+      ctx.fillRect(ox + 48, oy + 18, 14, 12);
+      break;
+    }
+
+    case 'blood_lightning_pillar': {
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, oy);
+      ctx.lineTo(cx - 10, oy + o.h * 0.34);
+      ctx.lineTo(cx + 10, oy + o.h * 0.56);
+      ctx.lineTo(cx - 8, oy + o.h * 0.8);
+      ctx.lineTo(cx + 4, GROUND_Y);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      break;
+    }
+
+    case 'chain_guillotine': {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(ox + 14, oy - 22, 4, 24);
+      ctx.fillRect(ox + o.w - 18, oy - 22, 4, 24);
+      rRect(ctx, ox + 2, oy + 2, o.w - 4, o.h - 10, 4);
+      fillStroke(ctx, '#475569', '#f87171', 2);
+      ctx.beginPath();
+      ctx.moveTo(ox + 2, oy + o.h - 8);
+      ctx.lineTo(ox + o.w - 2, oy + o.h + 4);
+      ctx.lineTo(ox + 2, oy + o.h + 4);
+      ctx.closePath();
+      fillStroke(ctx, '#dc2626', '#fef08a', 1.6);
+      break;
+    }
+
+    case 'abyss_mimic_chest': {
+      rRect(ctx, ox + 2, oy + 14, o.w - 4, o.h - 14, 6);
+      fillStroke(ctx, '#4c0519', '#fb7185', 2.2);
+      ctx.fillStyle = '#fef08a';
+      for (let t = 0; t < 4; t += 1) {
+        const tx = ox + 10 + t * 10;
+        ctx.beginPath();
+        ctx.moveTo(tx, oy + 20);
+        ctx.lineTo(tx + 4, oy + 30);
+        ctx.lineTo(tx + 8, oy + 20);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(cx - 8, oy + 10, 3.2, 0, Math.PI * 2);
+      ctx.arc(cx + 8, oy + 10, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
     case 'star_pinata':
     default: {
       ctx.translate(cx, cy);
