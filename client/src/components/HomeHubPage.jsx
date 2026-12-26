@@ -376,8 +376,8 @@ export default function HomeHubPage({
     {
       id: 'phonetics',
       icon: '🗣️',
-      title: 'Bảng 44 IPA Anh & Pinyin Trung',
-      subtitle: 'Khẩu hình chuẩn bản ngữ & 4 thanh điệu',
+      title: 'IPA, Pinyin & Nối–Bỏ Từ Giao Tiếp',
+      subtitle: '44 IPA, Pinyin 21×36 & 97 mẫu Nối từ • Nuốt âm • Bỏ từ',
       accent: 'text-sky-300 border-sky-500/25 hover:border-sky-400/60 bg-sky-950/15'
     },
     {

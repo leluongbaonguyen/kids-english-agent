@@ -139,5 +139,5 @@ test('All major pages enforce strictly even mobile grids with zero orphan slots 
   assert.ok(ipaSrc.includes('grid-cols-2 lg:grid-cols-4'), 'PhoneticMasterChartsPage 4 mode & Pinyin switchers must be 2x2 on mobile');
 
   // Service worker cache bumped (>= v41) so mobile PWAs pick up new mobile CSS immediately
-  assert.match(swSrc, /const CACHE_VERSION = 'v(4[1-9]|[5-9]\d)';/, 'sw.js CACHE_VERSION must be >= v41');
+  assert.match(swSrc, /const CACHE_VERSION = 'v(4[1-9]|[5-9]\d|\d{3,})';/, 'sw.js CACHE_VERSION must be >= v41');
 });

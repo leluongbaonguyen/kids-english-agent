@@ -347,9 +347,27 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       <div className="space-y-4">
         <div className="flex flex-col items-center text-center gap-3.5">
           <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
-              <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Trung</span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-300 text-[11px] font-black uppercase tracking-wider">
+                <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Trung</span>
+              </div>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  data-zh-theory-connected-link="true"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('kids_phonetics_target_tab', 'connected');
+                      sessionStorage.setItem('kids_connected_speech_lang', 'zh');
+                    } catch {}
+                    onNavigateTab('phonetics');
+                  }}
+                  className="px-3.5 py-1 rounded-full bg-gradient-to-r from-rose-500/25 to-amber-500/25 hover:brightness-110 border border-amber-300/60 text-amber-100 text-[11px] font-black cursor-pointer"
+                >
+                  🔗 Nối Âm 啊, Hợp Âm &amp; Bỏ Từ Giao Tiếp (37 Mẫu) →
+                </button>
+              )}
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading text-balance">
               Kho Lý Thuyết Tiếng Trung Toàn Tập (HSK 1 → HSK 6 &amp; Bậc 7–9) 🀄

@@ -2931,6 +2931,22 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
               <Mic className="w-4 h-4" />
               <span>🎙️ Đối Thoại Với Máy (Tự Động)</span>
             </button>
+            {onNavigateTab && (
+              <button
+                type="button"
+                data-scenarios-connected-link="true"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('kids_phonetics_target_tab', 'connected');
+                    sessionStorage.setItem('kids_connected_speech_lang', 'zh');
+                  } catch {}
+                  onNavigateTab('phonetics');
+                }}
+                className="px-3.5 py-2.5 rounded-2xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/50 text-pink-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>🔗 Nối Từ &amp; Bỏ Từ Giao Tiếp</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleOpenThemeFolder('all')}

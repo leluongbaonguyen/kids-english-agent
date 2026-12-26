@@ -14,7 +14,8 @@
  *    - 5 Thanh điệu & 4 Quy tắc Biến điệu vàng (3+3, 不, 一, 儿化)
  * 3. Phòng Luyện Cặp Âm Hay Nhầm (Minimal Pairs) & Mini-Quiz Thử Tai Nghe Song Ngữ thưởng ⭐!
  */
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
   Volume2,
   Sparkles,
@@ -56,6 +57,8 @@ import { buildPhoneticRuleVietnameseScript } from '../utils/theorySpeechBuilder.
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+
+const ConnectedSpeechMasterStudio = lazyWithRetry(() => import('./ConnectedSpeechMasterStudio.jsx'));
 
 // Build O(1) lookup maps from 2,310+ dictionary entries & character breakdowns
 // so clicking any Pinyin cell in the 24x37 matrix finds authentic Hanzi audio immediately!
@@ -120,7 +123,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       const target = sessionStorage.getItem('kids_phonetics_target_tab');
       if (target) {
         sessionStorage.removeItem('kids_phonetics_target_tab');
-        if (['en', 'zh', 'lab'].includes(target)) return target;
+        if (['en', 'zh', 'lab', 'connected'].includes(target)) return target;
       }
     } catch {}
     return 'en';
@@ -486,7 +489,73 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             </div>
           </button>
         </div>
+
+        {/* Strictly Even 2-Card Connected Speech & Scenarios Quick Dock (v104) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/10">
+          <button
+            type="button"
+            data-open-connected-speech-tab="true"
+            onClick={() => {
+              playClickSound();
+              setActiveChart('connected');
+            }}
+            className={`w-full p-2.5 sm:p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2.5 ${
+              activeChart === 'connected'
+                ? 'bg-gradient-to-r from-pink-600/90 via-purple-600/90 to-indigo-600/90 border-amber-300/75 text-white shadow-lg'
+                : 'bg-gradient-to-r from-pink-950/55 via-indigo-950/60 to-cyan-950/55 border-pink-400/45 text-pink-100 hover:border-amber-300/75'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl sm:text-2xl shrink-0">🔗</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-black leading-snug truncate">
+                  Nối Từ • Nuốt Âm &amp; Bỏ Từ Giao Tiếp (97 Mẫu Anh–Trung)
+                </div>
+                <div className="text-[10.5px] opacity-90 truncate">
+                  C+V, V+V, Elision, Flap T, Ellipsis, Nối 啊, Hợp âm 甭/别 &amp; Bỏ 的/一
+                </div>
+              </div>
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-amber-300/20 border border-amber-300/60 text-amber-200 text-[10px] font-bold shrink-0">
+              {activeChart === 'connected' ? 'Đang mở' : 'Mở ngay →'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => (onNavigateTab ? onNavigateTab('daily_scenarios') : setActiveChart('lab'))}
+            className="w-full p-2.5 sm:p-3 rounded-2xl border border-amber-400/35 bg-amber-950/25 hover:bg-amber-900/35 text-amber-100 text-left transition cursor-pointer flex items-center justify-between gap-2.5"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl sm:text-2xl shrink-0">🎭</span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-black leading-snug truncate">
+                  Thực Hành 1,000 Tình Huống Giao Tiếp Đời Sống
+                </div>
+                <div className="text-[10.5px] text-amber-200/85 truncate">
+                  Áp dụng ngay nối âm, biến điệu &amp; bỏ từ vào 20 chủ đề thực tế
+                </div>
+              </div>
+            </div>
+            <span className="text-sm font-bold text-amber-200 shrink-0">→</span>
+          </button>
+        </div>
       </div>
+
+      {/* ══════════════════════════════════════════════════════════════════════ */}
+      {/* TAB 0: CONNECTED SPEECH & CONVERSATIONAL ELLIPSIS STUDIO (v104)        */}
+      {/* ══════════════════════════════════════════════════════════════════════ */}
+      {activeChart === 'connected' && (
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-3xl bg-slate-900/90 border border-white/10 text-center text-xs font-bold text-cyan-200">
+              ✨ Đang mở Kho Nối Từ • Nuốt Âm &amp; Bỏ Từ Giao Tiếp (Anh–Trung)...
+            </div>
+          }
+        >
+          <ConnectedSpeechMasterStudio addToast={addToast} onNavigateTab={onNavigateTab} />
+        </Suspense>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* TAB 1: ENGLISH 44 IPA MASTER CHART                                     */}

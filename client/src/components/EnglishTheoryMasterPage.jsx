@@ -348,6 +348,20 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
                   >
                     📘 Cẩm Nang Cấu Trúc Đề Thi →
                   </button>
+                  <button
+                    type="button"
+                    data-en-theory-connected-link="true"
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem('kids_phonetics_target_tab', 'connected');
+                        sessionStorage.setItem('kids_connected_speech_lang', 'en');
+                      } catch {}
+                      onNavigateTab('phonetics');
+                    }}
+                    className="px-3.5 py-1 rounded-full bg-gradient-to-r from-pink-500/25 to-cyan-500/25 hover:brightness-110 border border-pink-300/60 text-pink-100 text-[11px] font-black cursor-pointer"
+                  >
+                    🔗 Nối Từ, Nuốt Âm &amp; Bỏ Từ Giao Tiếp (60 Mẫu) →
+                  </button>
                 </>
               )}
             </div>
