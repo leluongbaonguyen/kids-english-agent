@@ -394,7 +394,7 @@ export default function HskStudyAbroadPrepSuite({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {HSK30_OFFICIAL_BANDS.map((b) => (
                 <div
                   key={b.band}

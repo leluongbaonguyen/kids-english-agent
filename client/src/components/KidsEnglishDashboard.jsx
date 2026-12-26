@@ -90,6 +90,7 @@ const ChineseDictionaryPage = lazyWithRetry(() => import('./ChineseDictionaryPag
 const PhoneticMasterChartsPage = lazyWithRetry(() => import('./PhoneticMasterChartsPage.jsx'));
 const CoStudyMultiplayerHub = lazyWithRetry(() => import('./CoStudyMultiplayerHub.jsx'));
 const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMasterPage.jsx'));
+const EnglishProExamSuite = lazyWithRetry(() => import('./EnglishProExamSuite.jsx'));
 const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
@@ -3175,6 +3176,19 @@ export function KidsEnglishDashboard({
         )}
 
         {/* ============================================================== */}
+        {/* VIEW: TRUNG TÂM 1,500 ĐỀ THI TIẾNG ANH QUỐC TẾ (IELTS/TOEIC/VSTEP) */}
+        {/* ============================================================== */}
+        {activeTab === 'english_exams' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <EnglishProExamSuite
+              addToast={addToast}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              onOpenLongman={isChildLocked ? undefined : (w) => handleOpenLongmanModal(w || 'innovation')}
+            />
+          </Suspense>
+        )}
+
+        {/* ============================================================== */}
         {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG TRUNG TOÀN TẬP (HSK 1 → 9)     */}
         {/* ============================================================== */}
         {activeTab === 'chinese_theory' && (
@@ -3569,8 +3583,8 @@ export function KidsEnglishDashboard({
                             </div>
                           </div>
 
-                          {/* Section Cards Grid (10 Items) */}
-                          <div className="p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                          {/* Section Cards Grid (Even 2 / 4 Columns) */}
+                          <div data-even-grid="true" className="p-3.5 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                             {sectionVocab.map((item, idx) => {
                               const detailedInfo = getSuperDetailedVocabInfo(item);
                               const isMastered = masteredCards.includes(item.id);
@@ -6114,7 +6128,7 @@ export function KidsEnglishDashboard({
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                             {secWords.map((item) => {
                               const sInfo = getSuperDetailedVocabInfo(item);
                               return (

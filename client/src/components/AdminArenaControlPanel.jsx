@@ -425,7 +425,7 @@ export default function AdminArenaControlPanel({
                 </div>
 
                 {/* 30 Stage Toggles (5×6 symmetric grid on desktop, 3×10 on mobile) */}
-                <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2">
+                <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
                   {Array.from({ length: STAGES_PER_TIER }, (_, idx) => idx + 1).map((s) => {
                     const key = makeStageKey(t.tier, s);
                     const globalN = (t.tier - 1) * STAGES_PER_TIER + s;

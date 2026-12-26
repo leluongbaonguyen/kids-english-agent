@@ -305,7 +305,7 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
               </div>
 
               {/* Row 1: 5 Border Modes */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {BORDER_ANIM_MODES.map((bm) => {
                   const active = effectiveBorderCfg.mode === bm.id;
                   return (

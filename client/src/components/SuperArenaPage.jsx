@@ -1409,8 +1409,8 @@ export default function SuperArenaPage() {
                   </div>
                 </div>
 
-                {/* 6-Skill Cognitive Matrix (2x3 mobile / 3x2 tablet / 6x1 desktop — 100% symmetric!) */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2">
+                {/* 6-Skill Cognitive Matrix (2x3 mobile/tablet / 6x1 desktop — 100% even!) */}
+                <div data-even-grid="true" className="grid grid-cols-2 xl:grid-cols-6 gap-2">
                   {aiMasterPlan.profile.skills.map((sk) => {
                     const isPriority = sk.id === aiMasterPlan.profile.weakestSkill?.id;
                     const modeObj = EXERCISE_MODES.find((m) => m.id === sk.id);
@@ -1863,7 +1863,7 @@ export default function SuperArenaPage() {
                       ].map((grp) => (
                         <div key={grp.title} className="space-y-1.5">
                           <div className="text-[11px] font-black text-amber-200">{grp.title}</div>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                             {grp.items.map((b) => (
                               <button
                                 key={b.id}
@@ -1912,7 +1912,7 @@ export default function SuperArenaPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {EXERCISE_MODES.map((m) => {
                     const seenCount = (arenaState.seenByMode?.[m.id] || []).length;
                     const solvedCount = arenaState.modeSolved?.[m.id] || 0;
@@ -2143,9 +2143,9 @@ export default function SuperArenaPage() {
                     (g) => g.id !== 'monopoly' && g.id !== 'dino_runner' && (gameCategory === 'all' || GAME_CATEGORY_MAP[g.id] === gameCategory)
                   );
                   if (restGames.length === 0) return null;
-                  const gridColsCls = restGames.length === 6 ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1 md:grid-cols-2';
+                  const gridColsCls = 'grid-cols-1 md:grid-cols-2';
                   return (
-                    <div className={`grid ${gridColsCls} gap-4`}>
+                    <div data-even-grid="true" className={`grid ${gridColsCls} gap-4`}>
                       {restGames.map((g) => {
                         const feats = GAME_FEATURES[g.id] || [];
                         const meta = GAME_META_V3[g.id] || { genre: 'ARCADE', difficulty: 3, tactic: 3, reward: 3, pace: 3, cta: 'Vào Chơi' };

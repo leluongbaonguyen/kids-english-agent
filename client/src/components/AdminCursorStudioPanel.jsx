@@ -604,7 +604,7 @@ export const AdminCursorStudioPanel = memo(function AdminCursorStudioPanel({
       </div>
 
       {/* 4. 30-CURSOR MASTER MANAGEMENT GRID */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+      <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-3.5">
         {filteredCursors.map((c) => {
           const isLiveDefault = safeLive.defaultCursorId === c.id;
           const isDraftDefault = draft.defaultCursorId === c.id;

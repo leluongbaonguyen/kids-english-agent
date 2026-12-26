@@ -1047,7 +1047,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                     <div className="text-[11px] font-black text-emerald-300 uppercase tracking-wider">
                       📖 Từ Vựng HSK Thật Mang Âm Tiết "{selectedSyllableCell?.marked}" (Bấm Để Nghe Chuẩn):
                     </div>
-                    <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+                    <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
                       {matchedDictWords.map((item) => (
                         <div
                           key={item.id}
@@ -1236,7 +1236,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                   {visibleZhInitials.map((item) => {
                     const isSel = selectedInitial?.id === item.id;
                     return (
@@ -1307,7 +1307,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                   {PINYIN_FINALS_LIST.map((f) => {
                     const isSel = selectedFinal?.id === f.id;
                     return (
@@ -1413,7 +1413,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
               </div>
 
               {/* 6 Golden Vietnamese Reading Shortcuts */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {PINYIN_TO_VI_RULES_GUIDE.map((r, idx) => (
                   <div key={idx} className="p-4 rounded-2xl bg-slate-950/90 border border-pink-500/30 space-y-1.5">
                     <div className="flex items-center justify-between">

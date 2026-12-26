@@ -118,7 +118,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-5">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 mt-5">
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
             <div className="text-[11px] text-slate-300">Tổng XP</div>
             <div className="text-lg font-black text-amber-300">{(arenaState?.xp || 0).toLocaleString()}</div>
@@ -154,7 +154,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
               Cần đẩy mạnh: <strong className="text-rose-300">{cognitiveProfile.weakestSkill.emoji} {cognitiveProfile.weakestSkill.shortName}</strong>
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
             {cognitiveProfile.skills.map((sk) => (
               <div key={sk.id} className="rounded-xl bg-slate-950/65 border border-white/10 px-2.5 py-2 space-y-1">
                 <div className="flex items-center justify-between gap-1 text-[10.5px] font-black">
@@ -247,7 +247,7 @@ export default function SuperArenaLeaderboard({ arenaState }) {
               Cập nhật trực tiếp từ máy chủ tài khoản • Bao gồm mọi học viên & quản trị viên đang hoạt động
             </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
+          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 w-full">
             {SORT_OPTIONS.map((opt) => (
               <button
                 key={opt.id}

@@ -1986,7 +1986,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5">
                     {VOICE_SHOWCASE_SAMPLES.map((s) => {
                       const active = testingVoiceId === s.id;
                       const st = s.archetype.dsp.semitones;
@@ -2282,7 +2282,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-stretch">
                 {(currentTurn.choices || []).map((ch) => {
                   const isPicked = pickedKey === ch.key;
                   let cardCls =
@@ -3049,7 +3049,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
 
         <div
           data-scenario-themes-grid="even"
-          className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5"
+          data-even-grid="true"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
         >
           {themesMeta.themes.map((t) => (
             <div

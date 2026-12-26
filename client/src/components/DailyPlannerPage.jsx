@@ -1276,7 +1276,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               <label className="block text-[11px] font-bold text-pink-200 mb-1.5">
                 🔔 Chọn Chuông Báo Siêu Cute (Bấm để nghe thử ngay)
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div data-even-grid="true" className="grid grid-cols-2 gap-2">
                 {CUTE_BELL_TONES.map((tone) => {
                   const active = form.bellTone === tone.id;
                   return (

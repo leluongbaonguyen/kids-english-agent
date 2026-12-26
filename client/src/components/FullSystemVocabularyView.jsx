@@ -1065,7 +1065,7 @@ export default function FullSystemVocabularyView({
                   : `✕ Bỏ lọc • Tất cả (${vocabList?.length || VOCABULARY_DATABASE.length})`}
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 pb-1">
+            <div data-even-grid="true" className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 pb-1">
               {LOGICAL_VOCAB_TOPICS.map((topic) => {
                 const isActive = selectedLogicalTopic === topic.id;
                 const count = topicWordCounts[topic.id] || 0;

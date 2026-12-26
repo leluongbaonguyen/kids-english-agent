@@ -352,7 +352,7 @@ export const CuteCursorPickerModal = memo(function CuteCursorPickerModal({
           </div>
 
           {/* Cursors Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {availableCursors.map((c) => {
               const isSelected = effective.active && activeCursor.id === c.id;
               const isFeatured = featuredSet.has(c.id);

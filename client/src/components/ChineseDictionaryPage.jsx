@@ -930,6 +930,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         >
           <HskExamSuite
             initialLevel={examTargetLevel}
+            onNavigateTab={onNavigateTab}
             onOpenVocabForLevel={(lv) => {
               setVocab30TargetLevel(lv);
               setActiveSection('hsk30_11k');
@@ -1207,7 +1208,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                 ))}
               </div>
             ) : (
-              <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5 items-stretch">
+              <div data-even-mobile="true" data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 items-stretch">
                 {PINYIN_TO_VI_RULES_GUIDE.map((r, idx) => (
                   <div
                     key={idx}
@@ -1372,7 +1373,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
                     </span>
                   </div>
 
-                  <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div data-even-mobile="true" data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                     {tier.themes.map((th) => {
                       const isPicked = selectedMasterTheme === th.id;
                       const masteredInTheme = th.entries.reduce(
@@ -1533,8 +1534,8 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
               <option value="len_asc">📏 Độ dài: Từ đơn 1 chữ → Ghép</option>
             </select>
           </div>
-          {/* EXACT 6 EVEN SEARCH SCOPES (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
+          {/* EXACT 6 EVEN SEARCH SCOPES (2x3 mobile/tablet / 6x1 desktop) */}
+          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 w-full">
             {SEARCH_SCOPES.map((sc) => (
               <button
                 key={sc.id}
@@ -1556,7 +1557,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         <div className="space-y-2 text-[11px]">
           <div className="space-y-1.5">
             <span className="text-[10px] font-black uppercase text-amber-300 block">Thử tra thông minh:</span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full">
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 w-full">
               {QUICK_SEARCH_DEMOS.map((d) => (
                 <button
                   key={d.value}
@@ -1597,7 +1598,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
         {/* Expanded Super-Detailed Filter Drawer */}
         {showAdvFilters && (
           <div className="p-3.5 rounded-2xl bg-slate-900/95 border border-amber-500/30 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <select
                 value={selectedTopic}
                 onChange={(e) => setSelectedTopic(e.target.value)}

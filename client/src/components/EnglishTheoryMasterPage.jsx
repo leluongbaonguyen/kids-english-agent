@@ -324,9 +324,20 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       <div className="space-y-4">
         <div className="flex flex-col items-center text-center gap-3.5">
           <div className="space-y-2 max-w-3xl mx-auto">
-            <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
-              <Crown className="w-3.5 h-3.5 shrink-0" />
-              <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Anh</span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+                <Crown className="w-3.5 h-3.5 shrink-0" />
+                <span>Bách Khoa Toàn Thư Ngữ Pháp &amp; Lý Thuyết Tiếng Anh</span>
+              </div>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('english_exams')}
+                  className="px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-rose-500 hover:brightness-110 text-slate-950 text-[11px] font-black cursor-pointer shadow"
+                >
+                  🏛️ Vào Kho 1,500 Đề IELTS · TOEIC · VSTEP →
+                </button>
+              )}
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white font-heading text-balance">
               Kho Lý Thuyết Tiếng Anh Toàn Tập (Cơ Bản A0 → Siêu Nâng Cao C2) 📚
@@ -923,7 +934,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {filteredPhrasal.map((pv, idx) => (
               <div
                 key={idx}

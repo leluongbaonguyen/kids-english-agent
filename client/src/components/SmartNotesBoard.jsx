@@ -410,7 +410,7 @@ export default function SmartNotesBoard({ addToast }) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {filteredNotes.map((note) => {
             const theme = NOTE_COLOR_THEMES[note.color] || NOTE_COLOR_THEMES.gold;
             const folderMeta = NOTE_FOLDERS.find((f) => f.id === note.folder);
@@ -587,8 +587,8 @@ export default function SmartNotesBoard({ addToast }) {
             Khi chuông nhắc hoặc Web Push bật lên và bạn bấm <strong className="text-emerald-300">✅ Đánh Dấu Hoàn Thành</strong>, lịch sử xác nhận sẽ được lưu đồng bộ tại đây.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {receipts.slice(0, 9).map((rc) => (
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {receipts.slice(0, 8).map((rc) => (
               <div
                 key={rc.receiptId}
                 className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2 ${

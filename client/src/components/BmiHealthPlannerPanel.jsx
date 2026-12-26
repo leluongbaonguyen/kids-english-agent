@@ -630,7 +630,7 @@ const BmiHealthPlannerPanel = memo(function BmiHealthPlannerPanel({ addToast }) 
                 {showExtraMeasures ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </button>
               {showExtraMeasures && (
-                <div className="p-3 pt-1 grid grid-cols-2 sm:grid-cols-3 gap-2 border-t border-white/10">
+                <div data-even-grid="true" className="p-3 pt-1 grid grid-cols-2 gap-2 border-t border-white/10">
                   {[
                     { label: 'Cổ (cm)', field: 'neckCm', placeholder: 'vd: 34' },
                     { label: 'Ngực/Vai (cm)', field: 'chestCm', placeholder: 'vd: 88' },
@@ -759,7 +759,7 @@ const BmiHealthPlannerPanel = memo(function BmiHealthPlannerPanel({ addToast }) 
               </p>
 
               {/* 6 Golden Metrics Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <div className="rounded-2xl bg-slate-950/70 border border-pink-400/25 p-3">
                   <div className="text-[10px] font-bold text-pink-200 flex items-center gap-1"><Flame className="w-3.5 h-3.5" /> Calo mục tiêu/ngày</div>
                   <div className="text-xl font-black text-white font-mono-code mt-0.5">{metrics.targetKcal}</div>

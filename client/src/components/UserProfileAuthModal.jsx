@@ -728,7 +728,7 @@ export default function UserProfileAuthModal({
             </div>
 
             {/* 6-TAB NAVIGATION BAR */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 rounded-2xl border border-white/10 bg-[#090c1d] p-1.5">
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 rounded-2xl border border-white/10 bg-[#090c1d] p-1.5">
               {PROFILE_TABS.map((t) => (
                 <button
                   key={t.id}
@@ -771,7 +771,7 @@ export default function UserProfileAuthModal({
                   </div>
 
                   {!isEditingProfile ? (
-                    <div data-even-mobile="true" className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 text-xs">
+                    <div data-even-mobile="true" data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 text-xs">
                       {[
                         { label: 'Họ & Tên Đầy Đủ', val: profileData.fullName, cls: 'text-white' },
                         { label: 'Tên Thường Gọi / Nickname', val: profileData.nickname || 'Chưa đặt', cls: 'text-amber-300' },
@@ -812,7 +812,7 @@ export default function UserProfileAuthModal({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                      <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
                           <label className="text-slate-300 font-bold block mb-1">Họ &amp; Tên:</label>
                           <input
@@ -1078,7 +1078,7 @@ export default function UserProfileAuthModal({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {arena.skills.map((sk) => (
                       <div key={sk.id} className="p-3 rounded-2xl bg-[#0a0e22] border border-white/10 space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-black">
@@ -1106,7 +1106,7 @@ export default function UserProfileAuthModal({
                   <h3 className="text-xs sm:text-sm font-black uppercase text-fuchsia-300 flex items-center gap-1.5">
                     <Gamepad2 className="w-4 h-4" /> Kỷ Lục Đấu Trường 300 Ải &amp; 8 Siêu Game 3D
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2 text-center text-xs">
                     {[
                       { icon: '🗺️', label: '300 Ải', val: `${arena.stagesCleared}/${arena.totalStages}`, cls: 'text-emerald-300' },
                       { icon: '🦖', label: 'Khủng Long', val: `${arena.games.dinoBestDist.toLocaleString()}m`, cls: 'text-cyan-300' },
@@ -1207,7 +1207,7 @@ export default function UserProfileAuthModal({
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {achievements.map((b) => (
                     <div
                       key={b.id}

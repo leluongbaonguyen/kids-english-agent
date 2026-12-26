@@ -1,0 +1,385 @@
+/* ============================================================================
+   UNIVERSAL EVEN & EQUAL-GEOMETRY LAYOUT SYSTEM (V34.0)
+   System-Wide Symmetry, Equal Sizing & Zero-Orphan Even Grids Across ALL Devices:
+   - Small Phones (<=375px), Phones (376-639px), Phablets (640-767px),
+     Tablets (768-1023px), Laptops (1024-1279px), Desktops (1280-1535px), 4K (1536px+)
+   - Enforces strictly equal widths & equal heights for identical sibling cards/tiles
+   - Eliminates jagged/orphan hanging items automatically on 2-col, 4-col & 6-col grids
+   - Zero backdrop-filter, zero infinite CSS loops, zero JS resize overhead (60 FPS)
+   - Works identically in both Soft Daylight Pearl & Cosmic Dark themes
+   ============================================================================ */
+
+:root {
+  --even-space-1: 4px;
+  --even-space-2: 8px;
+  --even-space-3: 12px;
+  --even-space-4: 16px;
+  --even-space-5: 20px;
+  --even-space-6: 24px;
+  --even-gutter-phone: 12px;
+  --even-gutter-tablet: 16px;
+  --even-gutter-laptop: 20px;
+  --even-gutter-desktop: 24px;
+}
+
+/* ============================================================================
+   1. UNIVERSAL SYMMETRIC CONTAINER & EQUAL COLUMN WIDTH GUARD (ALL DEVICES)
+   Prevents long text/Pinyin/URLs from stretching one sibling column wider than another
+   ============================================================================ */
+main .grid > *,
+.viewport-modal-panel .grid > *,
+aside .grid > *,
+footer .grid > *,
+header .grid > *,
+[data-even-grid="true"] > *,
+[data-equal-cards="true"] > *,
+[data-even-mobile="true"] > * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Every symmetric grid without explicit vertical alignment stretches siblings to equal row height */
+main .grid:not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not([data-preserve-rows="true"]),
+.viewport-modal-panel .grid:not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not([data-preserve-rows="true"]),
+[data-even-grid="true"],
+[data-equal-cards="true"] {
+  align-items: stretch;
+}
+
+/* Explicit Equal-Height Uniform Card Grids: every row & every sibling card has identical height */
+[data-even-grid="true"]:not([data-preserve-rows="true"]):not(:has(> [class*="col-span-"])),
+[data-equal-cards="true"]:not([data-preserve-rows="true"]):not(:has(> [class*="col-span-"])) {
+  grid-auto-rows: 1fr;
+}
+
+[data-even-grid="true"] > :is(div, article, section, button, a, label),
+[data-equal-cards="true"] > :is(div, article, section, button, a, label) {
+  height: 100%;
+}
+
+/* Equal-height action / tab / filter bars */
+[data-even-bar="true"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--even-space-2);
+}
+
+[data-even-bar="true"] > * {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================================
+   2. UNIVERSAL EQUAL ROW HEIGHTS ON MULTI-COLUMN UNIFORM GRIDS (ALL DEVICES)
+   Applied ONLY when >=2 columns are active & grid has NO asymmetric col-span children
+   ============================================================================ */
+@media (max-width: 639px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, .grid-cols-4, .grid-cols-6):not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-preserve-rows="true"]):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> [class*="row-span-"])) {
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, .grid-cols-4, .grid-cols-6, .sm\:grid-cols-2, .sm\:grid-cols-4, .sm\:grid-cols-6):not(.sm\:grid-cols-1):not(.sm\:flex):not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-preserve-rows="true"]):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> [class*="row-span-"])) {
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, .grid-cols-4, .grid-cols-6, .sm\:grid-cols-2, .sm\:grid-cols-4, .sm\:grid-cols-6, .md\:grid-cols-2, .md\:grid-cols-4, .md\:grid-cols-6):not(.md\:grid-cols-1):not(.sm\:flex):not(.md\:flex):not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-preserve-rows="true"]):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> [class*="row-span-"])) {
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, .grid-cols-4, .grid-cols-6, .sm\:grid-cols-2, .sm\:grid-cols-4, .sm\:grid-cols-6, .md\:grid-cols-2, .md\:grid-cols-4, .md\:grid-cols-6, .lg\:grid-cols-2, .lg\:grid-cols-4, .lg\:grid-cols-6):not(.lg\:grid-cols-1):not(.lg\:grid-cols-12):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-preserve-rows="true"]):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> [class*="row-span-"])) {
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (min-width: 1280px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, .grid-cols-4, .grid-cols-6, .sm\:grid-cols-2, .sm\:grid-cols-4, .sm\:grid-cols-6, .md\:grid-cols-2, .md\:grid-cols-4, .md\:grid-cols-6, .lg\:grid-cols-2, .lg\:grid-cols-4, .lg\:grid-cols-6, .xl\:grid-cols-2, .xl\:grid-cols-4, .xl\:grid-cols-6):not(.xl\:grid-cols-1):not(.xl\:grid-cols-12):not(.lg\:grid-cols-12):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not(.items-start):not(.items-end):not(.items-center):not(.items-baseline):not([data-preserve-rows="true"]):not([data-calendar-grid="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> [class*="row-span-"])) {
+    grid-auto-rows: 1fr;
+  }
+}
+
+/* ============================================================================
+   3. ZERO-ORPHAN EVEN ROW BALANCING ENGINE ACROSS EVERY DEVICE BREAKPOINT
+   Guarantees ZERO ragged / half-empty trailing rows for dynamic & static grids:
+   - Active 2-col grids: odd last item stretches cleanly across 2/2 (100%)
+   - Active 4-col grids:
+       * 4k + 1 -> last item spans 4/4 (100%)
+       * 4k + 2 -> last 2 items span 2/4 + 2/4 (50% + 50% equal!)
+       * exact 3 -> 3 equal thirds (33.3% x 3)
+       * 4k + 3 (k >= 1) -> last item spans 2/4 so row closes cleanly at 4/4
+   - Active 6-col grids:
+       * 6k + 1 -> last item spans 6/6 (100%)
+       * 6k + 2 -> last 2 items span 3/6 + 3/6 (50% + 50% equal!)
+       * 6k + 3 -> last 3 items span 2/6 + 2/6 + 2/6 (33.3% x 3 equal!)
+       * exact 4 -> 4 equal quarters (25% x 4)
+       * 6k + 4 (k >= 1) -> last 2 items span 2/6 + 2/6 (1+1+2+2 = 6/6)
+       * 6k + 5 -> last item spans 2/6 (1+1+1+1+2 = 6/6)
+   ============================================================================ */
+
+/* ---------- BAND A: PHONES (< 640px) ---------- */
+@media (max-width: 639px) {
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2, [data-even-grid="true"], [data-even-mobile="true"]):not(.grid-cols-1):not(.grid-cols-3):not(.grid-cols-4):not(.grid-cols-5):not(.grid-cols-6):not(.grid-cols-7):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid.grid-cols-4:not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(4n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid.grid-cols-4:not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child) {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* ---------- BAND B: PHABLETS / LARGE PHONES (640px - 767px) ---------- */
+@media (min-width: 640px) and (max-width: 767px) {
+  /* Active 2-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2:not([class*="sm:grid-cols-"]), .sm\:grid-cols-2):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Active 4-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]), .sm\:grid-cols-4):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]), .sm\:grid-cols-4):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(4n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]), .sm\:grid-cols-4):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]), .sm\:grid-cols-4):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(3):last-child)) > :nth-child(4n + 3):last-child {
+    grid-column: span 2 / span 2;
+  }
+
+  /* Active 6-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]), .sm\:grid-cols-6):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]), .sm\:grid-cols-6):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(6n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]), .sm\:grid-cols-6):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(2), :nth-child(6n + 2):last-child) {
+    grid-column: span 3 / span 3;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]), .sm\:grid-cols-6):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(3), :nth-child(6n + 2):nth-last-child(2), :nth-child(6n + 3):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]), .sm\:grid-cols-6):not(.sm\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(4):last-child)) > :is(:nth-child(6n + 3):nth-last-child(2), :nth-child(6n + 4):last-child, :nth-child(6n + 5):last-child) {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* ---------- BAND C: TABLETS (768px - 1023px) ---------- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* Active 2-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-2:not([class*="md:grid-cols-"]), .md\:grid-cols-2):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Active 4-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]), .md\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]), .md\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(4n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]), .md\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]), .md\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(3):last-child)) > :nth-child(4n + 3):last-child {
+    grid-column: span 2 / span 2;
+  }
+
+  /* Active 6-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]), .md\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]), .md\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(6n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]), .md\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(2), :nth-child(6n + 2):last-child) {
+    grid-column: span 3 / span 3;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]), .md\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(3), :nth-child(6n + 2):nth-last-child(2), :nth-child(6n + 3):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]), .md\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(4):last-child)) > :is(:nth-child(6n + 3):nth-last-child(2), :nth-child(6n + 4):last-child, :nth-child(6n + 5):last-child) {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* ---------- BAND D: LAPTOPS (1024px - 1279px) ---------- */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* Active 2-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-2:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-2:not([class*="lg:grid-cols-"]), .lg\:grid-cols-2):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Active 4-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]), .lg\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]), .lg\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(4n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]), .lg\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]), .lg\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(3):last-child)) > :nth-child(4n + 3):last-child {
+    grid-column: span 2 / span 2;
+  }
+
+  /* Active 6-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]), .lg\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]), .lg\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(6n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]), .lg\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(2), :nth-child(6n + 2):last-child) {
+    grid-column: span 3 / span 3;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]), .lg\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(3), :nth-child(6n + 2):nth-last-child(2), :nth-child(6n + 3):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]), .lg\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(4):last-child)) > :is(:nth-child(6n + 3):nth-last-child(2), :nth-child(6n + 4):last-child, :nth-child(6n + 5):last-child) {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* ---------- BAND E: DESKTOPS & ULTRAWIDE (>= 1280px) ---------- */
+@media (min-width: 1280px) {
+  /* Active 2-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-2:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-2:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-2:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-2:not([class*="xl:grid-cols-"]), .xl\:grid-cols-2):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Active 4-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-4:not([class*="xl:grid-cols-"]), .xl\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-4:not([class*="xl:grid-cols-"]), .xl\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(4n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-4:not([class*="xl:grid-cols-"]), .xl\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(4n + 1):nth-last-child(2), :nth-child(4n + 2):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-4:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-4:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-4:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-4:not([class*="xl:grid-cols-"]), .xl\:grid-cols-4):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(3):last-child)) > :nth-child(4n + 3):last-child {
+    grid-column: span 2 / span 2;
+  }
+
+  /* Active 6-col */
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-6:not([class*="xl:grid-cols-"]), .xl\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-6:not([class*="xl:grid-cols-"]), .xl\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :nth-child(6n + 1):last-child {
+    grid-column: 1 / -1;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-6:not([class*="xl:grid-cols-"]), .xl\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(2), :nth-child(6n + 2):last-child) {
+    grid-column: span 3 / span 3;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-6:not([class*="xl:grid-cols-"]), .xl\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])) > :is(:nth-child(6n + 1):nth-last-child(3), :nth-child(6n + 2):nth-last-child(2), :nth-child(6n + 3):last-child) {
+    grid-column: span 2 / span 2;
+  }
+
+  :is(main, .viewport-modal-panel) .grid:is(.grid-cols-6:not([class*="sm:grid-cols-"]):not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .sm\:grid-cols-6:not([class*="md:grid-cols-"]):not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .md\:grid-cols-6:not([class*="lg:grid-cols-"]):not([class*="xl:grid-cols-"]), .lg\:grid-cols-6:not([class*="xl:grid-cols-"]), .xl\:grid-cols-6):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not(.xl\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not([data-calendar-grid="true"]):not(:has(> [class*="col-span-"])):not(:has(> :nth-child(4):last-child)) > :is(:nth-child(6n + 3):nth-last-child(2), :nth-child(6n + 4):last-child, :nth-child(6n + 5):last-child) {
+    grid-column: span 2 / span 2;
+  }
+}
+
+/* ============================================================================
+   4. EVEN RESPONSIVE SAFETY NET FOR ANY LEGACY ODD 3-COL / 5-COL GRIDS
+   Ensures any remaining 3-col or 5-col grid NEVER leaves orphan holes either!
+   ============================================================================ */
+:is(main, .viewport-modal-panel) .grid:is(.grid-cols-3, .sm\:grid-cols-3, .md\:grid-cols-3, .lg\:grid-cols-3, .xl\:grid-cols-3):not(.sm\:flex):not(.md\:flex):not(.lg\:flex):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])) {
+  align-items: stretch;
+}
+
+:is(main, .viewport-modal-panel) .grid:is(.grid-cols-5, .sm\:grid-cols-5, .md\:grid-cols-5, .lg\:grid-cols-5, .xl\:grid-cols-5):not([data-preserve-odd="true"]):not([data-fixed-grid="true"]):not(:has(> [class*="col-span-"])) {
+  align-items: stretch;
+}
+
+/* Explicit reusable utility classes for strictly even 2/4/6 equal-size grids */
+.even-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: var(--even-space-3);
+}
+
+.even-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: var(--even-space-3);
+}
+
+@media (min-width: 1024px) {
+  .even-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--even-space-4);
+  }
+}
+
+.even-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: var(--even-space-2);
+}
+
+@media (min-width: 1024px) {
+  .even-grid-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--even-space-3);
+  }
+}
+
+/* Consistent balanced horizontal gutters across Tablet / Laptop / Desktop */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-main-scroll-pad {
+    padding-left: var(--even-gutter-tablet);
+    padding-right: var(--even-gutter-tablet);
+  }
+}

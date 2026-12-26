@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { APP_VERSION } from '../constants/appMeta.js';
+import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { reclaimInactiveRouteCachesNow } from '../services/resourceLifecycleManager.js';
 import {
   getLiveSystemSnapshot,
@@ -27,14 +28,16 @@ const FEATURE_GROUPS = [
     id: 'en',
     title: '🇬🇧 Thế Giới Tiếng Anh (A0 → C2)',
     accent: 'border-cyan-400/30 bg-cyan-950/25',
-    gridCls: 'grid-cols-2 sm:grid-cols-3',
+    gridCls: 'grid-cols-2',
     items: [
       { id: 'flashcards', icon: '📚', label: 'Từ Vựng Anh 3D', desc: '1,500+ từ minh họa & phát âm' },
+      { id: 'english_exams', icon: '🏛️', label: '1,500 Đề IELTS·TOEIC', desc: '500 IELTS · 500 TOEIC · 500 VSTEP', badge: '1,500' },
       { id: 'english_theory', icon: '📖', label: 'Lý Thuyết A0–C2', desc: 'Lật sách ngữ pháp toàn tập' },
       { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA', desc: 'Phiên âm chuẩn Anh–Mỹ' },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp', desc: '140 Units bài bản' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan' },
       { id: '__longman__', icon: '🔍', label: 'Từ Điển Anh–Việt', desc: 'Tra từ Longman & AI tức thì' },
+      { id: '__mistake_book__', icon: '📕', label: 'Sổ Lỗi Sai Hệ Thống', desc: 'Ôn câu sai Anh & Trung tự động' },
     ],
   },
   {
@@ -215,7 +218,7 @@ export function AppLauncherDrawer({
               {filteredGroups.map((group) => (
                 <div key={group.id} className={`rounded-2xl border p-2.5 sm:p-3 space-y-2 ${group.accent}`}>
                   <h3 className="text-[11px] font-black text-white tracking-wide text-left px-1">{group.title}</h3>
-                  <div data-even-mobile="true" className={`grid ${group.gridCls || 'grid-cols-2 sm:grid-cols-3'} gap-2`}>
+                  <div data-even-mobile="true" data-even-grid="true" className={`grid ${group.gridCls || 'grid-cols-2'} gap-2`}>
                     {group.items.map((item) => {
                       const isSpecial = item.id === '__longman__' || item.id === '__study_clock__';
                       const isActive = !isSpecial && activeTab === item.id;
@@ -235,6 +238,11 @@ export function AppLauncherDrawer({
                             if (item.id === '__study_clock__') {
                               onClose();
                               window.dispatchEvent(new CustomEvent('kids-open-study-clock'));
+                              return;
+                            }
+                            if (item.id === '__mistake_book__') {
+                              onClose();
+                              openGlobalMistakeNotebook({ tab: 'questions' });
                               return;
                             }
                             onSelectTab(item.id, `Bé muốn mở ${item.label}`);

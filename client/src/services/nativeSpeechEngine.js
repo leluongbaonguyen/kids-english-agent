@@ -1520,7 +1520,7 @@ export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
 // CORE AUDIO & CLOUD NEURAL TTS PLAYBACK
 // ============================================================================
 
-function unlockAudioOutputForGesture(forceNew = false) {
+export function unlockAudioOutputForGesture(forceNew = false) {
   if (typeof window === 'undefined') return null;
   unlockCharacterDspAudio();
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -3232,8 +3232,9 @@ export async function speakChineseShadowing(hanzi, options = {}) {
 }
 
 export async function speakChineseDialogue(turns = [], options = {}) {
-  if (!Array.isArray(turns) || turns.length === 0 || typeof window === 'undefined') return;
+  if (!Array.isArray(turns) || turns.length === 0 || typeof window === 'undefined') return false;
   stopSpeaking();
+  unlockAudioOutputForGesture();
   const myToken = playbackToken;
   setSpeakingState(true, turns[0]?.zh || 'dialogue');
   if (options.onStart) options.onStart();
@@ -3243,12 +3244,14 @@ export async function speakChineseDialogue(turns = [], options = {}) {
     if (options.onTurnChange) options.onTurnChange(turnIdx);
   };
 
+  let playedAny = false;
   try {
-    if (!(await waitPreSpeechDelay(myToken))) return;
+    if (!(await waitPreSpeechDelay(myToken))) return false;
     for (let i = 0; i < turns.length; i += 1) {
       if (myToken !== playbackToken) break;
       const line = turns[i];
-      if (!line?.zh) continue;
+      const textZh = String(line?.zh || line?.text || '').trim();
+      if (!textZh) continue;
       emitTurn(i);
       const isMale = line.gender === 'male' || (line.gender !== 'female' && i % 2 === 1);
       const region = line.zhRegion || options.zhRegion || getVoiceSettings().zhRegion || 'zh-CN';
@@ -3257,7 +3260,8 @@ export async function speakChineseDialogue(turns = [], options = {}) {
       const defaultDsp = isMale
         ? { semitones: -5.4, tempo: 0.94, lowFreq: 185, lowGainDb: 5.5, midFreq: 1300, midQ: 1.1, midGainDb: 2.0, highFreq: 3500, highGainDb: -3.2 }
         : { semitones: 1.5, tempo: 1.02, lowFreq: 230, lowGainDb: -1.5, midFreq: 2650, midQ: 1.15, midGainDb: 2.0, highFreq: 4800, highGainDb: 2.5 };
-      await playSingleUtterance(line.zh, {
+
+      let ok = await playSingleUtterance(textZh, {
         ...options,
         lang: 'zh',
         useCharacterVoice: true,
@@ -3269,6 +3273,21 @@ export async function speakChineseDialogue(turns = [], options = {}) {
         zhVoiceURI: '', // Allow distinct male/female voices!
         expressive: true
       }, myToken);
+
+      // Self-heal fallback if character DSP voice failed on a suspended/BT audio graph
+      if (!ok && myToken === playbackToken) {
+        ok = await playSingleUtterance(textZh, {
+          ...options,
+          lang: 'zh',
+          useCharacterVoice: false,
+          zhRegion: region,
+          zhPersona: rolePersona,
+          zhVoiceURI: '',
+          expressive: true
+        }, myToken);
+      }
+
+      if (ok) playedAny = true;
       if (i < turns.length - 1 && myToken === playbackToken) {
         await new Promise((r) => setTimeout(r, options.turnDelayMs ?? 380));
       }
@@ -3282,6 +3301,76 @@ export async function speakChineseDialogue(turns = [], options = {}) {
       if (options.onEnd) options.onEnd();
     }
   }
+  return playedAny;
+}
+
+/**
+ * Plays a multi-speaker English dialogue/listening track with authentic US / UK / AU / IE accents
+ * and alternating male/female speakers (designed for IELTS, TOEIC & VSTEP Listening exams).
+ * Each turn: `{ text, speaker?, gender?: 'male'|'female', accent?: 'US'|'UK'|'AU'|'IE' }`.
+ */
+export async function speakEnglishDialogue(turns = [], options = {}) {
+  if (!Array.isArray(turns) || turns.length === 0 || typeof window === 'undefined') return false;
+  stopSpeaking();
+  unlockAudioOutputForGesture();
+  const myToken = playbackToken;
+  setSpeakingState(true, turns[0]?.text || 'english-dialogue');
+  if (options.onStart) options.onStart();
+
+  const emitTurn = (turnIdx) => {
+    window.dispatchEvent(new CustomEvent('kids-en-dialogue-turn', { detail: { turnIndex: turnIdx } }));
+    if (options.onTurnChange) options.onTurnChange(turnIdx);
+  };
+
+  let playedAny = false;
+  try {
+    if (!(await waitPreSpeechDelay(myToken))) return false;
+    for (let i = 0; i < turns.length; i += 1) {
+      if (myToken !== playbackToken) break;
+      const line = turns[i];
+      const cleanEn = sanitizeEnglishSpeechText(line?.text || '');
+      if (!cleanEn) continue;
+      emitTurn(i);
+
+      const accent = ['US', 'UK', 'AU', 'IE'].includes(line.accent)
+        ? line.accent
+        : ['US', 'UK', 'AU', 'IE'].includes(options.accent)
+        ? options.accent
+        : 'UK';
+      const gender = line.gender === 'male' || line.gender === 'female'
+        ? line.gender
+        : i % 2 === 1
+        ? 'male'
+        : 'female';
+      const persona = resolveEnglishPersona(accent, gender);
+
+      const ok = await playSingleUtterance(cleanEn, {
+        ...options,
+        lang: 'en',
+        accent,
+        gender,
+        enPersona: persona?.id,
+        voiceURI: '',
+        instant: options.instant !== undefined ? options.instant : true,
+        fastFallbackMs: options.fastFallbackMs !== undefined ? options.fastFallbackMs : 1400,
+        expressive: true
+      }, myToken);
+
+      if (ok) playedAny = true;
+      if (i < turns.length - 1 && myToken === playbackToken) {
+        await new Promise((r) => setTimeout(r, options.turnDelayMs ?? 420));
+      }
+    }
+  } catch (err) {
+    console.error('[NativeSpeechEngine] English dialogue error:', err);
+  } finally {
+    emitTurn(-1);
+    if (myToken === playbackToken) {
+      setSpeakingState(false, null);
+      if (options.onEnd) options.onEnd();
+    }
+  }
+  return playedAny;
 }
 
 /**

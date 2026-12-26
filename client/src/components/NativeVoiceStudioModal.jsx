@@ -2107,7 +2107,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                   <Sparkles className="h-4 w-4 text-amber-300" />
                   1. Chọn Cấu Hình Phòng Thu Chuyên Nghiệp (1 Chạm):
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {Object.values(STUDIO_MASTERING_PRESETS).map((pr) => {
                     const selected = !settings.studioBypass && (settings.studioPreset || 'pure_raw') === pr.id;
                     return (
@@ -2356,7 +2356,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
                 </div>
 
                 {customProfiles.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {customProfiles.map((prof) => {
                       const pr = STUDIO_MASTERING_PRESETS[prof.preset] || STUDIO_MASTERING_PRESETS.podcast_warm;
                       return (

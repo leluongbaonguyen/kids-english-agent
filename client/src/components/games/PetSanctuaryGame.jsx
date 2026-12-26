@@ -520,7 +520,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           )}
 
           {petTab === 'food' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {PET_FOODS.map((f) => (
                 <button
                   key={f.id}
@@ -539,7 +539,7 @@ export default function PetSanctuaryGame({ tier = 1, langFilter = 'both', arenaS
           )}
 
           {petTab === 'wardrobe' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {PET_ACCESSORIES.map((acc) => {
                 const owned = (pet.unlockedAccessories || ['none']).includes(acc.id);
                 const equipped = pet.equippedAccessory === acc.id;

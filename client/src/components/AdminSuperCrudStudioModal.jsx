@@ -108,7 +108,7 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
           ) : (
             <>
               {activeSubTab === 'modules' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {(snap?.modules || []).map((mod) => (
                     <button
                       key={mod.moduleKey}

@@ -527,7 +527,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
 
                 {isExpanded && (
                   <div className="pt-3 border-t border-slate-800 space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       {metrics.units
                         .filter((u) => !normQuery || normalizeText(`${u.name} ${u.sampleWords.join(' ')}`).includes(normQuery))
                         .map((u) => (
@@ -670,7 +670,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
 
       {/* VIEW 3: 12 LOGICAL TOPICS */}
       {activeView === 'topics' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {visibleTopics.map((topic) => {
             const tm = topicMetrics[topic.id] || { totalWords: 0, masteredCount: 0, percent: 0, sampleWords: [] };
             return (
@@ -798,7 +798,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
             </div>
           </div>
 
-          <form onSubmit={handleSaveGoals} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <form onSubmit={handleSaveGoals} data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <label className="space-y-1.5">
               <span className="font-bold text-slate-300">Ngôn ngữ trọng tâm</span>
               <select

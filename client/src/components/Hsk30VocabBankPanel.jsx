@@ -1025,7 +1025,7 @@ export default function Hsk30VocabBankPanel({
           </p>
         </div>
       ) : (
-        <div id="hsk30-vocab-cards-top" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div id="hsk30-vocab-cards-top" data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {visibleWords.map((item) => (
             <Hsk30WordCard
               key={item.n}

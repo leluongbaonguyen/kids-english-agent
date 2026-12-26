@@ -58,6 +58,8 @@ export const ACCOUNT_SCOPED_KEYS = [
   'kids_hsk30_vocab_srs_v1',
   'kids_hsk_cbt_history_v1',
   'kids_hsk_wrong_book_v1',
+  'kids_english_cbt_history_v1',
+  'kids_english_wrong_book_v1',
   PROGRESS_KEYS.CHINA_CHECKLIST,
   PROGRESS_KEYS.PREP_CHALLENGES,
   PROGRESS_KEYS.MEMORY_CAMPAIGN,

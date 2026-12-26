@@ -517,7 +517,7 @@ export default function BilingualDictionaryModal({
         </div>
 
         {/* Navigation Tabs — EXACT 6 EVEN (2x3 mobile / 3x2 tablet / 6x1 desktop) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800">
           {[
             { id: 'lookup', label: 'Tra Cứu', icon: BookOpen },
             { id: 'translate', label: 'Dịch (HY↔VI)', icon: Globe },

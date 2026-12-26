@@ -97,7 +97,7 @@ export default function GameLevel100Bar({
               </div>
 
               {/* 10 Realm Tabs (2x5 even grid!) */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {LEVEL_REALMS_100.map((r, idx) => {
                   const isSel = idx === activeRealmIdx;
                   return (
@@ -124,7 +124,7 @@ export default function GameLevel100Bar({
               </div>
 
               {/* 10 Level Cards inside Selected Realm (2x5 / 5x2 even grid!) */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {realmLevels.map((lv) => {
                   const lCfg = engine.getConfig(lv);
                   const clearedInfo = progress.cleared?.[String(lv)];

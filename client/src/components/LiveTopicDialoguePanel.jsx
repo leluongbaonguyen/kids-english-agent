@@ -684,7 +684,7 @@ export default function LiveTopicDialoguePanel({
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5">
               {VOICE_SHOWCASE_SAMPLES.map((s) => {
                 const active = testingVoiceId === s.id;
                 const st = s.archetype.dsp.semitones;

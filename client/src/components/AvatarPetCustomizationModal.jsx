@@ -121,7 +121,7 @@ export default function AvatarPetCustomizationModal({
           <h4 className="text-xs font-black uppercase text-amber-300 tracking-wider">
             ✨ Bộ Sưu Tập 20 Siêu Linh Vật Huyền Bí 3D (Bấm Để Thử Ngay):
           </h4>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {LAYOUT_MOTIFS_CATALOG.map((m) => {
               const isSelected = m.id === chosenMascot.id;
               return (

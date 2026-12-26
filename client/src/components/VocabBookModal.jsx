@@ -183,7 +183,7 @@ export default function VocabBookModal({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[46vh] overflow-y-auto custom-scrollbar p-1">
+            <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-h-[46vh] overflow-y-auto custom-scrollbar p-1">
               {paginatedVocab.map((w) => {
                 const isMastered = masteredCards.includes(w.id || w.word);
 

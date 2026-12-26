@@ -397,7 +397,7 @@ export default function GlobalSpeechControlBar({
               </button>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+            <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-6 gap-1">
               {VOLUME_PRESETS.map((vp) => {
                 const active = Math.abs(activeVol - vp.value) < 0.04;
                 return (

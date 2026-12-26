@@ -403,7 +403,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
         </div>
 
         {/* Sub-navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-3 border-t border-white/10">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2 pt-3 border-t border-white/10">
           {[
             { id: 'encyclopedia', label: `${CHINESE_THEORY_STATS.totalDomains} Chuyên Đề (${CHINESE_THEORY_STATS.totalTopics})`, icon: '📖' },
             { id: 'radicals', label: 'Đủ 214 Bộ Thủ', icon: '🀄' },
@@ -852,7 +852,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
             {filteredMw.map((item, idx) => (
               <div
                 key={idx}
@@ -927,8 +927,8 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          {/* 18 Equal-Width Stroke Buttons: 3x6 Mobile, 6x3 Tablet, 9x2 Desktop (Zero Distortion) */}
-          <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 w-full">
+          {/* 18 Equal-Width Stroke Buttons: 2x9 Mobile, 6x3 Tablet/Desktop (Strictly Even!) */}
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 w-full">
             <button
               type="button"
               onClick={() => setRadStrokeFilter('all')}
@@ -956,7 +956,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-stretch">
+          <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
             {filteredRadicals.slice(0, radVisibleLimit).map((r) => (
               <div
                 key={r.id}
@@ -1073,7 +1073,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
             className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white text-center focus:outline-none focus:border-rose-400"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
             {filteredChengyu.map((cy) => (
               <div
                 key={cy.id}

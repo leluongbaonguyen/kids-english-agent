@@ -1130,7 +1130,7 @@ export default function Hsk30CurriculumSuite({
                     <div className="text-xs font-black uppercase tracking-wider text-amber-300">
                       B. Mục Lục Chủ Đề Từ Vựng ({vocabTier.themes.length} Chủ Đề · {vocabTier.totalWords} Từ):
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       {vocabTier.themes.map((th) => (
                         <div
                           key={th.id}
@@ -1902,7 +1902,7 @@ export default function Hsk30CurriculumSuite({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
                         {ch.lessons.map((lesson) => (
                           <LessonCard
                             key={lesson.id}
@@ -1922,7 +1922,7 @@ export default function Hsk30CurriculumSuite({
       ) : (
         <>
           {/* Lessons Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {visibleLessons.map((lesson) => (
               <LessonCard
                 key={lesson.id}

@@ -320,8 +320,8 @@ export default function Campaign300MapPanel({
         </div>
       </div>
 
-      {/* 2. 10-REALM ATLAS SELECTOR (2×5 MOBILE / 5×2 DESKTOP — SYMMETRIC) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+      {/* 2. 10-REALM ATLAS SELECTOR (EVEN 2-COL MOBILE/TABLET / 4-COL DESKTOP) */}
+      <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
         {CAMPAIGN_REALMS.map((r) => {
           const rStats = campaignSummary.perRealm[r.tier - 1];
           const isSelected = r.tier === activeRealmTier;
@@ -633,7 +633,7 @@ export default function Campaign300MapPanel({
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 w-full">
+            <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-1.5 w-full">
               {STAGE_FILTERS.map((sf) => (
                 <button
                   key={sf.id}
@@ -681,7 +681,7 @@ export default function Campaign300MapPanel({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+                  <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
                     {group.items.map((item) => {
                       const { bp, unlocked, passed, stars, bestPct, isFrontier } = item;
                       const isFocused = bp.stage === selectedStageNum;

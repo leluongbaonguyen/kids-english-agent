@@ -2128,7 +2128,8 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
         {!isFullscreen && (
           <div
             data-dino-mascot-bar="true"
-            className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-0.5"
+            data-even-grid="true"
+            className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 pt-0.5"
           >
             {DINO_MASCOTS.map((m) => {
               const selected = (dinoSave.mascotId || 'dino') === m.id;
@@ -2202,7 +2203,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             </div>
 
             {workshopTab === 'upgrades' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {[...DINO_UPGRADE_TRACKS, ...DINO_CHARACTER_UPGRADES].map((tr) => {
                   const curLv = dinoSave[tr.key] || 1;
                   const cost = getUpgradeCost(tr, curLv);
@@ -2254,7 +2255,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                     Tổng thưởng hiện tại: ×{(activeSpecies.mult * totalBonuses.scoreMult).toFixed(2)} Điểm • ×{(computeCoinMultiplier(dinoSave.greedLv) * totalBonuses.coinMult).toFixed(2)} Xu
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {DINO_MASCOTS.map((m) => {
                     const selected = (dinoSave.mascotId || 'dino') === m.id;
                     const mLv = dinoSave.mascotLevels?.[m.id] || 1;
@@ -2330,7 +2331,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <div className="text-xs font-black text-cyan-200">
                     💎 Nâng Cấp 6 Vật Phẩm Trên Đường Chạy (Lv1 → ∞)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
                     {DINO_COLLECTIBLES.map((item) => {
                       const lv = dinoSave.itemLevels?.[item.id] || 1;
                       const cost = getCollectibleUpgradeCost(item.id, lv);
@@ -2365,7 +2366,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <div className="text-xs font-black text-pink-200">
                     🎀 6 Phụ Kiện Kawaii (Mở Khóa &amp; Nâng Cấp Lv1 → ∞)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
                     {DINO_ACCESSORIES.map((acc) => {
                       const owned = (dinoSave.ownedAccessories || ['none']).includes(acc.id);
                       const equipped = dinoSave.accessoryId === acc.id;
@@ -2419,7 +2420,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <div className="text-xs font-black text-amber-200">
                     🌈 6 Vệt Chạy Hiệu Ứng 60FPS (Mở Khóa &amp; Nâng Cấp Lv1 → ∞)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2">
                     {DINO_TRAILS.map((tr) => {
                       const owned = (dinoSave.ownedTrails || ['stardust']).includes(tr.id);
                       const equipped = (dinoSave.trailId || 'stardust') === tr.id;
@@ -2523,7 +2524,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <div className="text-xs font-black text-cyan-200">
                     🌄 50 Cảnh Nền (Luân chuyển mỗi {SCENERY_SPAN_M}m)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 max-h-56 overflow-y-auto pr-1">
+                  <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 max-h-56 overflow-y-auto pr-1">
                     {DINO_SCENERY_SCENES.map((sc) => {
                       const activeSc = getSceneryAtDistance(summaryDist).sceneIdx === sc.index - 1;
                       return (
@@ -2553,7 +2554,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <div className="text-xs font-black text-rose-200">
                     ⚡ {DINO_OBSTACLES.length} Chướng Ngại ({unlockedObstaclesCount}/{DINO_OBSTACLES.length} đã gặp)
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1">
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1">
                     {DINO_OBSTACLES.map((ob) => {
                       const seen = Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
                       return (

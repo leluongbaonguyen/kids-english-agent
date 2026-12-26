@@ -1662,7 +1662,7 @@ export default function StudyClock3DStudio({ isOpen, onOpen, onClose, addToast }
                           <span>⏰ Mốc Thời Gian Nhanh (6 Mốc)</span>
                           <span className="text-[10px] text-slate-400 font-bold">Học / Nghỉ</span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <div data-even-grid="true" className="grid grid-cols-2 gap-2">
                           {STUDY_PRESETS.map((pr) => (
                             <button
                               key={pr.id}

@@ -917,7 +917,7 @@ export default function LandingIntroHero({
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
           {[
             { num: '1,500', title: 'Từ Vựng Anh 3D', sub: 'L1–L6 & 4 Bách Khoa', grad: 'from-cyan-300 to-blue-400' },
             { num: '2,310', title: 'Từ Trung HSK 3.0', sub: 'Bậc 1–9 & Du học CSC', grad: 'from-rose-300 to-amber-300' },
@@ -985,8 +985,9 @@ export default function LandingIntroHero({
             {[ENGLISH_LEVEL_CARDS.slice(0, 6), ENGLISH_LEVEL_CARDS.slice(6)].map((group, gIdx) => (
               <div
                 key={gIdx}
+                data-even-grid="true"
                 className={`grid grid-cols-1 sm:grid-cols-2 ${
-                  group.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+                  group.length === 6 ? 'lg:grid-cols-2' : 'lg:grid-cols-4'
                 } gap-4 sm:gap-5`}
               >
                 {group.map((lvl) => (
@@ -1029,7 +1030,7 @@ export default function LandingIntroHero({
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
             {CHINESE_ECOSYSTEM_CARDS.map((card) => (
               <div
                 key={card.id}
@@ -1074,7 +1075,7 @@ export default function LandingIntroHero({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {[
             {
               icon: '🎤',

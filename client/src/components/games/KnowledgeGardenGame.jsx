@@ -426,7 +426,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
       </div>
 
       {/* 6 Species Seed Selector */}
-      <div className="arena-panel rounded-3xl p-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div data-even-grid="true" className="arena-panel rounded-3xl p-3.5 grid grid-cols-2 lg:grid-cols-6 gap-2">
         {speciesList.map((sp) => (
           <button
             key={sp.id}
@@ -460,7 +460,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
         </div>
         <CelebrationBurst burstKey={burstKey} />
 
-        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <div data-even-grid="true" className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {plots.map((plot, idx) => {
             const sp = GARDEN_SPECIES[plot.seedType] || null;
             const hasBug = farmEvent?.idx === idx && farmEvent.kind === 'bug' && plot.growth > 0 && plot.growth < 4;
@@ -526,7 +526,7 @@ export default function KnowledgeGardenGame({ tier = 1, langFilter = 'both', are
         <div className="text-[11px] font-black tracking-wider text-amber-300 uppercase mb-2.5">
           📖 Sổ Tay Thực Vật Tri Thức ({discoveredCount}/{speciesList.length} loài đã mở khóa)
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
           {speciesList.map((sp) => {
             const count = harvestBySpecies[sp.id] || 0;
             return (

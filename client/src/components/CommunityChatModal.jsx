@@ -510,7 +510,7 @@ export default function CommunityChatModal({
           )}
 
           {/* 6 Even Heritage & Christmas Quick Stickers */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {HERITAGE_STICKERS.map((st) => (
               <button
                 key={st.id}

@@ -182,7 +182,7 @@ export function GameTopBar({
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+          <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             {rules.map((r, i) => (
               <div key={i} className="rounded-xl bg-white/5 border border-white/10 p-2">
                 <div className="font-black text-cyan-200">{i + 1}. {r.title}</div>

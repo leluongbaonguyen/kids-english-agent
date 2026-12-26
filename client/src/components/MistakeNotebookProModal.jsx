@@ -912,7 +912,7 @@ export default function MistakeNotebookProModal({
                           Xóa nhật ký
                         </button>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         {analytics.topFatalObstacles.map((ob) => (
                           <div key={ob.obstacleId} className="rounded-xl bg-[#0d1126] border border-white/10 p-2.5 space-y-1">
                             <div className="flex items-center justify-between gap-1 text-xs font-black">

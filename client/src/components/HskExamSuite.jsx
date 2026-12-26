@@ -54,7 +54,7 @@ import {
 } from '../services/systemAutopilotEngine.js';
 
 const STORAGE_RESULTS_KEY = 'kids_hsk_exam_results_v1';
-const LEGACY_EXAMS_PER_PAGE = 18;
+const LEGACY_EXAMS_PER_PAGE = 16;
 
 function inferLegacySkill(q) {
   const sec = String(q?.section || '').toLowerCase();
@@ -69,12 +69,20 @@ function normalizeLegacyExam(exam) {
     isLegacy: true,
     maxScore: 100,
     passScore: exam.passScore || 60,
-    questions: (exam.questions || []).map((q) => ({
-      ...q,
-      skill: q.skill || inferLegacySkill(q),
-      audioText: q.promptZh,
-      transcriptZh: q.promptZh
-    }))
+    questions: (exam.questions || []).map((q) => {
+      const skill = q.skill || inferLegacySkill(q);
+      const rawPrompt = String(q.promptZh || '');
+      const cleanAudio = rawPrompt
+        .replace(/[_＿]{2,}/g, '，')
+        .replace(/\s*★\s*/g, '\n问：请判断，')
+        .trim();
+      return {
+        ...q,
+        skill,
+        audioText: cleanAudio,
+        transcriptZh: rawPrompt
+      };
+    })
   };
 }
 
@@ -163,6 +171,7 @@ const LegacyExamCard = memo(function LegacyExamCard({ exam, bestResult, onStartE
 export default function HskExamSuite({
   initialLevel = 'all',
   onOpenVocabForLevel,
+  onNavigateTab,
   addToast
 }) {
   const [hubTab, setHubTab] = useState('cbt'); // 'cbt' | 'legacy100' | 'history' | 'wrong_book'
@@ -498,9 +507,13 @@ export default function HskExamSuite({
       (q.audioText || q.transcriptZh || q.promptZh) &&
       (audioPlays[currentQIdx] || 0) === 0
     ) {
+      const targetAudio = q.audioText || q.transcriptZh || q.promptZh;
       const t = setTimeout(() => {
-        playQuestionAudio(q);
-        setAudioPlays((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }));
+        Promise.resolve(playQuestionAudio(targetAudio, false)).then((ok) => {
+          if (ok !== false) {
+            setAudioPlays((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }));
+          }
+        });
       }, 320);
       return () => clearTimeout(t);
     }
@@ -1187,7 +1200,7 @@ export default function HskExamSuite({
                   <span className="font-mono-code text-cyan-300">{answeredCount}/{questions.length}</span>
                 </div>
 
-                <div className="grid grid-cols-6 xl:grid-cols-5 gap-1.5">
+                <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                   {questions.map((q, idx) => {
                     const r = answers[idx];
                     const isAns = r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && r.length === 0) &&
@@ -1241,15 +1254,26 @@ export default function HskExamSuite({
       <div className="rounded-[26px] p-4 sm:p-6 border border-purple-400/40 bg-gradient-to-br from-slate-950 via-[#1d1233] to-[#281224] shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[11px] font-black uppercase tracking-wider">
-              <Target className="h-3.5 w-3.5" />
-              <span>Phòng Thi Mô Phỏng CBT Chuẩn Quốc Tế CTI 3.0 · HSK 1–9</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[11px] font-black uppercase tracking-wider">
+                <Target className="h-3.5 w-3.5" />
+                <span>Phòng Thi Mô Phỏng CBT Chuẩn Quốc Tế CTI 3.0 · HSK 1–9</span>
+              </div>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('english_exams')}
+                  className="px-3 py-1 rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 hover:brightness-110 text-slate-950 text-[11px] font-black cursor-pointer shadow transition"
+                >
+                  🇬🇧 1,500 Đề Thi Anh (IELTS · TOEIC · VSTEP) →
+                </button>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-white font-heading leading-tight">
-              HỆ THỐNG THI MÔ PHỎNG HSK 1–9 &amp; 100 ĐỀ HSK 2–3
+              HỆ THỐNG THI MÔ PHỎNG HSK 1–9 CHUẨN CTI 3.0 &amp; 100 ĐỀ HSK 2–3
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Đủ 7 bậc chuẩn mới <strong className="text-cyan-300">HSK 1 → HSK 7–9</strong> (Nghe có giới hạn lượt · Đọc tách màn hình &amp; xếp đoạn A-B-C · Tìm câu 语病 HSK 6 · Đọc ẩn đề viết 缩写 · Dịch Việt↔Trung · Ghi âm HSKK), kèm <strong className="text-amber-300">tạo đề thích ứng từ 11,000 từ</strong>, lưu <strong className="text-rose-300">Sổ Câu Sai</strong> &amp; giữ trọn <strong className="text-emerald-300">100 Đề HSK 2–3</strong>.
+              Đủ 7 bậc chuẩn mới <strong className="text-cyan-300">HSK 1 → HSK 7–9</strong> kèm <strong className="text-sky-300">Studio Audio đa giọng Nam–Nữ Bắc Kinh có chuông hiệu &amp; tự sửa lỗi phát âm</strong>, <strong className="text-pink-300">hình ảnh minh họa + biểu đồ số liệu HSK 7–9</strong>, <strong className="text-rose-300">AI Whisper 5 trục chấm nói HSKK</strong>, tạo đề thích ứng từ <strong className="text-amber-300">10,896 từ</strong> &amp; trọn bộ <strong className="text-emerald-300">100 Đề HSK 2–3</strong>.
             </p>
           </div>
 
@@ -1385,7 +1409,7 @@ export default function HskExamSuite({
                 ⏳ Đang nạp bộ đề CBT HSK 1–9...
               </div>
             ) : (
-              <div id="hsk-exams-cards-top" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div id="hsk-exams-cards-top" data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {visibleCbtExams.map((exam) => {
                   const bp = getTierBlueprint(exam.level);
                   const best = bestCbtById[exam.id];
@@ -1585,7 +1609,7 @@ export default function HskExamSuite({
             </div>
           </div>
 
-          <div id="hsk-exams-cards-top" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div id="hsk-exams-cards-top" data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {visibleLegacyExams.map((exam) => (
               <LegacyExamCard
                 key={exam.id}

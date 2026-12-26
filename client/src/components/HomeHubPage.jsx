@@ -755,6 +755,74 @@ export default function HomeHubPage({
         )}
       </section>
 
+      {/* 1.5 INTERNATIONAL EXAM CENTER SPOTLIGHT (Strictly Even 2-Column Balanced Banner!) */}
+      <section
+        data-exam-center-spotlight="true"
+        data-even-grid="true"
+        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('english_exams')}
+          className="arena-tactile-btn text-left rounded-[22px] p-4 sm:p-4.5 border-2 border-amber-300/50 bg-gradient-to-br from-[#14173a] via-[#1f143b] to-[#2c1528] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow-lg"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-xl flex items-center justify-center shrink-0 shadow">
+              🏛️
+            </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[9.5px] font-black uppercase">
+                  1,500 Bộ Đề Quốc Tế
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[9.5px] font-black">
+                  Audio · Biểu đồ · AI Nói
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                IELTS (500) · TOEIC/Topic (500) · VSTEP (500)
+              </h3>
+              <p className="text-[11px] text-slate-300 line-clamp-1">
+                Quy đổi Band 0–9, TOEIC 990 &amp; VSTEP B1–C1 chuẩn phòng thi CBT
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 text-amber-300 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
+            onNavigateTab?.('chinese_dict');
+          }}
+          className="arena-tactile-btn text-left rounded-[22px] p-4 sm:p-4.5 border-2 border-rose-300/50 bg-gradient-to-br from-[#23102f] via-[#1c1336] to-[#111d36] hover:border-rose-300 transition flex items-center justify-between gap-3 cursor-pointer shadow-lg"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-xl flex items-center justify-center shrink-0 shadow">
+              🀄
+            </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/45 text-rose-200 text-[9.5px] font-black uppercase">
+                  CTI HSK 3.0 Mới Nhất
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[9.5px] font-black">
+                  Studio Audio · Ảnh · HSKK AI
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                Phòng Thi HSK 1–9 CBT &amp; 100 Đề HSK 2–3
+              </h3>
+              <p className="text-[11px] text-slate-300 line-clamp-1">
+                Đa giọng Nam–Nữ Bắc Kinh, tự sửa lỗi phát âm &amp; đề thích ứng 10,896 từ
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 text-rose-300 shrink-0" />
+        </button>
+      </section>
+
       {/* 2. NESTED 4-HUB DISCOVERY ARCHITECTURE (4 EVEN HUBS → CLICK DRILLS INTO 4 EVEN SUB-MODULES = 16 TOTAL!) */}
       <section
         data-matryoshka-hub="true"

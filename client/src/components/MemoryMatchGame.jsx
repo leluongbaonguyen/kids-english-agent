@@ -2376,7 +2376,7 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
 
         {/* Row 1: Quick 1-Tap Difficulty Grid Switcher (3x2 Mobile, 6x1 Desktop) */}
         <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2">
-          <div className="grid grid-cols-3 sm:grid-cols-6 xl:flex xl:items-center gap-1.5 w-full xl:w-auto">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-6 xl:flex xl:items-center gap-1.5 w-full xl:w-auto">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider hidden xl:inline shrink-0 mr-1">
               Độ khó:
             </span>
