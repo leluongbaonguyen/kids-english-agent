@@ -265,12 +265,12 @@ function drawSkyBackdropCached(scene, calmMode) {
     drawStorybookSun(s, cx, cy);
   }
 
-  // Luminous atmospheric mist band near the horizon so midground hills & characters pop with clarity!
-  const mist = s.createLinearGradient(0, GROUND_Y - 125, 0, GROUND_Y);
+  // Luminous horizon contour ribbon (kept crisp & subtle — zero milky fog blur!)
+  const mist = s.createLinearGradient(0, GROUND_Y - 92, 0, GROUND_Y);
   mist.addColorStop(0, 'rgba(255,255,255,0)');
-  mist.addColorStop(1, isDarkSky ? 'rgba(30,27,75,0.28)' : 'rgba(255,255,255,0.42)');
+  mist.addColorStop(1, isDarkSky ? 'rgba(30,27,75,0.16)' : 'rgba(255,255,255,0.14)');
   s.fillStyle = mist;
-  s.fillRect(0, GROUND_Y - 125, CANVAS_W, 125);
+  s.fillRect(0, GROUND_Y - 92, CANVAS_W, 92);
 
   skyCacheMap.set(key, off);
   if (skyCacheMap.size > MAX_CACHE) {
@@ -1138,7 +1138,7 @@ function drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode) {
   const gradFar = ctx.createLinearGradient(0, GROUND_Y - 155, 0, GROUND_Y);
   gradFar.addColorStop(0, lerpHex(scene.farHill, scene.skyMid, 0.32));
   gradFar.addColorStop(1, lerpHex(scene.skyBottom, '#ffffff', 0.25));
-  ctx.globalAlpha = calmMode ? 0.55 : 0.72;
+  ctx.globalAlpha = calmMode ? 0.78 : 0.92;
   ctx.fillStyle = gradFar;
   ctx.beginPath();
   ctx.moveTo(-stepFar, GROUND_Y);
@@ -1156,8 +1156,8 @@ function drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode) {
   const gradNear = ctx.createLinearGradient(0, GROUND_Y - 125, 0, GROUND_Y);
   gradNear.addColorStop(0, scene.midHill);
   gradNear.addColorStop(0.75, scene.farHill);
-  gradNear.addColorStop(1, lerpHex(scene.farHill, scene.skyBottom, 0.45));
-  ctx.globalAlpha = calmMode ? 0.58 : 0.82;
+  gradNear.addColorStop(1, lerpHex(scene.farHill, scene.skyBottom, 0.25));
+  ctx.globalAlpha = calmMode ? 0.86 : 0.97;
   ctx.fillStyle = gradNear;
   ctx.beginPath();
   ctx.moveTo(-stepNear, GROUND_Y);
@@ -1169,9 +1169,21 @@ function drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode) {
   ctx.closePath();
   ctx.fill();
 
+  // Crisp subtle rim-light contour along closer ridge peaks
+  ctx.strokeStyle = lerpHex(scene.skyBottom, '#ffffff', 0.45);
+  ctx.lineWidth = 1.6;
+  ctx.globalAlpha = 0.52;
+  ctx.beginPath();
+  for (let x = -offNear - stepNear; x <= viewW + stepNear * 2; x += stepNear) {
+    if (x === -offNear - stepNear) ctx.moveTo(x, GROUND_Y - 48);
+    ctx.bezierCurveTo(x + stepNear * 0.18, GROUND_Y - 118, x + stepNear * 0.35, GROUND_Y - 114, x + stepNear * 0.54, GROUND_Y - 58);
+    ctx.bezierCurveTo(x + stepNear * 0.72, GROUND_Y - 134, x + stepNear * 0.88, GROUND_Y - 124, x + stepNear, GROUND_Y - 48);
+  }
+  ctx.stroke();
+
   // Soft cream snow/cloud mist caps on curved tallest crests
   if (!calmMode) {
-    ctx.globalAlpha = 0.42;
+    ctx.globalAlpha = 0.55;
     ctx.fillStyle = '#ffffff';
     for (let x = -offNear - stepNear; x <= viewW + stepNear; x += stepNear) {
       const px = x + stepNear * 0.79;
@@ -1182,13 +1194,13 @@ function drawFarMountainParallax(ctx, scene, scrollPx, viewW, calmMode) {
     }
   }
 
-  // Dreamy translucent valley fog ribbon separating mountains from foreground landmarks
-  const valleyMist = ctx.createLinearGradient(0, GROUND_Y - 54, 0, GROUND_Y);
+  // Thin valley contour separator (kept crisp — zero washed-out haze!)
+  const valleyMist = ctx.createLinearGradient(0, GROUND_Y - 36, 0, GROUND_Y);
   valleyMist.addColorStop(0, 'rgba(255,255,255,0)');
-  valleyMist.addColorStop(1, scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber' ? 'rgba(99,102,241,0.16)' : 'rgba(255,255,255,0.34)');
+  valleyMist.addColorStop(1, scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber' ? 'rgba(99,102,241,0.12)' : 'rgba(255,255,255,0.12)');
   ctx.globalAlpha = 1;
   ctx.fillStyle = valleyMist;
-  ctx.fillRect(0, GROUND_Y - 54, viewW, 54);
+  ctx.fillRect(0, GROUND_Y - 36, viewW, 36);
   ctx.restore();
 }
 
@@ -1235,62 +1247,9 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
   const richTop = isCandyMain ? lerpHex(scene.skyTop, '#312e81', 0.42) : lerpHex(scene.skyTop, '#0f172a', 0.16);
   const activeTopCol = prevScene && ease < 1 ? lerpHex(prevScene.skyTop, richTop, ease) : richTop;
 
-  // 0a. Dramatic Terrifying Full-Bleed Blood Moon / Obsidian Hell Sky Override (when Hell Mode >= ĐỊA NGỤC!)
-  if (hellState?.isHellActive) {
-    const isAbyss = hellState.tierId === 'abyss';
-    const skyGrad = ctx.createLinearGradient(0, -padTop, 0, GROUND_Y);
-    skyGrad.addColorStop(0, '#07040a');
-    skyGrad.addColorStop(0.45, isAbyss ? '#2e1065' : '#450a0a');
-    skyGrad.addColorStop(0.82, isAbyss ? '#581c87' : '#7f1d1d');
-    skyGrad.addColorStop(1, '#ea580c');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, -padTop, viewW, GROUND_Y + padTop + 4);
-
-    // Massive razor-sharp Blood Moon / Eclipse centerpiece
-    const moonX = viewW * 0.78;
-    const moonY = Math.max(58, GROUND_Y * 0.25);
-    const halo = ctx.createRadialGradient(moonX, moonY, 18, moonX, moonY, 130);
-    halo.addColorStop(0, isAbyss ? 'rgba(192,132,252,0.52)' : 'rgba(239,68,68,0.55)');
-    halo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 130, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isAbyss ? '#e879f9' : '#ef4444';
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, 34, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Crisp silhouetted jagged mountain peaks (zero blur, awesome depth!)
-    const pkStep = 220;
-    const pkOff = (scrollPx * 0.08) % pkStep;
-    ctx.fillStyle = '#140812';
-    ctx.beginPath();
-    ctx.moveTo(0, GROUND_Y);
-    for (let i = -1; i <= Math.ceil(viewW / pkStep) + 1; i += 1) {
-      const px = i * pkStep - pkOff;
-      ctx.lineTo(px + 55, GROUND_Y - 126);
-      ctx.lineTo(px + 115, GROUND_Y - 72);
-      ctx.lineTo(px + 168, GROUND_Y - 148);
-      ctx.lineTo(px + 220, GROUND_Y);
-    }
-    ctx.closePath();
-    ctx.fill();
-
-    // Rising glowing ember sparks across entire screen width
-    ctx.fillStyle = '#fdba74';
-    for (let i = 0; i < 20; i += 1) {
-      const ex = (i * 97 - scrollPx * 0.3 + viewW * 4) % viewW;
-      const ey = GROUND_Y - ((tick * 1.4 + i * 37) % Math.max(80, GROUND_Y - 12));
-      ctx.globalAlpha = 0.45 + 0.45 * ((i % 3) / 2);
-      ctx.fillRect(ex, ey, 3, 3);
-    }
-    ctx.globalAlpha = 1;
-    return;
-  }
+  // NOTE: Never overwrite the 50 unique dynamic scenes in Hell Mode!
+  // We ALWAYS draw the full scene (sky, clouds, Bezier mountains, landmarks, weather),
+  // then layer a non-destructive crisp Blood Moon / Eclipse mood overlay at the end of this function.
 
   // 0. Seamless upper sky extension on tall/portrait/laptop viewports (ZERO black bars!)
   if (padTop > 0) {
@@ -1427,5 +1386,46 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
   if (prevScene && ease > 0.02 && ease < 0.98) {
     const sweepX = viewW * (1 - ease);
     drawGlowOrb(ctx, sweepX, GROUND_Y * 0.5, 95, 'rgba(253, 224, 71, 0.26)');
+  }
+
+  // 9. Non-destructive Atmospheric Hell / Blood Moon Enhancer (preserves 100% of ALL 50 unique worlds!)
+  if (hellState?.isHellActive) {
+    const isAbyss = hellState.tierId === 'abyss';
+    ctx.save();
+    // Subtle translucent crimson/obsidian glaze so every landmark, pyramid, castle & sky stays vibrant & crisp!
+    const glaze = ctx.createLinearGradient(0, -padTop, 0, GROUND_Y);
+    glaze.addColorStop(0, isAbyss ? 'rgba(46, 16, 101, 0.34)' : 'rgba(69, 10, 10, 0.30)');
+    glaze.addColorStop(0.65, isAbyss ? 'rgba(88, 28, 135, 0.14)' : 'rgba(127, 29, 29, 0.14)');
+    glaze.addColorStop(1, 'rgba(234, 88, 12, 0.10)');
+    ctx.fillStyle = glaze;
+    ctx.fillRect(0, -padTop, viewW, GROUND_Y + padTop + 4);
+
+    // Sleek crisp Eclipse / Blood Moon crest accent (upper right, clear of landmarks!)
+    const ex = Math.min(viewW - 92, CANVAS_W - 134);
+    const ey = 68;
+    const halo = ctx.createRadialGradient(ex, ey, 14, ex, ey, 72);
+    halo.addColorStop(0, isAbyss ? 'rgba(216, 180, 254, 0.42)' : 'rgba(248, 113, 113, 0.44)');
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isAbyss ? 'rgba(232, 121, 249, 0.85)' : 'rgba(254, 202, 202, 0.85)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 31, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Crisp rising embers across full screen width (zero blur!)
+    ctx.fillStyle = isAbyss ? '#e879f9' : '#fdba74';
+    for (let i = 0; i < 16; i += 1) {
+      const px = (i * 113 - scrollPx * 0.32 + viewW * 5) % viewW;
+      const py = GROUND_Y - ((tick * 1.55 + i * 41) % Math.max(90, GROUND_Y - 12));
+      ctx.globalAlpha = 0.48 + 0.4 * ((i % 3) / 2);
+      ctx.beginPath();
+      ctx.arc(px, py, i % 3 === 0 ? 2.4 : 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }

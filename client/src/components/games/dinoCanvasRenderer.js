@@ -105,11 +105,11 @@ function drawCollectible(ctx, c, tick) {
 function getSmartCanvasDpr(adaptiveDprCap = 1.75, boxW = CANVAS_W, viewW = CANVAS_W) {
   if (typeof window === 'undefined') return 1;
   const tier = document.documentElement?.getAttribute?.('data-perf-tier') || 'balanced';
-  if (tier === 'eco' || tier === 'lite') return Math.max(1, Math.min(1.5, boxW / Math.max(1, viewW)));
   const cssScale = Math.max(1, (Number(boxW) || viewW) / Math.max(1, viewW));
+  if (tier === 'eco' || tier === 'lite') return Math.min(1.65, Math.max(1.25, cssScale * Math.max(1, window.devicePixelRatio || 1)));
   const rawDpr = Math.max(1, window.devicePixelRatio || 1) * cssScale;
-  const perfScale = Math.max(0.75, Math.min(1.15, (Number(adaptiveDprCap) || 1.75) / 1.5));
-  return Math.min(2.25, Math.max(1.35, rawDpr * perfScale));
+  const perfScale = Math.max(0.85, Math.min(1.18, (Number(adaptiveDprCap) || 1.75) / 1.5));
+  return Math.min(2.25, Math.max(1.5, rawDpr * perfScale));
 }
 
 function drawEquipTrail(ctx, e, trailId, trailLv, tick) {
@@ -249,10 +249,14 @@ export function renderDinoFrame(
 
   const e = engineState;
   const tick = e.frameTick || 0;
-  const { scene, sceneNumber, totalScenes, loopCount } = getSceneryAtDistance(e.dist || 0);
+  const effectiveDist =
+    typeof e.manualSceneIdx === 'number' && e.manualSceneIdx >= 0
+      ? e.manualSceneIdx * 160 + ((e.dist || 0) % 160)
+      : (e.dist || 0);
+  const { scene, sceneNumber, totalScenes, loopCount } = getSceneryAtDistance(effectiveDist);
   const hellState = getGameHellState('dino_runner');
 
-  // 1. Crisp HiDPI 6-Layer 50-Scene Backdrop (+ terrifying Blood Moon / Obsidian sky in Hell Mode!)
+  // 1. Crisp HiDPI 6-Layer ALL 50 Dynamic Scenes Backdrop (Hell Mode layers subtle Blood Moon rim without hiding any scene!)
   drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1, hellState);
 
   // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track (full width & depth!)

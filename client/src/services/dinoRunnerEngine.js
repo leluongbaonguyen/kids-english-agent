@@ -1058,6 +1058,8 @@ export function computeMaxJumps(jumpLv = 1) {
   return Number(jumpLv) >= 4 ? 3 : 2;
 }
 
+let lastPickedObsId = '';
+
 /**
  * Procedural fair obstacle wave generator for infinite runs.
  * Returns { obstacles: [...], collectibles: [...], cooldownSec }.
@@ -1162,8 +1164,11 @@ export function pickNextObstacleWave(distMeters = 0, speed = 360, luckLv = 1, rn
     };
   }
 
-  // Standard Weighted Random Pick from unlocked catalog
-  const spec = pool[Math.floor(rng() * pool.length)];
+  // Standard Weighted Random Pick from unlocked catalog with anti-repeat variety across ALL 54 obstacles!
+  const filteredPool = pool.length > 1 ? pool.filter((o) => o.id !== lastPickedObsId) : pool;
+  const pickPool = filteredPool.length > 0 ? filteredPool : pool;
+  const spec = pickPool[Math.floor(rng() * pickPool.length)];
+  lastPickedObsId = spec.id;
   let yOffset = 0;
   let extraProps = {};
 

@@ -25,7 +25,7 @@ import CoPlayLiveActionBar from './CoPlayLiveActionBar.jsx';
 import { realtimeGameService } from '../../services/realtimeGameService.js';
 import { useCoStudyRoom } from '../../contexts/CoStudyRoomContext.jsx';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
-import { getGameHellState, subscribeGameHellUpdates } from '../../services/gameHellModeEngine.js';
+import { getGameHellState, subscribeGameHellUpdates, DINO_HELL_SUPER_OBSTACLES } from '../../services/gameHellModeEngine.js';
 import { DinoBossController } from '../../services/dinoBossEngine.js';
 import { useActiveGameFullscreen } from '../../utils/gameFullscreen.js';
 import { broadcastBulkFold, setSectionFolded } from '../../services/systemFoldEngine.js';
@@ -178,6 +178,7 @@ function createInitialEngine(save) {
     nextChestDist: 500,
     bossWaveIdx: 0,
     lastBiomeIdx: 0,
+    manualSceneIdx: null,
     prevScene: null,
     sceneBlend: 1,
     squashSec: 0,
@@ -228,6 +229,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
   const [notebookTab, setNotebookTab] = useState('questions');
   const [notebookSummary, setNotebookSummary] = useState(() => computeNotebookAnalytics(getMistakeNotebook()));
   const [calmMode, setCalmMode] = useState(false); // Default OFF so all 50 super-cute scenes shine vibrantly!
+  const [selectedSceneIdx, setSelectedSceneIdx] = useState(null);
   const [focusStage, setFocusStage] = useState(false); // Hides extra top HUD while running for zero distractions
   const { isFullscreen, portalTarget, toggleFullscreen, exitFullscreen } = useActiveGameFullscreen();
 
@@ -750,7 +752,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
             shouldRender = true;
           }
         }
-        const sig = `${statusNow}_${eng.isDead ? 'dead' : 'ok'}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}_${eng.fxKind || ''}`;
+        const sig = `${statusNow}_${eng.isDead ? 'dead' : 'ok'}_${curSave.evoLv}_${curSave.accessoryId}_${Math.floor(eng.dist)}_${eng.shields}_${isCalm}_${eng.fxKind || ''}_${eng.manualSceneIdx ?? -1}_${hellState.tierId}`;
         // Gentle 15 FPS KO dizzy-star spin when crashed so death looks lively!
         if (statusNow === 'crashed' && eng.isDead) {
           if (now - lastIdlePaint >= 66) {
@@ -1875,7 +1877,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                   <span>{activeAccessoryObj.icon} {activeAccessoryObj.name}</span>
                 </div>
                 <h3 className="text-xs sm:text-lg font-black text-white leading-tight">
-                  50 Cảnh Phía Sau • 42 Chướng Ngại Siêu Cute
+                  50 Cảnh Nền Động • 54 Chướng Ngại (42 Chuẩn + 12 Địa Ngục)
                 </h3>
                 <p className="hidden sm:block text-xs text-[#bae6fd] mt-1">
                   Đường chạy đặc 100% tràn viền! Va chướng ngại sẽ{' '}
@@ -2172,9 +2174,9 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
           accent="amber"
           defaultOpen={false}
           icon="🔧"
-          title="Xưởng Tiến Hóa • 6 Phụ Kiện • 50 Cảnh Nền • 42 Chướng Ngại"
-          subtitle="Bấm 'Mở' để nâng cấp không giới hạn (Lv1 → ∞), đeo phụ kiện cute & khám phá 50 cảnh + 42 chướng ngại"
-          badge="50 CẢNH • 42 VẬT CẢN"
+          title="Xưởng Tiến Hóa • 6 Phụ Kiện • 50 Cảnh Nền • 54 Chướng Ngại"
+          subtitle="Bấm 'Mở' để nâng cấp không giới hạn (Lv1 → ∞), đeo phụ kiện & chuyển ngay 50 cảnh + 54 chướng ngại"
+          badge="50 CẢNH • 54 VẬT CẢN"
           summaryChips={[
             `${activeSpecies.emoji} Lv${dinoSave.evoLv} ${activeSpecies.name}`,
             `${dinoSave.coins.toLocaleString()} 🪙 Xu`,
@@ -2530,22 +2532,49 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-black text-cyan-200">
-                    🌄 50 Cảnh Nền (Luân chuyển mỗi {SCENERY_SPAN_M}m)
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-black text-cyan-200">
+                      🌄 50 Cảnh Nền Động (Bấm để xem/chạy ngay cảnh đó • Tự đổi mỗi {SCENERY_SPAN_M}m)
+                    </div>
+                    {selectedSceneIdx !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSceneIdx(null);
+                          engineRef.current.manualSceneIdx = null;
+                          setBannerTip('🔄 Đã bật lại tự động xoay vòng cả 50 cảnh nền theo quãng đường!');
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-300/50 text-[10px] font-black text-cyan-100 cursor-pointer"
+                      >
+                        🔄 Tự Đổi Theo Quãng Đường
+                      </button>
+                    )}
                   </div>
                   <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 max-h-56 overflow-y-auto pr-1">
                     {DINO_SCENERY_SCENES.map((sc) => {
-                      const activeSc = getSceneryAtDistance(summaryDist).sceneIdx === sc.index - 1;
+                      const activeIdx = selectedSceneIdx !== null ? selectedSceneIdx : getSceneryAtDistance(summaryDist).sceneIdx;
+                      const activeSc = activeIdx === sc.index - 1;
                       return (
-                        <div
+                        <button
                           key={sc.id}
-                          className={`rounded-2xl border p-2 flex items-center gap-2 ${
-                            activeSc ? 'bg-[#1e3a5f] border-cyan-300' : 'bg-[#141830] border-white/15'
+                          type="button"
+                          data-dino-scene-pick={sc.index}
+                          onClick={() => {
+                            safeSfx(playClickSound);
+                            const nextIdx = sc.index - 1;
+                            setSelectedSceneIdx(nextIdx);
+                            engineRef.current.prevScene = getSceneryAtDistance(summaryDist).scene;
+                            engineRef.current.manualSceneIdx = nextIdx;
+                            engineRef.current.sceneBlend = runStatus === 'running' ? 0 : 1;
+                            setBannerTip(`${sc.emoji} Đang hiển thị Cảnh ${sc.index}/50: ${sc.name}!`);
+                          }}
+                          className={`rounded-2xl border p-2 flex items-center gap-2 text-left cursor-pointer transition ${
+                            activeSc ? 'bg-[#1e3a5f] border-cyan-300 ring-1 ring-cyan-300/60' : 'bg-[#141830] border-white/15 hover:border-cyan-400/50'
                           }`}
                         >
                           <span
                             className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 border border-white/30"
-                            style={{ backgroundColor: sc.skyMid }}
+                            style={{ background: `linear-gradient(135deg, ${sc.skyTop}, ${sc.skyBottom})` }}
                           >
                             {sc.emoji}
                           </span>
@@ -2553,7 +2582,7 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
                             <div className="text-[10.5px] font-black text-white truncate">#{sc.index} {sc.name}</div>
                             <div className="text-[9.5px] text-slate-300">{(sc.index - 1) * SCENERY_SPAN_M}m+</div>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -2561,24 +2590,29 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
                 <div className="space-y-2">
                   <div className="text-xs font-black text-rose-200">
-                    ⚡ {DINO_OBSTACLES.length} Chướng Ngại ({unlockedObstaclesCount}/{DINO_OBSTACLES.length} đã gặp)
+                    ⚡ {DINO_OBSTACLES.length + DINO_HELL_SUPER_OBSTACLES.length} Chướng Ngại ({DINO_OBSTACLES.length} Chuẩn + {DINO_HELL_SUPER_OBSTACLES.length} Siêu Địa Ngục 💀 • {unlockedObstaclesCount}/{DINO_OBSTACLES.length} chuẩn đã gặp)
                   </div>
-                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1">
-                    {DINO_OBSTACLES.map((ob) => {
-                      const seen = Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
+                  <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2 max-h-64 overflow-y-auto pr-1">
+                    {[...DINO_OBSTACLES, ...DINO_HELL_SUPER_OBSTACLES].map((ob) => {
+                      const isHellOb = Boolean(ob.isSuperHell);
+                      const seen = isHellOb ? hellState.isHellActive : Math.max(dinoSave.bestDist, summaryDist) >= ob.minDist;
                       return (
                         <div
                           key={ob.id}
                           className={`rounded-2xl border p-2.5 ${
-                            seen ? 'bg-[#181d3a] border-white/20' : 'bg-[#11152c] border-white/10 opacity-85'
+                            isHellOb
+                              ? 'bg-[#2a0d1a] border-rose-400/55'
+                              : seen
+                                ? 'bg-[#181d3a] border-white/20'
+                                : 'bg-[#11152c] border-white/10 opacity-85'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-xs font-black text-white truncate">
                               {ob.icon} {ob.name}
                             </span>
-                            <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-cyan-200 shrink-0">
-                              {ob.minDist}m+
+                            <span className={`text-[9px] font-black px-1.5 py-0.5 rounded shrink-0 ${isHellOb ? 'bg-rose-600/80 text-white' : 'bg-white/10 text-cyan-200'}`}>
+                              {isHellOb ? 'ĐỊA NGỤC' : `${ob.minDist}m+`}
                             </span>
                           </div>
                           <p className="text-[10px] text-slate-300 mt-1 leading-snug">{ob.hint}</p>
