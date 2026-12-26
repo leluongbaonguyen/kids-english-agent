@@ -10,12 +10,19 @@
  */
 
 import { syncCloudVaultNow } from './userStateVault.js';
+import {
+  PRONUNCIATION_ERROR_META,
+  diagnosePronunciationAttempt
+} from './pronunciationErrorCatalog.js';
+
+export { PRONUNCIATION_ERROR_META, diagnosePronunciationAttempt };
 
 export const MISTAKE_NOTEBOOK_STORAGE_KEY = 'kids_mistake_notebook_pro_v1';
 export const MISTAKE_NOTEBOOK_UPDATED_EVENT = 'kids-mistake-notebook-updated';
 export const OPEN_MISTAKE_NOTEBOOK_EVENT = 'kids-open-mistake-notebook';
 
 const MAX_QUESTION_MISTAKES = 320;
+const MAX_PRONUNCIATION_MISTAKES = 180;
 const MAX_CRASH_LOGS = 80;
 
 export const MISTAKE_SOURCE_META = Object.freeze({
@@ -93,8 +100,9 @@ export function openGlobalMistakeNotebook(detail = {}) {
 
 function createDefaultNotebook() {
   return {
-    version: 2,
+    version: 3,
     mistakes: [],
+    pronunciationMistakes: [],
     crashLogs: [],
     updatedAt: 0
   };
@@ -104,8 +112,11 @@ function normalizeNotebook(raw) {
   const def = createDefaultNotebook();
   if (!raw || typeof raw !== 'object') return def;
   return {
-    version: 2,
+    version: 3,
     mistakes: Array.isArray(raw.mistakes) ? raw.mistakes.slice(0, MAX_QUESTION_MISTAKES) : [],
+    pronunciationMistakes: Array.isArray(raw.pronunciationMistakes)
+      ? raw.pronunciationMistakes.slice(0, MAX_PRONUNCIATION_MISTAKES)
+      : [],
     crashLogs: Array.isArray(raw.crashLogs) ? raw.crashLogs.slice(0, MAX_CRASH_LOGS) : [],
     updatedAt: Number(raw.updatedAt) || 0
   };
@@ -690,8 +701,259 @@ export function clearCrashLogs() {
   return saveMistakeNotebook({ ...cur, crashLogs: [] }, true);
 }
 
+const SPEECH_MODULE_LABELS = {
+  daily_scenario: '1,000 Tình Huống',
+  live_dialogue: 'Hội Thoại AI Trực Tiếp',
+  flashcard: 'Flashcard Từ Vựng',
+  lesson_unit: 'Lộ Trình 140 Units',
+  hskk: 'Luyện Nói HSKK',
+  hsk_exam: 'Đề Thi HSK 1–9',
+  en_exam: 'Đề Thi Tiếng Anh',
+  video_shadow: 'Video Shadowing',
+  pronunciation_clinic: 'Phòng Chữa Phát Âm',
+  general: 'Luyện Nói Toàn Hệ Thống'
+};
+
+function makePronunciationKey(expectedText = '', lang = 'en') {
+  const normLang = lang === 'zh' || /[\u4e00-\u9fff]/.test(expectedText) ? 'zh' : 'en';
+  const normText = String(expectedText || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?,;:'"()，。！？；：“”（）]/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 96);
+  return `pron:${normLang}:${normText}`;
+}
+
+/**
+ * Records a pronunciation error (score < 85) with full 5-axis rubric, phonetic root-cause diagnosis,
+ * mouth-position instructions, minimal-pair drills, and attempt trend history.
+ * If the user scores >= 85 on an already-tracked item, it automatically credits recovery!
+ */
+export function recordPronunciationMistake({
+  expectedText = '',
+  transcript = '',
+  lang = 'en',
+  score = 0,
+  grade = 'C',
+  rubric = null,
+  charBreakdown = [],
+  weakUnits = [],
+  acousticMetrics = null,
+  coachingTips = [],
+  moduleId = 'general',
+  moduleLabel = '',
+  engine = ''
+} = {}) {
+  const cleanExpected = String(expectedText || '').trim().slice(0, 180);
+  if (!cleanExpected) return getMistakeNotebook();
+  const cleanScore = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  const normLang = lang === 'zh' || /[\u4e00-\u9fff]/.test(cleanExpected) ? 'zh' : 'en';
+
+  // Auto-cure path when user hits >= 85
+  if (cleanScore >= 85) {
+    return recordPronunciationPass(cleanExpected, normLang, cleanScore, transcript);
+  }
+
+  const cur = getMistakeNotebook();
+  const id = makePronunciationKey(cleanExpected, normLang);
+  const nowIso = new Date().toISOString();
+  const prevIdx = cur.pronunciationMistakes.findIndex((p) => p.id === id);
+  const prev = prevIdx >= 0 ? cur.pronunciationMistakes[prevIdx] : null;
+
+  const cleanRubric = rubric && typeof rubric === 'object'
+    ? {
+        accuracy: Math.max(0, Math.min(100, Math.round(Number(rubric.accuracy) || cleanScore))),
+        completeness: Math.max(0, Math.min(100, Math.round(Number(rubric.completeness) || cleanScore))),
+        fluency: Math.max(0, Math.min(100, Math.round(Number(rubric.fluency) || cleanScore))),
+        clarity: Math.max(0, Math.min(100, Math.round(Number(rubric.clarity) || cleanScore))),
+        prosody: Math.max(0, Math.min(100, Math.round(Number(rubric.prosody) || cleanScore)))
+      }
+    : {
+        accuracy: cleanScore,
+        completeness: cleanScore,
+        fluency: cleanScore,
+        clarity: cleanScore,
+        prosody: cleanScore
+      };
+
+  const diagnosis = diagnosePronunciationAttempt({
+    expectedText: cleanExpected,
+    transcript: String(transcript || '').trim(),
+    lang: normLang,
+    score: cleanScore,
+    rubric: cleanRubric,
+    charBreakdown,
+    weakUnits,
+    coachingTips
+  });
+
+  const safeBreakdown = Array.isArray(charBreakdown)
+    ? charBreakdown.slice(0, 28).map((it) => ({
+        char: String(it?.char || '').trim(),
+        pinyin: String(it?.pinyin || '').trim(),
+        status: it?.status === 'match' ? 'match' : it?.status === 'close' ? 'close' : 'miss',
+        reason: String(it?.reason || '').trim()
+      }))
+    : [];
+
+  const attemptRow = {
+    at: nowIso,
+    score: cleanScore,
+    grade: String(grade || 'C').slice(0, 4),
+    transcript: String(transcript || '').trim().slice(0, 180),
+    moduleId: String(moduleId || 'general')
+  };
+
+  const nextAttempts = (prev?.attemptsCount || 0) + 1;
+  const bestScore = Math.max(prev?.bestScore || 0, cleanScore);
+  const nextStatus = cleanScore >= 75 && bestScore >= 78 ? 'improving' : 'needs_drill';
+
+  const entry = {
+    id,
+    lang: normLang,
+    expectedText: cleanExpected,
+    lastTranscript: String(transcript || '').trim().slice(0, 180),
+    latestScore: cleanScore,
+    bestScore,
+    grade: String(grade || 'C').slice(0, 4),
+    rubric: cleanRubric,
+    charBreakdown: safeBreakdown,
+    acousticRateSps: Number(acousticMetrics?.speakingRateSps) || 0,
+    engine: String(engine || '').slice(0, 40),
+    moduleId: String(moduleId || prev?.moduleId || 'general'),
+    moduleLabel: moduleLabel || SPEECH_MODULE_LABELS[moduleId] || SPEECH_MODULE_LABELS.general,
+    diagnosis,
+    attemptsCount: nextAttempts,
+    passStreak: 0,
+    status: nextStatus,
+    nextReviewAt: new Date(Date.now() + (nextAttempts >= 2 ? 3600_000 : 4 * 3600_000)).toISOString(),
+    userNote: prev?.userNote || '',
+    tags: Array.isArray(prev?.tags) ? prev.tags : [],
+    pinned: Boolean(prev?.pinned),
+    firstAt: prev?.firstAt || nowIso,
+    lastAt: nowIso,
+    history: [attemptRow, ...(Array.isArray(prev?.history) ? prev.history : [])].slice(0, 8)
+  };
+
+  const nextList = [entry, ...cur.pronunciationMistakes.filter((p) => p.id !== id)].slice(0, MAX_PRONUNCIATION_MISTAKES);
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: nextList }, true);
+}
+
+export function recordPronunciationPass(expectedText = '', lang = 'en', score = 90, transcript = '') {
+  const cur = getMistakeNotebook();
+  const id = makePronunciationKey(expectedText, lang);
+  const idx = cur.pronunciationMistakes.findIndex((p) => p.id === id);
+  if (idx < 0) return cur;
+  const target = cur.pronunciationMistakes[idx];
+  const cleanScore = Math.max(0, Math.min(100, Math.round(Number(score) || 90)));
+  const nowIso = new Date().toISOString();
+  const nextStreak = (Number(target.passStreak) || 0) + 1;
+  const nextStatus = cleanScore >= 90 || nextStreak >= 2 ? 'mastered' : 'improving';
+  const updated = {
+    ...target,
+    latestScore: cleanScore,
+    bestScore: Math.max(target.bestScore || 0, cleanScore),
+    lastTranscript: String(transcript || target.lastTranscript || '').slice(0, 180),
+    passStreak: nextStreak,
+    attemptsCount: (target.attemptsCount || 0) + 1,
+    status: nextStatus,
+    lastAt: nowIso,
+    history: [
+      { at: nowIso, score: cleanScore, grade: cleanScore >= 90 ? 'A+' : 'A', transcript: String(transcript || '').slice(0, 180), moduleId: target.moduleId },
+      ...(Array.isArray(target.history) ? target.history : [])
+    ].slice(0, 8)
+  };
+  const nextList = cur.pronunciationMistakes.map((p, i) => (i === idx ? updated : p));
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: nextList }, true);
+}
+
+export function updatePronunciationNote(id, userNote = '', tags = null) {
+  const cur = getMistakeNotebook();
+  const nextList = cur.pronunciationMistakes.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          userNote: String(userNote || '').slice(0, 1500),
+          tags: Array.isArray(tags) ? Array.from(new Set(tags)).slice(0, 8) : (p.tags || []),
+          noteUpdatedAt: new Date().toISOString()
+        }
+      : p
+  );
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: nextList }, true);
+}
+
+export function togglePronunciationPin(id) {
+  const cur = getMistakeNotebook();
+  const nextList = cur.pronunciationMistakes.map((p) => (p.id === id ? { ...p, pinned: !p.pinned } : p));
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: nextList }, true);
+}
+
+export function markPronunciationMastered(id, mastered = true) {
+  const cur = getMistakeNotebook();
+  const nextList = cur.pronunciationMistakes.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          status: mastered ? 'mastered' : 'needs_drill',
+          passStreak: mastered ? Math.max(2, p.passStreak || 0) : 0
+        }
+      : p
+  );
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: nextList }, true);
+}
+
+export function deletePronunciationEntry(id) {
+  const cur = getMistakeNotebook();
+  return saveMistakeNotebook({ ...cur, pronunciationMistakes: cur.pronunciationMistakes.filter((p) => p.id !== id) }, true);
+}
+
+export function formatPronunciationStudySheetText(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return 'Chưa có lỗi phát âm nào được ghi nhận.';
+  const lines = [
+    `# 🎙️ PHIẾU CHỮA LỖI PHÁT ÂM & KHẨU HÌNH (${items.length} MỤC)`,
+    `Xuất lúc: ${new Date().toLocaleString('vi-VN')}`,
+    ''
+  ];
+  items.forEach((p, idx) => {
+    const d = p.diagnosis || {};
+    lines.push(`## ${idx + 1}. [${p.lang === 'zh' ? 'Tiếng Trung' : 'Tiếng Anh'} • ${p.moduleLabel || p.moduleId}] ${p.expectedText}`);
+    lines.push(`- **Điểm gần nhất / Cao nhất**: ${p.latestScore}/100 (Best: ${p.bestScore}/100) • ${p.attemptsCount} lần thử`);
+    lines.push(`- **Máy nghe thấy**: "${p.lastTranscript || '(không rõ)'}"`);
+    if (d.primaryErrorLabel) lines.push(`- **Lỗi trọng tâm**: ${d.primaryErrorEmoji || ''} ${d.primaryErrorLabel}`);
+    if (d.mouthGuideVi) lines.push(`- **Hướng dẫn khẩu hình**: ${d.mouthGuideVi}`);
+    if (Array.isArray(d.drillPairs) && d.drillPairs.length > 0) lines.push(`- **Cặp từ luyện tai**: ${d.drillPairs.join(' · ')}`);
+    if (Array.isArray(d.quickFixSteps) && d.quickFixSteps.length > 0) {
+      lines.push(`- **Cách sửa nhanh**: ${d.quickFixSteps.join(' | ')}`);
+    }
+    if (p.userNote) lines.push(`- **Ghi chú cá nhân**: ${p.userNote} ${(p.tags || []).join(' ')}`);
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+export function formatUnifiedStudySheetText(nb = getMistakeNotebook()) {
+  const parts = [];
+  if (Array.isArray(nb?.mistakes) && nb.mistakes.length > 0) {
+    parts.push(formatNotebookStudySheetText(nb.mistakes));
+  }
+  if (Array.isArray(nb?.pronunciationMistakes) && nb.pronunciationMistakes.length > 0) {
+    parts.push(formatPronunciationStudySheetText(nb.pronunciationMistakes));
+  }
+  return parts.length > 0 ? parts.join('\n---\n\n') : 'Toàn bộ Sổ Lỗi Sai & Phát Âm đang sạch bong!';
+}
+
+const AXIS_LABELS = {
+  accuracy: 'Chính xác',
+  completeness: 'Đầy đủ',
+  fluency: 'Trôi chảy',
+  clarity: 'Rõ nét',
+  prosody: 'Ngữ điệu'
+};
+
 export function computeNotebookAnalytics(nb = getMistakeNotebook()) {
   const mistakes = Array.isArray(nb?.mistakes) ? nb.mistakes : [];
+  const pronList = Array.isArray(nb?.pronunciationMistakes) ? nb.pronunciationMistakes : [];
   const crashLogs = Array.isArray(nb?.crashLogs) ? nb.crashLogs : [];
   const nowMs = Date.now();
 
@@ -729,11 +991,48 @@ export function computeNotebookAnalytics(nb = getMistakeNotebook()) {
   const topCategories = [...catCounts.entries()]
     .map(([id, count]) => ({ ...(ERROR_CATEGORY_META[id] || ERROR_CATEGORY_META.semantic_confusion), count }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
+    .slice(0, 6);
 
   const sourceBreakdown = [...sourceCounts.entries()]
     .map(([id, count]) => ({ ...(MISTAKE_SOURCE_META[id] || MISTAKE_SOURCE_META.super_arena), count }))
     .sort((a, b) => b.count - a.count);
+
+  // Pronunciation analytics
+  const pronunciationTotal = pronList.length;
+  const pronunciationActive = pronList.filter((p) => p.status !== 'mastered').length;
+  const pronunciationMastered = pronList.filter((p) => p.status === 'mastered').length;
+  const pronunciationEnCount = pronList.filter((p) => p.lang !== 'zh').length;
+  const pronunciationZhCount = pronList.filter((p) => p.lang === 'zh').length;
+  const pronunciationAvgScore = pronunciationTotal > 0
+    ? Math.round(pronList.reduce((acc, p) => acc + (Number(p.latestScore) || 0), 0) / pronunciationTotal)
+    : 100;
+
+  const axisSums = { accuracy: 0, completeness: 0, fluency: 0, clarity: 0, prosody: 0 };
+  let axisCount = 0;
+  const pronErrCounts = new Map();
+  for (const p of pronList) {
+    if (p.rubric && typeof p.rubric === 'object') {
+      Object.keys(axisSums).forEach((k) => {
+        axisSums[k] += Number(p.rubric[k]) || Number(p.latestScore) || 0;
+      });
+      axisCount += 1;
+    }
+    if (p.status === 'mastered') continue;
+    const eid = p.diagnosis?.primaryErrorId || (p.lang === 'zh' ? 'tone_contour' : 'missing_ending');
+    pronErrCounts.set(eid, (pronErrCounts.get(eid) || 0) + 1);
+  }
+
+  const pronunciationAxisAverages = Object.keys(axisSums).map((k) => ({
+    key: k,
+    label: AXIS_LABELS[k],
+    avg: axisCount > 0 ? Math.round(axisSums[k] / axisCount) : 100
+  }));
+  const pronunciationWeakAxis = [...pronunciationAxisAverages].sort((a, b) => a.avg - b.avg)[0] || null;
+
+  const topPronunciationErrors = [...pronErrCounts.entries()]
+    .map(([id, count]) => ({ ...(PRONUNCIATION_ERROR_META[id] || PRONUNCIATION_ERROR_META.missing_ending), count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
 
   const obsMap = new Map();
   for (const c of crashLogs) {
@@ -753,6 +1052,66 @@ export function computeNotebookAnalytics(nb = getMistakeNotebook()) {
   }
   const topFatalObstacles = [...obsMap.values()].sort((a, b) => b.count - a.count).slice(0, 5);
 
+  const totalTracked = mistakes.length + pronunciationTotal;
+  const totalMasteredAll = masteredCount + pronunciationMastered;
+  const totalAllActiveIssues = activeCount + pronunciationActive;
+  const unifiedHealthScore = totalTracked > 0
+    ? Math.round((totalMasteredAll / totalTracked) * 100)
+    : 100;
+
+  // Ordered Cross-System Daily Cure Plan
+  const dailyCurePlan = [];
+  if (repeatedCount > 0) {
+    dailyCurePlan.push({
+      id: 'cure_repeated',
+      priority: 'Ưu tiên 1',
+      title: `Dập tắt ${repeatedCount} câu đáp án sai lặp ≥ 2 lần`,
+      detail: 'Các câu sai nhiều lần gây mất điểm trực tiếp nhất khi thi thật. Ôn đúng 2 lượt sẽ tự động nâng lên Đã Thuộc.',
+      targetTab: 'questions',
+      targetFilter: 'repeated',
+      targetPronFilter: '',
+      color: '#f43f5e'
+    });
+  }
+  if (pronunciationActive > 0) {
+    const topP = topPronunciationErrors[0];
+    dailyCurePlan.push({
+      id: 'cure_pron',
+      priority: topP ? 'Phát âm #1' : 'Phát âm',
+      title: `Chữa ${pronunciationActive} câu phát âm yếu${topP ? ` (${topP.shortLabel})` : ''}`,
+      detail: topP ? topP.mouthGuideVi : 'Bấm thu âm chữa ngay ngay trong thẻ — đạt ≥ 85/100 sẽ tự động đánh dấu chuẩn!',
+      targetTab: 'pronunciation',
+      targetFilter: '',
+      targetPronFilter: topP?.id || 'active',
+      color: '#22d3ee'
+    });
+  }
+  if (srsDueCount > 0) {
+    dailyCurePlan.push({
+      id: 'cure_srs',
+      priority: 'Đến hạn SRS',
+      title: `Ôn đúng nhịp ${srsDueCount} câu đến hạn trí nhớ Ebbinghaus`,
+      detail: 'Ôn lại đúng thời điểm quên giúp khóa kiến thức dài hạn gấp 3 lần.',
+      targetTab: 'questions',
+      targetFilter: 'srs_due',
+      targetPronFilter: '',
+      color: '#a78bfa'
+    });
+  }
+  if (topCategories.length > 0) {
+    const topC = topCategories[0];
+    dailyCurePlan.push({
+      id: 'cure_top_cat',
+      priority: 'Nhóm lỗi gốc',
+      title: `Lọc chữa nhóm "${topC.label}" (${topC.count} lượt)`,
+      detail: 'Tập trung xử lý dứt điểm dạng bài đang rút nhiều điểm nhất trên toàn hệ thống.',
+      targetTab: 'questions',
+      targetFilter: `cat:${topC.id}`,
+      targetPronFilter: '',
+      color: '#f59e0b'
+    });
+  }
+
   return {
     totalMistakes: mistakes.length,
     activeCount,
@@ -766,6 +1125,19 @@ export function computeNotebookAnalytics(nb = getMistakeNotebook()) {
     zhCount,
     topCategories,
     sourceBreakdown,
+    pronunciationTotal,
+    pronunciationActive,
+    pronunciationMastered,
+    pronunciationEnCount,
+    pronunciationZhCount,
+    pronunciationAvgScore,
+    pronunciationAxisAverages,
+    pronunciationWeakAxis,
+    topPronunciationErrors,
+    totalAllActiveIssues,
+    totalMasteredAll,
+    unifiedHealthScore,
+    dailyCurePlan,
     crashCount: crashLogs.length,
     topFatalObstacles
   };

@@ -66,7 +66,7 @@ import {
   getDailyStreakState,
   emitProgressUpdated
 } from '../services/learningProgressHub.js';
-import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
+import { recordDetailedMistake, recordPronunciationMistake } from '../services/mistakeNotebookService.js';
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
@@ -2561,6 +2561,25 @@ export function KidsEnglishDashboard({
     };
 
     setPronunciationResult(result);
+
+    try {
+      recordPronunciationMistake({
+        expectedText: targetWord,
+        transcript: spokenText,
+        lang: 'en',
+        score: finalScore,
+        grade: finalScore >= 90 ? 'A+' : finalScore >= 80 ? 'A' : finalScore >= 65 ? 'B' : 'C',
+        rubric: {
+          accuracy: wordMatch,
+          completeness: wordMatch,
+          fluency,
+          clarity: wordMatch,
+          prosody: intonation
+        },
+        moduleId: 'flashcard',
+        engine: 'browser_speech'
+      });
+    } catch {}
 
     if (finalScore >= 60) {
       const bonusStars = finalScore >= 85 ? 3 : finalScore >= 75 ? 2 : 1;

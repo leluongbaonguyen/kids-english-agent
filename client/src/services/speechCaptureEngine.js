@@ -15,6 +15,27 @@
 import { apiRequest } from './apiClient.js';
 import { processRecordedPcmForWhisper } from './speechAudioDsp.js';
 import { recordSpeechAttempt } from './speechTelemetryStore.js';
+import { recordPronunciationMistake } from './mistakeNotebookService.js';
+
+function syncSpeechResultToMistakeNotebook({ moduleId = 'general', lang = 'en', expectedText = '', result = null } = {}) {
+  if (!result || result.noSpeechDetected || !result.transcript || !expectedText) return;
+  try {
+    recordPronunciationMistake({
+      expectedText,
+      transcript: result.transcript,
+      lang,
+      score: result.score,
+      grade: result.grade,
+      rubric: result.rubric,
+      charBreakdown: result.charBreakdown,
+      weakUnits: result.weakUnits,
+      acousticMetrics: result.acousticMetrics,
+      coachingTips: result.coachingTips,
+      moduleId,
+      engine: result.engine
+    });
+  } catch {}
+}
 
 export const PREFERRED_MIC_STORAGE_KEY = 'kids_speech_mic_device_id_v1';
 export const RAW_MIC_MODE_STORAGE_KEY = 'kids_speech_mic_raw_mode_v1';
@@ -726,6 +747,7 @@ function startBrowserOnlySpeechCapture({
           weakUnits: finalOut.weakUnits,
           engine: finalOut.engine
         });
+        syncSpeechResultToMistakeNotebook({ moduleId, lang: shortLang, expectedText, result: finalOut });
       }
       onFinish?.(finalOut);
     } catch {
@@ -744,6 +766,7 @@ function startBrowserOnlySpeechCapture({
           weakUnits: localOut.weakUnits,
           engine: localOut.engine
         });
+        syncSpeechResultToMistakeNotebook({ moduleId, lang: shortLang, expectedText, result: localOut });
       }
       onFinish?.(localOut);
     }
@@ -1204,6 +1227,7 @@ export async function startUniversalSpeechCapture({
             weakUnits: finalOut.weakUnits,
             engine: finalOut.engine
           });
+          syncSpeechResultToMistakeNotebook({ moduleId, lang: shortLang, expectedText, result: finalOut });
         }
         onFinish?.(finalOut);
         return;
@@ -1234,6 +1258,7 @@ export async function startUniversalSpeechCapture({
           weakUnits: out.weakUnits,
           engine: out.engine
         });
+        syncSpeechResultToMistakeNotebook({ moduleId, lang: shortLang, expectedText, result: out });
       }
       onFinish?.(out);
     } catch (err) {
@@ -1279,6 +1304,7 @@ export async function startUniversalSpeechCapture({
           weakUnits: out.weakUnits,
           engine: out.engine
         });
+        syncSpeechResultToMistakeNotebook({ moduleId, lang: shortLang, expectedText, result: out });
       }
       onFinish?.(out);
     }

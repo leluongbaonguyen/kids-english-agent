@@ -5,11 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   recordDetailedMistake,
+  recordPronunciationMistake,
+  diagnosePronunciationAttempt,
   getMistakeNotebook,
   computeNotebookAnalytics,
   computeAnswerWordDiff,
   buildPlayableExercisesFromMistakes,
-  formatNotebookStudySheetText
+  formatNotebookStudySheetText,
+  formatPronunciationStudySheetText,
+  formatUnifiedStudySheetText
 } from '../client/src/services/mistakeNotebookService.js';
 import {
   resolveVerifiedProfile,
@@ -196,6 +200,120 @@ test('AccountProfileAnalytics heals stale placeholder profile data & computes tr
     assert.match(profileSrc, /data-profile-attendance-tab="true"/);
     assert.doesNotMatch(profileSrc, /hocvien_moi@kidsenglish\.edu\.vn/);
     assert.doesNotMatch(profileSrc, /0900 000 000/);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('v80 Unified Error & Pronunciation Clinic: EN/ZH phonetic diagnosis, auto-cure >=85, dailyCurePlan & full-system wiring', () => {
+  const mem = createMemoryStorage();
+  globalThis.localStorage = mem;
+  try {
+    // 1. English ending-sound & /th/ diagnosis
+    const enDiag = diagnosePronunciationAttempt({
+      expectedText: 'She thinks it works well',
+      transcript: 'see sink it work well',
+      lang: 'en',
+      score: 54,
+      rubric: { accuracy: 52, completeness: 78, fluency: 68, clarity: 60, prosody: 72 },
+      charBreakdown: [
+        { char: 'She', status: 'close', reason: '' },
+        { char: 'thinks', status: 'miss', reason: 'missing_ending' },
+        { char: 'works', status: 'miss', reason: 'missing_ending' }
+      ]
+    });
+    assert.equal(enDiag.primaryErrorId, 'missing_ending');
+    assert.ok(enDiag.errorCodes.includes('th_sound'));
+    assert.ok(enDiag.mouthGuideVi.length > 25);
+    assert.ok(enDiag.drillPairs.length >= 2);
+    assert.equal(enDiag.severity, 'critical');
+
+    // 2. Chinese retroflex + nasal final diagnosis
+    const zhDiag = diagnosePronunciationAttempt({
+      expectedText: '请问今天早上',
+      transcript: 'cin wen jin tian zao san',
+      lang: 'zh',
+      score: 61,
+      charBreakdown: [
+        { char: '请', pinyin: 'qing', status: 'miss', reason: 'nasal_final' },
+        { char: '早', pinyin: 'zao', status: 'match', reason: '' },
+        { char: '上', pinyin: 'shang', status: 'miss', reason: 'retroflex' }
+      ]
+    });
+    assert.ok(zhDiag.errorCodes.includes('nasal_final'));
+    assert.ok(zhDiag.errorCodes.includes('retroflex'));
+
+    // 3. Record pronunciation mistake twice -> trend tracked -> score >=90 auto-cures to mastered!
+    recordPronunciationMistake({
+      expectedText: 'She thinks it works well',
+      transcript: 'see sink it work well',
+      lang: 'en',
+      score: 54,
+      grade: 'C',
+      rubric: { accuracy: 52, completeness: 78, fluency: 68, clarity: 60, prosody: 72 },
+      charBreakdown: [{ char: 'works', status: 'miss', reason: 'missing_ending' }],
+      moduleId: 'daily_scenario'
+    });
+    recordPronunciationMistake({
+      expectedText: 'She thinks it works well',
+      transcript: 'she think it works well',
+      lang: 'en',
+      score: 76,
+      grade: 'B',
+      rubric: { accuracy: 74, completeness: 90, fluency: 78, clarity: 72, prosody: 76 },
+      moduleId: 'pronunciation_clinic'
+    });
+    let nb = getMistakeNotebook();
+    assert.equal(nb.pronunciationMistakes.length, 1);
+    assert.equal(nb.pronunciationMistakes[0].attemptsCount, 2);
+    assert.equal(nb.pronunciationMistakes[0].bestScore, 76);
+    assert.equal(nb.pronunciationMistakes[0].status, 'needs_drill');
+
+    // Also add 1 wrong answer so unified analytics combine answers + pronunciation
+    recordDetailedMistake({
+      exercise: { uid: 'en_q1', mode: 'mcq', lang: 'en', term: 'works', meaning: 'hoạt động', prompt: 'He ___ every day.' },
+      chosenAnswer: 'work',
+      elapsedSec: 2,
+      source: 'en_quiz'
+    });
+    const statsBefore = computeNotebookAnalytics(getMistakeNotebook());
+    assert.equal(statsBefore.pronunciationTotal, 1);
+    assert.equal(statsBefore.pronunciationActive, 1);
+    assert.equal(statsBefore.totalAllActiveIssues, 2);
+    assert.ok(statsBefore.pronunciationWeakAxis?.key);
+    assert.ok(statsBefore.dailyCurePlan.length >= 1);
+
+    // Export Markdown sheets
+    const pronMd = formatPronunciationStudySheetText(nb.pronunciationMistakes);
+    assert.ok(pronMd.includes('She thinks it works well') && pronMd.includes('Hướng dẫn khẩu hình'));
+    const unifiedMd = formatUnifiedStudySheetText(getMistakeNotebook());
+    assert.ok(unifiedMd.includes('PHIẾU ÔN TẬP LỖI SAI') && unifiedMd.includes('PHIẾU CHỮA LỖI PHÁT ÂM'));
+
+    // Auto-cure when reaching 92/100
+    recordPronunciationMistake({
+      expectedText: 'She thinks it works well',
+      transcript: 'she thinks it works well',
+      lang: 'en',
+      score: 92,
+      moduleId: 'pronunciation_clinic'
+    });
+    nb = getMistakeNotebook();
+    assert.equal(nb.pronunciationMistakes[0].status, 'mastered');
+    assert.equal(nb.pronunciationMistakes[0].bestScore, 92);
+    assert.equal(computeNotebookAnalytics(nb).pronunciationActive, 0);
+
+    // Wiring & UI invariants
+    const speechSrc = readRel('client/src/services/speechCaptureEngine.js');
+    assert.match(speechSrc, /syncSpeechResultToMistakeNotebook/);
+    assert.match(readRel('client/src/components/KidsEnglishDashboard.jsx'), /recordPronunciationMistake/);
+
+    const modalSrc = readRel('client/src/components/MistakeNotebookProModal.jsx');
+    assert.match(modalSrc, /data-notebook-overview-tab="true"/);
+    assert.match(modalSrc, /data-pronunciation-clinic-tab="true"/);
+    assert.match(modalSrc, /data-mouth-clinic-box="true"/);
+    assert.match(modalSrc, /data-retry-pronunciation-btn="true"/);
+    assert.match(modalSrc, /startUniversalSpeechCapture/);
+    assert.doesNotMatch(modalSrc, /backdrop-blur/);
   } finally {
     delete globalThis.localStorage;
   }
