@@ -27,6 +27,7 @@ const MODULE_COMMANDS = [
   { id: 'phonetics', icon: '🗣️', title: 'Bảng 44 Âm IPA & Pinyin', subtitle: 'Khẩu hình phát âm & thanh điệu chuẩn', group: 'Học liệu & Lý thuyết' },
   { id: 'english_theory', icon: '📘', title: 'Lý Thuyết Tiếng Anh A0–C2', subtitle: 'Bách khoa ngữ pháp & chiến lược IELTS', group: 'Học liệu & Lý thuyết' },
   { id: 'english_exams', icon: '🏛️', title: '1,500 Đề Thi IELTS · TOEIC (Topic) · VSTEP', subtitle: '500 IELTS · 500 TOEIC/Topic · 500 VSTEP kèm Audio, Biểu đồ & AI chấm nói', group: 'Tiếng Anh' },
+  { id: 'exam_guide', icon: '📘', title: 'Cẩm Nang & Bộ Quy Tắc Cấu Trúc Đề Thi', subtitle: 'Giải thích siêu chi tiết từ số 0: HSK 1–9, IELTS, TOEIC, VSTEP, quy đổi điểm & luật phòng thi', group: 'Học liệu & Lý thuyết' },
   { id: 'chinese_theory', icon: '📕', title: 'Lý Thuyết Tiếng Trung HSK 1–9', subtitle: 'Ngữ pháp, chiết tự & ngữ dụng HSK 3.0', group: 'Học liệu & Lý thuyết' },
   { id: 'daily_planner', icon: '📅', title: 'Kế Hoạch Hằng Ngày & Báo Thức', subtitle: 'Lịch trình học, ăn uống & chuông nhắc cute', group: 'Phân hệ chính' }
 ];

@@ -17,7 +17,11 @@ import {
   BarChart3,
   Shuffle,
   ShieldCheck,
-  AlertTriangle
+  AlertTriangle,
+  FileDown,
+  KeyRound,
+  LayoutGrid,
+  X
 } from 'lucide-react';
 import { HSK_EXAMS_DATABASE, HSK_EXAMS_STATS } from '../constants/hskExamsDatabase.js';
 import {
@@ -69,12 +73,16 @@ import {
   CoVietDifficultyLadderBar
 } from './CoVietExamDecor.jsx';
 import HskCbtQuestionBody, { playQuestionAudio } from './HskCbtQuestionBody.jsx';
+import { ExamAutoFlowBar, ExamAutoAdvanceBanner } from './ExamAutoFlowBar.jsx';
+import { ExamDetailedResultStudio } from './ExamDetailedResultStudio.jsx';
+import { analyzeExamAttempt, buildRetrySubsetExam } from '../services/examResultAnalytics.js';
 import { stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import {
   getAutopilotConfig,
+  updateAutopilotConfig,
   subscribeAutopilot,
   isAutopilotFeatureActive,
   saveAutopilotResume
@@ -217,7 +225,12 @@ export default function HskExamSuite({
   const superTotals = useMemo(() => getHskSuperCatalogTotals(), []);
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('hsk'));
   const [sheetFilter, setSheetFilter] = useState('all'); // 'all' | 'unanswered' | 'flagged'
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
+  const [autoReadFeedback, setAutoReadFeedback] = useState(true);
+  const [autoAdvanceState, setAutoAdvanceState] = useState(null);
+  const [lobbyExportBusy, setLobbyExportBusy] = useState('');
+  const [sourceExamBeforeRetry, setSourceExamBeforeRetry] = useState(null);
 
   // Adaptive generator controls
   const [genLevel, setGenLevel] = useState(initialLevel === 'all' ? 1 : Number(initialLevel) || 1);
@@ -392,6 +405,7 @@ export default function HskExamSuite({
 
   const launchExamNow = useCallback(async (exam, mode = 'practice', diffOverride = null) => {
     stopSpeaking();
+    cancelAutoAdvanceRef.current?.();
     let readyExam = exam;
     if (!exam.isWrongBookDrill && (exam.questions?.length || 0) < HSK_TARGET_QUESTIONS) {
       setExpandingExam(true);
@@ -406,6 +420,7 @@ export default function HskExamSuite({
     const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
     if (!readyExam.isWrongBookDrill) {
       readyExam = applyDifficultyToExam(readyExam, diffId, 'zh');
+      setSourceExamBeforeRetry(readyExam);
     }
     const bp = getTierBlueprint(readyExam.level);
     const strictLockPinyin = mode === 'exam' && ((!bp.strictPinyinAllowed && !readyExam.isLegacy) || Boolean(readyExam.forceHidePinyin));
@@ -571,10 +586,12 @@ export default function HskExamSuite({
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         stopSpeaking();
+        cancelAutoAdvanceRef.current?.();
         setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stopSpeaking();
+        cancelAutoAdvanceRef.current?.();
         setCurrentQIdx((i) => Math.max(0, i - 1));
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -589,7 +606,7 @@ export default function HskExamSuite({
           const isPracticeLocked = examMode === 'practice' && answers[currentQIdx] !== undefined && answers[currentQIdx] !== null;
           if (!isPracticeLocked) {
             e.preventDefault();
-            setAnswers((prev) => ({ ...prev, [currentQIdx]: picked }));
+            handleAnswerSelectRef.current?.(picked, currentQIdx);
           }
         }
       }
@@ -631,6 +648,7 @@ export default function HskExamSuite({
   const handleSubmitExam = useCallback(() => {
     if (!activeExam || submitted) return;
     stopSpeaking();
+    cancelAutoAdvanceRef.current?.();
     const summary = computeCbtExamScore(activeExam, answers);
 
     if (activeExam.isLegacy) {
@@ -645,20 +663,21 @@ export default function HskExamSuite({
     });
     setCbtHistory(recorded.history);
     setWrongBook(loadWrongBook());
-    // Sync every wrong HSK CBT question (with full stem, Pinyin, ALL options & explanation) into Global Mistake Notebook Pro
+    // Sync every wrong HSK CBT question cleanly using index-keyed answers & `evalRes.correct`
     try {
       const qs = Array.isArray(activeExam.questions) ? activeExam.questions : [];
       qs.forEach((q, qi) => {
-        const evalRes = evaluateCbtQuestion(q, answers[q.id ?? qi]);
-        if (!evalRes?.isCorrect) {
+        const chosenVal = answers[qi];
+        const evalRes = evaluateCbtQuestion(q, chosenVal);
+        if (!evalRes?.correct) {
           const rawOpts = Array.isArray(q.options) ? q.options : [];
+          const keyIdx = Number(q.correctIndex ?? q.answer);
           const correctText =
-            typeof q.correctAnswer === 'string'
+            typeof q.correctAnswer === 'string' && q.correctAnswer.trim()
               ? q.correctAnswer
-              : typeof q.answer === 'number' && rawOpts[q.answer]
-                ? (typeof rawOpts[q.answer] === 'string' ? rawOpts[q.answer] : (rawOpts[q.answer]?.text || rawOpts[q.answer]?.label || ''))
-                : String(q.answer || evalRes?.correctDisplay || '');
-          const chosenVal = answers[q.id ?? qi];
+              : Number.isFinite(keyIdx) && rawOpts[keyIdx]
+                ? (typeof rawOpts[keyIdx] === 'string' ? rawOpts[keyIdx] : (rawOpts[keyIdx]?.text || rawOpts[keyIdx]?.label || ''))
+                : String(q.sampleAnswer || evalRes?.note || '');
           const chosenText =
             typeof chosenVal === 'number' && rawOpts[chosenVal]
               ? (typeof rawOpts[chosenVal] === 'string' ? rawOpts[chosenVal] : (rawOpts[chosenVal]?.text || rawOpts[chosenVal]?.label || ''))
@@ -673,21 +692,21 @@ export default function HskExamSuite({
               term: q.targetWord || q.hanzi || correctText,
               phonetic: q.pinyin || '',
               meaning: q.meaningVi || q.translation || '',
-              prompt: q.question || q.prompt || q.passage || `Câu HSK #${qi + 1}`,
-              subPrompt: [q.instruction, q.pinyin, q.passage && q.passage !== q.question ? q.passage : ''].filter(Boolean).join(' • '),
-              sentence: q.sentence || q.audioText || '',
-              sentenceVi: q.translation || q.explanation || '',
+              prompt: q.promptZh || q.question || q.prompt || q.passageZh || `Câu HSK #${qi + 1}`,
+              subPrompt: [q.section, q.promptPinyin, q.passageZh && q.passageZh !== q.promptZh ? q.passageZh : ''].filter(Boolean).join(' • '),
+              sentence: q.audioText || q.transcriptZh || '',
+              sentenceVi: q.explanation || '',
               explanation: q.explanation || q.rationale || '',
               answerDisplay: correctText,
               options: rawOpts.map((o, oi) => ({
                 id: `hsk_${oi}`,
                 label: typeof o === 'string' ? o : (o?.text || o?.label || String(o)),
                 sub: typeof o === 'object' ? (o?.pinyin || '') : '',
-                isCorrect: typeof q.answer === 'number' ? oi === q.answer : (typeof o === 'string' ? o : o?.text) === correctText
+                isCorrect: Number.isFinite(keyIdx) ? oi === keyIdx : (typeof o === 'string' ? o : o?.text) === correctText
               }))
             },
             chosenAnswer: chosenText,
-            elapsedSec: Math.round((Number(elapsedSec) || 0) / Math.max(1, qs.length)),
+            elapsedSec: Math.max(1, Math.round((Number(questionTimeMap[qi]) || (Number(elapsedSec) / Math.max(1, qs.length))))),
             source: 'hsk_exam',
             sourceLabel: `🀄 ${activeExam.title || `Đề Thi HSK ${activeExam.level || 1}`}`
           });
@@ -699,27 +718,112 @@ export default function HskExamSuite({
     setLastAttemptSummary({ ...summary, wrongAdded: recorded.wrongAdded });
     setSubmitted(true);
     setConfirmSubmitWarn(false);
+    setMobilePaletteOpen(false);
     scrollToTop(true);
-  }, [activeExam, submitted, answers, examMode, elapsedSec, saveLegacyExamResult]);
+  }, [activeExam, submitted, answers, examMode, elapsedSec, questionTimeMap, saveLegacyExamResult]);
 
   const handleSubmitExamRef = useRef(handleSubmitExam);
   handleSubmitExamRef.current = handleSubmitExam;
   const examAutoAdvanceTimerRef = useRef(null);
+  const autoAdvanceIntervalRef = useRef(null);
   const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+
+  const cancelAutoAdvance = useCallback(() => {
+    if (examAutoAdvanceTimerRef.current) {
+      if (typeof examAutoAdvanceTimerRef.current === 'function') examAutoAdvanceTimerRef.current();
+      else clearTimeout(examAutoAdvanceTimerRef.current);
+      examAutoAdvanceTimerRef.current = null;
+    }
+    if (autoAdvanceIntervalRef.current) {
+      clearInterval(autoAdvanceIntervalRef.current);
+      autoAdvanceIntervalRef.current = null;
+    }
+    setAutoAdvanceState(null);
+  }, []);
+
+  const cancelAutoAdvanceRef = useRef(cancelAutoAdvance);
+  cancelAutoAdvanceRef.current = cancelAutoAdvance;
+
+  const handleJumpNextNow = useCallback(() => {
+    const qsLen = activeExam?.questions?.length || 0;
+    cancelAutoAdvance();
+    stopSpeaking();
+    setCurrentQIdx((i) => Math.min(Math.max(0, qsLen - 1), i + 1));
+  }, [activeExam, cancelAutoAdvance]);
+
+  const handleAnswerSelect = useCallback((val, qIdxOverride = null) => {
+    if (!activeExam || submitted) return;
+    const targetIdx = qIdxOverride !== null ? qIdxOverride : currentQIdx;
+    const qs = activeExam.questions || [];
+    const q = qs[targetIdx];
+    if (!q) return;
+
+    setAnswers((prev) => ({ ...prev, [targetIdx]: val }));
+    cancelAutoAdvance();
+
+    const isSingleChoice =
+      Array.isArray(q.options) &&
+      q.options.length >= 2 &&
+      (typeof val === 'number' || (typeof val === 'string' && val.length <= 3));
+
+    if (
+      !isSingleChoice ||
+      targetIdx >= qs.length - 1 ||
+      !isAutopilotFeatureActive('autoAdvance')
+    ) {
+      return;
+    }
+
+    const ev = examMode === 'practice' ? evaluateCbtQuestion(q, val) : null;
+    const verdict = ev ? (ev.correct ? 'correct' : 'wrong') : 'selected';
+    const baseMs = Math.max(850, Number(autopilotCfg.examAdvanceMs) || 1600);
+    const totalMs = verdict === 'wrong' ? Math.max(baseMs + 900, 2400) : baseMs;
+
+    // Optional practice auto-read of the correct Chinese answer before switching
+    if (examMode === 'practice' && autoReadFeedback && ev && !ev.correct && q.options?.[Number(q.correctIndex)]?.text) {
+      try {
+        playQuestionAudio(q.options[Number(q.correctIndex)].text, false);
+      } catch {}
+    }
+
+    const startTs = Date.now();
+    setAutoAdvanceState({
+      active: true,
+      remainingMs: totalMs,
+      totalMs,
+      waitingSpeech: false,
+      verdict,
+      nextNumber: targetIdx + 2
+    });
+
+    autoAdvanceIntervalRef.current = setInterval(() => {
+      const rem = Math.max(0, totalMs - (Date.now() - startTs));
+      setAutoAdvanceState((prev) => (prev?.active ? { ...prev, remainingMs: rem } : null));
+    }, 100);
+
+    examAutoAdvanceTimerRef.current = scheduleAfterSpeech(
+      () => {
+        cancelAutoAdvance();
+        setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
+      },
+      {
+        minDelayMs: totalMs,
+        settleMs: 360,
+        onWaitingStateChange: (waiting) => {
+          setAutoAdvanceState((prev) => (prev?.active ? { ...prev, waitingSpeech: waiting } : null));
+        }
+      }
+    );
+  }, [activeExam, submitted, currentQIdx, examMode, autopilotCfg.examAdvanceMs, autoReadFeedback, cancelAutoAdvance]);
+
+  const handleAnswerSelectRef = useRef(handleAnswerSelect);
+  handleAnswerSelectRef.current = handleAnswerSelect;
 
   useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
 
-  useEffect(() => {
-    return () => {
-      if (examAutoAdvanceTimerRef.current) {
-        if (typeof examAutoAdvanceTimerRef.current === 'function') examAutoAdvanceTimerRef.current();
-        else clearTimeout(examAutoAdvanceTimerRef.current);
-        examAutoAdvanceTimerRef.current = null;
-      }
-    };
-  }, []);
+  useEffect(() => () => cancelAutoAdvance(), [cancelAutoAdvance]);
 
-  // Full-System Autopilot: auto-play listening question audio & save exam smart-resume
+  // Save smart-resume metadata (audio auto-play is handled cleanly by ExamAudioPlayerBar to prevent double-play!)
   useEffect(() => {
     if (!activeExam || submitted) return undefined;
     const q = activeExam.questions?.[currentQIdx];
@@ -730,25 +834,51 @@ export default function HskExamSuite({
       subtitle: `HSK ${activeExam.level} • ${examMode === 'exam' ? 'Thi CBT' : 'Luyện tập'}`,
       icon: '📝'
     });
-    if (
-      autopilotCfg.masterEnabled &&
-      autopilotCfg.autoSpeak &&
-      q.skill === 'listening' &&
-      (q.audioText || q.transcriptZh || q.promptZh) &&
-      (audioPlays[currentQIdx] || 0) === 0
-    ) {
-      const targetAudio = q.audioText || q.transcriptZh || q.promptZh;
-      const t = setTimeout(() => {
-        Promise.resolve(playQuestionAudio(targetAudio, false)).then((ok) => {
-          if (ok !== false) {
-            setAudioPlays((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }));
-          }
-        });
-      }, 320);
-      return () => clearTimeout(t);
-    }
     return undefined;
-  }, [activeExam, submitted, currentQIdx, examMode, autopilotCfg.masterEnabled, autopilotCfg.autoSpeak]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeExam, submitted, currentQIdx, examMode]);
+
+  const handleLobbyExportDocx = useCallback(async (examObj, mode) => {
+    if (!examObj || lobbyExportBusy) return;
+    setLobbyExportBusy(mode);
+    try {
+      const ready = (examObj.questions?.length || 0) < HSK_TARGET_QUESTIONS
+        ? await expandHskExamTo100(examObj)
+        : examObj;
+      const timers = buildOfficialHskSectionTimers(ready.level || 1, ready.questions || []);
+      const { exportExamToWordDocx } = await import('../services/examWordExporter.js');
+      const res = exportExamToWordDocx({
+        exam: ready,
+        mode,
+        lang: 'zh',
+        sectionBudgetSec: timers.budgetSec,
+        skillMetaMap: SKILL_META
+      });
+      if (res?.ok) addToast?.(`Đã xuất file Word: ${res.fileName}`, 'success');
+    } catch (err) {
+      addToast?.(err?.message || 'Chưa thể xuất file Word lúc này.', 'error');
+    } finally {
+      setLobbyExportBusy('');
+    }
+  }, [lobbyExportBusy, addToast]);
+
+  const lastDiagnostics = useMemo(() => {
+    if (!submitted || !activeExam || !lastAttemptSummary) return null;
+    const bp = getTierBlueprint(activeExam.level);
+    return analyzeExamAttempt({
+      exam: activeExam,
+      answers,
+      flaggedMap,
+      questionTimeMap,
+      sectionBudgetSec,
+      sectionElapsedSec,
+      summary: lastAttemptSummary,
+      evaluateFn: evaluateCbtQuestion,
+      skillMetaMap: SKILL_META,
+      lang: 'zh',
+      totalElapsedSec: elapsedSec,
+      targetSecPerQuestion: bp.secPerQuestionTarget || 45
+    });
+  }, [submitted, activeExam, lastAttemptSummary, answers, flaggedMap, questionTimeMap, sectionBudgetSec, sectionElapsedSec, elapsedSec]);
 
   // Main real-time official countdown + per-section timer + per-question pace + HSK 6 memory timer
   useEffect(() => {
@@ -914,24 +1044,51 @@ export default function HskExamSuite({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-            <button
-              type="button"
-              disabled={expandingExam}
-              onClick={() => launchExamNow(exam, 'practice')}
-              className="px-4 py-2.5 rounded-xl bg-[#FAF3E3] hover:bg-[#EFE2C6] border border-[#C99B3B] text-[#5A4532] text-xs font-extrabold cursor-pointer disabled:opacity-50"
-            >
-              {expandingExam ? '⏳ Đang nạp 100 câu hội thoại...' : '🎓 Chế độ Luyện Tập Tự Do'}
-            </button>
-            <button
-              type="button"
-              disabled={expandingExam}
-              onClick={() => launchExamNow(exam, 'exam')}
-              className="px-6 py-2.5 rounded-xl bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-sm font-extrabold cursor-pointer shadow-lg flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              <span>{expandingExam ? 'Đang khởi tạo 100 câu hội thoại...' : `Bắt Đầu Thi Thật (${bp.officialDurationMin} Phút)`}</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#E2D0AA]">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(exam, 'exam_paper')}
+                className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề Word .docx'}</span>
+              </button>
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(exam, 'answer_key')}
+                className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án .docx'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={expandingExam}
+                onClick={() => launchExamNow(exam, 'practice')}
+                className="px-4 py-2.5 rounded-xl bg-[#FAF3E3] hover:bg-[#EFE2C6] border border-[#C99B3B] text-[#5A4532] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+              >
+                {expandingExam ? '⏳ Đang nạp 100 câu hội thoại...' : '🎓 Chế độ Luyện Tập Tự Do'}
+              </button>
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={expandingExam}
+                onClick={() => launchExamNow(exam, 'exam')}
+                className="px-6 py-2.5 rounded-xl bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-sm font-extrabold cursor-pointer shadow-lg flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{expandingExam ? 'Đang khởi tạo 100 câu hội thoại...' : `Bắt Đầu Thi Thật (${bp.officialDurationMin} Phút)`}</span>
+              </button>
+            </div>
           </div>
         </div>
         <CoVietMeanderStrip tone="gold" />
@@ -972,8 +1129,8 @@ export default function HskExamSuite({
 
     return (
       <div className="space-y-4">
-        {/* Sticky Cổ Việt Heritage × Official CTI HSK CBT Top Exam Bar */}
-        <div className="sticky top-2 z-30 rounded-2xl border-2 border-[#C99B3B] bg-gradient-to-r from-[#5D1015] via-[#7E1A20] to-[#3B171D] overflow-hidden shadow-xl text-[#FFF8E7]">
+        {/* Sticky Cổ Việt Heritage × Official CTI HSK CBT Top Exam Bar (Clears fixed mobile header!) */}
+        <div className="sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl border-2 border-[#C99B3B] bg-gradient-to-r from-[#5D1015] via-[#7E1A20] to-[#3B171D] overflow-hidden shadow-xl text-[#FFF8E7]">
           <CoVietMeanderStrip tone="gold" />
           <div className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1106,235 +1263,62 @@ export default function HskExamSuite({
           </div>
         )}
 
-        {/* RESULT REPORT ("BẢNG VÀNG KHẢO THÍ CỔ VIỆT") & FULL REVIEW VIEW */}
-        {submitted && lastAttemptSummary && (
-          <div className="space-y-4">
-            <CoVietCornerFrame paperMode={true} className="shadow-2xl">
-              <CoVietMeanderStrip tone="gold" />
-              <div className="px-6 py-4 bg-gradient-to-r from-[#5D1015] via-[#8B1E24] to-[#4A1419] text-[#FFF8E7] flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <CoVietRedSeal
-                      text={lastAttemptSummary.passed ? 'ĐẠT CHUẨN · 合格' : 'RÈN LUYỆN THÊM'}
-                      sub={bp.code}
-                      size="lg"
-                    />
-                    <span className="text-[11px] font-bold uppercase tracking-widest text-[#F5D38A]">
-                      BẢNG VÀNG KHẢO THÍ CTI HSK 3.0
-                    </span>
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-serif font-black text-[#FFFDF7]">
-                    {activeExam.title}
-                  </h2>
-                </div>
-
-                <div className="px-4 py-2.5 rounded-xl bg-[#FFFDF7] border-2 border-[#C99B3B] text-[#1F1915] text-right shadow">
-                  <div className="text-[10px] font-extrabold uppercase text-[#7A1C22]">ĐIỂM QUY ĐỔI CTI</div>
-                  <div className="text-2xl font-black font-mono text-[#8B1E24]">
-                    {lastAttemptSummary.totalScore}/{lastAttemptSummary.maxScore}
-                    <span className="text-xs font-bold text-[#166534] ml-1.5">({lastAttemptSummary.normalized100}%)</span>
-                  </div>
-                </div>
-              </div>
-              <CoVietMeanderStrip tone="gold" />
-
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    {lastAttemptSummary.bandInfo && (
-                      <div className="text-sm font-black text-[#8B1E24]">
-                        👑 Xếp bậc ước lượng: {lastAttemptSummary.bandInfo.label}
-                      </div>
-                    )}
-                    <p className="text-xs sm:text-sm text-[#4A3B2C]">
-                      Đúng <strong className="text-[#166534]">{lastAttemptSummary.totalCorrect}/{lastAttemptSummary.totalQuestions}</strong> câu ·
-                      Thời gian làm thực tế: <strong className="text-[#8B1E24] font-mono">{formatTimer(elapsedSec)}</strong>
-                      {lastAttemptSummary.wrongAdded > 0 && (
-                        <span className="text-[#991B1B] font-bold"> · Đã lưu +{lastAttemptSummary.wrongAdded} câu sai vào Sổ Câu Sai</span>
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => launchExamNow(activeExam, examMode)}
-                      className="px-4 py-2 rounded-xl bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-xs font-black flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Thi Lại Đề Này</span>
-                    </button>
-                    <CoVietPrintCertButton />
-                    {onOpenVocabForLevel && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopSpeaking();
-                          setActiveExam(null);
-                          onOpenVocabForLevel(activeExam.level);
-                        }}
-                        className="px-4 py-2 rounded-xl bg-[#FAF3E3] hover:bg-[#EFE2C6] text-[#5A4532] border border-[#C99B3B] text-xs font-black cursor-pointer"
-                      >
-                        📚 Ôn Từ Vựng {bp.code}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Per-Skill Score Breakdown (Strictly Even Grid) */}
-                <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-3 border-t border-[#E6D6B5]">
-                  {lastAttemptSummary.skills.map((s) => {
-                    const sm = SKILL_META[s.skill] || SKILL_META.reading;
-                    return (
-                      <div key={s.skill} className="p-3 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-extrabold text-[#1F1915]">
-                          <span>{sm.icon} {sm.label}</span>
-                          <span className="text-[#8B1E24] font-mono">{s.earned}/{s.skillMax}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#E8D9B8] overflow-hidden">
-                          <div className="h-full rounded-full bg-gradient-to-r from-[#8B1E24] to-[#C99B3B]" style={{ width: `${s.pct}%` }} />
-                        </div>
-                        <div className="text-[10.5px] text-[#5C4936] font-semibold">
-                          {s.correct}/{s.total} câu ({s.pct}%){s.hasSubjective ? ' · Gồm tự luận' : ''}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Real-Time Section Pacing Breakdown Table */}
-                <CoVietTimeReportTable
-                  sectionBudgetSec={sectionBudgetSec}
-                  sectionElapsedSec={sectionElapsedSec}
-                  skillMetaMap={SKILL_META}
-                  totalElapsedSec={elapsedSec}
-                  totalQuestions={questions.length}
-                />
-              </div>
-              <CoVietMeanderStrip tone="gold" />
-            </CoVietCornerFrame>
-
-            {/* Filterable Answer Review */}
-            <div className="rounded-3xl border border-white/10 bg-[#141022] p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm sm:text-base font-black text-white">
-                  📋 Chấm Chữa Chi Tiết Từng Câu &amp; Transcript Audio
-                </h3>
-                <div className="flex items-center gap-1.5">
-                  {[
-                    { id: 'all', label: `Tất cả (${questions.length})` },
-                    { id: 'wrong', label: `Câu sai (${questions.length - lastAttemptSummary.totalCorrect})` },
-                    { id: 'flagged', label: `Đánh dấu 🚩 (${flaggedCount})` }
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setReviewFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-black border cursor-pointer ${reviewFilter === f.id
-                        ? 'bg-pink-500 text-white border-pink-300'
-                        : 'bg-slate-900 text-slate-300 border-slate-700'
-                        }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {questions.map((q, idx) => {
-                  const ev = evaluateCbtQuestion(q, answers[idx]);
-                  const isFlagged = Boolean(flaggedMap[idx]);
-                  if (reviewFilter === 'wrong' && ev.correct) return null;
-                  if (reviewFilter === 'flagged' && !isFlagged) return null;
-                  const aiKey = q.id || `q-${idx}`;
-                  const chosen = answers[idx];
-                  const userDisplay = (() => {
-                    if (q.options && chosen !== undefined && chosen !== null) return q.options[chosen]?.text || 'Chưa chọn';
-                    if (Array.isArray(chosen)) return chosen.length ? chosen.join(q.type === 'sentence_order' ? ' → ' : '') : 'Chưa làm';
-                    if (typeof chosen === 'object' && chosen !== null) return chosen.text || (chosen.recorded ? `Đã ghi âm (${ev.note})` : 'Chưa làm');
-                    return chosen || 'Chưa làm';
-                  })();
-                  const rightDisplay = q.options
-                    ? q.options[q.correctIndex]?.text
-                    : q.correctAnswer || q.correctOrder || q.sampleAnswer || '';
-
-                  return (
-                    <div
-                      key={aiKey}
-                      className={`p-4 rounded-2xl border space-y-2 ${ev.correct ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/25 border-rose-500/45'
-                        }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-black text-white">
-                          Câu {idx + 1} · {q.section} {isFlagged ? '🚩' : ''}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {(q.audioText || q.transcriptZh) && (
-                            <button
-                              type="button"
-                              onClick={() => playQuestionAudio(q.audioText || q.transcriptZh, false)}
-                              className="px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/35 text-[11px] font-black cursor-pointer"
-                            >
-                              <Volume2 className="h-3 w-3 inline mr-1" /> Nghe lại
-                            </button>
-                          )}
-                          <span className={`text-xs font-black ${ev.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
-                            {ev.correct ? '✅ Đạt' : `❌ Chưa đạt ${ev.note ? `(${ev.note})` : ''}`}
-                          </span>
-                        </div>
-                      </div>
-
-                      {q.passageZh && (
-                        <div className="p-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-xs text-slate-300 whitespace-pre-line">
-                          {q.passageZh}
-                        </div>
-                      )}
-                      {q.transcriptZh && (
-                        <div className="p-2.5 rounded-xl bg-sky-950/25 border border-sky-400/25 text-xs text-sky-100 whitespace-pre-line">
-                          🎧 <strong>Lời thoại audio:</strong> {q.transcriptZh}
-                        </div>
-                      )}
-                      <div className="text-sm font-bold text-white whitespace-pre-line">{q.promptZh}</div>
-
-                      <div className="text-xs text-slate-200 space-y-0.5">
-                        <div>
-                          Bạn làm: <strong className={ev.correct ? 'text-emerald-300' : 'text-rose-300'}>{userDisplay}</strong>
-                        </div>
-                        {rightDisplay && (
-                          <div>
-                            Chuẩn / Mẫu: <strong className="text-emerald-300 whitespace-pre-line">{rightDisplay}</strong>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-amber-100 leading-relaxed">
-                        💡 <strong>Giải thích:</strong> {q.explanation}
-                      </div>
-
-                      <div className="flex items-center justify-end">
-                        <button
-                          type="button"
-                          disabled={aiBusyId === aiKey}
-                          onClick={() => askAiDeepExplain(q, idx)}
-                          className="px-2.5 py-1 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500 text-fuchsia-200 hover:text-white border border-fuchsia-400/35 text-[11px] font-black cursor-pointer"
-                        >
-                          <Sparkles className="h-3 w-3 inline mr-1" />
-                          {aiBusyId === aiKey ? 'Đang hỏi AI...' : 'Hỏi AI Giải Thích Sâu'}
-                        </button>
-                      </div>
-
-                      {aiExplainMap[aiKey] && (
-                        <div className="p-3 rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/40 text-xs text-fuchsia-100 whitespace-pre-line leading-relaxed">
-                          🤖 {aiExplainMap[aiKey]}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+        {/* ULTRA-DETAILED RESULT REPORT, ERROR ANALYSIS, RETRY HUB & 3-MODE WORD (.DOCX) EXPORTER */}
+        {submitted && lastAttemptSummary && lastDiagnostics && (
+          <ExamDetailedResultStudio
+            exam={activeExam}
+            summary={{
+              ...lastAttemptSummary,
+              headlineScore: bp.isIrtBand
+                ? `${lastAttemptSummary.totalScore}/100 IRT`
+                : `${lastAttemptSummary.totalScore}/${lastAttemptSummary.maxScore}`,
+              cefr: lastAttemptSummary.bandInfo?.label || bp.cefr,
+              verdictLabel: lastAttemptSummary.passed
+                ? `Đạt chuẩn ${bp.code} (${lastAttemptSummary.totalCorrect}/${lastAttemptSummary.totalQuestions} câu đúng)`
+                : `Cần rèn thêm để đạt mốc ${activeExam.passScore}${bp.isIrtBand ? ' IRT' : 'đ'}`
+            }}
+            diagnostics={lastDiagnostics}
+            lang="zh"
+            skillMetaMap={SKILL_META}
+            sectionBudgetSec={sectionBudgetSec}
+            sectionElapsedSec={sectionElapsedSec}
+            onRetryFull={() => launchExamNow(sourceExamBeforeRetry || activeExam, examMode)}
+            onRetrySubset={(mode, skill) => {
+              const subset = buildRetrySubsetExam({
+                sourceExam: activeExam,
+                diagnostics: lastDiagnostics,
+                mode,
+                skill
+              });
+              if (!subset) {
+                addToast?.('Không còn câu hỏi phù hợp để làm lại ở chế độ này!', 'info');
+                return;
+              }
+              launchExamNow(subset, 'practice');
+            }}
+            onRetrySingleQuestion={(idx) => {
+              const it = lastDiagnostics.items[idx];
+              if (!it) return;
+              const oneQExam = buildRetrySubsetExam({
+                sourceExam: activeExam,
+                diagnostics: { ...lastDiagnostics, items: [it] },
+                mode: 'wrong_and_empty',
+                customTitle: `[Ôn lại câu #${it.number}] ${activeExam.title}`
+              });
+              if (oneQExam) launchExamNow(oneQExam, 'practice');
+            }}
+            onPlayAudio={(q) => playQuestionAudio(q.audioText || q.transcriptZh || q.promptZh, false)}
+            onAskAiExplain={askAiDeepExplain}
+            aiExplainMap={aiExplainMap}
+            aiBusyId={aiBusyId}
+            onSecondaryAction={onOpenVocabForLevel ? () => {
+              stopSpeaking();
+              setActiveExam(null);
+              onOpenVocabForLevel(activeExam.level);
+            } : undefined}
+            secondaryLabel={`Ôn Từ Vựng ${bp.code}`}
+            addToast={addToast}
+          />
         )}
 
         {/* IN-PROGRESS CBT SPLIT-WORKSPACE */}
@@ -1356,8 +1340,8 @@ export default function HskExamSuite({
               warningText={timeWarningBanner}
             />
 
-            {/* Skill Section Stepper */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+            {/* Skill Section Stepper (Momentum touch scroll on mobile) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mobile-chip-rail">
               {skillGroups.map((grp) => {
                 const sm = SKILL_META[grp.skill] || SKILL_META.reading;
                 const active = (currentQ.skill || 'reading') === grp.skill;
@@ -1370,7 +1354,12 @@ export default function HskExamSuite({
                   <button
                     key={grp.skill}
                     type="button"
-                    onClick={() => setCurrentQIdx(grp.firstIdx)}
+                    data-exam-touch-btn="true"
+                    onClick={() => {
+                      cancelAutoAdvance();
+                      stopSpeaking();
+                      setCurrentQIdx(grp.firstIdx);
+                    }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold shrink-0 cursor-pointer flex items-center gap-1.5 transition ${active
                       ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#C99B3B] shadow'
                       : paperMode
@@ -1385,7 +1374,32 @@ export default function HskExamSuite({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => setMobilePaletteOpen(true)}
+                className="xl:hidden px-3 py-1.5 rounded-xl border border-[#F5D38A]/70 bg-[#2A1922] text-[#F5D38A] text-xs font-black shrink-0 cursor-pointer inline-flex items-center gap-1.5 ml-auto"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Phiếu {answeredCount}/{questions.length}</span>
+              </button>
             </div>
+
+            {/* Auto-Play & Auto-Advance Controller */}
+            <ExamAutoFlowBar
+              autoSpeak={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoSpeak)}
+              autoAdvance={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoAdvance)}
+              autoReadFeedback={autoReadFeedback}
+              delayMs={autopilotCfg.examAdvanceMs || 1600}
+              onToggleAutoSpeak={() => updateAutopilotConfig({ masterEnabled: true, autoSpeak: !autopilotCfg.autoSpeak })}
+              onToggleAutoAdvance={() => {
+                if (autopilotCfg.autoAdvance) cancelAutoAdvance();
+                updateAutopilotConfig({ masterEnabled: true, autoAdvance: !autopilotCfg.autoAdvance });
+              }}
+              onToggleAutoReadFeedback={() => setAutoReadFeedback((v) => !v)}
+              onChangeDelayMs={(ms) => updateAutopilotConfig({ examAdvanceMs: ms })}
+              paperMode={paperMode}
+            />
 
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_268px] gap-4 items-start">
               {/* Main Cổ Việt Giấy Dó CTI Exam Paper Sheet */}
@@ -1398,33 +1412,7 @@ export default function HskExamSuite({
                   question={currentQ}
                   qIdx={currentQIdx}
                   answer={answers[currentQIdx]}
-                  onChangeAnswer={(val) => {
-                    setAnswers((prev) => ({ ...prev, [currentQIdx]: val }));
-                    if (examAutoAdvanceTimerRef.current) {
-                      if (typeof examAutoAdvanceTimerRef.current === 'function') examAutoAdvanceTimerRef.current();
-                      else clearTimeout(examAutoAdvanceTimerRef.current);
-                      examAutoAdvanceTimerRef.current = null;
-                    }
-                    const isSingleChoice =
-                      Array.isArray(currentQ.options) &&
-                      currentQ.options.length >= 2 &&
-                      (typeof val === 'number' || (typeof val === 'string' && val.length <= 3));
-                    if (
-                      isSingleChoice &&
-                      !submitted &&
-                      currentQIdx < questions.length - 1 &&
-                      isAutopilotFeatureActive('autoAdvance')
-                    ) {
-                      // STRICT FINISH-BEFORE-SWITCH: never cut off listening audio mid-sentence!
-                      examAutoAdvanceTimerRef.current = scheduleAfterSpeech(
-                        () => {
-                          examAutoAdvanceTimerRef.current = null;
-                          setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
-                        },
-                        { minDelayMs: autopilotCfg.examAdvanceMs || 1050, settleMs: 400 }
-                      );
-                    }
-                  }}
+                  onChangeAnswer={(val) => handleAnswerSelect(val, currentQIdx)}
                   submitted={submitted}
                   examMode={examMode}
                   showPinyinHint={showPinyinHint && !strictLockPinyin}
@@ -1441,25 +1429,37 @@ export default function HskExamSuite({
                     setMemoryTimers((prev) => ({ ...prev, [currentQIdx]: { left: 0, hidden: true } }))
                   }
                   paperMode={paperMode}
+                  autoPlayAudio={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoSpeak)}
                 />
 
-                {/* Question Bottom Controls */}
+                {/* Live Auto-Advance Countdown Banner */}
+                <ExamAutoAdvanceBanner
+                  state={autoAdvanceState}
+                  onSkipNow={handleJumpNextNow}
+                  onCancel={cancelAutoAdvance}
+                  paperMode={paperMode}
+                />
+
+                {/* Question Bottom Controls (44px touch targets on phones) */}
                 <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       disabled={currentQIdx === 0}
-                      onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
-                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
+                      onClick={() => { cancelAutoAdvance(); stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
+                      className={`px-3 sm:px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
                         paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-white'
                       }`}
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span>上一题 · Câu Trước</span>
+                      <span className="hidden sm:inline">上一题 · Câu Trước</span>
+                      <span className="sm:hidden">Trước</span>
                     </button>
 
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       onClick={() =>
                         setFlaggedMap((prev) => ({ ...prev, [currentQIdx]: !prev[currentQIdx] }))
                       }
@@ -1469,25 +1469,40 @@ export default function HskExamSuite({
                         }`}
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      <span>{flaggedMap[currentQIdx] ? 'Đã đánh dấu' : 'Đánh dấu'}</span>
+                      <span>{flaggedMap[currentQIdx] ? 'Đã gắn cờ' : 'Đánh dấu'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-exam-touch-btn="true"
+                      onClick={() => setMobilePaletteOpen(true)}
+                      className="xl:hidden px-2.5 py-2 rounded-lg border border-[#C99B3B]/70 bg-[#2A1922] text-[#F5D38A] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1"
+                      aria-label="Mở phiếu câu hỏi"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span className="font-mono">{currentQIdx + 1}/{questions.length}</span>
                     </button>
                   </div>
 
                   {currentQIdx < questions.length - 1 ? (
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       onClick={() => {
+                        cancelAutoAdvance();
                         stopSpeaking();
                         setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
                       }}
                       className="px-4 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#70161b] text-white text-xs font-extrabold cursor-pointer flex items-center gap-1"
                     >
-                      <span>下一题 · Câu Tiếp Theo</span>
+                      <span className="hidden sm:inline">下一题 · Câu Tiếp Theo</span>
+                      <span className="sm:hidden">Câu Tiếp</span>
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   ) : (
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       onClick={() => {
                         if (answeredCount < questions.length && !confirmSubmitWarn) {
                           setConfirmSubmitWarn(true);
@@ -1498,7 +1513,7 @@ export default function HskExamSuite({
                       className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5"
                     >
                       <Award className="h-4 w-4" />
-                      <span>交卷 · Nộp Bài &amp; Chấm Điểm</span>
+                      <span>交卷 · Nộp Bài</span>
                     </button>
                   )}
                 </div>
@@ -1527,17 +1542,27 @@ export default function HskExamSuite({
                 const nextUnansweredIdx = questions.findIndex((_, idx) => idx > currentQIdx && !isItemAnswered(idx));
                 const firstUnansweredIdx = nextUnansweredIdx >= 0 ? nextUnansweredIdx : questions.findIndex((_, idx) => !isItemAnswered(idx));
 
-                return (
-                  <aside className={`rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
-                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
-                  }`}>
+                const paletteInner = (
+                  <>
                     <div className="flex items-center justify-between text-xs font-extrabold">
                       <span>答题卡 · Phiếu Trả Lời</span>
-                      <span className="font-mono text-[#8B1E24]">{answeredCount}/{questions.length}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[#F5D38A]">{answeredCount}/{questions.length}</span>
+                        {mobilePaletteOpen && (
+                          <button
+                            type="button"
+                            onClick={() => setMobilePaletteOpen(false)}
+                            className="xl:hidden p-1 rounded-lg bg-white/10 text-white cursor-pointer"
+                            aria-label="Đóng phiếu trả lời"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Smart Quick-Jump & Filter Bar */}
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {[
                         { id: 'all', label: `Tất cả (${questions.length})` },
                         { id: 'unanswered', label: `Chưa làm (${questions.length - answeredCount})` },
@@ -1547,7 +1572,7 @@ export default function HskExamSuite({
                           key={f.id}
                           type="button"
                           onClick={() => { setSheetFilter(f.id); setSheetPage(0); }}
-                          className={`px-2 py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
+                          className={`px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border cursor-pointer ${
                             sheetFilter === f.id
                               ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#8B1E24]'
                               : paperMode
@@ -1561,8 +1586,15 @@ export default function HskExamSuite({
                       <button
                         type="button"
                         disabled={firstUnansweredIdx < 0}
-                        onClick={() => { if (firstUnansweredIdx >= 0) { stopSpeaking(); setCurrentQIdx(firstUnansweredIdx); } }}
-                        className="px-2 py-1 rounded-md text-[10px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                        onClick={() => {
+                          if (firstUnansweredIdx >= 0) {
+                            cancelAutoAdvance();
+                            stopSpeaking();
+                            setCurrentQIdx(firstUnansweredIdx);
+                            setMobilePaletteOpen(false);
+                          }
+                        }}
+                        className="px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
                       >
                         → Câu trống
                       </button>
@@ -1605,8 +1637,13 @@ export default function HskExamSuite({
                           <button
                             key={q?.id || idx}
                             type="button"
-                            onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                            className={`relative h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${isCur
+                            onClick={() => {
+                              cancelAutoAdvance();
+                              stopSpeaking();
+                              setCurrentQIdx(idx);
+                              setMobilePaletteOpen(false);
+                            }}
+                            className={`relative h-9 xl:h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${isCur
                               ? 'bg-[#8B1E24] text-white border-[#8B1E24] ring-2 ring-amber-400'
                               : isAns
                                 ? paperMode ? 'bg-emerald-100 text-emerald-950 border-emerald-500' : 'bg-emerald-800 text-white border-emerald-500'
@@ -1628,7 +1665,35 @@ export default function HskExamSuite({
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
                       <div>Trắng: Chưa làm</div>
                     </div>
-                  </aside>
+                  </>
+                );
+
+                return (
+                  <>
+                    <aside className={`hidden xl:block rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                      paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                    }`}>
+                      {paletteInner}
+                    </aside>
+
+                    {mobilePaletteOpen && (
+                      <div
+                        className="xl:hidden fixed inset-0 z-[110] bg-black/75 flex items-end justify-center"
+                        onClick={() => setMobilePaletteOpen(false)}
+                      >
+                        <div
+                          data-mobile-exam-palette="true"
+                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#C99B3B] p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
+                            paperMode ? 'bg-[#FFFDF7] text-[#1A120B]' : 'bg-[#15121C] text-[#F7F1E3]'
+                          }`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="mx-auto w-12 h-1 rounded-full bg-amber-400/50" />
+                          {paletteInner}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
               })()}
             </div>
@@ -1671,6 +1736,18 @@ export default function HskExamSuite({
                   🇬🇧 2,500 Siêu Đề Anh (IELTS · TOEIC · VSTEP) →
                 </button>
               )}
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { sessionStorage.setItem('kids_exam_guide_initial_tab', 'hsk'); } catch {}
+                    onNavigateTab('exam_guide');
+                  }}
+                  className="px-3 py-1 rounded-full bg-black/40 hover:bg-black/60 border border-[#F5D38A]/55 text-[#F5D38A] text-[11px] font-black cursor-pointer transition"
+                >
+                  📘 Quy Tắc &amp; Cấu Trúc HSK 1–9
+                </button>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#FFFDF7] leading-tight" style={{ fontFamily: 'var(--font-coviet-serif)' }}>
               HỆ THỐNG KHẢO THÍ CỔ VIỆT — 1,314 SIÊU ĐỀ HSK 1–9 (100 CÂU HỘI THOẠI/ĐỀ)
@@ -1680,7 +1757,7 @@ export default function HskExamSuite({
             </p>
           </div>
 
-          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 min-w-[240px]">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 w-full lg:w-auto lg:min-w-[240px]">
             <div className="p-2.5 sm:p-3 rounded-xl bg-black/35 border border-[#C99B3B]/45 text-center">
               <div className="text-lg sm:text-xl font-black text-[#F5D38A] font-mono">{(14 + 100 + superTotals.grandTotalSuper).toLocaleString('en-US')}</div>
               <div className="text-[9.5px] text-amber-100/80 font-bold uppercase">Tổng Bộ Đề HSK</div>

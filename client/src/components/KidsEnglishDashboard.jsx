@@ -91,6 +91,7 @@ const PhoneticMasterChartsPage = lazyWithRetry(() => import('./PhoneticMasterCha
 const CoStudyMultiplayerHub = lazyWithRetry(() => import('./CoStudyMultiplayerHub.jsx'));
 const EnglishTheoryMasterPage = lazyWithRetry(() => import('./EnglishTheoryMasterPage.jsx'));
 const EnglishProExamSuite = lazyWithRetry(() => import('./EnglishProExamSuite.jsx'));
+const ExamRulesGuidePage = lazyWithRetry(() => import('./ExamRulesGuidePage.jsx'));
 const ChineseTheoryMasterPage = lazyWithRetry(() => import('./ChineseTheoryMasterPage.jsx'));
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
 const BilingualVideoAcademyPage = lazyWithRetry(() => import('./BilingualVideoAcademyPage.jsx'));
@@ -3184,6 +3185,17 @@ export function KidsEnglishDashboard({
               addToast={addToast}
               onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
               onOpenLongman={isChildLocked ? undefined : (w) => handleOpenLongmanModal(w || 'innovation')}
+            />
+          </Suspense>
+        )}
+
+        {/* ============================================================== */}
+        {/* VIEW: CẨM NANG & BỘ QUY TẮC CẤU TRÚC ĐỀ THI TOÀN TẬP (ĐỘC LẬP) */}
+        {/* ============================================================== */}
+        {activeTab === 'exam_guide' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ExamRulesGuidePage
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
             />
           </Suspense>
         )}

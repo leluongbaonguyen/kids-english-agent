@@ -556,11 +556,11 @@ const ExamVisualArtwork = memo(function ExamVisualArtwork({ visual, compact = fa
 
       {zoomed && (
         <div
-          className="fixed inset-0 z-[120] bg-black/90 p-4 sm:p-8 flex items-center justify-center"
+          className="fixed inset-0 z-[120] bg-black/90 p-3 sm:p-6 flex items-center justify-center overflow-y-auto"
           onClick={() => setZoomed(false)}
         >
           <div
-            className="w-full max-w-5xl rounded-2xl border-2 border-[#C99B3B] bg-[#130F1D] p-4 sm:p-5 space-y-3 shadow-2xl text-[#FAF3E3]"
+            className="w-full max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl border-2 border-[#C99B3B] bg-[#130F1D] p-3.5 sm:p-5 space-y-3 shadow-2xl text-[#FAF3E3]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#4B3A20]">

@@ -111,7 +111,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
   memorySecondsLeft = null,
   memoryHidden = false,
   onHidePassageNow,
-  paperMode = false
+  paperMode = false,
+  autoPlayAudio = false
 }) {
   const qType = question.type || 'mcq';
   const isStrictExam = examMode === 'exam' && !submitted;
@@ -463,6 +464,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
             submitted={submitted}
             resetKey={`${question.id || qIdx}-${examMode}`}
             paperMode={paperMode}
+            autoPlayEnabled={autoPlayAudio && question.skill === 'listening'}
+            autoPlayKey={`${question.id || qIdx}-${examMode}`}
           />
         )}
 

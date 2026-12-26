@@ -24,7 +24,11 @@ import {
   Lightbulb,
   Sliders,
   Globe,
-  FileText
+  FileText,
+  FileDown,
+  KeyRound,
+  LayoutGrid,
+  X
 } from 'lucide-react';
 import {
   ENGLISH_TRACK_META,
@@ -50,7 +54,7 @@ import {
   clearEnglishWrongBook,
   buildEnglishWrongBookDrill
 } from '../services/englishExamStorageService.js';
-import { speakEnglishInstant, stopSpeaking } from '../services/nativeSpeechEngine.js';
+import { speakEnglishInstant, stopSpeaking, scheduleAfterSpeech } from '../services/nativeSpeechEngine.js';
 import { playExamBellCue } from '../services/examAudioStudio.js';
 import {
   startUniversalSpeechCapture,
@@ -80,9 +84,18 @@ import {
   DEFAULT_EXAM_DIFFICULTY,
   applyDifficultyToExam
 } from '../services/examDifficultyLadder.js';
+import { ExamAutoFlowBar, ExamAutoAdvanceBanner } from './ExamAutoFlowBar.jsx';
+import { ExamDetailedResultStudio } from './ExamDetailedResultStudio.jsx';
+import { analyzeExamAttempt, buildRetrySubsetExam } from '../services/examResultAnalytics.js';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
-import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
-import { saveAutopilotResume } from '../services/systemAutopilotEngine.js';
+import { openGlobalMistakeNotebook, recordDetailedMistake } from '../services/mistakeNotebookService.js';
+import {
+  getAutopilotConfig,
+  updateAutopilotConfig,
+  subscribeAutopilot,
+  isAutopilotFeatureActive,
+  saveAutopilotResume
+} from '../services/systemAutopilotEngine.js';
 
 const EXAMS_PER_PAGE = 16; // Strict multiple of 2 & 4 (zero orphan rows!)
 
@@ -191,7 +204,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   onRecordAudioPlay,
   track,
   onOpenLongman,
-  paperMode = false
+  paperMode = false,
+  autoPlayAudio = false
 }) {
   const qType = question.type || 'mcq';
   const chrome = TRACK_EXAM_CHROME[track] || TRACK_EXAM_CHROME.ielts;
@@ -485,6 +499,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
             submitted={submitted}
             resetKey={`${question.id || qIdx}-${examMode}`}
             paperMode={paperMode}
+            autoPlayEnabled={autoPlayAudio && question.skill === 'listening'}
+            autoPlayKey={`${question.id || qIdx}-${examMode}`}
           />
         )}
 
@@ -933,7 +949,17 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [wrongTrackFilter, setWrongTrackFilter] = useState('all');
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('english'));
   const [sheetFilter, setSheetFilter] = useState('all');
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
+  const [autoReadFeedback, setAutoReadFeedback] = useState(true);
+  const [autoAdvanceState, setAutoAdvanceState] = useState(null);
+  const [lobbyExportBusy, setLobbyExportBusy] = useState('');
+  const [sourceExamBeforeRetry, setSourceExamBeforeRetry] = useState(null);
+  const [autopilotCfg, setAutopilotCfg] = useState(() => getAutopilotConfig());
+  const autoAdvanceTimerRef = useRef(null);
+  const autoAdvanceIntervalRef = useRef(null);
+
+  useEffect(() => subscribeAutopilot(setAutopilotCfg), []);
 
   const [preExamLobby, setPreExamLobby] = useState(null);
   const [activeExam, setActiveExam] = useState(null);
@@ -1016,10 +1042,32 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     return filteredCatalog.slice(start, start + EXAMS_PER_PAGE);
   }, [filteredCatalog, safePage]);
 
+  const cancelAutoAdvance = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      if (typeof autoAdvanceTimerRef.current === 'function') autoAdvanceTimerRef.current();
+      else clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    if (autoAdvanceIntervalRef.current) {
+      clearInterval(autoAdvanceIntervalRef.current);
+      autoAdvanceIntervalRef.current = null;
+    }
+    setAutoAdvanceState(null);
+  }, []);
+
+  const cancelAutoAdvanceRef = useRef(cancelAutoAdvance);
+  cancelAutoAdvanceRef.current = cancelAutoAdvance;
+
+  useEffect(() => () => cancelAutoAdvance(), [cancelAutoAdvance]);
+
   const launchBuiltExam = useCallback((examObj, mode = 'practice', diffOverride = null) => {
     stopSpeaking();
+    cancelAutoAdvanceRef.current?.();
     const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
     const readyExam = examObj?.isWrongBookDrill ? examObj : applyDifficultyToExam(examObj, diffId, 'en');
+    if (!readyExam.isWrongBookDrill) {
+      setSourceExamBeforeRetry(readyExam);
+    }
     const timers = readyExam.sectionTimers || buildOfficialEnglishSectionTimers(readyExam.track, readyExam.questions || []);
     const initElapsed = {};
     Object.keys(timers.budgetSec).forEach((sk) => { initElapsed[sk] = 0; });
@@ -1061,6 +1109,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const handleSubmitExam = useCallback(() => {
     if (!activeExam || submitted) return;
     stopSpeaking();
+    cancelAutoAdvanceRef.current?.();
     const summary = computeEnglishExamScore(activeExam, answers);
     const rec = recordEnglishCbtAttempt({
       exam: activeExam,
@@ -1069,6 +1118,53 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       elapsedSec,
       scoreSummary: summary
     });
+    // Sync wrong English questions into Global Mistake Notebook Pro cleanly
+    try {
+      const qs = Array.isArray(activeExam.questions) ? activeExam.questions : [];
+      qs.forEach((q, qi) => {
+        const chosenVal = answers[qi];
+        const ev = evaluateEnglishQuestion(q, chosenVal);
+        if (!ev?.correct) {
+          const rawOpts = Array.isArray(q.options) ? q.options : [];
+          const correctText =
+            typeof q.correctAnswer === 'string' && q.correctAnswer.trim()
+              ? q.correctAnswer
+              : rawOpts[Number(q.correctIndex)]?.text || String(q.sampleAnswer || '');
+          const chosenText =
+            typeof chosenVal === 'number' && rawOpts[chosenVal]
+              ? (rawOpts[chosenVal]?.text || '')
+              : String(chosenVal?.text || chosenVal || '(Bỏ trống)');
+          recordDetailedMistake({
+            exercise: {
+              uid: `en_cbt:${activeExam.id}:${q.id ?? qi}`,
+              mode: 'grammar_theory',
+              lang: 'en',
+              level: `${String(activeExam.track || 'ielts').toUpperCase()}`,
+              tier: activeExam.track === 'vstep' ? 6 : 8,
+              term: q.vocabHighlights?.[0]?.term || q.section || 'Exam Question',
+              phonetic: q.vocabHighlights?.[0]?.ipa || '',
+              meaning: q.vocabHighlights?.[0]?.vi || '',
+              prompt: q.promptEn || `Question #${qi + 1}`,
+              subPrompt: [q.section, q.passageTitle].filter(Boolean).join(' • '),
+              sentence: q.audioText || q.transcript || '',
+              sentenceVi: q.transcriptVi || q.explanation || '',
+              explanation: q.explanation || '',
+              answerDisplay: correctText,
+              options: rawOpts.map((o, oi) => ({
+                id: `en_${oi}`,
+                label: o?.text || String(o),
+                sub: '',
+                isCorrect: oi === Number(q.correctIndex)
+              }))
+            },
+            chosenAnswer: chosenText,
+            elapsedSec: Math.max(1, Math.round(Number(questionTimeMap[qi]) || (Number(elapsedSec) / Math.max(1, qs.length)))),
+            source: 'english_exams',
+            sourceLabel: `🇬🇧 ${activeExam.title || String(activeExam.track || 'IELTS').toUpperCase()}`
+          });
+        }
+      });
+    } catch {}
     clearExamDraft('english');
     setSavedDraft(null);
     setHistory(rec.history);
@@ -1076,9 +1172,125 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     setLastSummary({ ...summary, wrongAdded: rec.wrongAdded });
     setSubmitted(true);
     setConfirmWarn(false);
+    setMobilePaletteOpen(false);
     addToast?.(`Kết quả quy đổi: ${summary.headlineScore} (${summary.cefr})`, 'success');
     scrollToTop(true);
-  }, [activeExam, submitted, answers, examMode, elapsedSec, addToast]);
+  }, [activeExam, submitted, answers, examMode, elapsedSec, questionTimeMap, addToast]);
+
+  const handleJumpNextNow = useCallback(() => {
+    const qsLen = activeExam?.questions?.length || 0;
+    cancelAutoAdvance();
+    stopSpeaking();
+    setCurrentQIdx((i) => Math.min(Math.max(0, qsLen - 1), i + 1));
+  }, [activeExam, cancelAutoAdvance]);
+
+  const handleAnswerSelect = useCallback((val, qIdxOverride = null) => {
+    if (!activeExam || submitted) return;
+    const targetIdx = qIdxOverride !== null ? qIdxOverride : currentQIdx;
+    const qs = activeExam.questions || [];
+    const q = qs[targetIdx];
+    if (!q) return;
+
+    setAnswers((prev) => ({ ...prev, [targetIdx]: val }));
+    cancelAutoAdvance();
+
+    const isSingleChoice =
+      Array.isArray(q.options) &&
+      q.options.length >= 2 &&
+      typeof val === 'number';
+
+    if (
+      !isSingleChoice ||
+      targetIdx >= qs.length - 1 ||
+      !isAutopilotFeatureActive('autoAdvance')
+    ) {
+      return;
+    }
+
+    const ev = examMode === 'practice' ? evaluateEnglishQuestion(q, val) : null;
+    const verdict = ev ? (ev.correct ? 'correct' : 'wrong') : 'selected';
+    const baseMs = Math.max(850, Number(autopilotCfg.examAdvanceMs) || 1600);
+    const totalMs = verdict === 'wrong' ? Math.max(baseMs + 900, 2400) : baseMs;
+
+    if (examMode === 'practice' && autoReadFeedback && ev && !ev.correct && q.options?.[Number(q.correctIndex)]?.text) {
+      try {
+        speakEnglishInstant(q.options[Number(q.correctIndex)].text, { accent: q.accent || 'UK' });
+      } catch {}
+    }
+
+    const startTs = Date.now();
+    setAutoAdvanceState({
+      active: true,
+      remainingMs: totalMs,
+      totalMs,
+      waitingSpeech: false,
+      verdict,
+      nextNumber: targetIdx + 2
+    });
+
+    autoAdvanceIntervalRef.current = setInterval(() => {
+      const rem = Math.max(0, totalMs - (Date.now() - startTs));
+      setAutoAdvanceState((prev) => (prev?.active ? { ...prev, remainingMs: rem } : null));
+    }, 100);
+
+    autoAdvanceTimerRef.current = scheduleAfterSpeech(
+      () => {
+        cancelAutoAdvance();
+        setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
+      },
+      {
+        minDelayMs: totalMs,
+        settleMs: 360,
+        onWaitingStateChange: (waiting) => {
+          setAutoAdvanceState((prev) => (prev?.active ? { ...prev, waitingSpeech: waiting } : null));
+        }
+      }
+    );
+  }, [activeExam, submitted, currentQIdx, examMode, autopilotCfg.examAdvanceMs, autoReadFeedback, cancelAutoAdvance]);
+
+  const handleAnswerSelectRef = useRef(handleAnswerSelect);
+  handleAnswerSelectRef.current = handleAnswerSelect;
+
+  const handleLobbyExportDocx = useCallback(async (meta, fullLength, mode) => {
+    if (!meta || lobbyExportBusy) return;
+    setLobbyExportBusy(mode);
+    try {
+      const built = buildEnglishExamFromMeta(meta, { fullLength });
+      const timers = buildOfficialEnglishSectionTimers(built.track, built.questions || []);
+      const { exportExamToWordDocx } = await import('../services/examWordExporter.js');
+      const res = exportExamToWordDocx({
+        exam: built,
+        mode,
+        lang: 'en',
+        sectionBudgetSec: timers.budgetSec,
+        skillMetaMap: ENGLISH_SKILL_META
+      });
+      if (res?.ok) addToast?.(`Đã xuất file Word: ${res.fileName}`, 'success');
+    } catch (err) {
+      addToast?.(err?.message || 'Chưa thể xuất file Word lúc này.', 'error');
+    } finally {
+      setLobbyExportBusy('');
+    }
+  }, [lobbyExportBusy, addToast]);
+
+  const lastDiagnostics = useMemo(() => {
+    if (!submitted || !activeExam || !lastSummary) return null;
+    const tMetaLocal = ENGLISH_TRACK_META[activeExam.track] || ENGLISH_TRACK_META.ielts;
+    return analyzeExamAttempt({
+      exam: activeExam,
+      answers,
+      flaggedMap,
+      questionTimeMap,
+      sectionBudgetSec,
+      sectionElapsedSec,
+      summary: lastSummary,
+      evaluateFn: evaluateEnglishQuestion,
+      skillMetaMap: ENGLISH_SKILL_META,
+      lang: 'en',
+      totalElapsedSec: elapsedSec,
+      targetSecPerQuestion: tMetaLocal.secPerQuestionTarget || 60
+    });
+  }, [submitted, activeExam, lastSummary, answers, flaggedMap, questionTimeMap, sectionBudgetSec, sectionElapsedSec, elapsedSec]);
 
   const submitRef = useRef(handleSubmitExam);
   submitRef.current = handleSubmitExam;
@@ -1164,14 +1376,19 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         stopSpeaking();
+        cancelAutoAdvanceRef.current?.();
         setCurrentQIdx((i) => Math.min(qs.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stopSpeaking();
+        cancelAutoAdvanceRef.current?.();
         setCurrentQIdx((i) => Math.max(0, i - 1));
       } else if (e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setFlaggedMap((p) => ({ ...p, [currentQIdx]: !p[currentQIdx] }));
+      } else if (e.key.toLowerCase() === 'r' && (q.audioText || q.transcript)) {
+        e.preventDefault();
+        speakEnglishInstant(q.audioText || q.transcript, { accent: q.accent || 'UK' });
       } else if (Array.isArray(q.options) && q.options.length > 0) {
         const keyMap = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
         const picked = keyMap[e.key.toLowerCase()];
@@ -1179,7 +1396,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           const isPracticeLocked = examMode === 'practice' && answers[currentQIdx] !== undefined && answers[currentQIdx] !== null;
           if (!isPracticeLocked) {
             e.preventDefault();
-            setAnswers((prev) => ({ ...prev, [currentQIdx]: picked }));
+            handleAnswerSelectRef.current?.(picked, currentQIdx);
           }
         }
       }
@@ -1343,22 +1560,48 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
-              className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-extrabold cursor-pointer"
-            >
-              Chế độ Luyện Tập Tự Do
-            </button>
-            <button
-              type="button"
-              onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
-              className={`px-6 py-2.5 rounded-lg text-sm font-extrabold cursor-pointer shadow flex items-center gap-1.5 ${chrome.accentBtn}`}
-            >
-              <Play className="h-4 w-4 fill-current" />
-              <span>Start Official Test</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(meta, fullLength, 'exam_paper')}
+                className="px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                <span>{lobbyExportBusy === 'exam_paper' ? 'Đang xuất...' : 'Xuất Đề Word .docx'}</span>
+              </button>
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                disabled={Boolean(lobbyExportBusy)}
+                onClick={() => handleLobbyExportDocx(meta, fullLength, 'answer_key')}
+                className="px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>{lobbyExportBusy === 'answer_key' ? 'Đang xuất...' : 'Xuất Đáp Án .docx'}</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'practice')}
+                className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-extrabold cursor-pointer"
+              >
+                Chế độ Luyện Tập Tự Do
+              </button>
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => launchBuiltExam(buildEnglishExamFromMeta(meta, { fullLength }), 'exam')}
+                className={`px-6 py-2.5 rounded-lg text-sm font-extrabold cursor-pointer shadow flex items-center gap-1.5 ${chrome.accentBtn}`}
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>Start Official Test</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1396,8 +1639,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
     return (
       <div className="space-y-4">
-        {/* Official Examination Header Chrome (Cổ Việt Heritage × CD-IELTS / ETS TOEIC / MOET VSTEP) */}
-        <div className={`sticky top-2 z-30 rounded-2xl border-2 border-[#C99B3B] overflow-hidden shadow-xl text-white ${chrome.barBg}`}>
+        {/* Official Examination Header Chrome (Clears fixed mobile header!) */}
+        <div className={`sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl border-2 border-[#C99B3B] overflow-hidden shadow-xl text-white ${chrome.barBg}`}>
           <CoVietMeanderStrip tone="gold" />
           <div className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1502,186 +1745,49 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           </div>
         )}
 
-        {/* OFFICIAL SCORE REPORT CERTIFICATE (White Formal Document) */}
-        {submitted && lastSummary && (
-          <div className="space-y-4">
-            <div className="rounded-2xl border-2 border-slate-300 bg-white text-slate-900 overflow-hidden shadow-xl">
-              <div className={`px-6 py-4 bg-gradient-to-r text-white flex flex-wrap items-center justify-between gap-3 ${chrome.certHeader}`}>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-slate-300">
-                    OFFICIAL TEST REPORT FORM · {tMeta.authority}
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">{activeExam.title}</h2>
-                </div>
-                <div className="px-4 py-2 rounded-xl bg-white text-slate-900 text-right shadow">
-                  <div className="text-[10px] font-extrabold uppercase text-slate-500">OVERALL RESULT</div>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-slate-900">
-                    {lastSummary.headlineScore} <span className="text-xs font-extrabold text-emerald-700">({lastSummary.cefr})</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-extrabold text-slate-900">{lastSummary.verdictLabel}</div>
-                    <p className="text-xs text-slate-600">
-                      Correct: <strong>{lastSummary.totalCorrect}/{lastSummary.totalQuestions}</strong> ({lastSummary.normalized100}%) · Time: <strong>{formatTimer(elapsedSec)}</strong>
-                      {lastSummary.wrongAdded > 0 && (
-                        <span className="text-rose-700 font-bold"> · Đã lưu +{lastSummary.wrongAdded} câu sai vào Sổ Câu Sai</span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => launchBuiltExam(activeExam, examMode)}
-                      className="px-4 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Thi Lại Đề Này</span>
-                    </button>
-                    <CoVietPrintCertButton label="In / Lưu Chứng Chỉ PDF" />
-                    <button
-                      type="button"
-                      onClick={() => openGlobalMistakeNotebook({ tab: 'questions' })}
-                      className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
-                    >
-                      Mở Sổ Lỗi Sai Hệ Thống
-                    </button>
-                  </div>
-                </div>
-
-                <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-200">
-                  {lastSummary.skills.map((s) => {
-                    const sm = ENGLISH_SKILL_META[s.skill] || ENGLISH_SKILL_META.reading;
-                    return (
-                      <div key={s.skill} className="p-3.5 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-extrabold text-[#1F1915]">
-                          <span>{sm.label}</span>
-                          <span className="font-mono text-[#8B1E24]">{s.scoreDisplay}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#E8D9B8] overflow-hidden">
-                          <div className="h-full rounded-full bg-gradient-to-r from-[#8B1E24] to-[#C99B3B]" style={{ width: `${s.pct}%` }} />
-                        </div>
-                        <div className="text-[11px] text-[#5C4936]">{s.correct}/{s.total} câu ({s.pct}%)</div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <CoVietTimeReportTable
-                  sectionBudgetSec={sectionBudgetSec}
-                  sectionElapsedSec={sectionElapsedSec}
-                  skillMetaMap={ENGLISH_SKILL_META}
-                  totalElapsedSec={elapsedSec}
-                  totalQuestions={questions.length}
-                />
-              </div>
-            </div>
-
-            {/* Detailed Review Sheet */}
-            <div className="rounded-2xl border border-slate-300 bg-white text-slate-900 p-5 space-y-3 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                  Answer Key Review, Audio Script &amp; Examiner Notes
-                </h3>
-                <div className="flex items-center gap-1.5">
-                  {[
-                    { id: 'all', label: `Tất cả (${questions.length})` },
-                    { id: 'wrong', label: `Câu sai (${questions.length - lastSummary.totalCorrect})` },
-                    { id: 'flagged', label: `Đánh dấu (${flaggedCount})` }
-                  ].map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setReviewFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                        reviewFilter === f.id
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-slate-50 text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {questions.map((q, idx) => {
-                  const ev = evaluateEnglishQuestion(q, answers[idx]);
-                  const isFlagged = Boolean(flaggedMap[idx]);
-                  if (reviewFilter === 'wrong' && ev.correct) return null;
-                  if (reviewFilter === 'flagged' && !isFlagged) return null;
-                  const aiKey = q.id || `q-${idx}`;
-                  const chosen = answers[idx];
-                  const userDisp = q.options && chosen !== undefined
-                    ? (q.options[chosen]?.text || 'Chưa chọn')
-                    : typeof chosen === 'object' && chosen !== null
-                    ? (chosen.text || (chosen.recorded ? `Đã thu âm (${ev.note})` : 'Chưa làm'))
-                    : (chosen || 'Chưa làm');
-                  const rightDisp = q.options
-                    ? q.options[q.correctIndex]?.text
-                    : (q.correctAnswer || q.sampleAnswer || '');
-
-                  return (
-                    <div
-                      key={aiKey}
-                      className={`p-4 rounded-xl border space-y-2 ${
-                        ev.correct ? 'bg-emerald-50/50 border-emerald-300' : 'bg-rose-50/50 border-rose-300'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-slate-900">
-                          Question {idx + 1} · {q.section}
-                        </span>
-                        <span className={`text-xs font-extrabold ${ev.correct ? 'text-emerald-700' : 'text-rose-700'}`}>
-                          {ev.correct ? 'Đạt' : `Cần xem lại ${ev.note ? `(${ev.note})` : ''}`}
-                        </span>
-                      </div>
-
-                      {q.transcript && (
-                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 whitespace-pre-line">
-                          <strong>Audio Script:</strong> {q.transcript}
-                          {q.transcriptVi && <div className="text-slate-600 mt-1">{q.transcriptVi}</div>}
-                        </div>
-                      )}
-
-                      <div className="text-sm font-bold text-slate-900 whitespace-pre-line">{q.promptEn}</div>
-                      <div className="text-xs text-slate-700 space-y-0.5">
-                        <div>Bài làm của bạn: <strong className={ev.correct ? 'text-emerald-700' : 'text-rose-700'}>{userDisp}</strong></div>
-                        {rightDisp && <div>Đáp án chuẩn / Mẫu: <strong className="text-emerald-800 whitespace-pre-line">{rightDisp}</strong></div>}
-                      </div>
-                      {q.explanation && (
-                        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
-                          <strong>Giải thích:</strong> {q.explanation}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-end">
-                        <button
-                          type="button"
-                          disabled={aiReviewBusy === aiKey}
-                          onClick={() => askAiDeepReview(q, idx)}
-                          className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          <Sparkles className="h-3 w-3 inline mr-1" />
-                          {aiReviewBusy === aiKey ? 'Đang hỏi AI...' : 'Giám Khảo AI Phân Tích Sâu'}
-                        </button>
-                      </div>
-
-                      {aiReviewMap[aiKey] && (
-                        <div className="p-3 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-800 whitespace-pre-line leading-relaxed">
-                          {aiReviewMap[aiKey]}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+        {/* ULTRA-DETAILED RESULT REPORT, ERROR ANALYSIS, RETRY HUB & 3-MODE WORD (.DOCX) EXPORTER */}
+        {submitted && lastSummary && lastDiagnostics && (
+          <ExamDetailedResultStudio
+            exam={activeExam}
+            summary={lastSummary}
+            diagnostics={lastDiagnostics}
+            lang="en"
+            skillMetaMap={ENGLISH_SKILL_META}
+            sectionBudgetSec={sectionBudgetSec}
+            sectionElapsedSec={sectionElapsedSec}
+            onRetryFull={() => launchBuiltExam(sourceExamBeforeRetry || activeExam, examMode)}
+            onRetrySubset={(mode, skill) => {
+              const subset = buildRetrySubsetExam({
+                sourceExam: activeExam,
+                diagnostics: lastDiagnostics,
+                mode,
+                skill
+              });
+              if (!subset) {
+                addToast?.('Không còn câu hỏi phù hợp để làm lại ở chế độ này!', 'info');
+                return;
+              }
+              launchBuiltExam(subset, 'practice');
+            }}
+            onRetrySingleQuestion={(idx) => {
+              const it = lastDiagnostics.items[idx];
+              if (!it) return;
+              const oneQExam = buildRetrySubsetExam({
+                sourceExam: activeExam,
+                diagnostics: { ...lastDiagnostics, items: [it] },
+                mode: 'wrong_and_empty',
+                customTitle: `[Retry Q${it.number}] ${activeExam.title}`
+              });
+              if (oneQExam) launchBuiltExam(oneQExam, 'practice');
+            }}
+            onPlayAudio={(q) => speakEnglishInstant(q.audioText || q.transcript || q.promptEn, { accent: q.accent || 'UK' })}
+            onAskAiExplain={askAiDeepReview}
+            aiExplainMap={aiReviewMap}
+            aiBusyId={aiReviewBusy}
+            onSecondaryAction={() => openGlobalMistakeNotebook({ tab: 'questions' })}
+            secondaryLabel="Mở Sổ Lỗi Sai Hệ Thống"
+            addToast={addToast}
+          />
         )}
 
         {/* IN-PROGRESS CBT SPLIT-SCREEN EXAM PAPER (Cổ Việt Giấy Dó Heritage) */}
@@ -1703,8 +1809,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               warningText={timeWarningBanner}
             />
 
-            {/* Official Section Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+            {/* Official Section Tabs (Momentum touch scroll on mobile) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mobile-chip-rail">
               {skillGroups.map((grp) => {
                 const sm = ENGLISH_SKILL_META[grp.skill] || ENGLISH_SKILL_META.reading;
                 const active = (currentQ.skill || 'reading') === grp.skill;
@@ -1716,7 +1822,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   <button
                     key={grp.skill}
                     type="button"
-                    onClick={() => { stopSpeaking(); setCurrentQIdx(grp.firstIdx); }}
+                    data-exam-touch-btn="true"
+                    onClick={() => { cancelAutoAdvance(); stopSpeaking(); setCurrentQIdx(grp.firstIdx); }}
                     className={`px-3.5 py-2 rounded-lg border text-xs font-extrabold shrink-0 cursor-pointer flex items-center gap-2 ${
                       active
                         ? chrome.activeChip
@@ -1730,7 +1837,32 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   </button>
                 );
               })}
+              <button
+                type="button"
+                data-exam-touch-btn="true"
+                onClick={() => setMobilePaletteOpen(true)}
+                className="xl:hidden px-3 py-2 rounded-lg border border-[#F5D38A]/70 bg-[#2A1922] text-[#F5D38A] text-xs font-black shrink-0 cursor-pointer inline-flex items-center gap-1.5 ml-auto"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Palette {answeredCount}/{questions.length}</span>
+              </button>
             </div>
+
+            {/* Auto-Play & Auto-Advance Controller */}
+            <ExamAutoFlowBar
+              autoSpeak={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoSpeak)}
+              autoAdvance={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoAdvance)}
+              autoReadFeedback={autoReadFeedback}
+              delayMs={autopilotCfg.examAdvanceMs || 1600}
+              onToggleAutoSpeak={() => updateAutopilotConfig({ masterEnabled: true, autoSpeak: !autopilotCfg.autoSpeak })}
+              onToggleAutoAdvance={() => {
+                if (autopilotCfg.autoAdvance) cancelAutoAdvance();
+                updateAutopilotConfig({ masterEnabled: true, autoAdvance: !autopilotCfg.autoAdvance });
+              }}
+              onToggleAutoReadFeedback={() => setAutoReadFeedback((v) => !v)}
+              onChangeDelayMs={(ms) => updateAutopilotConfig({ examAdvanceMs: ms })}
+              paperMode={paperMode}
+            />
 
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_268px] gap-4 items-start">
               {/* Cổ Việt Giấy Dó Official Exam Paper Container */}
@@ -1739,7 +1871,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   question={currentQ}
                   qIdx={currentQIdx}
                   answer={answers[currentQIdx]}
-                  onChangeAnswer={(val) => setAnswers((prev) => ({ ...prev, [currentQIdx]: val }))}
+                  onChangeAnswer={(val) => handleAnswerSelect(val, currentQIdx)}
                   submitted={submitted}
                   examMode={examMode}
                   fontScale={fontScale}
@@ -1751,23 +1883,35 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   track={activeExam.track}
                   onOpenLongman={onOpenLongman}
                   paperMode={paperMode}
+                  autoPlayAudio={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoSpeak)}
+                />
+
+                {/* Live Auto-Advance Countdown Banner */}
+                <ExamAutoAdvanceBanner
+                  state={autoAdvanceState}
+                  onSkipNow={handleJumpNextNow}
+                  onCancel={cancelAutoAdvance}
+                  paperMode={paperMode}
                 />
 
                 <div className={`pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 ${paperMode ? 'border-slate-300' : 'border-slate-700'}`}>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       disabled={currentQIdx === 0}
-                      onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
-                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
+                      onClick={() => { cancelAutoAdvance(); stopSpeaking(); setCurrentQIdx((i) => Math.max(0, i - 1)); }}
+                      className={`px-3 sm:px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-40 cursor-pointer flex items-center gap-1 ${
                         paperMode ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800' : 'bg-slate-800 border-slate-600 text-white'
                       }`}
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span>Previous</span>
+                      <span className="hidden sm:inline">Previous</span>
+                      <span className="sm:hidden">Prev</span>
                     </button>
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       onClick={() => setFlaggedMap((prev) => ({ ...prev, [currentQIdx]: !prev[currentQIdx] }))}
                       className={`px-3 py-2 rounded-lg text-xs font-bold border cursor-pointer flex items-center gap-1 ${
                         flaggedMap[currentQIdx]
@@ -1776,22 +1920,35 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                       }`}
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      <span>{flaggedMap[currentQIdx] ? 'Marked for Review' : 'Review'}</span>
+                      <span>{flaggedMap[currentQIdx] ? 'Flagged' : 'Review'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-exam-touch-btn="true"
+                      onClick={() => setMobilePaletteOpen(true)}
+                      className="xl:hidden px-2.5 py-2 rounded-lg border border-[#C99B3B]/70 bg-[#2A1922] text-[#F5D38A] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1"
+                      aria-label="Open Question Palette"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span className="font-mono">{currentQIdx + 1}/{questions.length}</span>
                     </button>
                   </div>
 
                   {currentQIdx < questions.length - 1 ? (
                     <button
                       type="button"
-                      onClick={() => { stopSpeaking(); setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1)); }}
+                      data-exam-touch-btn="true"
+                      onClick={() => { cancelAutoAdvance(); stopSpeaking(); setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1)); }}
                       className={`px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer flex items-center gap-1 ${chrome.accentBtn}`}
                     >
-                      <span>Next Question</span>
+                      <span className="hidden sm:inline">Next Question</span>
+                      <span className="sm:hidden">Next</span>
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   ) : (
                     <button
                       type="button"
+                      data-exam-touch-btn="true"
                       onClick={() => {
                         if (answeredCount < questions.length && !confirmWarn) {
                           setConfirmWarn(true);
@@ -1802,7 +1959,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                       className="px-5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer shadow flex items-center gap-1.5"
                     >
                       <Award className="h-4 w-4" />
-                      <span>Finish &amp; Score Exam</span>
+                      <span>Finish &amp; Score</span>
                     </button>
                   )}
                 </div>
@@ -1830,16 +1987,26 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                 const nextUnansweredIdx = questions.findIndex((_, idx) => idx > currentQIdx && !isItemAnswered(idx));
                 const firstUnansweredIdx = nextUnansweredIdx >= 0 ? nextUnansweredIdx : questions.findIndex((_, idx) => !isItemAnswered(idx));
 
-                return (
-                  <aside className={`rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
-                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
-                  }`}>
+                const paletteInner = (
+                  <>
                     <div className="flex items-center justify-between text-xs font-extrabold">
                       <span>Question Palette</span>
-                      <span className="font-mono text-[#8B1E24]">{answeredCount}/{questions.length}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[#F5D38A]">{answeredCount}/{questions.length}</span>
+                        {mobilePaletteOpen && (
+                          <button
+                            type="button"
+                            onClick={() => setMobilePaletteOpen(false)}
+                            className="xl:hidden p-1 rounded-lg bg-white/10 text-white cursor-pointer"
+                            aria-label="Close Question Palette"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {[
                         { id: 'all', label: `All (${questions.length})` },
                         { id: 'unanswered', label: `Empty (${questions.length - answeredCount})` },
@@ -1849,7 +2016,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                           key={f.id}
                           type="button"
                           onClick={() => { setSheetFilter(f.id); setSheetPage(0); }}
-                          className={`px-2 py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
+                          className={`px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border cursor-pointer ${
                             sheetFilter === f.id
                               ? `${chrome.activeChip}`
                               : paperMode
@@ -1863,8 +2030,15 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                       <button
                         type="button"
                         disabled={firstUnansweredIdx < 0}
-                        onClick={() => { if (firstUnansweredIdx >= 0) { stopSpeaking(); setCurrentQIdx(firstUnansweredIdx); } }}
-                        className="px-2 py-1 rounded-md text-[10px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                        onClick={() => {
+                          if (firstUnansweredIdx >= 0) {
+                            cancelAutoAdvance();
+                            stopSpeaking();
+                            setCurrentQIdx(firstUnansweredIdx);
+                            setMobilePaletteOpen(false);
+                          }
+                        }}
+                        className="px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
                       >
                         → Next Empty
                       </button>
@@ -1906,8 +2080,13 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                           <button
                             key={q?.id || idx}
                             type="button"
-                            onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                            className={`relative h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${
+                            onClick={() => {
+                              cancelAutoAdvance();
+                              stopSpeaking();
+                              setCurrentQIdx(idx);
+                              setMobilePaletteOpen(false);
+                            }}
+                            className={`relative h-9 xl:h-8 rounded-md text-xs font-extrabold font-mono cursor-pointer transition border ${
                               isCur
                                 ? `${chrome.activeChip} ring-2 ring-amber-400`
                                 : isAns
@@ -1927,7 +2106,35 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
                       <div>Trắng: Chưa làm</div>
                     </div>
-                  </aside>
+                  </>
+                );
+
+                return (
+                  <>
+                    <aside className={`hidden xl:block rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                      paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                    }`}>
+                      {paletteInner}
+                    </aside>
+
+                    {mobilePaletteOpen && (
+                      <div
+                        className="xl:hidden fixed inset-0 z-[110] bg-black/75 flex items-end justify-center"
+                        onClick={() => setMobilePaletteOpen(false)}
+                      >
+                        <div
+                          data-mobile-exam-palette="true"
+                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#C99B3B] p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
+                            paperMode ? 'bg-[#FFFDF7] text-[#1A120B]' : 'bg-[#15121C] text-[#F7F1E3]'
+                          }`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="mx-auto w-12 h-1 rounded-full bg-amber-400/50" />
+                          {paletteInner}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
               })()}
             </div>
@@ -1982,6 +2189,18 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   Lý Thuyết Anh A0–C2
                 </button>
               )}
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { sessionStorage.setItem('kids_exam_guide_initial_tab', activeTrack); } catch {}
+                    onNavigateTab('exam_guide');
+                  }}
+                  className="px-3 py-1 rounded-full bg-[#8B1E24] hover:bg-[#A61C22] border border-[#F5D38A]/60 text-[#FFF8E7] text-[11px] font-black cursor-pointer"
+                >
+                  📘 Quy Tắc &amp; Cấu Trúc Đề Thi
+                </button>
+              )}
             </div>
 
             <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white leading-tight" style={{ fontFamily: 'var(--font-coviet-serif)' }}>
@@ -1992,7 +2211,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </p>
           </div>
 
-          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 min-w-[240px]">
+          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 shrink-0 w-full lg:w-auto lg:min-w-[240px]">
             <div className="p-3 rounded-xl bg-slate-950/85 border border-[#C99B3B]/45 text-center">
               <div className="text-lg sm:text-xl font-black text-[#F5D38A] font-mono">{totals.grandTotal.toLocaleString('en-US')}</div>
               <div className="text-[10px] text-slate-300 font-bold uppercase">Tổng Siêu Đề</div>

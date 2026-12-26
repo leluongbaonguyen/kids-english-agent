@@ -99,6 +99,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     items: [
       { id: 'flashcards', icon: '📚', label: 'Kho Từ Vựng Anh 3D', desc: '1,500+ từ minh họa, IPA & phát âm' },
       { id: 'english_exams', icon: '🏛️', label: '1,500 Đề IELTS·TOEIC·VSTEP', desc: '500 IELTS · 500 TOEIC/Topic · 500 VSTEP', badge: '1,500' },
+      { id: 'exam_guide', icon: '📘', label: 'Cẩm Nang & Quy Tắc Đề Thi', desc: 'Hướng dẫn cấu trúc HSK·IELTS·TOEIC·VSTEP', badge: 'NEW' },
       { id: 'english_theory', icon: '📖', label: 'Lý Thuyết Tiếng Anh', desc: 'Bách khoa ngữ pháp A0–C2 & IELTS' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan 50 từ/trang' },
       { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA & Pinyin', desc: 'Khẩu hình chuẩn Anh–Mỹ & Trung' }

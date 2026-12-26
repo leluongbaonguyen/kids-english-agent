@@ -821,6 +821,28 @@ export default function HomeHubPage({
           </div>
           <ArrowRight className="h-5 w-5 text-rose-300 shrink-0" />
         </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('exam_guide')}
+          data-exam-guide-banner="true"
+          className="md:col-span-2 arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-amber-300/45 bg-gradient-to-r from-[#241118] via-[#1c142a] to-[#112036] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/60 text-[#FFF8E7] text-lg flex items-center justify-center shrink-0">
+              📘
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black text-[#FFF8E7] truncate">
+                Cẩm Nang &amp; Bộ Quy Tắc Cấu Trúc Đề Thi (HSK 1–9 · IELTS · TOEIC · VSTEP)
+              </div>
+              <div className="text-[11px] text-amber-100/80 truncate">
+                Giải thích từng phần thi, cách nghe Theo Phần (Dừng), máy tính quy đổi điểm &amp; mẹo né bẫy từ số 0
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-[#F5D38A] shrink-0" />
+        </button>
       </section>
 
       {/* 2. NESTED 4-HUB DISCOVERY ARCHITECTURE (4 EVEN HUBS → CLICK DRILLS INTO 4 EVEN SUB-MODULES = 16 TOTAL!) */}

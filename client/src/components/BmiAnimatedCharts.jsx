@@ -287,7 +287,7 @@ export function AnimatedWaveChart({
         <svg
           key={uid}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full min-w-[350px] h-auto select-none"
+          className="w-full min-w-[280px] h-auto select-none"
           onMouseLeave={() => setHoverIdx(null)}
         >
           <defs>
@@ -477,7 +477,7 @@ export function AnimatedRegionalFatBarChart({ zones = [] }) {
   return (
     <div className="space-y-2">
       <div className="w-full overflow-x-auto no-scrollbar">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[340px] h-auto select-none" onMouseLeave={() => setHoverId(null)}>
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[280px] h-auto select-none" onMouseLeave={() => setHoverId(null)}>
           <defs>
             {zones.map((z) => (
               <linearGradient key={z.id} id={`rf_${z.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -740,7 +740,7 @@ export function AnimatedCalorieBarChart({ dailySeries = [], targetKcal = 1800 })
       </div>
 
       <div className="w-full overflow-x-auto no-scrollbar">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[340px] h-auto select-none" onMouseLeave={() => setHoverIdx(null)}>
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[280px] h-auto select-none" onMouseLeave={() => setHoverIdx(null)}>
           {[0, 0.25, 0.5, 0.75, 1].map((r, i) => {
             const val = Math.round(maxKcal * r);
             const y = toY(val);

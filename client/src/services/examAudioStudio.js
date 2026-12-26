@@ -386,3 +386,169 @@ export async function healAndReplayExamAudio(params = {}) {
 export function stopExamStudioAudio() {
   stopSpeaking();
 }
+
+/**
+ * Split a long monologue or passage text cleanly into focused sentence-level chunks
+ * so segment-by-segment playback stops at each logical exam focus point.
+ */
+function splitLongFocusText(text = '', isEn = false) {
+  const s = String(text || '').trim();
+  if (!s) return [];
+  const maxLen = isEn ? 135 : 42;
+  if (s.length <= maxLen) return [s];
+
+  const regex = isEn ? /[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g : /[^。！？?!]+[。！？?!]?/g;
+  const sentences = (s.match(regex) || [s]).map((x) => x.trim()).filter(Boolean);
+  if (sentences.length <= 1) return [s];
+
+  const chunks = [];
+  let buf = '';
+  for (const sent of sentences) {
+    if (!buf) {
+      buf = sent;
+    } else if ((buf.length + sent.length + 1) <= maxLen * 1.15) {
+      buf = isEn ? `${buf} ${sent}` : `${buf}${sent}`;
+    } else {
+      chunks.push(buf);
+      buf = sent;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks.length > 0 ? chunks : [s];
+}
+
+/**
+ * Build ordered, focus-scoped playback segments for ANY HSK or English exam audio item.
+ * Each segment corresponds to ONE logical part (Examiner intro, speaker turn, idea chunk, or final question)
+ * so learners can listen strictly to that focus point, STOP automatically, then continue to the next part!
+ */
+export function buildExamFocusSegments({
+  lang = 'zh',
+  input = '',
+  accent = 'UK',
+  introAnnouncement = ''
+} = {}) {
+  const isEn = String(lang).toLowerCase().startsWith('en');
+  const rawTurns = isEn
+    ? parseEnglishExamAudioTurns(input, accent)
+    : parseChineseExamAudioTurns(input);
+
+  const segments = [];
+
+  if (introAnnouncement && String(introAnnouncement).trim()) {
+    segments.push({
+      segIdx: 0,
+      kind: 'intro',
+      shortLabel: 'Mở đầu',
+      focusTitle: isEn ? 'Examiner Direction' : 'Chỉ dẫn giám khảo CTI',
+      speakerLabel: isEn ? `Examiner (${accent})` : 'Giám khảo CTI',
+      turn: isEn
+        ? { speaker: 'Examiner', speakerLabel: `Examiner (${accent})`, text: String(introAnnouncement).trim(), gender: 'female', accent }
+        : { speaker: '考官', speakerLabel: 'Giám khảo CTI', zh: String(introAnnouncement).trim(), gender: 'female', zhPersona: 'xiaoxiao', zhRegion: 'zh-CN' },
+      text: String(introAnnouncement).trim()
+    });
+  }
+
+  rawTurns.forEach((turn, tIdx) => {
+    const body = isEn ? String(turn.text || '').trim() : String(turn.zh || '').trim();
+    if (!body) return;
+    const isQuestionTurn = isEn
+      ? /^(examiner|question)/i.test(turn.speaker || '') || (tIdx === rawTurns.length - 1 && body.endsWith('?') && rawTurns.length > 1)
+      : /^(问|考官)/.test(turn.speaker || '') || /^请问/.test(body);
+
+    const subChunks = rawTurns.length === 1 ? splitLongFocusText(body, isEn) : [body];
+
+    subChunks.forEach((chunkText, cIdx) => {
+      const segOrder = segments.length;
+      const isLastChunkQuestion = isQuestionTurn || (rawTurns.length === 1 && subChunks.length > 1 && cIdx === subChunks.length - 1 && /[？?]$/.test(chunkText));
+      const shortLabel = isLastChunkQuestion
+        ? 'Hỏi'
+        : `P${segOrder + 1 - (introAnnouncement ? 1 : 0)}`;
+      const focusTitle = isLastChunkQuestion
+        ? 'Câu hỏi trọng tâm'
+        : rawTurns.length > 1
+        ? `Lượt thoại ${tIdx + 1}/${rawTurns.length} · ${turn.speakerLabel}`
+        : subChunks.length > 1
+        ? `Ý trọng tâm ${cIdx + 1}/${subChunks.length}`
+        : `Trọng tâm chính`;
+
+      segments.push({
+        segIdx: segOrder,
+        kind: isLastChunkQuestion ? 'question' : rawTurns.length > 1 ? 'dialogue' : 'focus',
+        shortLabel,
+        focusTitle,
+        speakerLabel: turn.speakerLabel,
+        turn: isEn
+          ? { ...turn, text: chunkText }
+          : { ...turn, zh: chunkText },
+        text: chunkText
+      });
+    });
+  });
+
+  // Normalize sequential indices & total metadata
+  const total = segments.length;
+  return segments.map((seg, idx) => ({
+    ...seg,
+    segIdx: idx,
+    totalSegments: total
+  }));
+}
+
+/**
+ * Play EXACTLY ONE focused segment cleanly and STOP automatically when it ends.
+ */
+export async function playExamAudioSegment({
+  lang = 'zh',
+  segment,
+  accent = 'UK',
+  slow = false,
+  rate = null,
+  withChime = false,
+  onStateChange
+} = {}) {
+  if (!segment || !segment.turn) {
+    onStateChange?.('error', 'Không có nội dung âm thanh cho phần này.');
+    return false;
+  }
+  stopSpeaking();
+  unlockAudioOutputForGesture();
+
+  const isEn = String(lang).toLowerCase().startsWith('en');
+  const effectiveRate = Number.isFinite(Number(rate))
+    ? Number(rate)
+    : slow
+    ? (isEn ? 0.78 : 0.72)
+    : 1.0;
+
+  try {
+    if (withChime) {
+      onStateChange?.('chime', 'Chuông hiệu phần thi...');
+      await playExamBellCue('ding');
+    }
+    onStateChange?.('playing', '');
+
+    if (isEn) {
+      await speakEnglishInstant(segment.turn.text, {
+        accent: segment.turn.accent || accent,
+        gender: segment.turn.gender || 'female',
+        slow,
+        rate: effectiveRate,
+        onEnd: () => onStateChange?.('paused_segment', '')
+      });
+      return true;
+    }
+
+    await speakChineseWord(segment.turn.zh, '', {
+      slow,
+      zhRate: effectiveRate,
+      zhMode: 'natural',
+      onEnd: () => onStateChange?.('paused_segment', '')
+    });
+    return true;
+  } catch (err) {
+    console.warn('[ExamAudioStudio] Segment playback failed:', err);
+    onStateChange?.('error', 'Âm thanh phần này gặp sự cố — bấm "Tự Sửa Âm" để khôi phục.');
+    return false;
+  }
+}

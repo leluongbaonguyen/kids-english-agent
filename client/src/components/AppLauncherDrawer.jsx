@@ -53,6 +53,18 @@ const FEATURE_GROUPS = [
     ],
   },
   {
+    id: 'guide',
+    title: '📘 Cẩm Nang & Quy Tắc Cấu Trúc Đề Thi',
+    accent: 'border-amber-400/35 bg-amber-950/20',
+    gridCls: 'grid-cols-2 sm:grid-cols-4',
+    items: [
+      { id: '__guide_overview__', icon: '🗺️', label: 'Tổng Quan Từ Số 0', desc: 'Hiểu ngay cấu trúc & quy đổi điểm', badge: 'NEW' },
+      { id: '__guide_hsk__', icon: '🀄', label: 'Quy Tắc HSK 1–9', desc: 'Chi tiết CTI 3.0, Pinyin & nghe 1–2 lần' },
+      { id: '__guide_ielts__', icon: '🏆', label: 'IELTS · TOEIC · VSTEP', desc: 'Band 0–9, 7-Part ETS & B1–C1 MOET' },
+      { id: '__guide_rules__', icon: '⚖️', label: 'Luật Thi & FAQ', desc: 'Nghe Theo Phần, 8 cấp khó & xuất Word' },
+    ],
+  },
+  {
     id: 'media_game',
     title: '🎬 Trung Tâm, Video & Đấu Trường',
     accent: 'border-pink-400/30 bg-pink-950/25',
@@ -243,6 +255,18 @@ export function AppLauncherDrawer({
                             if (item.id === '__mistake_book__') {
                               onClose();
                               openGlobalMistakeNotebook({ tab: 'questions' });
+                              return;
+                            }
+                            if (item.id.startsWith('__guide_')) {
+                              const tabMap = {
+                                __guide_overview__: 'overview',
+                                __guide_hsk__: 'hsk',
+                                __guide_ielts__: 'ielts',
+                                __guide_rules__: 'rules'
+                              };
+                              try { sessionStorage.setItem('kids_exam_guide_initial_tab', tabMap[item.id] || 'overview'); } catch {}
+                              onSelectTab('exam_guide', `Mở Cẩm Nang Đề Thi: ${item.label}`);
+                              onClose();
                               return;
                             }
                             onSelectTab(item.id, `Bé muốn mở ${item.label}`);

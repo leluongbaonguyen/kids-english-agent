@@ -13,6 +13,7 @@
   --mob-header-h: 52px;
   --mob-dock-h: 60px;
   --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 64px);
+  --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 60px);
   --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 84px);
   --mob-radius-shell: 20px;
   --mob-radius-card: 16px;
@@ -20,8 +21,40 @@
   --mob-card-pad: 12px;
   --mob-section-gap: 12px;
   --mob-grid-gap: 8px;
-  --mob-btn-h: 42px;
-  --mob-btn-sm-h: 36px;
+  --mob-btn-h: 44px;
+  --mob-btn-sm-h: 38px;
+}
+
+/* ============================================================================
+   0. GLOBAL ALL-DEVICE SAFETY (320px Tiny Phone -> Tablet -> Laptop -> 4K)
+   - overflow-x: clip eliminates accidental horizontal wobble WITHOUT breaking
+     position: sticky anywhere in the app!
+   - Native touch responsiveness removes iOS/Android tap delay & gray highlight
+   ============================================================================ */
+html,
+body,
+#root {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+button,
+a,
+[role="button"],
+select {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Touch-momentum horizontal chip/tab rail with clean hidden scrollbar */
+.mobile-chip-rail {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+
+.mobile-chip-rail::-webkit-scrollbar {
+  display: none;
 }
 
 @media (max-width: 360px) {
@@ -166,10 +199,26 @@
       0 8px 18px -10px rgba(4, 3, 18, 0.82) !important;
   }
 
-  /* Clean inner sub-cards on phones (O(1) class-keyed) */
-  main div.rounded-3xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
-  main div.rounded-2xl.border:not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
+  /* Clean inner sub-cards on phones (O(1) class-keyed — preserves Cổ Việt exam paper cards!) */
+  main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
+  main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
     background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.04) 0%, rgba(12, 17, 38, 0.44) 100%);
+  }
+
+  /* Native Mobile Exam Cockpit Touch Ergonomics & Compact Table Polish */
+  [data-exam-touch-btn="true"] {
+    min-height: var(--mob-btn-h);
+  }
+
+  [data-coviet-time-report="true"] th,
+  [data-coviet-time-report="true"] td {
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+  }
+
+  [data-mobile-exam-palette="true"] {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Calm reticle corners on mobile hero panels */
@@ -325,10 +374,37 @@
     --mob-header-h: 40px;
     --mob-dock-h: 44px;
     --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 50px);
+    --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 46px);
     --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 56px);
   }
 
   .card-flip-item {
     height: 300px !important;
+  }
+}
+
+/* ============================================================================
+   8. MULTI-DEVICE ADAPTIVE BANDS (Tablet 768–1023 · Laptop 1024–1439 · 4K >=1440)
+   ============================================================================ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --mob-gutter: 16px;
+    --mob-btn-h: 42px;
+  }
+
+  [data-exam-touch-btn="true"] {
+    min-height: 42px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  :root {
+    --mob-gutter: 20px;
+  }
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --mob-gutter: 24px;
   }
 }
