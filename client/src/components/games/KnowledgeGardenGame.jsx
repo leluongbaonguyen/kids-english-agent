@@ -1135,7 +1135,13 @@ export default function KnowledgeGardenGame({
       {/* MANDATORY STUDY-TO-GARDEN EXERCISE GATE MODAL (Portaled to document.body — always viewport center!) */}
       {studyGate && typeof document !== 'undefined' && createPortal(
         <div data-garden-study-gate="true" className="uni-q-backdrop">
-          <div className="uni-q-frame rounded-3xl border-2 border-emerald-400/75 bg-[#121833] shadow-2xl text-white">
+          <div
+            className="uni-q-frame border border-emerald-300/35 text-white"
+            style={{
+              background:
+                'radial-gradient(circle at 12% 0%, rgba(52,211,153,0.16), transparent 46%), linear-gradient(162deg, rgba(20,30,58,0.97) 0%, rgba(13,18,40,0.98) 100%)'
+            }}
+          >
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="text-[10px] font-black text-amber-300 uppercase tracking-wide truncate">
@@ -1208,7 +1214,11 @@ export default function KnowledgeGardenGame({
           onClick={() => setRewardModal(null)}
         >
           <div
-            className="uni-q-frame max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-b from-[#173028] to-[#11152c] text-center shadow-2xl text-white"
+            className="uni-q-frame max-w-md border border-amber-200/40 text-center text-white"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 0%, rgba(251,191,36,0.18), transparent 48%), linear-gradient(175deg, rgba(22,48,40,0.97) 0%, rgba(15,20,44,0.98) 100%)'
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[10.5px] font-black uppercase">

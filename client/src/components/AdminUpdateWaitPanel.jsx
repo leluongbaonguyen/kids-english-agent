@@ -25,7 +25,12 @@ export default function AdminUpdateWaitPanel({
   return (
     <div
       data-admin-update-wait-panel="true"
-      className="sm:col-span-2 rounded-2xl border border-pink-400/40 bg-slate-950/90 p-3.5 space-y-3 text-xs"
+      className="sm:col-span-2 rounded-[22px] border border-pink-200/28 p-4 space-y-3.5 text-xs"
+      style={{
+        background:
+          'radial-gradient(circle at 8% 0%, rgba(249,168,212,0.12), transparent 46%), linear-gradient(158deg, rgba(22,18,48,0.95) 0%, rgba(11,15,34,0.96) 100%)',
+        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 12px 28px rgba(4,6,20,0.42)'
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -63,10 +68,10 @@ export default function AdminUpdateWaitPanel({
                   waitMode: preset.recommendedMode
                 })
               }
-              className={`p-2 rounded-xl border text-center transition cursor-pointer ${
+              className={`silk-btn p-2.5 rounded-2xl border text-center cursor-pointer ${
                 active
-                  ? 'border-amber-300 bg-gradient-to-br from-pink-500/35 to-sky-500/30 text-white shadow-md'
-                  : 'border-white/15 bg-slate-900/90 text-slate-300 hover:border-pink-300/50 hover:text-white'
+                  ? 'border-amber-200/75 bg-gradient-to-br from-pink-400/30 to-sky-400/25 text-white shadow-md'
+                  : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-pink-200/40 hover:bg-white/[0.08] hover:text-white'
               }`}
             >
               <div className="text-base leading-none">{preset.emoji}</div>
@@ -145,7 +150,7 @@ export default function AdminUpdateWaitPanel({
             type="button"
             disabled={isSaving}
             onClick={() => onSaveLive(cfg)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-pink-500 to-amber-400 text-slate-950 font-black text-[11px] cursor-pointer disabled:opacity-50"
+            className="silk-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-300 via-pink-300 to-amber-200 text-slate-950 font-black text-[11px] cursor-pointer disabled:opacity-50 shadow-md"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Lưu Thời Gian Chờ Live

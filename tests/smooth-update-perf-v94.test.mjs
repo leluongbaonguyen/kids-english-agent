@@ -27,7 +27,7 @@ test('v94 Graceful 10-second update & reload timeline uses calm breathing room w
 
   assert.ok(skelSrc.includes('data-app-loading-screen="true"'));
   assert.ok(skelSrc.includes('data-app-progress-bar="true"'));
-  assert.ok(skelSrc.includes('aria-valuenow={roundedPct}'));
+  assert.ok(skelSrc.includes("setAttribute('aria-valuenow'") && skelSrc.includes('aria-valuenow={initialRounded}'));
   assert.ok(skelSrc.includes('/mascots/astral_moon_fox.webp'));
   assert.ok(skelSrc.includes('Vào ngay không cần chờ'));
 
@@ -57,5 +57,5 @@ test('v94 GPU lag cleanup pauses resting animated borders and eliminates remaini
   assert.ok(!kawaiiSrc.includes('backdrop-filter: blur(4px)'), 'kawaiiProDesign must not apply blur(4px)');
   assert.ok(!indexSrc.includes('backdrop-filter: blur(8px)'), 'index.css must not apply blur(8px)');
 
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v95'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v96'"));
 });

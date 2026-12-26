@@ -628,7 +628,13 @@ export default function PlantZombieDefenseGame({
         {/* Auto-Reading Single-Viewport Zero-Scroll Quiz Modal (Portaled to document.body — always viewport center!) */}
         {pendingQuiz && typeof document !== 'undefined' && createPortal(
           <div data-pvz-quiz-modal="true" className="uni-q-backdrop">
-            <div className="uni-q-frame rounded-3xl border-2 border-amber-300/80 bg-[#121633] shadow-2xl text-white">
+            <div
+              className="uni-q-frame border border-amber-200/38 text-white"
+              style={{
+                background:
+                  'radial-gradient(circle at 14% 0%, rgba(251,191,36,0.15), transparent 46%), linear-gradient(162deg, rgba(24,22,56,0.97) 0%, rgba(13,18,40,0.98) 100%)'
+              }}
+            >
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <PvzPlantCardThumb spec={pendingQuiz.plant} size={34} />

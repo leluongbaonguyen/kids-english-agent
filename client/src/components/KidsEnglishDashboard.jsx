@@ -3133,7 +3133,10 @@ export function KidsEnglishDashboard({
       {/* GLOBAL SYSTEM TAB LOADING OVERLAY BANNER (Portaled cleanly below Header) */}
       {isTabLoading && (
         <ViewportFixedPortal>
-          <div className="fixed top-[calc(env(safe-area-inset-top,0px)+82px)] md:top-[122px] left-1/2 -translate-x-1/2 z-[999985] px-5 py-2 rounded-full bg-slate-950/95 border border-cyan-400/50 text-cyan-200 font-bold text-xs shadow-2xl flex items-center gap-2.5 pointer-events-none">
+          <div
+            className="silk-pill-enter fixed top-[calc(env(safe-area-inset-top,0px)+82px)] md:top-[122px] left-1/2 -translate-x-1/2 z-[999985] px-5 py-2.5 rounded-full border border-sky-200/35 text-sky-100 font-bold text-xs flex items-center gap-2.5 pointer-events-none"
+            style={{ background: 'linear-gradient(135deg, rgba(20,26,56,0.96) 0%, rgba(12,18,42,0.97) 100%)' }}
+          >
             <RotateCw className="h-3.5 w-3.5 animate-spin text-cyan-400" />
             <span>Đang đồng bộ dữ liệu học tập...</span>
           </div>

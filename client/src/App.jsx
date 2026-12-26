@@ -531,18 +531,25 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   useEffect(() => {
     const prevTab = activeTabRef.current;
     activeTabRef.current = activeTab;
-    // Immediately put previous interface, active voice & inactive cached data to sleep (0ms lag release!)
+    // Silence old audio & hibernate inactive route subsystems immediately (0ms),
+    // while deferring heavier GC/idle sweep until after the new tab paints smoothly!
+    let sweepTimer = null;
     if (prevTab && prevTab !== activeTab) {
       try { stopSpeaking(); } catch {}
       notifyActiveRouteChange(activeTab);
-      reclaimInactiveRouteCachesNow(activeTab);
-      try { triggerZeroLossIdleSweep?.(); } catch {}
+      sweepTimer = window.setTimeout(() => {
+        reclaimInactiveRouteCachesNow(activeTab);
+        try { triggerZeroLossIdleSweep?.(); } catch {}
+      }, 120);
     } else {
       notifyActiveRouteChange(activeTab);
     }
     if (activeTab !== 'intro') {
       setManualIntroOpen(false);
     }
+    return () => {
+      if (sweepTimer) clearTimeout(sweepTimer);
+    };
   }, [activeTab]);
 
   // Safety invariant: authenticated user can NEVER be stranded on 'intro' automatically

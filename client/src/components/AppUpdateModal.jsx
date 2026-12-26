@@ -93,7 +93,11 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
     <ViewportModalPortal onClose={isUpdating ? undefined : onClose} zIndexClass="z-[999960]">
       <div
         onClick={(e) => e.stopPropagation()}
-        className="viewport-modal-panel w-full max-w-xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-cyan-400/55 bg-gradient-to-br from-[#0e152e] via-[#131233] to-[#090d1f] p-5 sm:p-6 space-y-4 shadow-2xl"
+        className="viewport-modal-panel silk-modal-card w-full max-w-xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-[28px] border border-pink-200/30 p-5 sm:p-6 space-y-4"
+        style={{
+          background:
+            'radial-gradient(circle at 14% 0%, rgba(249,168,212,0.14), transparent 46%), linear-gradient(158deg, rgba(22,20,52,0.97) 0%, rgba(12,16,38,0.98) 100%)'
+        }}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -261,15 +265,13 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(Number(state.progressPct) || 0)}
-              className="w-full h-3.5 rounded-full bg-slate-900 border border-white/20 p-[2px] overflow-hidden"
+              className="silk-progress-track w-full h-3.5 rounded-full p-[2px]"
             >
               <div
-                className="h-full rounded-full"
+                className="silk-progress-fill"
                 style={{
-                  width: `${Math.max(4, Math.min(100, Number(state.progressPct) || 0))}%`,
-                  background:
-                    'linear-gradient(90deg, #38bdf8 0%, #c084fc 38%, #f472b6 72%, #fde047 100%)',
-                  transition: 'width 200ms linear'
+                  transform: `scaleX(${Math.max(0.04, Math.min(100, Number(state.progressPct) || 0) / 100)})`,
+                  transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
                 }}
               />
             </div>
