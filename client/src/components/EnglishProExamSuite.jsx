@@ -223,10 +223,10 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
 
   const textSizeCls =
     fontScale === 'lg'
-      ? 'text-[18px] sm:text-[20px] leading-[1.78]'
+      ? 'text-[17px] sm:text-[18.5px] leading-[1.55]'
       : fontScale === 'sm'
-      ? 'text-[14px] sm:text-[15px] leading-[1.65]'
-      : 'text-[16px] sm:text-[17.5px] leading-[1.72]';
+      ? 'text-[13.5px] sm:text-[14px] leading-[1.45]'
+      : 'text-[14.5px] sm:text-[16px] leading-[1.48]';
 
   const [showSample, setShowSample] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -448,7 +448,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   return (
     <div
       data-viewport-exam-body="true"
-      className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : 'space-y-3.5'}
+      className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-3 items-start' : 'space-y-2.5'}
     >
       {/* LEFT 50% PANE: OFFICIAL ACADEMIC READING PAPER / DSLR PHOTO / CHART / BUSINESS DOC (Never clips photos!) */}
       {hasLeftPane && (
@@ -504,7 +504,7 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
       )}
 
       {/* RIGHT 50% PANE: ZERO-CLIP AUDIO + PROMINENT QUESTION STEM + ALL 4 OPTIONS FULLY VISIBLE */}
-      <div data-no-clip-answers="true" className="space-y-2.5 min-w-0">
+      <div data-no-clip-answers="true" className="space-y-2 min-w-0">
         {hasAudio && (
           <ExamAudioPlayerBar
             lang="en"
@@ -526,8 +526,8 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
         )}
 
         {/* Official Numbered Question Box */}
-        <div className={`rounded-xl border p-3 space-y-1.5 ${panelCls}`}>
-          <div className={`flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+        <div className={`rounded-xl border p-2.5 space-y-1 ${panelCls}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-1 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
             <div className="flex items-center gap-2 min-w-0 flex-wrap">
               <CoVietRedSeal text={`Q${qIdx + 1}`} sub="OFFICIAL" />
               <span className={`text-xs font-extrabold truncate ${paperMode ? 'text-[#6A4A2E]' : 'text-amber-300'}`}>
@@ -552,11 +552,11 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
           </div>
         </div>
 
-        {/* 1. MCQ / TFNG / YNNG — Prominent High-Contrast Optical Bubbles */}
+        {/* 1. MCQ / TFNG / YNNG — Viewport-Fitted 2×2 High-Contrast Optical Bubbles */}
         {(qType === 'mcq' || qType === 'tfng' || qType === 'ynng' || qType === 'matching') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${(question.options || []).length === 3 || ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 46 ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${(question.options || []).length === 3 || ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 125 ? '' : 'sm:grid-cols-2'} gap-2`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
@@ -589,12 +589,12 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-2.5 sm:p-3 rounded-xl border-2 text-left flex items-center gap-2.5 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-2 sm:p-2.5 rounded-xl border-2 text-left flex items-center gap-2 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 ${badgeCls}`}>
+                  <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-black text-xs shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
-                  <span className="text-[14.5px] sm:text-[15.5px] font-bold leading-snug flex-1">{optText}</span>
+                  <span className="text-[13px] sm:text-[13.5px] font-bold leading-snug flex-1">{optText}</span>
                   {(submitted || (examMode === 'practice' && answer !== undefined)) && isCorrect && (
                     <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
                   )}
@@ -1949,7 +1949,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_268px] gap-4 items-start">
               {/* Cổ Việt Giấy Dó Official Exam Paper Container */}
-              <CoVietCornerFrame paperMode={paperMode} className="p-3 sm:p-4 space-y-3 min-w-0">
+              <CoVietCornerFrame paperMode={paperMode} className="p-2.5 sm:p-3.5 space-y-2 min-w-0">
                 <EnglishQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -2050,7 +2050,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                 <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={currentQ.skill === 'listening' && Boolean(currentQ.audioTurns?.length || currentQ.audioText)} />
               </CoVietCornerFrame>
 
-              {/* Official Question Navigator Sidebar (Smart Filter + 24-cell Paged) */}
+              {/* Official Question Navigator Sidebar (Smart Filter + 24-cell Even 4×6 Paged) */}
               {(() => {
                 const SHEET_SIZE = 24;
                 const isItemAnswered = (idx) => {
@@ -2121,14 +2121,21 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                             setMobilePaletteOpen(false);
                           }
                         }}
-                        className="px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                        className={`px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border disabled:opacity-40 cursor-pointer ${
+                          paperMode
+                            ? 'border-[#C99B3B] bg-[#F5D38A]/45 text-[#7A1C22] hover:bg-[#F5D38A]/70'
+                            : 'border-[#C99B3B] bg-[#3A2C16] text-[#F5D38A] hover:bg-[#4D3B1D]'
+                        }`}
                       >
                         → Next Empty
                       </button>
                     </div>
 
                     {totalSheetPages > 1 && (
-                      <div className="grid grid-cols-2 gap-1">
+                      <div
+                        className="grid gap-1"
+                        style={{ gridTemplateColumns: `repeat(${Math.min(5, totalSheetPages)}, minmax(0, 1fr))` }}
+                      >
                         {Array.from({ length: totalSheetPages }).map((_, pIdx) => {
                           const fromN = pIdx * SHEET_SIZE + 1;
                           const toN = Math.min(filteredIndices.length, (pIdx + 1) * SHEET_SIZE);
@@ -2138,7 +2145,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                               key={pIdx}
                               type="button"
                               onClick={() => setSheetPage(pIdx)}
-                              className={`px-2 py-1 rounded-md text-[10.5px] font-extrabold font-mono border cursor-pointer transition ${
+                              className={`px-0.5 py-1 rounded-md text-[9.5px] font-extrabold font-mono border cursor-pointer transition whitespace-nowrap ${
                                 isPg
                                   ? `${chrome.activeChip}`
                                   : paperMode
@@ -2183,11 +2190,11 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                         );
                       })}
                     </div>
-                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-400'}`}>
-                      <div>Đậm: Đang làm</div>
+                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-300'}`}>
+                      <div>Đỏ: Đang làm</div>
                       <div>Xanh: Đã trả lời</div>
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
-                      <div>Trắng: Chưa làm</div>
+                      <div>{paperMode ? 'Trắng: Chưa làm' : 'Xám: Chưa làm'}</div>
                     </div>
                   </>
                 );

@@ -478,11 +478,11 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
           )}
         </div>
 
-        {/* 1. MCQ / MATCHING / TRUE_FALSE / ERROR_SPOT — High-Contrast Prominent Optical Bubbles */}
+        {/* 1. MCQ / MATCHING / TRUE_FALSE / ERROR_SPOT — Viewport-Fitted 2×2 High-Contrast Optical Bubbles */}
         {(qType === 'mcq' || qType === 'matching' || qType === 'true_false' || qType === 'error_spot') && (
           <div
             data-even-grid="true"
-            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 34) ? '' : 'sm:grid-cols-2'} gap-2.5`}
+            className={`grid grid-cols-1 ${qType === 'error_spot' || (qType === 'mcq' && ((typeof question.options?.[0] === 'string' ? question.options[0].length : question.options?.[0]?.text?.length) || 0) > 68) ? '' : 'sm:grid-cols-2'} gap-2`}
           >
             {(question.options || []).map((opt, oIdx) => {
               const isSelected = answer === oIdx;
@@ -517,9 +517,9 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                   type="button"
                   disabled={submitted || (examMode === 'practice' && answer !== undefined && answer !== null)}
                   onClick={() => onChangeAnswer(oIdx)}
-                  className={`p-2.5 sm:p-3 rounded-xl border-2 text-left flex items-center gap-2.5 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
+                  className={`p-2 sm:p-2.5 rounded-xl border-2 text-left flex items-center gap-2 cursor-pointer transition-colors disabled:cursor-default ${cls}`}
                 >
-                  <span className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-black text-xs sm:text-sm shrink-0 ${badgeCls}`}>
+                  <span className={`w-7 h-7 rounded-full border-2 flex items-center justify-center font-black text-xs shrink-0 ${badgeCls}`}>
                     {letter}
                   </span>
                   <div className="min-w-0 flex-1">

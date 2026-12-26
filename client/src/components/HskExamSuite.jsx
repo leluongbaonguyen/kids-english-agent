@@ -1538,7 +1538,7 @@ export default function HskExamSuite({
                 <CoVietQuickShortcutBar paperMode={paperMode} hasAudio={Boolean(currentQ.audioText || currentQ.skill === 'listening')} />
               </CoVietCornerFrame>
 
-              {/* Right Sidebar: Cổ Việt Giấy Dó Official CTI Answer Sheet (答题卡 — Smart Filter + 24-cell Paged) */}
+              {/* Right Sidebar: Cổ Việt Giấy Dó Official CTI Answer Sheet (答题卡 — Smart Filter + 24-cell Even 4×6 Paged) */}
               {(() => {
                 const SHEET_SIZE = 24;
                 const isItemAnswered = (idx) => {
@@ -1611,14 +1611,21 @@ export default function HskExamSuite({
                             setMobilePaletteOpen(false);
                           }
                         }}
-                        className="px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border border-[#C99B3B] bg-[#F5D38A]/35 text-[#7A1C22] hover:bg-[#F5D38A]/60 disabled:opacity-40 cursor-pointer"
+                        className={`px-2 py-1.5 rounded-md text-[10.5px] font-extrabold border disabled:opacity-40 cursor-pointer ${
+                          paperMode
+                            ? 'border-[#C99B3B] bg-[#F5D38A]/45 text-[#7A1C22] hover:bg-[#F5D38A]/70'
+                            : 'border-[#C99B3B] bg-[#3A2C16] text-[#F5D38A] hover:bg-[#4D3B1D]'
+                        }`}
                       >
                         → Câu trống
                       </button>
                     </div>
 
                     {totalSheetPages > 1 && (
-                      <div className="grid grid-cols-2 gap-1">
+                      <div
+                        className="grid gap-1"
+                        style={{ gridTemplateColumns: `repeat(${Math.min(5, totalSheetPages)}, minmax(0, 1fr))` }}
+                      >
                         {Array.from({ length: totalSheetPages }).map((_, pIdx) => {
                           const fromN = pIdx * SHEET_SIZE + 1;
                           const toN = Math.min(filteredIndices.length, (pIdx + 1) * SHEET_SIZE);
@@ -1628,7 +1635,7 @@ export default function HskExamSuite({
                               key={pIdx}
                               type="button"
                               onClick={() => setSheetPage(pIdx)}
-                              className={`px-2 py-1 rounded-md text-[10.5px] font-extrabold font-mono border cursor-pointer transition ${
+                              className={`px-0.5 py-1 rounded-md text-[9.5px] font-extrabold font-mono border cursor-pointer transition whitespace-nowrap ${
                                 isPg
                                   ? 'bg-[#8B1E24] text-white border-[#8B1E24]'
                                   : paperMode
@@ -1676,11 +1683,11 @@ export default function HskExamSuite({
                       })}
                     </div>
 
-                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-400'}`}>
+                    <div className={`pt-2 border-t grid grid-cols-2 gap-1 text-[10px] font-bold ${paperMode ? 'border-[#E6D6B5] text-[#5C4936]' : 'border-slate-700 text-slate-300'}`}>
                       <div>Đỏ: Đang làm</div>
                       <div>Xanh: Đã trả lời</div>
                       <div>Chấm vàng: Xem lại ({flaggedCount})</div>
-                      <div>Trắng: Chưa làm</div>
+                      <div>{paperMode ? 'Trắng: Chưa làm' : 'Xám: Chưa làm'}</div>
                     </div>
                   </>
                 );

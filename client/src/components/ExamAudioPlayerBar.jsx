@@ -306,34 +306,34 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
 
   const showRepairBtn = status === 'error' || healing;
   const showTranscriptBtn = (!isStrictExam || submitted) && (transcript || turns.length > 0);
-  const segCols = Math.min(4, Math.max(1, segments.length));
+  const segCols = Math.min(6, Math.max(1, segments.length));
 
   return (
     <div
       data-exam-audio-deck="true"
       className={
         paperMode
-          ? 'rounded-xl border border-[#D4BC8B] bg-[#FAF3E3] p-3 space-y-2 text-[#1A120B]'
-          : 'rounded-xl border border-[#594626] bg-[#131020] p-3 space-y-2 text-[#FAF3E3]'
+          ? 'rounded-xl border border-[#D4BC8B] bg-[#FAF3E3] p-2.5 space-y-1.5 text-[#1A120B]'
+          : 'rounded-xl border border-[#594626] bg-[#131020] p-2.5 space-y-1.5 text-[#FAF3E3]'
       }
     >
       {/* Row 1: Single Non-Wrapping Symmetrical Header */}
       <div className="flex items-center justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
             isPlaying
               ? 'bg-emerald-600 text-white border-emerald-500'
               : paperMode
               ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#C99B3B]'
               : 'bg-sky-600 text-white border-sky-400/60'
           }`}>
-            {isPlaying ? <Radio className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
+            {isPlaying ? <Radio className="h-3.5 w-3.5" /> : <Headphones className="h-3.5 w-3.5" />}
           </span>
           <div className="min-w-0 flex-1">
-            <div className={`text-xs font-extrabold tracking-tight truncate ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
+            <div className={`text-[11.5px] font-extrabold tracking-tight leading-tight truncate ${paperMode ? 'text-[#1A120B]' : 'text-white'}`}>
               {headerTitle}
             </div>
-            <div className={`text-[11px] font-semibold truncate ${
+            <div className={`text-[10.5px] font-semibold leading-tight truncate ${
               status === 'error'
                 ? 'text-rose-400'
                 : status === 'paused_segment'
@@ -349,7 +349,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {isStrictExam && (
-            <span className={`h-8 px-2.5 rounded-lg border text-xs font-mono font-extrabold inline-flex items-center justify-center ${
+            <span className={`h-7 px-2 rounded-lg border text-[11px] font-mono font-extrabold inline-flex items-center justify-center ${
               canReplay
                 ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-sky-200 border-slate-600'
                 : 'bg-rose-950/70 text-rose-200 border-rose-500/50'
@@ -363,7 +363,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
             onClick={() => setChimeEnabled((v) => !v)}
             title={chimeEnabled ? 'Tắt chuông hiệu' : 'Bật chuông hiệu'}
             aria-label={chimeEnabled ? 'Tắt chuông hiệu' : 'Bật chuông hiệu'}
-            className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center cursor-pointer shrink-0 ${
+            className={`w-7 h-7 rounded-lg border inline-flex items-center justify-center cursor-pointer shrink-0 ${
               chimeEnabled
                 ? paperMode ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-800 text-amber-200 border-slate-600'
                 : paperMode ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-slate-950 text-slate-500 border-slate-800'
@@ -374,16 +374,16 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
         </div>
       </div>
 
-      {/* Row 2 & 3: Equal-Width Mode Switcher + Equal-Width Segment Pills */}
+      {/* Row 2 & 3: Equal-Width Mode Switcher + Single-Row Equal-Width Segment Pills */}
       {hasMultipleSegments && (
-        <div data-audio-focus-stepper="true" className="space-y-2">
-          <div className={`grid grid-cols-2 rounded-lg border overflow-hidden text-xs font-extrabold ${
+        <div data-audio-focus-stepper="true" className="space-y-1.5">
+          <div className={`grid grid-cols-2 rounded-lg border overflow-hidden text-[11px] font-extrabold ${
             paperMode ? 'bg-white border-[#D4BC8B]' : 'bg-slate-950 border-white/15'
           }`}>
             <button
               type="button"
               onClick={() => changeFocusMode('segment')}
-              className={`h-8 px-2 cursor-pointer transition-colors truncate ${
+              className={`h-7 px-2 cursor-pointer transition-colors truncate ${
                 focusMode === 'segment'
                   ? 'bg-[#8B1E24] text-[#FFF8E7]'
                   : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
@@ -394,7 +394,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
             <button
               type="button"
               onClick={() => changeFocusMode('full')}
-              className={`h-8 px-2 cursor-pointer transition-colors truncate ${
+              className={`h-7 px-2 cursor-pointer transition-colors truncate ${
                 focusMode === 'full'
                   ? 'bg-[#8B1E24] text-[#FFF8E7]'
                   : paperMode ? 'text-[#5C4936]' : 'text-slate-300 hover:text-white'
@@ -407,13 +407,14 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
           {isSegmentMode && (
             <div
               data-audio-equal-segments="true"
-              className="grid gap-1.5"
+              className="grid gap-1"
               style={{ gridTemplateColumns: `repeat(${segCols}, minmax(0, 1fr))` }}
             >
               {segments.map((seg, idx) => {
                 const isActive = idx === activeTurnIdx && isPlaying;
                 const isNext = !isPlaying && idx === currentSegIdx;
                 const isDone = doneSegSet.has(idx);
+                const pillText = segments.length >= 5 && seg.shortLabel === 'Mở đầu' ? 'Đầu' : seg.shortLabel;
                 return (
                   <button
                     key={`seg-${idx}`}
@@ -421,7 +422,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
                     data-audio-segment-pill={idx}
                     onClick={() => playSegmentByIndex(idx, { countPlayIfFirst: doneSegSet.size === 0 })}
                     title={isStrictExam && !submitted ? seg.focusTitle : `${seg.focusTitle}: ${seg.text.slice(0, 80)}`}
-                    className={`h-8 px-2 rounded-lg border text-xs font-extrabold truncate cursor-pointer transition-colors ${
+                    className={`h-7 px-1 rounded-md border text-[11px] font-extrabold truncate cursor-pointer transition-colors ${
                       isActive
                         ? 'bg-emerald-500 text-slate-950 border-white shadow'
                         : isNext
@@ -433,7 +434,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
                         : 'bg-slate-900 text-slate-300 border-white/15 hover:border-amber-400/50'
                     }`}
                   >
-                    {isDone ? '✓ ' : ''}{seg.shortLabel}
+                    {isDone ? '✓ ' : ''}{pillText}
                   </button>
                 );
               })}
@@ -456,7 +457,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
               handlePlay(null);
             }
           }}
-          className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 border transition truncate ${
+          className={`h-8 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 border transition truncate ${
             isPlaying
               ? 'bg-rose-700 hover:bg-rose-800 text-white border-rose-400/50 cursor-pointer'
               : (isSegmentMode || canReplay)
@@ -470,7 +471,7 @@ const ExamAudioPlayerBar = memo(function ExamAudioPlayerBar({
 
         {!speedLocked && (
           <div
-            className={`h-9 grid rounded-lg border overflow-hidden text-xs font-bold ${
+            className={`h-8 grid rounded-lg border overflow-hidden text-[11px] font-bold ${
               paperMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'
             }`}
             style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}

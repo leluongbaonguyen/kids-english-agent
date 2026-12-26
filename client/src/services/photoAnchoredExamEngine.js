@@ -1520,7 +1520,9 @@ function buildSinglePhotoQuestion({ photo, idx, lang = 'zh', level = 3, track = 
     isPoolPhoto: !photo.isHero,
     badge: lang === 'zh' ? `HSK ${level} · #${idx + 1}` : `${String(track || 'EN').toUpperCase()} · #${idx + 1}`,
     headerLabel: `Câu #${idx + 1} · ${micro.tagVi}`,
-    caption: lang === 'zh' ? `${micro.tagVi} — ${cleanCapVi}` : `${micro.tagEn} — ${cleanCapEn}`
+    caption: lang === 'zh'
+      ? (cleanCapVi && cleanCapVi.toLowerCase() !== String(micro.tagVi || '').toLowerCase() ? `${micro.tagVi} — ${cleanCapVi}` : micro.tagVi)
+      : (cleanCapEn && cleanCapEn.toLowerCase() !== String(micro.tagEn || '').toLowerCase() ? `${micro.tagEn} — ${cleanCapEn}` : micro.tagEn)
   };
 
   if (lang === 'zh') {
