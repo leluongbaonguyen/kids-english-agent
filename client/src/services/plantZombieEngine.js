@@ -113,6 +113,7 @@ export function createInitialPvzState({ level = 1, hellState = null } = {}) {
     mowers: Array.from({ length: PVZ_ROWS }, (_, row) => ({ row, x: -0.25, active: true, running: false })),
     status: 'playing', // 'playing' | 'won' | 'lost'
     uidSeq: 1,
+    fxEvents: [], // Transient combat VFX queue consumed by Canvas renderer
     level: safeLv,
     hellMult: Number(hellState?.hazardMult) || 1,
     hellSpeedMult: Number(hellState?.speedMult) || 1
@@ -131,25 +132,39 @@ export function placePlantOnGrid(st, plantId, row, col, { freeDiscount = 0, boos
   // Instant spell plants fire immediately!
   if (plant.instant === 'bomb_3x3') {
     for (const z of st.zombies) {
-      if (Math.abs(z.row - row) <= 1 && Math.abs(z.x - (col + 0.5)) <= 1.75) z.hp -= plant.dmg * (boosted ? 1.4 : 1);
+      if (Math.abs(z.row - row) <= 1 && Math.abs(z.x - (col + 0.5)) <= 1.75) {
+        z.hp -= plant.dmg * (boosted ? 1.4 : 1);
+        z.hitFlash = 0.22;
+      }
     }
+    st.fxEvents?.push({ type: 'boom', row, col, color: '#ef4444', label: 'BOOM!' });
     return { ok: true, instant: true };
   }
   if (plant.instant === 'fire_lane') {
     for (const z of st.zombies) {
-      if (z.row === row) z.hp -= plant.dmg * (boosted ? 1.35 : 1);
+      if (z.row === row) {
+        z.hp -= plant.dmg * (boosted ? 1.35 : 1);
+        z.hitFlash = 0.24;
+      }
     }
+    st.fxEvents?.push({ type: 'fire_lane', row, col, color: '#f97316', label: 'HỎA NGỤC!' });
     return { ok: true, instant: true };
   }
   if (plant.instant === 'freeze_all') {
     for (const z of st.zombies) {
       z.hp -= plant.dmg;
       z.slowSec = Math.max(z.slowSec, 5.5);
+      z.hitFlash = 0.2;
     }
+    st.fxEvents?.push({ type: 'freeze_all', row, col, color: '#38bdf8', label: 'ĐÓNG BĂNG!' });
     return { ok: true, instant: true };
   }
   if (plant.instant === 'nuke_all') {
-    for (const z of st.zombies) z.hp -= plant.dmg * (boosted ? 1.3 : 1);
+    for (const z of st.zombies) {
+      z.hp -= plant.dmg * (boosted ? 1.3 : 1);
+      z.hitFlash = 0.28;
+    }
+    st.fxEvents?.push({ type: 'boom', row, col, color: '#e879f9', label: 'HẠT NHÂN!' });
     return { ok: true, instant: true };
   }
 
@@ -163,8 +178,10 @@ export function placePlantOnGrid(st, plantId, row, col, { freeDiscount = 0, boos
     maxHp: Math.round(plant.hp * (boosted ? 1.35 : 1)),
     atkCd: 0.4,
     sunCd: 2.2,
+    recoil: 0,
     boosted: Boolean(boosted)
   });
+  st.fxEvents?.push({ type: 'plant', row, col, color: plant.color, label: boosted ? 'BOOST!' : '' });
   return { ok: true };
 }
 
@@ -222,8 +239,12 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       const mSpec = getPvzPlantById('potato_mine');
       const blast = mSpec.dmg * (pl.boosted ? 1.35 : 1);
       for (const oz of st.zombies) {
-        if (oz.row === pl.row && Math.abs(oz.x - (pl.col + 0.5)) <= 1.2) oz.hp -= blast;
+        if (oz.row === pl.row && Math.abs(oz.x - (pl.col + 0.5)) <= 1.2) {
+          oz.hp -= blast;
+          oz.hitFlash = 0.2;
+        }
       }
+      st.fxEvents?.push({ type: 'boom', row: pl.row, col: pl.col, color: '#f97316', label: 'BÙM!' });
       triggeredMineUids.add(pl.uid);
     }
   }
@@ -233,6 +254,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
 
   // Plants act (produce sun / fire projectiles / melee strike)
   for (const pl of st.plants) {
+    if ((pl.recoil || 0) > 0) pl.recoil = Math.max(0, pl.recoil - safeDt * 4.5);
     const spec = getPvzPlantById(pl.plantId);
     const boostMult = pl.boosted ? 1.25 : 1;
     if (spec.sunProd > 0) {
@@ -240,6 +262,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       if (pl.sunCd <= 0) {
         pl.sunCd = 6.2;
         st.sun += spec.sunProd;
+        st.fxEvents?.push({ type: 'sun', row: pl.row, col: pl.col, val: spec.sunProd });
       }
     }
     if (spec.dmg > 0 && spec.rate > 0) {
@@ -248,12 +271,15 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       const hasTarget = st.zombies.some((z) => Math.abs(z.row - pl.row) <= laneRange && z.x >= pl.col - 0.1 && z.x <= PVZ_COLS + 0.2);
       if (pl.atkCd <= 0 && hasTarget) {
         pl.atkCd = spec.rate;
+        pl.recoil = 1;
         if (spec.melee) {
           for (const z of st.zombies) {
             if (z.row === pl.row && Math.abs(z.x - (pl.col + 0.5)) <= 1.05) {
               z.hp -= spec.dmg * boostMult;
+              z.hitFlash = 0.16;
             }
           }
+          st.fxEvents?.push({ type: 'hit', row: pl.row, x: pl.col + 0.7, color: spec.color });
         } else {
           const rowsToFire = spec.lanes === 3
             ? [pl.row - 1, pl.row, pl.row + 1]
@@ -273,6 +299,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
               splash: Boolean(spec.splash)
             });
           }
+          st.fxEvents?.push({ type: 'muzzle', row: pl.row, col: pl.col, color: spec.accent });
         }
       }
     }
@@ -287,11 +314,20 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       if (z.hp <= 0 || z.row !== pr.row) continue;
       if (Math.abs(z.x - pr.x) <= 0.45) {
         z.hp -= pr.dmg;
+        z.hitFlash = 0.14;
+        st.fxEvents?.push({
+          type: 'hit',
+          row: z.row,
+          x: z.x,
+          color: pr.kind === 'ice' || pr.kind === 'ice_splash' ? '#38bdf8' : pr.kind === 'fire' ? '#fb923c' : pr.kind === 'pierce' ? '#e879f9' : '#4ade80'
+        });
         if (pr.slow > 0) z.slowSec = Math.max(z.slowSec, pr.slow);
         if (pr.splash) {
+          st.fxEvents?.push({ type: 'splash', row: z.row, x: z.x, color: pr.kind === 'ice_splash' ? '#7dd3fc' : '#f97316' });
           for (const oz of st.zombies) {
             if (oz !== z && Math.abs(oz.row - z.row) <= 1 && Math.abs(oz.x - z.x) <= 1.1) {
               oz.hp -= Math.round(pr.dmg * 0.55);
+              oz.hitFlash = 0.12;
               if (pr.slow > 0) oz.slowSec = Math.max(oz.slowSec, pr.slow * 0.7);
             }
           }
@@ -309,6 +345,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
   // Move zombies & resolve plant bites / lawnmowers / defeat
   for (const z of st.zombies) {
     if (z.hp <= 0) continue;
+    if ((z.hitFlash || 0) > 0) z.hitFlash = Math.max(0, z.hitFlash - safeDt);
     if (z.slowSec > 0) z.slowSec = Math.max(0, z.slowSec - safeDt);
     const blockingPlant = st.plants.find((p) => p.row === z.row && p.hp > 0 && Math.abs(z.x - (p.col + 0.55)) <= 0.42);
     if (blockingPlant) {
@@ -349,6 +386,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       const spec = PVZ_ZOMBIES.find((sp) => sp.id === z.zId);
       st.killed += 1;
       st.score += spec?.reward || 20;
+      st.fxEvents?.push({ type: 'ko', row: z.row, x: z.x, color: spec?.color || '#4ade80', reward: spec?.reward || 20 });
     } else {
       remainingZ.push(z);
     }

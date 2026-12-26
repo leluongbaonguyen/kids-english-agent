@@ -8,9 +8,20 @@ import {
   Shield,
   Shovel,
   Flame,
-  Volume2
+  Volume2,
+  Moon
 } from 'lucide-react';
 import { GameTopBar } from './GameStudioHud.jsx';
+import PvzPlantCardThumb from './PvzPlantCardThumb.jsx';
+import {
+  drawPvzLawnAndEnvironment,
+  drawPvzLawnmower,
+  drawPvzPlant,
+  drawPvzZombie,
+  drawPvzProjectile,
+  drawPvzSunOrb,
+  drawPvzVfxList
+} from './pvzArtworkRenderer.js';
 import {
   PVZ_ROWS,
   PVZ_COLS,
@@ -33,256 +44,19 @@ import { awardLearningStars } from '../../services/learningProgressHub.js';
 import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { playClickSound, playMatchSound, playVictorySound, playMismatchSound } from '../../utils/gameAudio.js';
 
-const CANVAS_W = 990;
-const CANVAS_H = 520;
-const LAWN_X = 76;
-const LAWN_Y = 34;
-const CELL_W = 96;
-const CELL_H = 90;
+const CANVAS_W = 1020;
+const CANVAS_H = 540;
+const LAWN_X = 92;
+const LAWN_Y = 48;
+const CELL_W = 94;
+const CELL_H = 88;
 
 const PVZ_RULES = [
   { title: 'Trả Lời Câu Hỏi Để Trồng Cây', detail: 'Chọn 1 trong 36 loài cây rồi bấm vào ô cỏ 5×9. Trả lời ĐÚNG câu hỏi Anh/Trung → giảm ngay -25 Nắng & cây được cường hóa (+35% Máu, +25% Sát thương)!' },
   { title: '36 Loài Cây Đủ 8 Hệ Chiến Thuật', detail: 'Đủ mọi vai trò: Nắng, Xạ Thủ (Đậu Đôi / Ba Làn / Máy 6 Nòng), Băng Tuyết (Dưa Hấu Băng), Giáp (Óc Chó Khổng Lồ), Nổ (Bom Anh Đào / Ớt / Nấm Hạt Nhân), Xuyên Thấu, Hỗ Trợ & Huyền Thoại!' },
-  { title: '12 Chủng Zombie & Máy Cắt Cỏ', detail: 'Zombie Thường, Đội Nón, Đội Xô, Chạy Nhanh, Khiên Sắt, Khổng Lồ, Thủ Lĩnh Huyết Nguyệt... Mỗi làn có 1 máy cắt cỏ cứu nguy cuối cùng!' },
-  { title: 'Chế Độ Địa Ngục Liên Kết Hệ Thống', detail: 'Chỉnh cấp độ Tiêu Chuẩn → Tận Thế Địa Ngục để tăng tốc wave & nhận thưởng Sao/XP khổng lồ!' }
+  { title: '12 Chủng Zombie & Máy Cắt Cỏ', detail: 'Zombie Thường, Cầm Cờ, Đội Nón, Đội Xô, Chạy Nhanh, Khiên Sắt, Khổng Lồ, Thủ Lĩnh Huyết Nguyệt... Mỗi làn có 1 máy cắt cỏ thép cứu nguy!' },
+  { title: 'Đổi Sân Ngày / Đêm / Huyết Nguyệt', detail: 'Tự chọn sân cỏ ban ngày tươi sáng, đêm trăng xanh mát, hoặc sân Huyết Nguyệt Địa Ngục bất cứ lúc nào!' }
 ];
-
-function drawPlantVector(ctx, spec, x, y, r, tick, boosted) {
-  ctx.save();
-  ctx.translate(x, y);
-  const bob = Math.sin(tick * 5 + x * 0.03) * 2.2;
-
-  // Ground contact shadow
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(0, r * 0.72, r * 0.65, r * 0.22, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Boosted golden aura ring when planted via correct quiz!
-  if (boosted) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.68, r * 0.78, r * 0.28, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  ctx.translate(0, bob);
-
-  if (spec.role === 'sun') {
-    // Leaf stem
-    ctx.fillStyle = '#15803d';
-    ctx.fillRect(-3, 6, 6, r * 0.62);
-    // Spinning sun petals
-    const petals = spec.id === 'twin_sun' ? 12 : 10;
-    for (let i = 0; i < petals; i += 1) {
-      const a = (i / petals) * Math.PI * 2 + tick * 0.8;
-      ctx.fillStyle = i % 2 === 0 ? spec.color : spec.accent;
-      ctx.beginPath();
-      ctx.ellipse(Math.cos(a) * (r * 0.42), Math.sin(a) * (r * 0.42) - 4, 7, 11, a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#92400e';
-    ctx.beginPath();
-    ctx.arc(0, -4, r * 0.34, 0, Math.PI * 2);
-    ctx.fill();
-    // Cute eyes + smile
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(-4, -6, 2.2, 0, Math.PI * 2);
-    ctx.arc(4, -6, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, -3, 5, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-  } else if (spec.role === 'wall') {
-    ctx.fillStyle = spec.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 0.56, spec.id === 'tall_nut' ? r * 0.78 : r * 0.62, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(-6, -6, 3.2, 0, Math.PI * 2);
-    ctx.arc(6, -6, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(-5, -6, 1.5, 0, Math.PI * 2);
-    ctx.arc(7, -6, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (spec.role === 'explosive') {
-    ctx.fillStyle = spec.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    // Spark fuse
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.5);
-    ctx.quadraticCurveTo(8, -r * 0.85, 14, -r * 0.7);
-    ctx.stroke();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(14, -r * 0.7, 4 + Math.sin(tick * 18) * 1.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-9, -6, 6, 4);
-    ctx.fillRect(3, -6, 6, 4);
-  } else if (spec.role === 'mythic') {
-    // Glowing halo behind mythic plant
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, -2, r * 0.68 + Math.sin(tick * 8) * 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = spec.color;
-    ctx.beginPath();
-    ctx.arc(0, -2, r * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Crown turret barrel
-    ctx.fillStyle = spec.accent;
-    ctx.fillRect(4, -9, r * 0.52, 13);
-    ctx.beginPath();
-    ctx.moveTo(-10, -14);
-    ctx.lineTo(-4, -26);
-    ctx.lineTo(0, -16);
-    ctx.lineTo(4, -26);
-    ctx.lineTo(10, -14);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    // Shooter / Freeze / Piercing / Support plant turret!
-    ctx.fillStyle = '#14532d';
-    ctx.fillRect(-3, 8, 6, r * 0.58);
-    // Leaves base
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath();
-    ctx.ellipse(-10, r * 0.55, 11, 5, -0.35, 0, Math.PI * 2);
-    ctx.ellipse(10, r * 0.55, 11, 5, 0.35, 0, Math.PI * 2);
-    ctx.fill();
-    // Head
-    ctx.fillStyle = spec.color;
-    ctx.beginPath();
-    ctx.arc(-2, -4, r * 0.44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    // Turret muzzle barrel(s)
-    ctx.fillStyle = spec.accent;
-    ctx.fillRect(8, -11, spec.id === 'gatling_pea' ? 22 : 16, 12);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(spec.id === 'gatling_pea' ? 30 : 24, -5, 3, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Expressive eyes
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(3, -11, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.arc(4, -11, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
-}
-
-function drawZombieVector(ctx, spec, z, x, y, tick) {
-  ctx.save();
-  ctx.translate(x, y);
-  const wobble = Math.sin(tick * 6 + x * 0.08) * 3;
-  const isSlow = z.slowSec > 0;
-  const isBig = spec.id === 'z_garg' || spec.id === 'z_blood_boss';
-  const sc = isBig ? 1.28 : spec.id === 'z_imp' ? 0.8 : 1;
-  ctx.scale(sc, sc);
-
-  // Drop shadow
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
-  ctx.beginPath();
-  ctx.ellipse(0, 26, 16, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.translate(0, wobble);
-
-  // Legs
-  const stride = Math.sin(tick * 7 + x * 0.1) * 6;
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(-7 + stride, 8, 6, 18);
-  ctx.fillRect(2 - stride, 8, 6, 18);
-
-  // Coat torso
-  ctx.fillStyle = isSlow ? '#0ea5e9' : spec.color;
-  ctx.fillRect(-11, -12, 22, 22);
-  ctx.strokeStyle = isSlow ? '#bae6fd' : '#0f172a';
-  ctx.lineWidth = 1.4;
-  ctx.strokeRect(-11, -12, 22, 22);
-
-  // Outstretched zombie arm
-  ctx.fillStyle = isSlow ? '#7dd3fc' : '#84cc16';
-  ctx.fillRect(-20, -8, 12, 6);
-
-  // Head
-  ctx.fillStyle = isSlow ? '#7dd3fc' : '#94b86a';
-  ctx.beginPath();
-  ctx.arc(0, -21, 11.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.3;
-  ctx.stroke();
-
-  // Glowing angry eyes
-  ctx.fillStyle = spec.id === 'z_blood_boss' ? '#ef4444' : '#fef08a';
-  ctx.beginPath();
-  ctx.arc(-5, -22, 2.8, 0, Math.PI * 2);
-  ctx.arc(2, -22, 2.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Distinctive headgear
-  if (spec.id === 'z_cone') {
-    ctx.fillStyle = '#f97316';
-    ctx.beginPath();
-    ctx.moveTo(-10, -28);
-    ctx.lineTo(0, -45);
-    ctx.lineTo(10, -28);
-    ctx.closePath();
-    ctx.fill();
-  } else if (spec.id === 'z_bucket') {
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(-10, -40, 20, 14);
-    ctx.strokeStyle = '#475569';
-    ctx.strokeRect(-10, -40, 20, 14);
-  } else if (spec.id === 'z_blood_boss') {
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.moveTo(-11, -30);
-    ctx.lineTo(-6, -44);
-    ctx.lineTo(0, -34);
-    ctx.lineTo(6, -44);
-    ctx.lineTo(11, -30);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Crisp HP bar above zombie
-  const ratio = Math.max(0, Math.min(1, z.hp / Math.max(1, z.maxHp)));
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.8)';
-  ctx.fillRect(-16, -49, 32, 4.5);
-  ctx.fillStyle = ratio > 0.5 ? '#4ade80' : ratio > 0.25 ? '#facc15' : '#ef4444';
-  ctx.fillRect(-15, -48, 30 * ratio, 2.5);
-
-  ctx.restore();
-}
 
 export default function PlantZombieDefenseGame({
   tier = 1,
@@ -294,6 +68,8 @@ export default function PlantZombieDefenseGame({
   const [hellState, setHellState] = useState(() => getGameHellState('pvz_defense'));
   useEffect(() => subscribeGameHellUpdates(() => setHellState(getGameHellState('pvz_defense'))), []);
 
+  // Default to lush sunlit vibrant backyard lawn so plants & VFX pop crisply!
+  const [themeMode, setThemeMode] = useState('day'); // 'day' | 'night' | 'blood'
   const [roleFilter, setRoleFilter] = useState('all');
   const [selectedPlantId, setSelectedPlantId] = useState('pea_scout');
   const [shovelMode, setShovelMode] = useState(false);
@@ -301,11 +77,18 @@ export default function PlantZombieDefenseGame({
   const [autoSun, setAutoSun] = useState(true);
   const [paused, setPaused] = useState(false);
   const [speedMult, setSpeedMult] = useState(1);
-  const [pendingQuiz, setPendingQuiz] = useState(null); // { row, col, plant, ex }
+  const [pendingQuiz, setPendingQuiz] = useState(null);
   const [toast, setToast] = useState('');
 
   const simRef = useRef(createInitialPvzState({ level: Math.max(1, tier * 8), hellState }));
+  const vfxRef = useRef({ particles: [], shockwaves: [], floatTexts: [], shakeSec: 0, shakeMag: 0 });
+  const hoverRef = useRef(null);
   const canvasRef = useRef(null);
+  const themeRef = useRef(themeMode);
+  themeRef.current = themeMode;
+  const selPlantRef = useRef(selectedPlantId);
+  selPlantRef.current = selectedPlantId;
+
   const [hud, setHud] = useState(() => ({
     sun: simRef.current.sun,
     score: simRef.current.score,
@@ -324,6 +107,7 @@ export default function PlantZombieDefenseGame({
 
   const resetMatch = (nextHell = hellState) => {
     simRef.current = createInitialPvzState({ level: Math.max(1, tier * 8), hellState: nextHell });
+    vfxRef.current = { particles: [], shockwaves: [], floatTexts: [], shakeSec: 0, shakeMag: 0 };
     rewardGrantedRef.current = false;
     setPaused(false);
     setPendingQuiz(null);
@@ -343,26 +127,109 @@ export default function PlantZombieDefenseGame({
     [roleFilter]
   );
 
-  // 60FPS Simulation & Crisp HiDPI Canvas Renderer
+  // 60FPS Simulation, VFX Particle Consumer & Crisp HiDPI Renderer
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
     let hudTimer = 0;
     let tick = 0;
 
+    const pushParticles = (x, y, color, count, speed = 110, life = 0.45, size = 4.5) => {
+      const arr = vfxRef.current.particles;
+      for (let i = 0; i < count; i += 1) {
+        if (arr.length > 240) break;
+        const ang = Math.random() * Math.PI * 2;
+        const sp = speed * (0.45 + Math.random() * 0.75);
+        arr.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 24, life, maxLife: life, color, size });
+      }
+    };
+
     const frame = (ts) => {
       const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
       const st = simRef.current;
+      const vfx = vfxRef.current;
 
       if (!paused && !pendingQuiz && st.status === 'playing') {
         const dt = rawDt * speedMult;
         stepPlantZombieSimulation(st, dt);
         tick += dt;
+
+        // Consume combat VFX events from pure engine
+        if (Array.isArray(st.fxEvents) && st.fxEvents.length > 0) {
+          for (const ev of st.fxEvents) {
+            if (ev.type === 'muzzle') {
+              const mx = LAWN_X + (ev.col + 0.85) * CELL_W;
+              const my = LAWN_Y + (ev.row + 0.44) * CELL_H;
+              pushParticles(mx, my, ev.color || '#fef08a', 4, 70, 0.2, 4);
+            } else if (ev.type === 'hit') {
+              const hx = LAWN_X + ev.x * CELL_W;
+              const hy = LAWN_Y + (ev.row + 0.44) * CELL_H;
+              pushParticles(hx, hy, ev.color || '#4ade80', 6, 95, 0.28, 4);
+            } else if (ev.type === 'splash') {
+              const sx = LAWN_X + ev.x * CELL_W;
+              const sy = LAWN_Y + (ev.row + 0.5) * CELL_H;
+              vfx.shockwaves.push({ x: sx, y: sy, r: 78, life: 0.36, maxLife: 0.36, color: ev.color });
+              pushParticles(sx, sy, ev.color, 10, 150, 0.38, 5);
+            } else if (ev.type === 'boom') {
+              const bx = LAWN_X + (ev.col + 0.5) * CELL_W;
+              const by = LAWN_Y + (ev.row + 0.5) * CELL_H;
+              vfx.shockwaves.push({ x: bx, y: by, r: 145, life: 0.52, maxLife: 0.52, color: ev.color });
+              pushParticles(bx, by, ev.color, 22, 220, 0.58, 6.5);
+              pushParticles(bx, by, '#fef08a', 14, 160, 0.45, 5);
+              vfx.floatTexts.push({ x: bx, y: by - 16, text: ev.label || 'BOOM!', color: '#fef08a', size: 22, life: 0.85, maxLife: 0.85 });
+              vfx.shakeSec = 0.16;
+              vfx.shakeMag = 7;
+            } else if (ev.type === 'fire_lane') {
+              const ly = LAWN_Y + (ev.row + 0.5) * CELL_H;
+              for (let cx = 0; cx < PVZ_COLS; cx += 1) {
+                pushParticles(LAWN_X + (cx + 0.5) * CELL_W, ly, '#f97316', 5, 130, 0.45, 6);
+              }
+              vfx.floatTexts.push({ x: CANVAS_W * 0.5, y: ly, text: ev.label || 'HỎA NGỤC!', color: '#fde047', size: 20, life: 0.9, maxLife: 0.9 });
+              vfx.shakeSec = 0.18;
+              vfx.shakeMag = 6;
+            } else if (ev.type === 'freeze_all') {
+              vfx.shockwaves.push({ x: CANVAS_W * 0.5, y: CANVAS_H * 0.5, r: 420, life: 0.65, maxLife: 0.65, color: '#7dd3fc' });
+              pushParticles(CANVAS_W * 0.5, CANVAS_H * 0.5, '#e0f2fe', 26, 260, 0.65, 5);
+              vfx.floatTexts.push({ x: CANVAS_W * 0.5, y: 120, text: 'ĐÓNG BĂNG!', color: '#7dd3fc', size: 22, life: 0.95, maxLife: 0.95 });
+            } else if (ev.type === 'plant') {
+              const px = LAWN_X + (ev.col + 0.5) * CELL_W;
+              const py = LAWN_Y + (ev.row + 0.72) * CELL_H;
+              pushParticles(px, py, '#86efac', 9, 95, 0.36, 4.5);
+              if (ev.label) {
+                vfx.floatTexts.push({ x: px, y: py - 42, text: ev.label, color: '#fde047', size: 15, life: 0.9, maxLife: 0.9 });
+              }
+            } else if (ev.type === 'sun') {
+              const sx = LAWN_X + (ev.col + 0.5) * CELL_W;
+              const sy = LAWN_Y + (ev.row + 0.25) * CELL_H;
+              pushParticles(sx, sy, '#fde047', 6, 70, 0.4, 4);
+              vfx.floatTexts.push({ x: sx, y: sy, text: `+${ev.val}☀️`, color: '#fde047', size: 14, life: 0.85, maxLife: 0.85 });
+            } else if (ev.type === 'ko') {
+              const kx = LAWN_X + ev.x * CELL_W;
+              const ky = LAWN_Y + (ev.row + 0.48) * CELL_H;
+              pushParticles(kx, ky, ev.color, 12, 130, 0.48, 5);
+              vfx.floatTexts.push({ x: kx, y: ky - 22, text: `+${ev.reward}`, color: '#4ade80', size: 13, life: 0.75, maxLife: 0.75 });
+            }
+          }
+          st.fxEvents.length = 0;
+        }
+
         if (autoSun && st.sunOrbs.length > 0) {
-          for (const orb of st.sunOrbs) st.sun += orb.val;
+          for (const orb of st.sunOrbs) {
+            st.sun += orb.val;
+            vfx.floatTexts.push({
+              x: LAWN_X + orb.x * CELL_W,
+              y: LAWN_Y + orb.y * CELL_H,
+              text: `+${orb.val}☀️`,
+              color: '#fde047',
+              size: 14,
+              life: 0.8,
+              maxLife: 0.8
+            });
+          }
           st.sunOrbs = [];
         }
+
         if (st.status !== 'playing' && !rewardGrantedRef.current) {
           rewardGrantedRef.current = true;
           const stars = st.status === 'won' ? Math.max(5, Math.round(8 * hellState.rewardMult)) : Math.max(1, Math.floor(st.killed / 4));
@@ -372,6 +239,23 @@ export default function PlantZombieDefenseGame({
           else playMismatchSound();
         }
       }
+
+      // Advance VFX particles & shake smoothly even during brief pauses
+      if (vfx.shakeSec > 0) vfx.shakeSec = Math.max(0, vfx.shakeSec - rawDt);
+      for (const p of vfx.particles) {
+        p.life -= rawDt;
+        p.x += p.vx * rawDt;
+        p.y += p.vy * rawDt;
+        p.vy += 180 * rawDt;
+      }
+      vfx.particles = vfx.particles.filter((p) => p.life > 0);
+      for (const sw of vfx.shockwaves) sw.life -= rawDt;
+      vfx.shockwaves = vfx.shockwaves.filter((s) => s.life > 0);
+      for (const ft of vfx.floatTexts) {
+        ft.life -= rawDt;
+        ft.y -= 28 * rawDt;
+      }
+      vfx.floatTexts = vfx.floatTexts.filter((f) => f.life > 0);
 
       hudTimer += rawDt;
       if (hudTimer >= 0.14) {
@@ -387,7 +271,7 @@ export default function PlantZombieDefenseGame({
         });
       }
 
-      // Draw crisp HiDPI canvas
+      // Draw ultra-crisp HiDPI Canvas scene
       const cv = canvasRef.current;
       if (cv) {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -396,144 +280,87 @@ export default function PlantZombieDefenseGame({
           cv.height = CANVAS_H * dpr;
         }
         const ctx = cv.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const sx = vfx.shakeSec > 0 ? (Math.random() - 0.5) * vfx.shakeMag * 2 : 0;
+        const sy = vfx.shakeSec > 0 ? (Math.random() - 0.5) * vfx.shakeMag * 2 : 0;
+        ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, sy * dpr);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
 
-        const isHell = hellState.isHellActive;
-
-        // Background porch & outer rim
-        ctx.fillStyle = isHell ? '#1a0a16' : '#3b2416';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-        // Top garden sky/fence header band
-        const topGrad = ctx.createLinearGradient(0, 0, 0, LAWN_Y);
-        if (isHell) {
-          topGrad.addColorStop(0, '#450a0a');
-          topGrad.addColorStop(1, '#1e0b1a');
-        } else {
-          topGrad.addColorStop(0, '#1e3a8a');
-          topGrad.addColorStop(1, '#065f46');
-        }
-        ctx.fillStyle = topGrad;
-        ctx.fillRect(0, 0, CANVAS_W, LAWN_Y);
-
-        // Checkerboard 5×9 lush grass lawn!
-        for (let r = 0; r < PVZ_ROWS; r += 1) {
-          for (let c = 0; c < PVZ_COLS; c += 1) {
-            const even = (r + c) % 2 === 0;
-            if (isHell) {
-              ctx.fillStyle = even ? '#2b1829' : '#231320';
-            } else {
-              ctx.fillStyle = even ? '#166534' : '#15803d';
-            }
-            ctx.fillRect(LAWN_X + c * CELL_W, LAWN_Y + r * CELL_H, CELL_W, CELL_H);
-            ctx.strokeStyle = isHell ? 'rgba(244,63,94,0.12)' : 'rgba(255,255,255,0.08)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(LAWN_X + c * CELL_W, LAWN_Y + r * CELL_H, CELL_W, CELL_H);
+        const hTile = hoverRef.current;
+        const hoverState = hTile
+          ? {
+            ...hTile,
+            occupied: st.plants.some((p) => p.row === hTile.row && p.col === hTile.col)
           }
+          : null;
+
+        // 1. Lush storybook backyard lawn, picket fence, string lights, porch & cobblestone curb
+        drawPvzLawnAndEnvironment(ctx, CANVAS_W, CANVAS_H, LAWN_X, LAWN_Y, CELL_W, CELL_H, themeRef.current, tick, hoverState);
+
+        // 2. Ghost preview of selected plant on hovered empty tile!
+        if (hoverState && !hoverState.occupied && !shovelMode && st.status === 'playing') {
+          const previewSpec = getPvzPlantById(selPlantRef.current);
+          drawPvzPlant(
+            ctx,
+            previewSpec,
+            LAWN_X + (hoverState.col + 0.5) * CELL_W,
+            LAWN_Y + (hoverState.row + 0.54) * CELL_H,
+            1.02,
+            tick,
+            { alpha: 0.48, hpRatio: 1 }
+          );
         }
 
-        // Cobblestone left house safe porch
-        ctx.fillStyle = isHell ? '#2d0f1e' : '#57534e';
-        ctx.fillRect(0, LAWN_Y, LAWN_X, PVZ_ROWS * CELL_H);
-
-        // Lane lawnmowers
+        // 3. Detailed steel rotary lawnmowers
         for (const m of st.mowers) {
           if (!m.active && !m.running) continue;
-          const mx = LAWN_X + m.x * CELL_W + 26;
-          const my = LAWN_Y + m.row * CELL_H + CELL_H * 0.52;
-          ctx.fillStyle = '#dc2626';
-          ctx.fillRect(mx - 18, my - 12, 34, 22);
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(mx + 6, my - 8, 12, 14);
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(mx - 10, my + 12, 6, 0, Math.PI * 2);
-          ctx.arc(mx + 10, my + 12, 6, 0, Math.PI * 2);
-          ctx.fill();
+          const mx = LAWN_X + m.x * CELL_W + 24;
+          const my = LAWN_Y + m.row * CELL_H + CELL_H * 0.54;
+          drawPvzLawnmower(ctx, m, mx, my, tick);
         }
 
-        // Plants
+        // 4. All 36 sculpted illustrated plants with recoil, boost rings & damage cracks
         for (const pl of st.plants) {
           const spec = getPvzPlantById(pl.plantId);
           const px = LAWN_X + (pl.col + 0.5) * CELL_W;
           const py = LAWN_Y + (pl.row + 0.54) * CELL_H;
-          drawPlantVector(ctx, spec, px, py, 29, tick, pl.boosted);
-          // Wall crack/HP bar when damaged
+          drawPvzPlant(ctx, spec, px, py, 1.05, tick, {
+            boosted: pl.boosted,
+            recoil: pl.recoil || 0,
+            hpRatio: pl.hp / Math.max(1, pl.maxHp)
+          });
           if (pl.hp < pl.maxHp) {
             const ratio = Math.max(0, pl.hp / pl.maxHp);
-            ctx.fillStyle = 'rgba(2,6,23,0.75)';
-            ctx.fillRect(px - 20, py + 24, 40, 4);
+            ctx.fillStyle = 'rgba(2,6,23,0.82)';
+            ctx.fillRect(px - 22, py + 26, 44, 5);
             ctx.fillStyle = ratio > 0.45 ? '#4ade80' : '#f97316';
-            ctx.fillRect(px - 19, py + 25, 38 * ratio, 2);
+            ctx.fillRect(px - 21, py + 27, 42 * ratio, 3);
           }
         }
 
-        // Projectiles
+        // 5. Glowing projectiles with motion trails
         for (const pr of st.projectiles) {
           const px = LAWN_X + pr.x * CELL_W;
-          const py = LAWN_Y + (pr.row + 0.42) * CELL_H;
-          if (pr.kind === 'ice' || pr.kind === 'ice_splash') {
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.arc(px, py, pr.splash ? 10 : 7, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#e0f2fe';
-            ctx.beginPath();
-            ctx.arc(px - 2, py - 2, 3, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (pr.kind === 'fire') {
-            ctx.fillStyle = '#f97316';
-            ctx.beginPath();
-            ctx.arc(px, py, 9.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fef08a';
-            ctx.beginPath();
-            ctx.arc(px, py, 4.5, 0, Math.PI * 2);
-            ctx.fill();
-          } else if (pr.kind === 'pierce') {
-            ctx.fillStyle = '#c084fc';
-            ctx.fillRect(px - 12, py - 3, 24, 6);
-          } else {
-            ctx.fillStyle = pr.kind === 'butter' ? '#facc15' : '#4ade80';
-            ctx.beginPath();
-            ctx.arc(px, py, 7.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#14532d';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-          }
+          const py = LAWN_Y + (pr.row + 0.44) * CELL_H;
+          drawPvzProjectile(ctx, pr, px, py, tick);
         }
 
-        // Zombies
-        for (const z of st.zombies) {
+        // 6. All 12 articulated illustrated cartoon zombies (sorted Y-depth cleanly by row)
+        const sortedZ = [...st.zombies].sort((a, b) => a.row - b.row);
+        for (const z of sortedZ) {
           const zSpec = PVZ_ZOMBIES.find((s) => s.id === z.zId) || PVZ_ZOMBIES[0];
           const zx = LAWN_X + z.x * CELL_W;
-          const zy = LAWN_Y + (z.row + 0.56) * CELL_H;
-          drawZombieVector(ctx, zSpec, z, zx, zy, tick);
+          const zy = LAWN_Y + (z.row + 0.54) * CELL_H;
+          drawPvzZombie(ctx, zSpec, z, zx, zy, tick);
         }
 
-        // Clickable ambient Sun orbs (if auto-collect is off)
+        // 7. Ambient falling glowing Sun orbs
         for (const orb of st.sunOrbs) {
-          const ox = LAWN_X + orb.x * CELL_W;
-          const oy = LAWN_Y + orb.y * CELL_H;
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath();
-          ctx.arc(ox, oy, 15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#f97316';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.fillStyle = '#451a03';
-          ctx.font = 'bold 11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(`+${orb.val}`, ox, oy + 4);
+          drawPvzSunOrb(ctx, LAWN_X + orb.x * CELL_W, LAWN_Y + orb.y * CELL_H, orb.val, tick);
         }
 
-        // Right edge danger line
-        ctx.fillStyle = isHell ? 'rgba(225,29,72,0.22)' : 'rgba(255,255,255,0.08)';
-        ctx.fillRect(LAWN_X + PVZ_COLS * CELL_W, LAWN_Y, CANVAS_W - (LAWN_X + PVZ_COLS * CELL_W), PVZ_ROWS * CELL_H);
+        // 8. Juice particles, shockwaves & floating callouts
+        drawPvzVfxList(ctx, vfx.particles, vfx.shockwaves, vfx.floatTexts);
       }
 
       rafId = requestAnimationFrame(frame);
@@ -541,12 +368,30 @@ export default function PlantZombieDefenseGame({
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [paused, pendingQuiz, speedMult, autoSun, hellState, arenaState, onStateUpdated]);
+  }, [paused, pendingQuiz, speedMult, autoSun, shovelMode, hellState, arenaState, onStateUpdated]);
+
+  const mapPointerToGrid = (ev) => {
+    const cv = canvasRef.current;
+    if (!cv) return null;
+    const rect = cv.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * CANVAS_W;
+    const y = ((ev.clientY - rect.top) / rect.height) * CANVAS_H;
+    const col = Math.floor((x - LAWN_X) / CELL_W);
+    const row = Math.floor((y - LAWN_Y) / CELL_H);
+    if (row < 0 || row >= PVZ_ROWS || col < 0 || col >= PVZ_COLS) return null;
+    return { x, y, row, col };
+  };
+
+  const handleCanvasMove = (ev) => {
+    const hit = mapPointerToGrid(ev);
+    hoverRef.current = hit ? { row: hit.row, col: hit.col } : null;
+  };
 
   const handleCanvasClick = (ev) => {
-    const cv = canvasRef.current;
     const st = simRef.current;
-    if (!cv || st.status !== 'playing') return;
+    if (st.status !== 'playing') return;
+    const cv = canvasRef.current;
+    if (!cv) return;
     const rect = cv.getBoundingClientRect();
     const x = ((ev.clientX - rect.left) / rect.width) * CANVAS_W;
     const y = ((ev.clientY - rect.top) / rect.height) * CANVAS_H;
@@ -555,7 +400,7 @@ export default function PlantZombieDefenseGame({
     const orbIdx = st.sunOrbs.findIndex((o) => {
       const ox = LAWN_X + o.x * CELL_W;
       const oy = LAWN_Y + o.y * CELL_H;
-      return Math.hypot(x - ox, y - oy) <= 26;
+      return Math.hypot(x - ox, y - oy) <= 28;
     });
     if (orbIdx >= 0) {
       const orb = st.sunOrbs[orbIdx];
@@ -648,7 +493,7 @@ export default function PlantZombieDefenseGame({
         badgeCls="bg-emerald-500/20 text-emerald-200 border-emerald-400/45"
         title="Bảo Vệ Khu Vườn (Plant vs Zombie)"
         subtitle={`Đợt ${hud.wave}/${hud.totalWaves} • Đã hạ: ${hud.killed} zombie • ${hellState.tier.emoji} ${hellState.tier.name} (×${hellState.rewardMult})`}
-        objective="Trả lời đúng câu hỏi Anh/Trung để giảm -25 Nắng & cường hóa 36 loài cây chặn 12 chủng zombie!"
+        objective="Trả lời đúng câu hỏi Anh/Trung để giảm -25 Nắng & cường hóa 36 loài cây vẽ tay sắc nét chặn 12 chủng zombie!"
         accentGrad="from-emerald-950 via-slate-950 to-rose-950"
         stats={[
           { label: 'Nắng', value: `${hud.sun} ☀️`, tone: 'border-amber-400/50 text-amber-200' },
@@ -660,7 +505,7 @@ export default function PlantZombieDefenseGame({
         onClose={onClose}
       />
 
-      {/* Quick Control Bar + Hell Tier Switch */}
+      {/* Quick Control Bar + Lawn Theme Switch + Hell Tier */}
       <div className="arena-panel rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -714,6 +559,25 @@ export default function PlantZombieDefenseGame({
           >
             <Shovel className="w-3.5 h-3.5" /> Xẻng
           </button>
+          {/* Lawn Theme Picker */}
+          <div className="inline-flex items-center rounded-xl border border-white/15 bg-slate-950 p-0.5 gap-0.5">
+            {[
+              { id: 'day', icon: <Sun className="w-3 h-3" />, label: 'Ngày' },
+              { id: 'night', icon: <Moon className="w-3 h-3" />, label: 'Đêm' },
+              { id: 'blood', icon: <Flame className="w-3 h-3" />, label: 'Máu' }
+            ].map((th) => (
+              <button
+                key={th.id}
+                type="button"
+                onClick={() => setThemeMode(th.id)}
+                className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                  themeMode === th.id ? 'bg-emerald-400 text-slate-950' : 'text-slate-300'
+                }`}
+              >
+                {th.icon} {th.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-1 overflow-x-auto">
@@ -725,6 +589,8 @@ export default function PlantZombieDefenseGame({
               onClick={() => {
                 const next = setGameHellTier(t.id, 'pvz_defense');
                 setHellState(next);
+                if (next.isHellActive) setThemeMode('blood');
+                else setThemeMode('day');
                 resetMatch(next);
               }}
               className={`px-2 py-1 rounded-lg border text-[10px] font-black whitespace-nowrap cursor-pointer ${
@@ -737,7 +603,7 @@ export default function PlantZombieDefenseGame({
         </div>
       </div>
 
-      {/* Role Filter + 36-Plant Deck Selector */}
+      {/* Role Filter + 36 Illustrated Live-Portrait Plant Cards */}
       <div className="arena-panel rounded-2xl p-2.5 space-y-2">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {PVZ_PLANT_ROLES.map((r) => (
@@ -753,7 +619,7 @@ export default function PlantZombieDefenseGame({
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 max-h-40 overflow-y-auto pr-1">
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-1.5 max-h-48 overflow-y-auto pr-1">
           {filteredPlants.map((p) => {
             const active = selectedPlantId === p.id && !shovelMode;
             const afford = hud.sun >= Math.max(0, p.cost - (quizEnabled ? 25 : 0));
@@ -769,16 +635,13 @@ export default function PlantZombieDefenseGame({
                 title={p.desc}
                 className={`rounded-xl border p-1.5 text-center cursor-pointer transition flex flex-col items-center gap-0.5 ${
                   active
-                    ? 'bg-emerald-500/30 border-amber-300 text-white'
+                    ? 'bg-gradient-to-b from-emerald-500/35 to-amber-500/20 border-amber-300 text-white ring-1 ring-amber-300/60'
                     : afford
-                      ? 'bg-slate-950/90 border-white/15 text-slate-200 hover:border-emerald-400/50'
-                      : 'bg-slate-950/55 border-white/10 text-slate-500'
+                      ? 'bg-gradient-to-b from-slate-900 to-slate-950 border-white/15 text-slate-100 hover:border-emerald-400/60'
+                      : 'bg-slate-950/65 border-white/10 text-slate-500 opacity-75'
                 }`}
               >
-                <span
-                  className="w-5 h-5 rounded-full border border-white/50"
-                  style={{ background: `radial-gradient(circle at 35% 35%, ${p.accent}, ${p.color})` }}
-                />
+                <PvzPlantCardThumb spec={p} size={44} />
                 <span className="text-[9.5px] font-black truncate w-full">{p.name}</span>
                 <span className="text-[9px] font-bold text-amber-300">{p.cost}☀️</span>
               </button>
@@ -793,11 +656,13 @@ export default function PlantZombieDefenseGame({
         </div>
       )}
 
-      {/* 60FPS HiDPI Canvas Lawn Arena */}
-      <div className="relative rounded-2xl border-2 border-emerald-400/40 bg-slate-950 overflow-hidden">
+      {/* 60FPS HiDPI Illustrated Backyard Lawn Arena */}
+      <div className="relative rounded-2xl border-2 border-emerald-400/50 bg-slate-950 overflow-hidden shadow-2xl">
         <canvas
           ref={canvasRef}
           onClick={handleCanvasClick}
+          onPointerMove={handleCanvasMove}
+          onPointerLeave={() => { hoverRef.current = null; }}
           className="w-full h-auto block cursor-crosshair select-none touch-manipulation"
         />
 
@@ -810,6 +675,7 @@ export default function PlantZombieDefenseGame({
             <div className="w-full max-w-md rounded-2xl border-2 border-amber-300/75 bg-[#121633] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
+                  <PvzPlantCardThumb spec={pendingQuiz.plant} size={36} />
                   <Shield className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="text-xs font-black text-amber-200 truncate">
                     Trả lời để trồng: {pendingQuiz.plant.name} (-25☀️ nếu đúng!)

@@ -173,9 +173,22 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   assert.ok(pvz.includes('data-pvz-game="true"'));
   assert.ok(pvz.includes('data-pvz-quiz-modal="true"'));
   assert.ok(pvz.includes('opt.isCorrect'), 'PvZ quiz must check canonical option.isCorrect field from superArenaEngine');
+  assert.ok(pvz.includes('PvzPlantCardThumb'));
+  assert.ok(pvz.includes('drawPvzLawnAndEnvironment'));
+  assert.ok(pvz.includes("useState('day')"), 'PvZ must default to lush sunny day lawn instead of dark muddy red!');
   assert.ok(!pvz.includes('backdrop-blur'));
   assert.ok(!pvz.includes('speakVietnamese'));
   assert.ok(!pvz.includes("'vi-VN'"));
+
+  const art = readText('client/src/components/games/pvzArtworkRenderer.js');
+  assert.ok(!art.includes('shadowBlur'), 'pvzArtworkRenderer must never use slow ctx.shadowBlur');
+  assert.ok(art.includes('drawPvzLawnmower') && art.includes('drawPvzSunOrb') && art.includes('drawPvzVfxList'));
+
+  // Verify pure engine emits combat fxEvents
+  const fxSt = createInitialPvzState({ level: 1 });
+  fxSt.sun = 500;
+  placePlantOnGrid(fxSt, 'cherry_bomb', 2, 3, { freeDiscount: 0, boosted: true });
+  assert.ok(fxSt.fxEvents.some((e) => e.type === 'boom'), 'Cherry bomb must emit boom VFX event');
 
   const arena = readText('client/src/components/SuperArenaPage.jsx');
   assert.ok(arena.includes('PlantZombieDefenseGame'));
@@ -186,5 +199,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v87'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v88'"));
 });
