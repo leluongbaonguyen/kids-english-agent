@@ -1,0 +1,138 @@
+/* ============================================================================
+   SYSTEM-WIDE GENTLE BREATHING PULSE ON LOADING & JUST-UPDATED (v99)
+   Applies a calm, silky, eye-friendly rhythmic glow pulse across ALL system
+   interfaces whenever `data-sys-loading="true"` or `data-just-updated="true"`.
+   100% GPU opacity/transform ONLY — zero backdrop-filter, zero box-shadow loops!
+   ============================================================================ */
+
+@keyframes sysGentleBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.84;
+  }
+}
+
+@keyframes sysSoftRimPulse {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes sysRibbonGlidePulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Soft blinking top hairline ribbon visible globally when loading or right after update */
+html[data-sys-loading="true"]::after,
+html[data-just-updated="true"]::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  pointer-events: none;
+  z-index: 999990;
+  background: linear-gradient(90deg, #38bdf8 0%, #c084fc 30%, #f472b6 62%, #fde047 100%);
+  animation: sysRibbonGlidePulse 1.65s ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* ALL system chrome, panels, sections, cards, modals & headers breathe gently together */
+:is(html[data-sys-loading="true"], html[data-just-updated="true"]):not([data-dino-active="true"]) :is(
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  nav[aria-label="Đường dẫn trang hiện tại"],
+  .studio-surface,
+  .glass-panel,
+  .kawaii-hero-card,
+  [data-fold-section],
+  .studio-card,
+  .glass-card,
+  .arena-panel,
+  .arena-panel-accent,
+  .arena-hero-flagship,
+  .arena-cute-card,
+  .kawaii-kpi-card,
+  .viewport-modal-panel,
+  .uni-q-frame,
+  .g100-bar-shell,
+  .g100-studio-card,
+  .silk-wait-card,
+  .silk-skeleton-tile,
+  [data-update-countdown-pill="true"]
+):not([data-arena-game-host="true"] *) {
+  animation: sysGentleBlink 2.1s ease-in-out infinite;
+}
+
+/* Brighten border rim ::after gently while loading or freshly updated */
+:is(html[data-sys-loading="true"], html[data-just-updated="true"]):not([data-dino-active="true"]) :is(
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  .studio-surface,
+  .kawaii-hero-card,
+  .viewport-modal-panel,
+  .arena-hero-flagship,
+  .uni-ornate-frame
+):not([data-arena-game-host="true"] *)::after {
+  animation: sysSoftRimPulse 1.8s ease-in-out infinite !important;
+  animation-play-state: running !important;
+}
+
+/* Loading & update screens always maintain a delicate serene breathing rhythm */
+.sys-soft-pulse,
+[data-app-loading-screen="true"] .silk-wait-card,
+[data-app-loading-screen="true"] [data-app-progress-bar="true"],
+[data-update-countdown-pill="true"] {
+  animation: sysGentleBlink 2.2s ease-in-out infinite;
+}
+
+/* Staggered calm pulse for loading cards so skeleton grids shimmer smoothly like waves */
+.silk-skeleton-tile:nth-child(2n) {
+  animation-delay: 0.18s !important;
+}
+.silk-skeleton-tile:nth-child(3n) {
+  animation-delay: 0.34s !important;
+}
+.silk-skeleton-tile:nth-child(4n) {
+  animation-delay: 0.5s !important;
+}
+
+/* Floating post-update celebration pill */
+.sys-just-updated-chip {
+  position: fixed;
+  top: max(env(safe-area-inset-top, 0px), 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999985;
+  pointer-events: none;
+  border-radius: 9999px;
+  border: 1px solid rgba(251, 207, 232, 0.55);
+  background: linear-gradient(96deg, rgba(46, 20, 74, 0.96) 0%, rgba(18, 28, 66, 0.96) 55%, rgba(44, 24, 68, 0.96) 100%);
+  box-shadow: 0 12px 30px rgba(4, 6, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  animation: sysGentleBlink 1.75s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sys-loading="true"]::after,
+  html[data-just-updated="true"]::after,
+  :is(html[data-sys-loading="true"], html[data-just-updated="true"]) *,
+  .sys-soft-pulse,
+  .sys-just-updated-chip {
+    animation: none !important;
+  }
+}

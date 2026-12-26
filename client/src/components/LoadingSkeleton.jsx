@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatWaitCountdown } from '../constants/updateWaitCatalog.js';
+import { acquireSystemLoadingPulse } from '../services/systemPulseState.js';
 
 /**
  * Dual-mode (Cosmic Dark + Soft Daylight Pearl) skeleton loaders (max-w-7xl) eliminating horizontal CLS
@@ -38,6 +39,7 @@ export function RouteHydrationBar() {
 }
 
 export function VocabGridSkeleton({ count = 6, compact = false }) {
+  useEffect(() => acquireSystemLoadingPulse(), []);
   return (
     <div
       className={`silk-view-enter grid ${
@@ -75,6 +77,7 @@ export function VocabGridSkeleton({ count = 6, compact = false }) {
 }
 
 export function DashboardTabSkeleton({ variant = 'grid' } = {}) {
+  useEffect(() => acquireSystemLoadingPulse(), []);
   return (
     <div className="silk-view-enter w-full max-w-7xl mx-auto px-1 sm:px-4 py-2 sm:py-3 space-y-3 sm:space-y-4">
       <RouteHydrationBar />
@@ -150,6 +153,8 @@ export function AppShellSkeleton({
         : null
   );
   const [canShowSkip, setCanShowSkip] = useState(isControlled ? clampPct(progressPct) >= 90 : false);
+
+  useEffect(() => acquireSystemLoadingPulse(), []);
 
   useEffect(() => {
     if (isControlled) {

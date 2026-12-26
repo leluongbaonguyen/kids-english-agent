@@ -137,6 +137,7 @@ export function installVitePreloadErrorGuard() {
   try {
     const url = new URL(window.location.href);
     if (url.searchParams.has('_v')) {
+      window.__kidsJustUpdatedReload = true;
       url.searchParams.delete('_v');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     }

@@ -11,6 +11,7 @@ import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { UpdateCountdownPill } from './components/UpdateCountdownPill.jsx';
 import { SystemLiveAdBanner } from './components/SystemLiveAdBanner.jsx';
+import { getSystemPulseState, subscribeSystemPulse } from './services/systemPulseState.js';
 import { stopSpeaking } from './services/nativeSpeechEngine.js';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
@@ -331,6 +332,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [appUpdateProgress, setAppUpdateProgress] = useState(null);
   const [appReloadCustomMsg, setAppReloadCustomMsg] = useState('');
   const [appReloadAllowSkip, setAppReloadAllowSkip] = useState(true);
+  const [pulseState, setPulseState] = useState(() => getSystemPulseState());
+
+  useEffect(() => subscribeSystemPulse(setPulseState), []);
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
@@ -1502,6 +1506,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       />
       {canAccessSystemOps && <AutoSleepStatusPill onOpenEcoModal={() => setEcoModalOpen(true)} />}
       <UpdateCountdownPill />
+      {pulseState.justUpdated && (
+        <div
+          data-just-updated-chip="true"
+          className="sys-just-updated-chip px-4 py-1.5 text-[11px] font-black text-pink-100 inline-flex items-center gap-1.5"
+        >
+          <span>✨</span>
+          <span>Vừa cập nhật phiên bản mới mượt mà!</span>
+        </div>
+      )}
       {/* Parental Unlock Modal, Session Guard & Floating Status Badge */}
       {!isChildLocked && renderSessionGuardModal()}
       {renderChildLockOverlays()}
