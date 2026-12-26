@@ -30,7 +30,8 @@ import {
 } from '../services/speechCaptureEngine.js';
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
-import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import ExamVisualArtwork, { EXAM_SCENE_PHOTO_MAP } from './ExamVisualArtwork.jsx';
+import { CoVietDialogueCard, CoVietRedSeal } from './CoVietExamDecor.jsx';
 import { countCjkChars } from '../constants/hskCbtBlueprints.js';
 
 export function playQuestionAudio(input = '', slow = false) {
@@ -45,54 +46,52 @@ export function playQuestionAudio(input = '', slow = false) {
 }
 
 function inferHskVisualArtwork(question, level) {
-  if (question?.visual) return question.visual;
-  const sec = String(question?.section || '').toLowerCase();
-  const text = `${question?.audioText || ''} ${question?.promptZh || ''} ${question?.passageZh || ''}`;
-  const isPictureTask =
-    question?.type === 'matching' ||
-    sec.includes('nhìn tranh') ||
-    sec.includes('听句选图') ||
-    sec.includes('看图');
-  if (!isPictureTask && level > 2) return null;
-  if (!isPictureTask && question?.skill !== 'listening') return null;
+  if (question?.visual) {
+    const v = question.visual;
+    if (v.type && v.type !== 'scene') return v;
+    if (v.clockTime || v.photoUrl || EXAM_SCENE_PHOTO_MAP[v.sceneKey]) return v;
+    return null;
+  }
 
-  let sceneKey = 'school';
+  const text = `${question?.audioText || ''} ${question?.promptZh || ''} ${question?.passageZh || ''}`;
+
+  let sceneKey = '';
   let clockTime = '';
   let priceTag = '';
 
-  if (/医院|医生|生病|发烧|感冒|药/.test(text)) sceneKey = 'hospital';
-  else if (/下雨|雨伞/.test(text)) sceneKey = 'weather_rain';
-  else if (/下雪|大雪|零下/.test(text)) sceneKey = 'weather_snow';
-  else if (/太阳|晴天|暖和|很热/.test(text)) sceneKey = 'weather_sun';
-  else if (/高铁|火车|地铁|公交|出租车/.test(text)) sceneKey = 'train';
-  else if (/机场|飞机|护照|机票/.test(text)) sceneKey = 'airport';
-  else if (/饭馆|做晚饭|烤鸭|面条|吃/.test(text)) sceneKey = 'restaurant';
-  else if (/咖啡|茶|牛奶|面包/.test(text)) sceneKey = 'cafe';
-  else if (/西瓜|苹果|香蕉|水果|超市/.test(text)) sceneKey = 'market';
-  else if (/商店|毛衣|皮鞋|衣服|裙子|打折|块钱/.test(text)) sceneKey = 'shopping';
-  else if (/图书馆|看书|作业|学校|教室/.test(text)) sceneKey = 'school';
-  else if (/爬山|公园|跑步|踢足球|太极/.test(text)) sceneKey = 'mountain';
-  else if (/上班|公司|办公室|电脑/.test(text)) sceneKey = 'office';
+  // Strict exact-match ONLY: NEVER slap an unrelated classroom drawing on unmatched questions!
+  if (/医院|医生|生病|发烧|感冒|吃药/.test(text)) sceneKey = 'hospital';
+  else if (/下雨|雨伞|大雨/.test(text)) sceneKey = 'rain';
+  else if (/高铁|火车|火车站|动车|地铁站/.test(text)) sceneKey = 'train';
+  else if (/机场|飞机|护照|机票|航班|登机/.test(text)) sceneKey = 'airport';
+  else if (/咖啡|绿茶|奶茶|餐厅|饭馆|面包|甜点/.test(text)) sceneKey = 'cafe';
+  else if (/西瓜|苹果|香蕉|水果|水果店|斤/.test(text)) sceneKey = 'market';
+  else if (/商店|毛衣|皮鞋|衣服|裙子|打折|商场/.test(text)) sceneKey = 'shop';
+  else if (/图书馆|看书|借书|中文书|书店/.test(text)) sceneKey = 'library';
+  else if (/爬山|山顶|登山|远足|风景/.test(text)) sceneKey = 'mountain';
+  else if (/办公室|开会|会议室|公司报告/.test(text)) sceneKey = 'office';
+  else if (/仓库|快递箱|物流|货架/.test(text)) sceneKey = 'warehouse';
 
   const timeMatch = text.match(/(\d{1,2}:\d{2})/);
   if (timeMatch) clockTime = timeMatch[1];
   else if (/九点半/.test(text)) clockTime = '09:30';
   else if (/十点一刻/.test(text)) clockTime = '10:15';
   else if (/七点半/.test(text)) clockTime = '07:30';
+  else if (/八点半/.test(text)) clockTime = '08:30';
   else if (/八点/.test(text)) clockTime = '08:00';
 
   const priceMatch = text.match(/(\d+)\s*(?:块|元)/);
   if (priceMatch) priceTag = `¥ ${priceMatch[1]}`;
 
-  if (!isPictureTask && !clockTime && !priceTag) return null;
+  if (!sceneKey && !clockTime) return null;
 
   return {
     type: 'scene',
-    sceneKey,
-    clockTime,
-    priceTag,
+    sceneKey: sceneKey || undefined,
+    clockTime: clockTime || undefined,
+    priceTag: priceTag || undefined,
     badge: `HSK ${level === 7 ? '7–9' : level} · 图示`,
-    caption: question.section || 'HSK Standard Visual Illustration'
+    caption: question.section || 'HSK Standard Photographic Reference'
   };
 }
 
@@ -347,14 +346,19 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
   const hidePassageNow = hasPassage && Boolean(question.memoryReadSec) && memoryHidden && !submitted;
   const hasLeftPane = hasPassage || Boolean(resolvedVisual && (level >= 4 || resolvedVisual.type === 'line_chart' || resolvedVisual.type === 'bar_chart'));
 
-  // Official Paper vs Dark Theme Tokens
+  // Official Cổ Việt Giấy Dó Paper vs Classic Dark Ink Tokens
   const panelCls = paperMode
-    ? 'bg-white border-slate-300 text-slate-900'
-    : 'bg-slate-900 border-slate-700 text-slate-100';
+    ? 'bg-[#FFFDF8] border-[#D8C49B] text-[#1F1915]'
+    : 'bg-[#171321] border-[#4F3E22] text-[#F5ECD9]';
   const subPanelCls = paperMode
-    ? 'bg-slate-50 border-slate-300 text-slate-800'
-    : 'bg-slate-950 border-slate-700 text-slate-200';
-  const mutedText = paperMode ? 'text-slate-500' : 'text-slate-400';
+    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#2B231D]'
+    : 'bg-[#120F1A] border-[#3F311B] text-slate-200';
+  const mutedText = paperMode ? 'text-[#6A5745]' : 'text-slate-400';
+
+  const hasDialogueTurns = Array.isArray(question.dialogueTurns) && question.dialogueTurns.length > 0;
+  const shouldShowDialogueCard =
+    hasDialogueTurns &&
+    (question.skill !== 'listening' || !isStrictExam || submitted);
 
   return (
     <div className={hasLeftPane ? 'grid grid-cols-1 lg:grid-cols-2 gap-5 items-start' : 'space-y-4'}>
@@ -444,14 +448,23 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
           />
         )}
 
-        {/* Official Numbered Question Stem */}
+        {/* Structured Cổ Việt Multi-Turn Dialogue Card (Visible in Reading / Practice / Review; hidden in Strict Listening Exam) */}
+        {shouldShowDialogueCard && (
+          <CoVietDialogueCard
+            turns={question.dialogueTurns}
+            showPinyin={showPinyinHint}
+            paperMode={paperMode}
+            onPlayTurn={!isStrictExam ? (lineZh) => playQuestionAudio(lineZh, false) : undefined}
+            title={question.skill === 'listening' ? '听力对话实录 · Kịch Bản Hội Thoại Nam–Nữ' : '阅读情景对话 · Hội Thoại Thực Tế Nam–Nữ'}
+          />
+        )}
+
+        {/* Official Numbered Question Stem — Cổ Việt Red Seal + Ivory Paper */}
         <div className={`rounded-xl border p-4 sm:p-5 space-y-2 ${panelCls}`}>
-          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-slate-200' : 'border-slate-700'}`}>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded bg-[#8B1E24] text-white text-xs font-extrabold tracking-wide">
-                第 {qIdx + 1} 题
-              </span>
-              <span className={`text-xs font-bold ${paperMode ? 'text-slate-700' : 'text-slate-300'}`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2 border-b ${paperMode ? 'border-[#E6D6B5]' : 'border-[#4B3A20]'}`}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <CoVietRedSeal text={`第 ${qIdx + 1} 题`} sub={`CÂU ${qIdx + 1}`} />
+              <span className={`text-xs font-extrabold ${paperMode ? 'text-[#5A4532]' : 'text-amber-200'}`}>
                 {question.section}
               </span>
             </div>
@@ -461,8 +474,8 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
                 onClick={() => playQuestionAudio(question.promptZh, false)}
                 className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
                   paperMode
-                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-300 text-slate-700'
-                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-sky-200'
+                    ? 'bg-[#FAF3E3] hover:bg-[#F2E5C9] border-[#D4BC8B] text-[#7A1C22]'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-200'
                 }`}
               >
                 <Volume2 className="h-3 w-3" />
@@ -477,7 +490,7 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
             {question.promptZh}
           </div>
           {showPinyinHint && question.promptPinyin && (
-            <div className={`pt-1.5 text-xs sm:text-sm font-medium leading-relaxed ${paperMode ? 'text-slate-600' : 'text-sky-300'}`}>
+            <div className={`pt-1.5 text-xs sm:text-sm font-medium leading-relaxed ${paperMode ? 'text-[#6A5745]' : 'text-sky-300'}`}>
               {question.promptPinyin}
             </div>
           )}

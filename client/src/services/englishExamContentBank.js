@@ -8,6 +8,7 @@
  */
 
 import { registerSubsystem, markSubsystemActive } from './resourceLifecycleManager.js';
+import { expandEnglishExamTo100 } from './english100QuestionComposer.js';
 
 const GENERATED_EXAM_LRU = new Map();
 const MAX_CACHE_EXAMS = 24;
@@ -1273,12 +1274,14 @@ export function buildEnglishExamFromMeta(examMeta, { fullLength = false } = {}) 
     }
   }
 
-  const built = {
+  const baseBuilt = {
     ...examMeta,
-    durationMinutes: fullLength ? Math.min(90, examMeta.durationMinutes * 2) : examMeta.durationMinutes,
+    durationMinutes: fullLength ? Math.min(150, Math.max(90, examMeta.durationMinutes * 2)) : Math.max(90, examMeta.durationMinutes),
     totalQuestions: questions.length,
     questions
   };
+
+  const built = expandEnglishExamTo100(baseBuilt, rng);
 
   if (GENERATED_EXAM_LRU.size >= MAX_CACHE_EXAMS) {
     const oldestKey = GENERATED_EXAM_LRU.keys().next().value;

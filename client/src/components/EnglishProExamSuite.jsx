@@ -33,6 +33,7 @@ import {
   ENGLISH_CBT_EVENT,
   getEnglishExamCatalog,
   getAllEnglishExamsSummary,
+  buildOfficialEnglishSectionTimers,
   evaluateEnglishQuestion,
   computeEnglishExamScore,
   countEnglishWords
@@ -62,6 +63,13 @@ import {
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 import ExamAudioPlayerBar from './ExamAudioPlayerBar.jsx';
 import ExamVisualArtwork from './ExamVisualArtwork.jsx';
+import {
+  CoVietMeanderStrip,
+  CoVietRedSeal,
+  CoVietCornerFrame,
+  CoVietLiveTimerStrip,
+  CoVietTimeReportTable
+} from './CoVietExamDecor.jsx';
 import { scrollToTop, scrollToVocabCards } from '../utils/scrollHelper.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { saveAutopilotResume } from '../services/systemAutopilotEngine.js';
@@ -134,8 +142,8 @@ const EnglishExamCard = memo(function EnglishExamCard({ exam, best, trackMeta, o
 
       <div className="pt-2.5 border-t border-slate-800 space-y-2">
         <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold">
-          <span>{exam.durationMinutes} phút CBT</span>
-          <span className="truncate max-w-[140px]">{exam.topicVi}</span>
+          <span>100 câu (0 trùng) · {exam.durationMinutes}p</span>
+          <span className="truncate max-w-[120px]">{exam.topicVi}</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <button
@@ -908,6 +916,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [examMode, setExamMode] = useState('practice');
   const [paperMode, setPaperMode] = useState(true); // Official White Exam Paper default!
   const [currentQIdx, setCurrentQIdx] = useState(0);
+  const [sheetPage, setSheetPage] = useState(0);
   const [answers, setAnswers] = useState({});
   const [flaggedMap, setFlaggedMap] = useState({});
   const [audioPlays, setAudioPlays] = useState({});
@@ -917,7 +926,14 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [reviewFilter, setReviewFilter] = useState('all');
   const [confirmWarn, setConfirmWarn] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [totalBudgetSec, setTotalBudgetSec] = useState(7200);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [sectionBudgetSec, setSectionBudgetSec] = useState({});
+  const [sectionLeftSec, setSectionLeftSec] = useState({});
+  const [sectionElapsedSec, setSectionElapsedSec] = useState({});
+  const [questionTimeMap, setQuestionTimeMap] = useState({});
+  const [timeWarningBanner, setTimeWarningBanner] = useState('');
+  const warnedMilestonesRef = useRef(new Set());
   const [aiReviewMap, setAiReviewMap] = useState({});
   const [aiReviewBusy, setAiReviewBusy] = useState(null);
 
@@ -969,10 +985,16 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
   const launchBuiltExam = useCallback((examObj, mode = 'practice') => {
     stopSpeaking();
+    const timers = examObj.sectionTimers || buildOfficialEnglishSectionTimers(examObj.track, examObj.questions || []);
+    const initElapsed = {};
+    Object.keys(timers.budgetSec).forEach((sk) => { initElapsed[sk] = 0; });
+    warnedMilestonesRef.current = new Set();
+
     setPreExamLobby(null);
     setActiveExam(examObj);
     setExamMode(mode);
     setCurrentQIdx(0);
+    setSheetPage(0);
     setAnswers({});
     setFlaggedMap({});
     setAudioPlays({});
@@ -981,7 +1003,13 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     setReviewFilter('all');
     setConfirmWarn(false);
     setAiReviewMap({});
-    setSecondsLeft((examObj.durationMinutes || 35) * 60);
+    setSectionBudgetSec(timers.budgetSec);
+    setSectionLeftSec({ ...timers.budgetSec });
+    setSectionElapsedSec(initElapsed);
+    setQuestionTimeMap({});
+    setTimeWarningBanner('');
+    setTotalBudgetSec(timers.totalSec);
+    setSecondsLeft(timers.totalSec);
     setElapsedSec(0);
     scrollToTop(true);
   }, []);
@@ -1019,7 +1047,12 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   submitRef.current = handleSubmitExam;
 
   useEffect(() => {
+    setSheetPage(Math.floor(currentQIdx / 24));
+  }, [currentQIdx]);
+
+  useEffect(() => {
     if (!activeExam || submitted) return undefined;
+    const curSkill = activeExam.questions?.[currentQIdx]?.skill || 'reading';
     saveAutopilotResume('english_exams', {
       tab: 'english_exams',
       title: `${activeExam.title} (Câu ${currentQIdx + 1}/${activeExam.questions.length})`,
@@ -1028,7 +1061,28 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     });
     const timer = setInterval(() => {
       setElapsedSec((e) => e + 1);
-      if (examMode === 'exam') setSecondsLeft((s) => Math.max(0, s - 1));
+      setSectionElapsedSec((prev) => ({ ...prev, [curSkill]: (prev[curSkill] || 0) + 1 }));
+      setQuestionTimeMap((prev) => ({ ...prev, [currentQIdx]: (prev[currentQIdx] || 0) + 1 }));
+      if (examMode === 'exam') {
+        setSecondsLeft((s) => {
+          const next = Math.max(0, s - 1);
+          if (next === 300 && !warnedMilestonesRef.current.has('en_5m')) {
+            warnedMilestonesRef.current.add('en_5m');
+            setTimeWarningBanner('Thông báo phòng thi: Còn đúng 5 phút cuối cùng — hãy kiểm tra toàn bộ 100 câu!');
+            playExamBellCue('exam_bell');
+          } else if (next === 60 && !warnedMilestonesRef.current.has('en_1m')) {
+            warnedMilestonesRef.current.add('en_1m');
+            setTimeWarningBanner('Còn 1 phút cuối cùng — hệ thống sẽ tự động thu bài khi đồng hồ về 00:00!');
+            playExamBellCue('exam_bell');
+          }
+          return next;
+        });
+        setSectionLeftSec((prev) => {
+          const curVal = prev[curSkill];
+          if (typeof curVal !== 'number') return prev;
+          return { ...prev, [curSkill]: Math.max(0, curVal - 1) };
+        });
+      }
     }, 1000);
     return () => clearInterval(timer);
   }, [activeExam, submitted, examMode, currentQIdx]);
@@ -1101,9 +1155,11 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
           <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">
-                {fullLength ? Math.min(90, meta.durationMinutes * 2) : meta.durationMinutes} min
-              </div>
+              <div className="text-lg font-extrabold text-slate-900 font-mono">100 câu</div>
+              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Khác nhau 100%</div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+              <div className="text-lg font-extrabold text-slate-900 font-mono">{meta.durationMinutes} min</div>
               <div className="text-[10.5px] text-slate-500 font-bold uppercase">Time Allowed</div>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
@@ -1114,16 +1170,12 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               <div className="text-lg font-extrabold text-slate-900 font-mono">{meta.accent} / Mix</div>
               <div className="text-[10.5px] text-slate-500 font-bold uppercase">Audio Accent</div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
-              <div className="text-lg font-extrabold text-slate-900 font-mono">1 Play</div>
-              <div className="text-[10.5px] text-slate-500 font-bold uppercase">Strict Audio</div>
-            </div>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
             <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-700" />
-              <span>Chọn độ dài bài thi CBT:</span>
+              <span>Cấu trúc bài thi 100 câu chuẩn quốc tế (0 câu trùng):</span>
             </div>
             <div data-even-grid="true" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -1133,8 +1185,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   !fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
                 }`}
               >
-                <div className="font-extrabold text-xs">Chuẩn Mô Phỏng CBT ({meta.durationMinutes} phút)</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Đầy đủ các phần thi, biểu đồ, audio &amp; quy đổi điểm ngay.</div>
+                <div className="font-extrabold text-xs">100 Câu Tiêu Chuẩn ({meta.durationMinutes} phút)</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Đủ 100 câu phân bố chuẩn Listening · Reading · Writing · Speaking &amp; biểu đồ.</div>
               </button>
               <button
                 type="button"
@@ -1143,8 +1195,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   fullLength ? 'border-slate-900 bg-white text-slate-900 shadow-sm' : 'border-slate-200 bg-slate-100 text-slate-600'
                 }`}
               >
-                <div className="font-extrabold text-xs">Chuyên Sâu Mở Rộng ({Math.min(90, meta.durationMinutes * 2)} phút)</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Tăng cường thêm bài đọc học thuật, ngữ pháp &amp; câu nghe.</div>
+                <div className="font-extrabold text-xs">100 Câu Học Thuật Chuyên Sâu ({Math.min(150, meta.durationMinutes + 30)} phút)</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Tăng tỷ trọng bài đọc dài Cambridge/MOET kép &amp; câu hỏi học thuật Band 8.0+.</div>
               </button>
             </div>
           </div>
@@ -1202,82 +1254,87 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
     return (
       <div className="space-y-4">
-        {/* Official Examination Header Chrome (CD-IELTS / ETS TOEIC / MOET VSTEP) */}
-        <div className={`sticky top-2 z-30 rounded-2xl border p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xl text-white ${chrome.barBg}`}>
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => { stopSpeaking(); setActiveExam(null); }}
-              className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Kho Đề</span>
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${chrome.brandBadge}`}>
-                  {chrome.brandText}
-                </span>
-                <span className="text-[11px] font-semibold text-slate-300">
-                  {examMode === 'exam' ? 'Official Timed CBT' : 'Practice Mode'}
-                </span>
-              </div>
-              <h3 className="text-xs sm:text-sm font-extrabold text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
-                {activeExam.title}
-              </h3>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setPaperMode((v) => !v)}
-              className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-[11px] font-bold cursor-pointer"
-            >
-              {paperMode ? 'Giấy Thi Trắng' : 'Nền Tối'}
-            </button>
-
-            <div className="flex items-center rounded-lg bg-black/25 border border-white/20 overflow-hidden text-[11px] font-bold">
-              {['sm', 'md', 'lg'].map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => setFontScale(sz)}
-                  className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-white text-slate-900' : 'text-slate-200 hover:text-white'}`}
-                >
-                  {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
-                </button>
-              ))}
-            </div>
-
-            {!submitted && (
-              <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${
-                examMode === 'exam' && secondsLeft <= 120
-                  ? 'bg-rose-600 border-white text-white'
-                  : 'bg-black/30 border-white/25 text-amber-200'
-              }`}>
-                <Clock className="h-3.5 w-3.5" />
-                <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
-              </div>
-            )}
-
-            {!submitted && (
+        {/* Official Examination Header Chrome (Cổ Việt Heritage × CD-IELTS / ETS TOEIC / MOET VSTEP) */}
+        <div className={`sticky top-2 z-30 rounded-2xl border-2 border-[#C99B3B] overflow-hidden shadow-xl text-white ${chrome.barBg}`}>
+          <CoVietMeanderStrip tone="gold" />
+          <div className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
-                onClick={() => {
-                  if (answeredCount < questions.length && !confirmWarn) {
-                    setConfirmWarn(true);
-                    return;
-                  }
-                  handleSubmitExam();
-                }}
-                className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-900 text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                onClick={() => { stopSpeaking(); setActiveExam(null); }}
+                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-[#F5D38A]/35 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
               >
-                <Award className="h-3.5 w-3.5" />
-                <span>Submit ({answeredCount}/{questions.length})</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kho Đề</span>
               </button>
-            )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${chrome.brandBadge}`}>
+                    {chrome.brandText}
+                  </span>
+                  <CoVietRedSeal text="CỔ VIỆT CBT" />
+                  <span className="text-[11px] font-semibold text-[#F5D38A]">
+                    {examMode === 'exam' ? 'Official Timed CBT' : 'Practice Mode'}
+                  </span>
+                </div>
+                <h3 className="text-xs sm:text-sm font-serif font-extrabold text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
+                  {activeExam.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setPaperMode((v) => !v)}
+                className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-[#F5D38A]/35 text-white text-[11px] font-bold cursor-pointer"
+              >
+                {paperMode ? 'Giấy Dó Cổ Việt' : 'Mực Đêm Cổ Điển'}
+              </button>
+
+              <div className="flex items-center rounded-lg bg-black/25 border border-[#F5D38A]/30 overflow-hidden text-[11px] font-bold">
+                {['sm', 'md', 'lg'].map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontScale(sz)}
+                    className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-[#F5D38A] text-slate-900' : 'text-slate-200 hover:text-white'}`}
+                  >
+                    {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
+                  </button>
+                ))}
+              </div>
+
+              {!submitted && (
+                <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${
+                  examMode === 'exam' && secondsLeft <= 120
+                    ? 'bg-rose-600 border-white text-white'
+                    : 'bg-black/35 border-[#F5D38A]/45 text-[#F5D38A]'
+                }`}>
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
+                </div>
+              )}
+
+              {!submitted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (answeredCount < questions.length && !confirmWarn) {
+                      setConfirmWarn(true);
+                      return;
+                    }
+                    handleSubmitExam();
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#F5D38A] hover:bg-[#FCE2A6] text-slate-950 text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                >
+                  <Award className="h-3.5 w-3.5" />
+                  <span>Submit ({answeredCount}/{questions.length})</span>
+                </button>
+              )}
+            </div>
           </div>
+          <CoVietMeanderStrip tone="gold" />
         </div>
 
         {/* Incomplete Submit Warning */}
@@ -1351,19 +1408,27 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                   {lastSummary.skills.map((s) => {
                     const sm = ENGLISH_SKILL_META[s.skill] || ENGLISH_SKILL_META.reading;
                     return (
-                      <div key={s.skill} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-extrabold text-slate-900">
+                      <div key={s.skill} className="p-3.5 rounded-xl bg-[#FAF3E3] border border-[#D8C49B] space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-extrabold text-[#1F1915]">
                           <span>{sm.label}</span>
-                          <span className="font-mono text-slate-900">{s.scoreDisplay}</span>
+                          <span className="font-mono text-[#8B1E24]">{s.scoreDisplay}</span>
                         </div>
-                        <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                          <div className="h-full rounded-full bg-slate-900" style={{ width: `${s.pct}%` }} />
+                        <div className="h-1.5 rounded-full bg-[#E8D9B8] overflow-hidden">
+                          <div className="h-full rounded-full bg-gradient-to-r from-[#8B1E24] to-[#C99B3B]" style={{ width: `${s.pct}%` }} />
                         </div>
-                        <div className="text-[11px] text-slate-600">{s.correct}/{s.total} câu ({s.pct}%)</div>
+                        <div className="text-[11px] text-[#5C4936]">{s.correct}/{s.total} câu ({s.pct}%)</div>
                       </div>
                     );
                   })}
                 </div>
+
+                <CoVietTimeReportTable
+                  sectionBudgetSec={sectionBudgetSec}
+                  sectionElapsedSec={sectionElapsedSec}
+                  skillMetaMap={ENGLISH_SKILL_META}
+                  totalElapsedSec={elapsedSec}
+                  totalQuestions={questions.length}
+                />
               </div>
             </div>
 
@@ -1471,9 +1536,24 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           </div>
         )}
 
-        {/* IN-PROGRESS CBT SPLIT-SCREEN EXAM PAPER */}
+        {/* IN-PROGRESS CBT SPLIT-SCREEN EXAM PAPER (Cổ Việt Giấy Dó Heritage) */}
         {!submitted && currentQ && (
           <div className="space-y-3">
+            {/* Live Per-Section & Total Real-Time Chronometer */}
+            <CoVietLiveTimerStrip
+              sectionLabel={ENGLISH_SKILL_META[currentQ.skill || 'reading']?.label || 'Reading'}
+              sectionLeftSec={sectionLeftSec[currentQ.skill || 'reading'] ?? secondsLeft}
+              sectionBudgetSec={sectionBudgetSec[currentQ.skill || 'reading'] ?? totalBudgetSec}
+              totalLeftSec={secondsLeft}
+              totalBudgetSec={totalBudgetSec}
+              elapsedSec={elapsedSec}
+              currentQElapsedSec={questionTimeMap[currentQIdx] || 0}
+              targetSecPerQuestion={tMeta.secPerQuestionTarget || 75}
+              examMode={examMode}
+              paperMode={paperMode}
+              warningText={timeWarningBanner}
+            />
+
             {/* Official Section Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
               {skillGroups.map((grp) => {
@@ -1503,13 +1583,9 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               })}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_256px] gap-4 items-start">
-              {/* Official Exam Paper Container */}
-              <div className={`rounded-2xl border p-4 sm:p-6 space-y-4 shadow-lg min-w-0 ${
-                paperMode
-                  ? 'bg-[#F8FAFC] border-slate-300 text-slate-900'
-                  : 'bg-[#111827] border-slate-700 text-slate-100'
-              }`}>
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_268px] gap-4 items-start">
+              {/* Cổ Việt Giấy Dó Official Exam Paper Container */}
+              <CoVietCornerFrame paperMode={paperMode} className="p-4 sm:p-6 space-y-4 min-w-0">
                 <EnglishQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -1581,48 +1657,85 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                     </button>
                   )}
                 </div>
-              </div>
+              </CoVietCornerFrame>
 
-              {/* Official Question Navigator Sidebar */}
-              <aside className={`rounded-2xl border p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
-                paperMode ? 'bg-white border-slate-300 text-slate-900' : 'bg-[#111827] border-slate-700 text-white'
-              }`}>
-                <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span>Question Palette</span>
-                  <span className="font-mono text-slate-600">{answeredCount}/{questions.length}</span>
-                </div>
-                <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-                  {questions.map((q, idx) => {
-                    const r = answers[idx];
-                    const isAns = r !== undefined && r !== null && r !== '' && !(typeof r === 'object' && !r.text && !r.recorded && !r.fluency);
-                    const isCur = idx === currentQIdx;
-                    const isFlag = Boolean(flaggedMap[idx]);
-                    return (
-                      <button
-                        key={q.id || idx}
-                        type="button"
-                        onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
-                        className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${
-                          isCur
-                            ? `${chrome.activeChip} ring-2 ring-amber-400`
-                            : isAns
-                            ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
-                            : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
-                        }`}
-                      >
-                        {idx + 1}
-                        {isFlag && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" />}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
-                  <div>Đậm: Đang làm</div>
-                  <div>Xanh: Đã trả lời</div>
-                  <div>Chấm vàng: Xem lại ({flaggedCount})</div>
-                  <div>Trắng: Chưa làm</div>
-                </div>
-              </aside>
+              {/* Official Question Navigator Sidebar (24-cell Paged for crisp 100-Q navigation) */}
+              {(() => {
+                const SHEET_SIZE = 24;
+                const totalSheetPages = Math.max(1, Math.ceil(questions.length / SHEET_SIZE));
+                const safeSheetPage = Math.min(sheetPage, totalSheetPages - 1);
+                const sliceStart = safeSheetPage * SHEET_SIZE;
+                const sliceQs = questions.slice(sliceStart, sliceStart + SHEET_SIZE);
+                return (
+                  <aside className={`rounded-2xl border-2 p-4 space-y-3 xl:sticky xl:top-20 shadow-sm ${
+                    paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1F1915]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                  }`}>
+                    <div className="flex items-center justify-between text-xs font-extrabold">
+                      <span>Question Palette</span>
+                      <span className="font-mono text-slate-600">{answeredCount}/{questions.length}</span>
+                    </div>
+
+                    {totalSheetPages > 1 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-1">
+                        {Array.from({ length: totalSheetPages }).map((_, pIdx) => {
+                          const fromN = pIdx * SHEET_SIZE + 1;
+                          const toN = Math.min(questions.length, (pIdx + 1) * SHEET_SIZE);
+                          const isPg = pIdx === safeSheetPage;
+                          return (
+                            <button
+                              key={pIdx}
+                              type="button"
+                              onClick={() => setSheetPage(pIdx)}
+                              className={`px-2 py-1 rounded-md text-[10.5px] font-extrabold font-mono border cursor-pointer transition ${
+                                isPg
+                                  ? `${chrome.activeChip}`
+                                  : paperMode
+                                  ? 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                              }`}
+                            >
+                              {fromN}–{toN}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div data-even-grid="true" className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                      {sliceQs.map((q, offset) => {
+                        const idx = sliceStart + offset;
+                        const r = answers[idx];
+                        const isAns = r !== undefined && r !== null && r !== '' && !(typeof r === 'object' && !r.text && !r.recorded && !r.fluency);
+                        const isCur = idx === currentQIdx;
+                        const isFlag = Boolean(flaggedMap[idx]);
+                        return (
+                          <button
+                            key={q.id || idx}
+                            type="button"
+                            onClick={() => { stopSpeaking(); setCurrentQIdx(idx); }}
+                            className={`relative h-8 rounded-md text-xs font-bold cursor-pointer transition border ${
+                              isCur
+                                ? `${chrome.activeChip} ring-2 ring-amber-400`
+                                : isAns
+                                ? paperMode ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-emerald-800 text-white border-emerald-500'
+                                : paperMode ? 'bg-slate-50 text-slate-700 border-slate-300 hover:border-slate-500' : 'bg-slate-900 text-slate-400 border-slate-700'
+                            }`}
+                          >
+                            {idx + 1}
+                            {isFlag && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className={`pt-2 border-t grid grid-cols-2 gap-1.5 text-[10.5px] font-semibold ${paperMode ? 'border-slate-200 text-slate-600' : 'border-slate-700 text-slate-400'}`}>
+                      <div>Đậm: Đang làm</div>
+                      <div>Xanh: Đã trả lời</div>
+                      <div>Chấm vàng: Xem lại ({flaggedCount})</div>
+                      <div>Trắng: Chưa làm</div>
+                    </div>
+                  </aside>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1670,7 +1783,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               TRUNG TÂM 1,500 BỘ ĐỀ THI CHUẨN QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Thiết kế mô phỏng sát thực tế phòng thi máy giấy trắng chuẩn <strong className="text-white">CD-IELTS (500 đề · Band 0–9)</strong>, <strong className="text-white">ETS TOEIC 7-Part theo 25 Topic (500 đề · 10–990đ)</strong> và <strong className="text-white">MOET VSTEP B1–C1 (500 đề · Thang 10)</strong> — kèm tranh vẽ vector, biểu đồ học thuật, tài liệu Email/Memo, Sơ đồ Mind-Map, Studio Audio đa giọng và AI Whisper chấm nói 5 trục.
+              Mỗi đề thi gồm <strong className="text-amber-300">ĐÚNG 100 CÂU KHÁC NHAU (0 trùng lặp)</strong> trên giấy thi trắng chuẩn quốc tế <strong className="text-white">CD-IELTS (500 đề · Band 0–9)</strong>, <strong className="text-white">ETS TOEIC 7-Part theo 25 Topic (500 đề · 10–990đ)</strong> và <strong className="text-white">MOET VSTEP B1–C1 (500 đề · Thang 10)</strong> — kèm ảnh chụp thực tế DSLR sắc nét, biểu đồ học thuật, tài liệu Email/Memo, Sơ đồ Mind-Map, Studio Audio đa giọng và AI Whisper chấm nói 5 trục.
             </p>
           </div>
 

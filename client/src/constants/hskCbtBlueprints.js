@@ -25,15 +25,21 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     vocabTarget: '300 từ (CTI 11/2025)',
     officialQuestions: 40,
     officialDurationMin: 40,
+    sectionDurationsMin: { listening: 15, reading: 25 },
+    secPerQuestionTarget: 24,
     maxScore: 200,
     passScore: 120,
     strictAudioPlays: 2,
     strictPinyinAllowed: true,
     skills: ['listening', 'reading'],
     skillMaxScore: { listening: 100, reading: 100 },
+    officialParts: [
+      'Phần I · 听力 Nghe hiểu hội thoại (15 phút · Nghe 2 lượt)',
+      'Phần II · 阅读 Đọc hiểu đối thoại & tình huống có Pinyin (25 phút)'
+    ],
     accent: 'from-emerald-500 to-teal-500',
     badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
-    summary: 'Nghe 2 lần · Đọc có Pinyin toàn bài · Không thi viết tay (认写分离).'
+    summary: 'Chuẩn CTI 3.0 mới nhất (40p): Nghe 15p (2 lượt) · Đọc 25p (có Pinyin toàn bài) · Không thi viết tay (认写分离).'
   },
   {
     level: 2,
@@ -43,16 +49,23 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     emoji: '🐣',
     vocabTarget: '500 từ tích lũy',
     officialQuestions: 60,
-    officialDurationMin: 55,
+    officialDurationMin: 60,
+    sectionDurationsMin: { listening: 20, reading: 25, writing: 15 },
+    secPerQuestionTarget: 36,
     maxScore: 200,
     passScore: 120,
     strictAudioPlays: 2,
     strictPinyinAllowed: true,
     skills: ['listening', 'reading', 'writing'],
     skillMaxScore: { listening: 100, reading: 80, writing: 20 },
+    officialParts: [
+      'Phần I · 听力 Nghe hiểu hội thoại 2–4 lượt (20 phút · Nghe 2 lượt)',
+      'Phần II · 阅读 Đọc hiểu đối thoại thực tế (25 phút)',
+      'Phần III · 书写 Viết khởi đầu HSK 3.0 (15 phút · Xếp câu & Gõ chữ Hán)'
+    ],
     accent: 'from-teal-500 to-cyan-500',
     badge: 'bg-teal-500/20 text-teal-200 border-teal-400/45',
-    summary: 'Nghe 2 lần · Đọc hiểu tình huống · Khởi đầu sắp xếp câu & nhận diện chữ viết (100 chữ).'
+    summary: 'Chuẩn CTI 3.0 mới nhất (60p): Nghe 20p (2 lượt) · Đọc 25p · Bắt đầu thi Viết 15p ngay từ HSK 2.'
   },
   {
     level: 3,
@@ -61,17 +74,25 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     cefr: 'B1-',
     emoji: '🚀',
     vocabTarget: '1,000 từ tích lũy',
-    officialQuestions: 80,
-    officialDurationMin: 90,
+    officialQuestions: 70,
+    officialDurationMin: 85,
+    sectionDurationsMin: { listening: 25, reading: 30, writing: 20, speaking: 10 },
+    secPerQuestionTarget: 48,
     maxScore: 300,
     passScore: 180,
     strictAudioPlays: 2,
     strictPinyinAllowed: false,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     skillMaxScore: { listening: 90, reading: 90, writing: 80, speaking: 40 },
+    officialParts: [
+      'Phần I · 听力 Nghe hiểu hội thoại & phỏng vấn (25 phút · Nghe 2 lượt)',
+      'Phần II · 阅读 Đọc hiểu & hoàn thành hội thoại (30 phút · Ẩn Pinyin)',
+      'Phần III · 书写 Xếp câu & gõ chữ Hán chuẩn (20 phút)',
+      'Phần IV · 口语 Khẩu ngữ HSKK Sơ cấp đi kèm (10 phút)'
+    ],
     accent: 'from-cyan-500 to-sky-500',
     badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45',
-    summary: 'Ẩn Pinyin khi thi thật · Xếp từ & gõ chữ Hán theo Pinyin · Kèm Khẩu ngữ Sơ cấp (HSKK).'
+    summary: 'Chuẩn CTI 3.0 mới nhất (85p): Nghe 25p · Đọc 30p (ẩn Pinyin) · Viết 20p · Bắt buộc kèm HSKK Sơ cấp 10p.'
   },
   {
     level: 4,
@@ -80,17 +101,25 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     cefr: 'B1+/B2-',
     emoji: '🔥',
     vocabTarget: '2,000 từ tích lũy',
-    officialQuestions: 100,
-    officialDurationMin: 105,
+    officialQuestions: 70,
+    officialDurationMin: 95,
+    sectionDurationsMin: { listening: 30, reading: 35, writing: 20, speaking: 10 },
+    secPerQuestionTarget: 55,
     maxScore: 300,
     passScore: 180,
     strictAudioPlays: 1,
     strictPinyinAllowed: false,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     skillMaxScore: { listening: 90, reading: 90, writing: 80, speaking: 40 },
+    officialParts: [
+      'Phần I · 听力 Nghe hội thoại dài tốc độ thật (30 phút · CHỈ NGHE 1 LƯỢT)',
+      'Phần II · 阅读 Đọc hiểu, xếp đoạn A–B–C & hội thoại công sở (35 phút)',
+      'Phần III · 书写 Sắp xếp câu & viết theo từ khóa (20 phút)',
+      'Phần IV · 口语 Khẩu ngữ HSKK Trung cấp (10 phút)'
+    ],
     accent: 'from-amber-500 to-orange-500',
     badge: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
-    summary: 'Chỉ nghe 1 lần khi thi thật · Sắp xếp đoạn A–B–C · Viết câu theo từ khóa · HSKK Trung cấp.'
+    summary: 'Chuẩn CTI 3.0 mới nhất (95p): Nghe 30p (1 lượt duy nhất) · Đọc 35p · Viết 20p · HSKK Trung cấp 10p.'
   },
   {
     level: 5,
@@ -99,17 +128,25 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     cefr: 'B2',
     emoji: '⚡',
     vocabTarget: '3,600 từ tích lũy',
-    officialQuestions: 100,
-    officialDurationMin: 125,
+    officialQuestions: 72,
+    officialDurationMin: 120,
+    sectionDurationsMin: { listening: 35, reading: 45, writing: 30, speaking: 10 },
+    secPerQuestionTarget: 65,
     maxScore: 300,
     passScore: 180,
     strictAudioPlays: 1,
     strictPinyinAllowed: false,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     skillMaxScore: { listening: 90, reading: 90, writing: 80, speaking: 40 },
+    officialParts: [
+      'Phần I · 听力 Hội thoại chuyên sâu & phóng sự (35 phút · 1 lượt)',
+      'Phần II · 阅读 Đọc hiểu báo chí & nghị luận (45 phút)',
+      'Phần III · 书写 Viết đoạn 80 chữ dùng 5 từ khóa bắt buộc (30 phút)',
+      'Phần IV · 口语 Khẩu ngữ HSKK Cao cấp (10 phút)'
+    ],
     accent: 'from-orange-500 to-rose-500',
     badge: 'bg-orange-500/20 text-orange-200 border-orange-400/45',
-    summary: 'Nghe 1 lần · Đọc hiểu đoạn dài & đồng nghĩa · Viết đoạn 80 chữ dùng 5 từ bắt buộc · HSKK.'
+    summary: 'Chuẩn CTI 3.0 mới nhất (120p): Nghe 35p (1 lượt) · Đọc 45p · Viết 30p · HSKK Cao cấp 10p.'
   },
   {
     level: 6,
@@ -118,17 +155,25 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     cefr: 'C1-',
     emoji: '💎',
     vocabTarget: '5,400 từ tích lũy',
-    officialQuestions: 101,
-    officialDurationMin: 140,
+    officialQuestions: 82,
+    officialDurationMin: 135,
+    sectionDurationsMin: { listening: 35, reading: 50, writing: 40, speaking: 10 },
+    secPerQuestionTarget: 72,
     maxScore: 300,
     passScore: 180,
     strictAudioPlays: 1,
     strictPinyinAllowed: false,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     skillMaxScore: { listening: 90, reading: 90, writing: 80, speaking: 40 },
+    officialParts: [
+      'Phần I · 听力 Phỏng vấn học thuật & tọa đàm (35 phút · 1 lượt)',
+      'Phần II · 阅读 Tìm câu bệnh lý 语病 & đọc học thuật (50 phút)',
+      'Phần III · 书写 Viết tóm tắt 缩写 (40 phút · 10p đọc nhớ + 30p viết)',
+      'Phần IV · 口语 Khẩu ngữ HSKK Cao cấp (10 phút)'
+    ],
     accent: 'from-purple-500 to-fuchsia-500',
     badge: 'bg-purple-500/20 text-purple-200 border-purple-400/45',
-    summary: 'Tìm câu bệnh lý (语病) · Đọc hiểu học thuật · Viết tóm tắt văn bản (đọc giới hạn giờ rồi ẩn đề).'
+    summary: 'Chuẩn CTI 3.0 mới nhất (135p): Nghe 35p · Đọc 50p (tìm lỗi 语病) · Viết tóm tắt 缩写 40p · HSKK 10p.'
   },
   {
     level: 7,
@@ -138,7 +183,9 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     emoji: '👑',
     vocabTarget: '11,000 từ tích lũy',
     officialQuestions: 98,
-    officialDurationMin: 210,
+    officialDurationMin: 200,
+    sectionDurationsMin: { listening: 33, reading: 50, writing: 55, translation: 42, speaking: 20 },
+    secPerQuestionTarget: 110,
     maxScore: 100,
     passScore: 55,
     strictAudioPlays: 1,
@@ -146,15 +193,46 @@ export const HSK_CBT_TIER_BLUEPRINTS = [
     isIrtBand: true,
     skills: ['listening', 'reading', 'writing', 'translation', 'speaking'],
     skillMaxScore: { listening: 20, reading: 25, writing: 20, translation: 20, speaking: 15 },
+    officialParts: [
+      'Phần I · 听力 Hội thảo & phỏng vấn chuyên gia (33 phút · 1 lượt)',
+      'Phần II · 阅读 Đọc học thuật & phân tích biểu đồ (50 phút)',
+      'Phần III · 书写 Viết phân tích số liệu & nghị luận (55 phút)',
+      'Phần IV · 翻译 Biên dịch & phiên dịch Việt ↔ Trung (42 phút)',
+      'Phần V · 口语 Trình bày học thuật & phản biện (20 phút)'
+    ],
     accent: 'from-rose-500 via-pink-500 to-amber-500',
     badge: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
-    summary: '1 đề xét 3 bậc (Bậc 7 / 8 / 9) · Đủ 5 kỹ năng Nghe · Đọc · Viết · Dịch Việt/Trung · Khẩu ngữ.'
+    summary: 'Chuẩn CTI 3.0 mới nhất (200p · 3h20p): 1 đề xét 3 bậc (7/8/9) — Nghe 33p · Đọc 50p · Viết 55p · Dịch 42p · Nói 20p.'
   }
 ];
 
 export function getTierBlueprint(level) {
   const lv = Math.min(7, Math.max(1, Number(level) || 1));
   return HSK_CBT_TIER_BLUEPRINTS[lv - 1];
+}
+
+/**
+ * Compute exact real-time per-section budgets (in seconds) for any HSK exam based on CTI 3.0 official timings.
+ */
+export function buildOfficialHskSectionTimers(level, questions = []) {
+  const bp = getTierBlueprint(level);
+  const presentSkills = [];
+  for (const q of questions) {
+    const sk = q?.skill || 'reading';
+    if (!presentSkills.includes(sk)) presentSkills.push(sk);
+  }
+  const budgetSec = {};
+  let totalSec = 0;
+  for (const sk of presentSkills) {
+    const mins = bp.sectionDurationsMin?.[sk] || (sk === 'speaking' ? 10 : sk === 'translation' ? 20 : 20);
+    budgetSec[sk] = mins * 60;
+    totalSec += mins * 60;
+  }
+  return {
+    budgetSec,
+    totalSec: totalSec || bp.officialDurationMin * 60,
+    secPerQuestionTarget: bp.secPerQuestionTarget || 45
+  };
 }
 
 export function classifyHsk79Band(score0to100) {

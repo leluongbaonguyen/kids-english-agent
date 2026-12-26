@@ -24,13 +24,15 @@ export const ENGLISH_TRACK_META = {
     totalExams: EXAMS_PER_TRACK,
     scaleLabel: 'Band 0.0 – 9.0',
     officialDurationMin: 165,
-    simDurationMin: 40,
+    simDurationMin: 165,
+    sectionDurationsMin: { listening: 30, reading: 60, writing: 60, speaking: 15 },
+    secPerQuestionTarget: 90,
     strictAudioPlays: 1,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     emoji: '🏆',
     accent: 'from-rose-500 via-pink-500 to-amber-500',
     badge: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
-    summary: 'Đủ 4 kỹ năng Listening (4 Parts · 1 lượt nghe), Reading (TFNG/YNNG/Headings/Summary), Writing (Task 1 Biểu đồ/Thư ≥150w + Task 2 Essay ≥250w) & Speaking (Cue Card + AI Whisper 5 trục).'
+    summary: 'Mỗi đề gồm ĐÚNG 100 CÂU KHÁC NHAU (0 trùng lặp) đủ 4 kỹ năng: 30 câu Listening đa giọng UK/US/AU, Reading TFNG/Headings/Summary + Academic Lexis C1–C2, Writing (Task 1 Biểu đồ/Thư + Task 2 Essay) & Speaking (Cue Card + AI Whisper 5 trục).'
   },
   toeic: {
     id: 'toeic',
@@ -41,13 +43,15 @@ export const ENGLISH_TRACK_META = {
     totalExams: EXAMS_PER_TRACK,
     scaleLabel: '10 – 990 Điểm',
     officialDurationMin: 120,
-    simDurationMin: 35,
+    simDurationMin: 120,
+    sectionDurationsMin: { listening: 45, reading: 75 },
+    secPerQuestionTarget: 70,
     strictAudioPlays: 1,
     skills: ['listening', 'reading'],
     emoji: '💼',
     accent: 'from-cyan-500 via-sky-500 to-indigo-500',
     badge: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45',
-    summary: 'Chuẩn ETS 7 Parts đầy đủ (Part 1 Ảnh tình huống · Part 2 Hỏi-Đáp · Part 3 Hội thoại · Part 4 Bài nói · Part 5 Điền câu · Part 6 Hoàn chỉnh Email · Part 7 Đọc hiểu Đơn/Kép) phân nhóm rõ theo 25 Topic thực chiến.'
+    summary: 'Mỗi đề gồm ĐÚNG 100 CÂU KHÁC NHAU (45 Listening Part 1–4 ảnh DSLR thực tế + 55 Reading Part 5–7 Email/Memo/Ngữ pháp ETS 900+) phân nhóm chặt chẽ theo 25 Topic thực chiến.'
   },
   vstep: {
     id: 'vstep',
@@ -58,13 +62,15 @@ export const ENGLISH_TRACK_META = {
     totalExams: EXAMS_PER_TRACK,
     scaleLabel: '0.0 – 10.0 (B1/B2/C1)',
     officialDurationMin: 172,
-    simDurationMin: 40,
+    simDurationMin: 172,
+    sectionDurationsMin: { listening: 40, reading: 60, writing: 60, speaking: 12 },
+    secPerQuestionTarget: 95,
     strictAudioPlays: 1,
     skills: ['listening', 'reading', 'writing', 'speaking'],
     emoji: '🇻🇳',
     accent: 'from-emerald-500 via-teal-500 to-cyan-500',
     badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
-    summary: '1 đề thi phân 3 bậc B1 (4.0–5.5) · B2 (6.0–8.0) · C1 (8.5–10.0): Nghe 3 phần, Đọc 4 bài, Viết Thư (1/3) + Luận (2/3), Nói 3 phần kèm Sơ đồ tư duy Mind-Map & AI chấm phát âm.'
+    summary: 'Mỗi đề gồm ĐÚNG 100 CÂU KHÁC NHAU chuẩn 3 bậc B1 (4.0–5.5) · B2 (6.0–8.0) · C1 (8.5–10.0): 35 câu Nghe, Đọc hiểu & Ngữ pháp B2–C1, Viết Thư + Luận MOET, Nói 3 phần kèm Sơ đồ tư duy Mind-Map & AI Whisper 5 trục.'
   }
 };
 
@@ -250,6 +256,31 @@ export function getAllEnglishExamsSummary() {
     vstep: EXAMS_PER_TRACK,
     total: EXAMS_PER_TRACK * 3,
     topicsCount: ENGLISH_TOPICS_25.length
+  };
+}
+
+/**
+ * Compute official real-time per-section budgets (in seconds) for IELTS (30/60/60/15),
+ * TOEIC (45/75), and VSTEP (40/60/60/12).
+ */
+export function buildOfficialEnglishSectionTimers(track = 'ielts', questions = []) {
+  const meta = ENGLISH_TRACK_META[track] || ENGLISH_TRACK_META.ielts;
+  const presentSkills = [];
+  for (const q of questions) {
+    const sk = q?.skill || 'reading';
+    if (!presentSkills.includes(sk)) presentSkills.push(sk);
+  }
+  const budgetSec = {};
+  let totalSec = 0;
+  for (const sk of presentSkills) {
+    const mins = meta.sectionDurationsMin?.[sk] || 30;
+    budgetSec[sk] = mins * 60;
+    totalSec += mins * 60;
+  }
+  return {
+    budgetSec,
+    totalSec: totalSec || meta.officialDurationMin * 60,
+    secPerQuestionTarget: meta.secPerQuestionTarget || 75
   };
 }
 

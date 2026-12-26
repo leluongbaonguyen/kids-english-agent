@@ -14,6 +14,7 @@ import {
   ENGLISH_TOPICS_25,
   getEnglishExamCatalog,
   getAllEnglishExamsSummary,
+  buildOfficialEnglishSectionTimers,
   ratioToIeltsBand,
   ratioToToeicSectionScore,
   classifyVstepScore,
@@ -21,6 +22,9 @@ import {
   computeEnglishExamScore
 } from '../client/src/constants/englishExamsBlueprint.js';
 import { buildEnglishExamFromMeta } from '../client/src/services/englishExamContentBank.js';
+import { expandHskExamTo100, HSK_TARGET_QUESTIONS } from '../client/src/services/hsk100QuestionComposer.js';
+import { buildOfficialHskSectionTimers, getTierBlueprint } from '../client/src/constants/hskCbtBlueprints.js';
+import { HSK_EXAMS_DATABASE } from '../client/src/constants/hskExamsDatabase.js';
 
 function readText(rel) {
   return fs.readFileSync(path.resolve(rel), 'utf8');
@@ -123,11 +127,13 @@ test('1,500 English Exams Catalog: exact 500 IELTS + 500 TOEIC/Topic + 500 VSTEP
       allTitles.add(ex.title);
     }
 
-    // Verify deterministic exam synthesis across boundary & mid-catalog samples
+    // Verify deterministic 100-unique-question exam synthesis across boundary & mid-catalog samples
     for (const sampleIdx of [0, 49, 124, 249, 374, 499]) {
       const built1 = buildEnglishExamFromMeta(catalog[sampleIdx], { fullLength: false });
       const built2 = buildEnglishExamFromMeta(catalog[sampleIdx], { fullLength: false });
-      assert.ok(built1.questions.length >= 10, `${track} #${sampleIdx + 1} too few questions`);
+      assert.equal(built1.questions.length, 100, `${track} #${sampleIdx + 1} must have EXACT 100 questions, got ${built1.questions.length}`);
+      const uniquePrompts = new Set(built1.questions.map((q) => String(q.promptEn || '').trim()));
+      assert.equal(uniquePrompts.size, 100, `${track} #${sampleIdx + 1} must have 100 UNIQUE non-duplicate prompts, got ${uniquePrompts.size}`);
       assert.equal(built1.questions[0].promptEn, built2.questions[0].promptEn, 'Exam synthesis must be 100% deterministic');
       assert.ok(built1.questions.some((q) => q.visual), `${track} #${sampleIdx + 1} must include visual artwork/chart/doc/mind-map`);
       assert.ok(built1.questions.some((q) => q.audioTurns?.length || q.audioText), `${track} #${sampleIdx + 1} must include audio`);
@@ -194,21 +200,86 @@ test('Account isolation, cross-system links, zero-lag CSS & SW v56 invariants ho
   for (const rel of [
     'client/src/components/EnglishProExamSuite.jsx',
     'client/src/components/ExamAudioPlayerBar.jsx',
-    'client/src/components/ExamVisualArtwork.jsx'
+    'client/src/components/ExamVisualArtwork.jsx',
+    'client/src/components/CoVietExamDecor.jsx'
   ]) {
     const srcNoComments = readText(rel).replace(/\/\*[\s\S]*?\*\//g, '');
     assert.ok(!srcNoComments.includes('backdrop-filter'), `${rel} must not use backdrop-filter`);
     assert.ok(!srcNoComments.includes('backdrop-blur'), `${rel} must not use heavy backdrop-blur`);
   }
 
+  // Verify Cổ Việt heritage exam components & real-time section timers
+  const coVietSrc = readText('client/src/components/CoVietExamDecor.jsx');
+  assert.ok(coVietSrc.includes('CoVietMeanderStrip') && coVietSrc.includes('CoVietRedSeal') && coVietSrc.includes('CoVietLiveTimerStrip') && coVietSrc.includes('CoVietDialogueCard'));
+  assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('CoVietLiveTimerStrip'));
+  assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('CoVietCornerFrame'));
+  assert.ok(readText('client/src/components/HskCbtQuestionBody.jsx').includes('CoVietDialogueCard'));
+  assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('CoVietLiveTimerStrip'));
+
   assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('data-even-grid="true"'));
   assert.ok(readText('client/src/components/EnglishProExamSuite.jsx').includes('IELTS · COMPUTER-DELIVERED TEST'));
   assert.ok(readText('client/src/components/HskExamSuite.jsx').includes('汉语水平考试 ·'));
-  assert.ok(readText('client/src/components/ExamVisualArtwork.jsx').includes('DrawnClockFace'));
+  const visualSrc = readText('client/src/components/ExamVisualArtwork.jsx');
+  assert.ok(visualSrc.includes('DrawnClockFace'));
+  assert.ok(visualSrc.includes('/images/exams/office.jpg'));
+  assert.ok(!visualSrc.includes('汉语 · HSK / ACADEMIC'), 'ExamVisualArtwork must NOT render crude green chalkboard SVG');
+  assert.ok(!readText('client/src/components/HskCbtQuestionBody.jsx').includes("let sceneKey = 'school'"), 'HskCbtQuestionBody must NOT fall back to unrelated classroom artwork');
+
+  // Verify all 11 real DSLR exam photographs exist in client/public/images/exams/
+  for (const photo of [
+    'airport.jpg', 'cafe.jpg', 'hospital.jpg', 'library.jpg', 'market.jpg',
+    'mountain.jpg', 'office.jpg', 'rain.jpg', 'shop.jpg', 'train.jpg', 'warehouse.jpg'
+  ]) {
+    const p = path.resolve('client/public/images/exams', photo);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 20000, `Missing or corrupt DSLR exam photo: ${photo}`);
+  }
+
   assert.ok(readText('client/src/components/PageLocationBar.jsx').includes("'english_exams':"));
   assert.ok(readText('client/src/components/KidsEnglishDashboard.jsx').includes("activeTab === 'english_exams'"));
   assert.ok(readText('client/src/components/HomeHubPage.jsx').includes("data-exam-center-spotlight=\"true\""));
   assert.ok(readText('client/src/components/SystemVerticalSidebar.jsx').includes("id: 'english_exams'"));
   assert.ok(readText('client/src/components/AppLauncherDrawer.jsx').includes("id: 'english_exams'"));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v57'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v59'"));
+});
+
+test('Every HSK Flagship CBT (1–9) & Legacy HSK (2–3) exam expands cleanly to EXACT 100 UNIQUE dialogue-driven questions & official CTI 3.0 real-time section budgets', async () => {
+  const cbtExams = JSON.parse(readText('client/public/data/hsk30/cbt-exams.json'));
+  const localShardLoader = async (lv) => {
+    const file = lv === 7 ? 'level-7-9.json' : `level-${lv}.json`;
+    const p = path.resolve('client/public/data/hsk30', file);
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  };
+
+  const samples = [
+    cbtExams.find((e) => e.id === 'cbt-hsk1-01'),
+    cbtExams.find((e) => e.id === 'cbt-hsk2-01'),
+    cbtExams.find((e) => e.id === 'cbt-hsk4-01'),
+    cbtExams.find((e) => e.id === 'cbt-hsk79-01'),
+    HSK_EXAMS_DATABASE[0],
+    HSK_EXAMS_DATABASE[50]
+  ];
+
+  for (const base of samples) {
+    const expanded = await expandHskExamTo100(base, { shardLoader: localShardLoader });
+    assert.equal(expanded.questions.length, HSK_TARGET_QUESTIONS, `${base.id} must expand to 100 questions, got ${expanded.questions.length}`);
+    const uniquePrompts = new Set(expanded.questions.map((q) => String(q.promptZh || '').trim()));
+    assert.equal(uniquePrompts.size, 100, `${base.id} must have 100 UNIQUE prompts, got ${uniquePrompts.size}`);
+    // Authentic multi-turn Chinese dialogues woven across Listening & Reading
+    const dialogueCount = expanded.questions.filter((q) => Array.isArray(q.dialogueTurns) && q.dialogueTurns.length >= 2).length;
+    assert.ok(dialogueCount >= 40, `${base.id} must feature >= 40 structured multi-turn dialogues, got ${dialogueCount}`);
+    // Official latest CTI 3.0 structure invariants
+    if (base.level === 1) {
+      assert.equal(expanded.questions.filter((q) => q.skill === 'writing').length, 0, 'HSK 1 CTI 3.0 must not include handwriting');
+      assert.equal(expanded.sectionTimers.totalSec, 40 * 60, 'HSK 1 official duration must be 40 min');
+    }
+    if (base.level === 7) {
+      assert.equal(expanded.sectionTimers.totalSec, 200 * 60, 'HSK 7-9 official duration must be 200 min');
+    }
+  }
+
+  assert.equal(getTierBlueprint(2).officialDurationMin, 60);
+  assert.equal(buildOfficialHskSectionTimers(7, [{ skill: 'listening' }, { skill: 'reading' }, { skill: 'writing' }, { skill: 'translation' }, { skill: 'speaking' }]).totalSec, 200 * 60);
+  assert.equal(buildOfficialEnglishSectionTimers('ielts', [{ skill: 'listening' }, { skill: 'reading' }, { skill: 'writing' }, { skill: 'speaking' }]).totalSec, 165 * 60);
+  assert.equal(buildOfficialEnglishSectionTimers('toeic', [{ skill: 'listening' }, { skill: 'reading' }]).totalSec, 120 * 60);
+  assert.equal(buildOfficialEnglishSectionTimers('vstep', [{ skill: 'listening' }, { skill: 'reading' }, { skill: 'writing' }, { skill: 'speaking' }]).totalSec, 172 * 60);
 });
