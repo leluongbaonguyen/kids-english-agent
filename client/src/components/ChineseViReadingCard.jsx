@@ -45,14 +45,24 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
   const focusedItem = analysis.items[safeIdx] || null;
   const cleanSpeakText = String(hanzi || '').split('/')[0].trim();
 
+  const compactGridCols =
+    analysis.items.length === 1
+      ? 'grid-cols-1'
+      : analysis.items.length === 2
+      ? 'grid-cols-2'
+      : 'grid-cols-3';
+
   return (
-    <div className={`rounded-2xl border border-pink-400/35 bg-slate-900/95 space-y-3 ${compact ? 'p-3' : 'p-3.5 sm:p-4'}`}>
-      {/* Top Bar: Headline Reading + Sandhi Pill + Audio Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
+    <div
+      data-vi-reading-card="true"
+      className={`rounded-2xl border border-pink-400/35 bg-slate-900/95 space-y-2.5 min-w-0 overflow-hidden ${compact ? 'p-2.5' : 'p-3.5 sm:p-4'}`}
+    >
+      {/* Top Bar: Headline Reading + Sandhi Pill + Audio Controls (never squeezes text vertically in narrow drawers!) */}
+      <div className={compact ? 'flex flex-col gap-2' : 'flex flex-wrap items-center justify-between gap-2'}>
+        <div className={compact ? 'w-full min-w-0 space-y-1.5' : 'min-w-[220px] flex-1 space-y-1'}>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-pink-300 flex items-center gap-1">
-              <span>🇻🇳</span>
+            <span className="text-[11px] font-black uppercase tracking-wider text-pink-300 inline-flex items-center gap-1 leading-snug">
+              <span className="shrink-0">🇻🇳</span>
               <span>Phiên Âm Tiếng Việt Siêu Chi Tiết</span>
             </span>
             {analysis.hasSandhi && (
@@ -63,12 +73,17 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
           </div>
 
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-base sm:text-lg font-black text-pink-100 tracking-wide bg-pink-500/15 px-3 py-1 rounded-xl border border-pink-400/40">
-              🗣️ {analysis.spokenVi}
+            <span
+              className={`inline-flex items-center gap-1.5 max-w-full font-black text-pink-100 tracking-wide bg-pink-500/15 rounded-xl border border-pink-400/40 break-words leading-snug ${
+                compact ? 'text-sm px-2.5 py-1' : 'text-base sm:text-lg px-3 py-1'
+              }`}
+            >
+              <span className="shrink-0">🗣️</span>
+              <span>{analysis.spokenVi}</span>
             </span>
             {analysis.hasSandhi && analysis.baseVi && analysis.baseVi !== analysis.spokenVi && (
-              <span className="text-[11px] text-slate-400 font-semibold">
-                (Thanh gốc từng chữ: <span className="line-through opacity-80">{analysis.baseVi}</span> → Đọc tự nhiên: <strong className="text-amber-300">{analysis.spokenVi}</strong>)
+              <span className="text-[11px] text-slate-400 font-semibold leading-snug">
+                (Thanh gốc: <span className="line-through opacity-80">{analysis.baseVi}</span> → Đọc tự nhiên: <strong className="text-amber-300">{analysis.spokenVi}</strong>)
               </span>
             )}
           </div>
@@ -76,22 +91,26 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
 
         {/* Audio Speed & Vietnamese Voice Buttons */}
         {(cleanSpeakText || meaning) && (
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {cleanSpeakText && (
               <>
                 <button
                   type="button"
                   onClick={() => speakChineseWord(cleanSpeakText, meaning, { zhMode: 'natural' })}
-                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className={`rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-400/45 font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[11px]'
+                  }`}
                   title="Nghe giọng Bắc Kinh chuẩn (1.0x)"
                 >
-                  <Volume2 className="h-3.5 w-3.5" />
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Nghe chuẩn</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => speakChineseWord(cleanSpeakText, meaning, { slow: true })}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className={`rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-200 hover:text-slate-950 border border-amber-400/45 font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[11px]'
+                  }`}
                   title="Nghe chậm 0.65x rõ từng thanh điệu"
                 >
                   <span>🐢 Chậm</span>
@@ -102,10 +121,12 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
               <button
                 type="button"
                 onClick={() => speakVietnamese(meaning)}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className={`rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  compact ? 'px-2 py-1 text-[10.5px]' : 'px-2.5 py-1.5 text-[11px]'
+                }`}
                 title="Đọc nghĩa tiếng Việt chuẩn"
               >
-                <Volume2 className="h-3.5 w-3.5" />
+                <Volume2 className="h-3.5 w-3.5 shrink-0" />
                 <span>🇻🇳 Đọc Việt</span>
               </button>
             )}
@@ -140,7 +161,7 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className={compact ? `grid ${compactGridCols} gap-1.5` : 'flex flex-wrap gap-2'}>
             {analysis.items.map((b, i) => {
               const isSelected = safeIdx === i;
               const isGlowing = highlightedCharIdx === i;
@@ -151,7 +172,9 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
               return (
                 <div
                   key={`${b.char}_${b.pinyin}_${i}`}
-                  className={`rounded-2xl border flex flex-col items-center min-w-[92px] max-w-[140px] overflow-hidden transition-colors shadow ${
+                  className={`rounded-2xl border flex flex-col items-center overflow-hidden transition-colors shadow ${
+                    compact ? 'min-w-0 w-full' : 'min-w-[92px] max-w-[140px]'
+                  } ${
                     isGlowing
                       ? 'bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/60'
                       : isSelected
@@ -167,26 +190,32 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
                         speakWord(b.char, { lang: 'zh-CN', slow: true });
                       }
                     }}
-                    className="w-full px-2.5 pt-2 pb-1.5 flex flex-col items-center cursor-pointer text-center"
+                    className={`w-full flex flex-col items-center cursor-pointer text-center ${
+                      compact ? 'px-1.5 pt-2 pb-1.5' : 'px-2.5 pt-2 pb-1.5'
+                    }`}
                     title={`Bấm nghe chậm & xem khẩu hình "${b.char !== '·' ? b.char : b.pinyin}"`}
                   >
                     {b.char && b.char !== '·' && (
-                      <span className={`text-2xl font-black font-zh leading-none ${isGlowing ? 'text-amber-300' : toneTextCls}`}>
+                      <span className={`font-black font-zh leading-none ${compact ? 'text-xl' : 'text-2xl'} ${isGlowing ? 'text-amber-300' : toneTextCls}`}>
                         {b.char}
                       </span>
                     )}
                     <span className={`text-xs font-pinyin font-black mt-0.5 ${showToneColors ? (TONE_COLOR_CLASSES[b.tone] || 'text-cyan-300') : 'text-cyan-300'}`}>
                       {b.pinyin}
                     </span>
-                    <span className="text-xs font-black text-pink-100 bg-pink-500/20 px-2 py-0.5 rounded-lg border border-pink-400/40 mt-1">
+                    <span className={`font-black text-pink-100 bg-pink-500/20 rounded-lg border border-pink-400/40 mt-1 max-w-full truncate ${
+                      compact ? 'text-[11px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5'
+                    }`}>
                       🗣️ {b.spokenVi}
                     </span>
-                    <span className={`text-[9.5px] font-black px-1.5 py-0.5 rounded-full border mt-1 ${toneBadgeCls}`}>
+                    <span className={`font-black px-1.5 py-0.5 rounded-full border mt-1 max-w-full truncate ${
+                      compact ? 'text-[9px]' : 'text-[9.5px]'
+                    } ${toneBadgeCls}`}>
                       {b.sandhiApplied ? `T${b.tone}→T${b.spokenTone}` : b.toneShortLabel} {b.spokenContour || b.toneContour}
                     </span>
                     {b.tags?.length > 0 && (
                       <div className="flex flex-wrap justify-center gap-0.5 mt-1">
-                        {b.tags.slice(0, 2).map((tg) => (
+                        {b.tags.slice(0, compact ? 1 : 2).map((tg) => (
                           <span
                             key={tg}
                             className="text-[8.5px] font-black px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-400/30 whitespace-nowrap"
@@ -229,7 +258,7 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
               </span>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10.5px] font-mono-code font-black text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-400/35">
+              <span className="text-[10.5px] font-mono-code font-black text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-400/35 break-words max-w-full">
                 {focusedItem.easyFormula}
               </span>
               <button
@@ -248,7 +277,7 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+          <div className={`grid gap-2 text-[11px] ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
             <div className="p-2 rounded-xl bg-slate-900/90 border border-white/10 space-y-0.5">
               <div className="text-[10px] font-black uppercase text-pink-300">
                 1. Thanh mẫu: {focusedItem.initial || '∅'} → {focusedItem.initialVi}
@@ -279,7 +308,7 @@ export const ChineseViReadingCard = memo(function ChineseViReadingCard({
       {rulesOpen && (
         <div className="p-3 rounded-xl bg-slate-950/95 border border-purple-400/35 space-y-2.5 text-[11px]">
           <div className="font-black text-purple-200">🎵 Bảng Nhớ Nhanh 5 Thanh Điệu Cho Người Việt:</div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+          <div className={`grid gap-1.5 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-5'}`}>
             {MANDARIN_TONE_GUIDE.map((t) => (
               <div key={t.tone} className={`p-2 rounded-xl border ${TONE_BADGE_STYLES[t.tone]}`}>
                 <div className="font-black text-xs">{t.shortLabel} ({t.code})</div>

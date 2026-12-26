@@ -241,4 +241,17 @@ test('Daily Scenarios Studio, Phonetic Coach Panel, Speech Dock & Live AI Chat w
       liveSrc.includes('ChineseViReadingCard'),
     'LiveTopicDialoguePanel must render Vietnamese phonetics and expandable mouth-shape coach'
   );
+
+  // Regression guard: narrow sidebars (compact ChineseViReadingCard & ScenarioViPhoneticCoachPanel) must never crush headlines vertically
+  const readingCardSrc = fs.readFileSync(path.resolve('client/src/components/ChineseViReadingCard.jsx'), 'utf8');
+  assert.ok(
+    readingCardSrc.includes("compact ? 'flex flex-col gap-2'") &&
+      readingCardSrc.includes('min-w-[220px] flex-1') &&
+      readingCardSrc.includes("compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'"),
+    'ChineseViReadingCard must stack cleanly in compact narrow drawers without crushing headline text vertically'
+  );
+  assert.ok(
+    coachSrc.includes('min-w-[220px] flex-1'),
+    'ScenarioViPhoneticCoachPanel must preserve minimum width on headline block so action buttons wrap cleanly'
+  );
 });

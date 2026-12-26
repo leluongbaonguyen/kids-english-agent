@@ -224,7 +224,7 @@ export const ScenarioViPhoneticCoachPanel = memo(function ScenarioViPhoneticCoac
       {/* 2. MASTER VIETNAMESE READING BANNER + AUDIO & COPY CONTROLS */}
       <div className="rounded-xl bg-gradient-to-r from-pink-950/50 via-[#151538] to-indigo-950/50 border border-pink-400/40 p-2.5 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-[220px] flex-1 space-y-1">
             <div className="text-sm sm:text-[15px] font-black text-white leading-snug">
               {activeTarget.zh}
             </div>
@@ -248,7 +248,7 @@ export const ScenarioViPhoneticCoachPanel = memo(function ScenarioViPhoneticCoac
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 shrink-0">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => speakSentence(activeTarget.zh, { slow: false })}
