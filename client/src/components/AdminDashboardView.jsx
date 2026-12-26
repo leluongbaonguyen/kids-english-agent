@@ -73,6 +73,8 @@ import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
 import AdminUpdateWaitPanel from './AdminUpdateWaitPanel.jsx';
+import { SystemLiveAdBanner } from './SystemLiveAdBanner.jsx';
+import { EXCLUSIVE_BROADCAST_ICONS, ExclusiveBroadcastIcon } from './ExclusiveBroadcastIcons.jsx';
 import { DEFAULT_UPDATE_WAIT_CONFIG, sanitizeUpdateWaitConfig } from '../constants/updateWaitCatalog.js';
 import {
   ANTI_LAG_PRESETS,
@@ -200,7 +202,13 @@ export default function AdminDashboardView({
     versionLabel: `${APP_VERSION} LIVE`,
     announcementEnabled: false,
     announcementText: '',
-    announcementType: 'info',
+    announcementType: 'promo',
+    announcementIcon: 'celestial_megaphone',
+    announcementBadge: 'ĐỘC QUYỀN • LIVE',
+    announcementSpeed: 'normal',
+    announcementMarquee: true,
+    announcementBlink: 'vivid',
+    announcementLockedNoDismiss: true,
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
@@ -1148,18 +1156,23 @@ export default function AdminDashboardView({
               <div className="space-y-5">
                 {/* Global Announcement & Maintenance Controls */}
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  {/* Announcement Composer */}
-                  <div className="rounded-3xl border border-cyan-500/35 bg-slate-900/90 p-5 space-y-4">
+                  {/* Announcement & Locked System-Wide Ad Broadcast Composer */}
+                  <div className="rounded-3xl border border-pink-400/40 bg-slate-900/95 p-5 space-y-3.5">
                     <div className="text-center space-y-1 border-b border-white/10 pb-3">
-                      <h2 className="text-base font-black text-cyan-200 flex items-center justify-center gap-2">
-                        <Megaphone className="h-4 w-4" />
-                        <span>Thông Báo Toàn Hệ Thống (Live Banner)</span>
+                      <h2 className="text-base font-black text-pink-200 flex items-center justify-center gap-2">
+                        <ExclusiveBroadcastIcon id={sysConfig.announcementIcon || 'celestial_megaphone'} size={24} />
+                        <span>Quảng Cáo &amp; Thông Báo Toàn Hệ Thống (Khóa Cố Định)</span>
                       </h2>
-                      <p className="text-xs text-slate-400">Hiển thị ngay trên đỉnh màn hình mọi học viên Web &amp; iPhone.</p>
+                      <p className="text-[11px] text-slate-300">
+                        Chạy chữ nhấp nháy toàn hệ thống với icon độc quyền • <strong>Không ai được phép ẩn</strong> (chỉ Admin tắt được).
+                      </p>
                     </div>
 
+                    {/* Live Preview */}
+                    <SystemLiveAdBanner previewMode config={sysConfig} />
+
                     <div className="space-y-3 text-xs">
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <button
                           type="button"
                           disabled={isSaving}
@@ -1169,41 +1182,117 @@ export default function AdminDashboardView({
                             runLiveMutation(
                               () => adminApi.updateConfig({
                                 announcementEnabled: nextEnabled,
-                                announcementType: sysConfig.announcementType,
-                                announcementText: sysConfig.announcementText || 'Chào mừng các bạn đến với Kids Academy Pro!'
+                                announcementType: sysConfig.announcementType || 'promo',
+                                announcementText: sysConfig.announcementText || 'Chào mừng các bạn đến với Kids Academy Pro!',
+                                announcementIcon: sysConfig.announcementIcon || 'celestial_megaphone',
+                                announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
+                                announcementSpeed: sysConfig.announcementSpeed || 'normal',
+                                announcementMarquee: sysConfig.announcementMarquee !== false,
+                                announcementBlink: sysConfig.announcementBlink || 'vivid',
+                                announcementLockedNoDismiss: true
                               }),
-                              nextEnabled ? '🟢 Đã BẬT Thông Báo Toàn Hệ Thống ngay lập tức!' : '⚪ Đã TẮT Thông Báo Toàn Hệ Thống!'
+                              nextEnabled ? '🟢 Đã BẬT Quảng Cáo Khóa Cố Định toàn hệ thống!' : '⚪ Đã TẮT Quảng Cáo toàn hệ thống!'
                             );
                           }}
-                          className={`py-2.5 px-3 rounded-xl font-black border cursor-pointer transition disabled:opacity-50 ${
+                          className={`silk-btn py-2.5 px-3 rounded-xl font-black border cursor-pointer disabled:opacity-50 ${
                             sysConfig.announcementEnabled
                               ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                               : 'bg-slate-950 border-slate-700 text-slate-400'
                           }`}
                         >
-                          {sysConfig.announcementEnabled ? '🟢 ĐANG HIỆN THÔNG BÁO' : '⚪ ĐANG TẮT THÔNG BÁO'}
+                          {sysConfig.announcementEnabled ? '🟢 ĐANG PHÁT SÓNG (KHÓA ẨN)' : '⚪ ĐANG TẮT PHÁT SÓNG'}
                         </button>
                         <select
-                          value={sysConfig.announcementType}
+                          value={sysConfig.announcementType || 'promo'}
                           onChange={(e) => setSysConfig((p) => ({ ...p, announcementType: e.target.value }))}
                           className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold"
                         >
-                          <option value="info">💙 Thông Tin (Cyan)</option>
-                          <option value="success">💚 Chúc Mừng (Emerald)</option>
-                          <option value="warning">💛 Lưu Ý (Amber)</option>
-                          <option value="promo">💖 Sự Kiện Đặc Biệt (Pink)</option>
+                          <option value="promo">💖 Sự Kiện Đặc Biệt (Royal Pink)</option>
+                          <option value="crimson">🔥 Báo Hiệu Khẩn (Đỏ Hoàng Gia)</option>
+                          <option value="warning">💛 Lưu Ý Nổi Bật (Vàng Gold)</option>
+                          <option value="success">💚 Chúc Mừng (Ngọc Bích)</option>
+                          <option value="info">💙 Thông Tin (Xanh Aurora)</option>
                         </select>
+                      </div>
+
+                      {/* 8 Exclusive System-Only Icons */}
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-black text-amber-200">✨ Chọn Biểu Tượng Độc Quyền (chỉ Kids Academy Pro có):</div>
+                        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                          {EXCLUSIVE_BROADCAST_ICONS.map((iconMeta) => {
+                            const active = (sysConfig.announcementIcon || 'celestial_megaphone') === iconMeta.id;
+                            return (
+                              <button
+                                key={iconMeta.id}
+                                type="button"
+                                onClick={() => setSysConfig((p) => ({ ...p, announcementIcon: iconMeta.id }))}
+                                title={`${iconMeta.name}: ${iconMeta.desc}`}
+                                className={`silk-btn p-1.5 rounded-xl border flex flex-col items-center gap-0.5 cursor-pointer ${
+                                  active
+                                    ? 'border-amber-300 bg-pink-500/25 shadow-md'
+                                    : 'border-white/10 bg-slate-950/80 hover:border-pink-300/45'
+                                }`}
+                              >
+                                <ExclusiveBroadcastIcon id={iconMeta.id} size={24} />
+                                <span className="text-[8.5px] font-bold text-slate-200 truncate w-full text-center">{iconMeta.name.split(' ')[0]}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
                       <input
                         type="text"
                         value={sysConfig.announcementText || ''}
                         onChange={(e) => setSysConfig((p) => ({ ...p, announcementText: e.target.value }))}
-                        placeholder="Nhập nội dung thông báo gửi tới toàn bộ học viên..."
+                        placeholder="Nhập nội dung quảng cáo / thông báo chạy toàn hệ thống..."
                         className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-semibold"
                       />
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          maxLength={26}
+                          value={sysConfig.announcementBadge || ''}
+                          onChange={(e) => setSysConfig((p) => ({ ...p, announcementBadge: e.target.value }))}
+                          placeholder="Nhãn (vd: ĐỘC QUYỀN • HOT)"
+                          className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-amber-200 font-bold"
+                        />
+                        <select
+                          value={sysConfig.announcementSpeed || 'normal'}
+                          onChange={(e) => setSysConfig((p) => ({ ...p, announcementSpeed: e.target.value }))}
+                          className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-cyan-200 font-bold"
+                        >
+                          <option value="slow">🐢 Chạy chậm dễ đọc</option>
+                          <option value="normal">✨ Tốc độ vừa mượt</option>
+                          <option value="fast">⚡ Chạy nhanh nổi bật</option>
+                        </select>
+                        <select
+                          value={sysConfig.announcementBlink || 'vivid'}
+                          onChange={(e) => setSysConfig((p) => ({ ...p, announcementBlink: e.target.value }))}
+                          className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-pink-200 font-bold"
+                        >
+                          <option value="vivid">🚨 Nhấp nháy mạnh</option>
+                          <option value="gentle">🌙 Nhấp nháy dịu</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-white/10 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sysConfig.announcementMarquee !== false}
+                            onChange={(e) => setSysConfig((p) => ({ ...p, announcementMarquee: e.target.checked }))}
+                            className="accent-pink-400 w-3.5 h-3.5"
+                          />
+                          <span className="font-bold text-slate-200 text-[11px]">Chạy chữ ngang liền mạch (Marquee)</span>
+                        </label>
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-950/45 border border-rose-400/35 text-[11px] font-bold text-rose-200">
+                          🔒 Khóa cứng: Người dùng KHÔNG thể tự ẩn
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           type="text"
                           value={sysConfig.appName || ''}
@@ -1227,17 +1316,23 @@ export default function AdminDashboardView({
                           runLiveMutation(
                             () => adminApi.updateConfig({
                               announcementEnabled: sysConfig.announcementEnabled,
-                              announcementType: sysConfig.announcementType,
+                              announcementType: sysConfig.announcementType || 'promo',
                               announcementText: sysConfig.announcementText,
+                              announcementIcon: sysConfig.announcementIcon || 'celestial_megaphone',
+                              announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
+                              announcementSpeed: sysConfig.announcementSpeed || 'normal',
+                              announcementMarquee: sysConfig.announcementMarquee !== false,
+                              announcementBlink: sysConfig.announcementBlink || 'vivid',
+                              announcementLockedNoDismiss: true,
                               appName: sysConfig.appName,
                               heroBadge: sysConfig.heroBadge
                             }),
-                            '📢 Đã xuất bản thông báo & thương hiệu lên hệ thống thật!'
+                            '📢 Đã xuất bản quảng cáo khóa cố định & icon độc quyền lên hệ thống thật!'
                           )
                         }
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-black shadow cursor-pointer"
+                        className="silk-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-500 via-cyan-500 to-indigo-600 text-white font-black shadow cursor-pointer"
                       >
-                        💾 Lưu & Phát Sóng Thông Báo Ngay
+                        💾 Lưu &amp; Phát Sóng Quảng Cáo Khóa Cố Định Ngay
                       </button>
                     </div>
                   </div>

@@ -6,7 +6,7 @@ import { drawPvzPlant } from './pvzArtworkRenderer.js';
  * Scaled carefully (`size / 84`) with vertical anchor centered at `h * 0.56` so even
  * tall crowns, horns, halos & gatling barrels fit completely inside the card!
  */
-export default function PvzPlantCardThumb({ spec, size = 40 }) {
+function PvzPlantCardThumb({ spec, size = 40 }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -33,3 +33,5 @@ export default function PvzPlantCardThumb({ spec, size = 40 }) {
     />
   );
 }
+
+export default React.memo(PvzPlantCardThumb);

@@ -107,6 +107,16 @@ export default function PlantZombieDefenseGame({
     status: simRef.current.status
   }));
   const rewardGrantedRef = useRef(false);
+  const lastHudRef = useRef({
+    sun: -1,
+    score: -1,
+    killed: -1,
+    wave: -1,
+    totalWaves: -1,
+    plantFood: -1,
+    status: ''
+  });
+  const ctxRef = useRef(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -256,17 +266,28 @@ export default function PlantZombieDefenseGame({
       vfx.floatTexts = vfx.floatTexts.filter((f) => f.life > 0);
 
       hudTimer += rawDt;
-      if (hudTimer >= 0.14) {
+      if (hudTimer >= 0.16) {
         hudTimer = 0;
-        setHud({
-          sun: st.sun,
-          score: st.score,
-          killed: st.killed,
-          wave: Math.min(st.totalWaves, st.wave),
-          totalWaves: st.totalWaves,
-          plantFood: st.plantFood || 0,
-          status: st.status
-        });
+        const clampedWave = Math.min(st.totalWaves, st.wave);
+        const pf = st.plantFood || 0;
+        const prev = lastHudRef.current;
+        if (
+          prev.sun !== st.sun ||
+          prev.score !== st.score ||
+          prev.killed !== st.killed ||
+          prev.wave !== clampedWave ||
+          prev.totalWaves !== st.totalWaves ||
+          prev.plantFood !== pf ||
+          prev.status !== st.status
+        ) {
+          lastHudRef.current = { sun: st.sun, score: st.score, killed: st.killed, wave: clampedWave, totalWaves: st.totalWaves, plantFood: pf, status: st.status };
+          setHud(lastHudRef.current);
+        }
+      }
+
+      if (typeof document !== 'undefined' && (document.hidden || (pendingQuiz && tick > 0.1))) {
+        rafId = requestAnimationFrame(frame);
+        return;
       }
 
       const cv = canvasRef.current;
@@ -275,13 +296,14 @@ export default function PlantZombieDefenseGame({
         if (cv.width !== CANVAS_W * dpr || cv.height !== CANVAS_H * dpr) {
           cv.width = CANVAS_W * dpr;
           cv.height = CANVAS_H * dpr;
+          ctxRef.current = null;
         }
-        const ctx = cv.getContext('2d');
+        const ctx = ctxRef.current || (ctxRef.current = cv.getContext('2d', { desynchronized: true }) || cv.getContext('2d'));
         const sx = vfx.shakeSec > 0 ? (Math.random() - 0.5) * vfx.shakeMag * 2 : 0;
         const sy = vfx.shakeSec > 0 ? (Math.random() - 0.5) * vfx.shakeMag * 2 : 0;
         ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, sy * dpr);
         ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = dpr > 1.25 ? 'medium' : 'high';
 
         const hTile = hoverRef.current;
         const hoverState = hTile
@@ -320,7 +342,7 @@ export default function PlantZombieDefenseGame({
           drawPvzProjectile(ctx, pr, LAWN_X + pr.x * CELL_W, LAWN_Y + (pr.row + 0.44) * CELL_H, tick);
         }
 
-        const sortedZ = [...st.zombies].sort((a, b) => a.row - b.row);
+        const sortedZ = st.zombies.length > 1 ? [...st.zombies].sort((a, b) => a.row - b.row) : st.zombies;
         for (const z of sortedZ) {
           const zSpec = PVZ_ZOMBIES.find((s) => s.id === z.zId) || PVZ_ZOMBIES[0];
           drawPvzZombie(ctx, zSpec, z, LAWN_X + z.x * CELL_W, LAWN_Y + (z.row + 0.54) * CELL_H, tick);

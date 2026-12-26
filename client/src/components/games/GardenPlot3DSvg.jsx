@@ -276,7 +276,7 @@ function renderBotanicalSprite(species, growth) {
   );
 }
 
-export default function GardenPlot3DSvg({
+function GardenPlot3DSvg({
   species,
   growth = 0,
   moisture = 65,
@@ -377,3 +377,5 @@ export default function GardenPlot3DSvg({
     </svg>
   );
 }
+
+export default React.memo(GardenPlot3DSvg);

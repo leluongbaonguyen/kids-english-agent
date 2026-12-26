@@ -159,7 +159,13 @@ const DEFAULT_SYSTEM_CONFIG = {
   versionLabel: 'V20.0 FLAGSHIP',
   announcementEnabled: false,
   announcementText: '',
-  announcementType: 'info', // 'info' | 'success' | 'warning' | 'promo'
+  announcementType: 'promo', // 'info' | 'success' | 'warning' | 'promo' | 'crimson'
+  announcementIcon: 'celestial_megaphone',
+  announcementBadge: 'ĐỘC QUYỀN • LIVE',
+  announcementSpeed: 'normal', // 'slow' | 'normal' | 'fast'
+  announcementMarquee: true,
+  announcementBlink: 'vivid', // 'gentle' | 'vivid'
+  announcementLockedNoDismiss: true,
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
@@ -2624,6 +2630,19 @@ export class SystemAdminDO extends DurableObject {
     merged.communityChatEnabled = merged.communityChatEnabled !== false;
     merged.communityChatSlowModeSec = Math.max(0, Math.min(60, Math.round(Number(merged.communityChatSlowModeSec) || 0)));
     merged.communityChatAnnouncement = String(merged.communityChatAnnouncement || '').trim().slice(0, 280);
+    const validAnnTypes = new Set(['info', 'success', 'warning', 'promo', 'crimson']);
+    const validAnnIcons = new Set([
+      'celestial_megaphone', 'crown_lotus', 'phoenix_crest', 'moon_fox_seal',
+      'emerald_dragon', 'diamond_alert', 'sakura_ribbon', 'star_trophy'
+    ]);
+    const validAnnSpeeds = new Set(['slow', 'normal', 'fast']);
+    merged.announcementType = validAnnTypes.has(merged.announcementType) ? merged.announcementType : 'promo';
+    merged.announcementIcon = validAnnIcons.has(merged.announcementIcon) ? merged.announcementIcon : 'celestial_megaphone';
+    merged.announcementBadge = String(merged.announcementBadge || 'ĐỘC QUYỀN • LIVE').trim().slice(0, 26) || 'ĐỘC QUYỀN • LIVE';
+    merged.announcementSpeed = validAnnSpeeds.has(merged.announcementSpeed) ? merged.announcementSpeed : 'normal';
+    merged.announcementMarquee = merged.announcementMarquee !== false;
+    merged.announcementBlink = merged.announcementBlink === 'gentle' ? 'gentle' : 'vivid';
+    merged.announcementLockedNoDismiss = true;
     const candidatePerfMode = String(merged.performanceOptimizeMode || '').trim();
     merged.performanceOptimizeMode = VALID_PERFORMANCE_OPTIMIZE_MODES.has(candidatePerfMode)
       ? candidatePerfMode

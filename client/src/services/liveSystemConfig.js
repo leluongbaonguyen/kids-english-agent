@@ -38,7 +38,13 @@ const DEFAULT_SNAPSHOT = {
     versionLabel: 'V20.0 FLAGSHIP',
     announcementEnabled: false,
     announcementText: '',
-    announcementType: 'info',
+    announcementType: 'promo',
+    announcementIcon: 'celestial_megaphone',
+    announcementBadge: 'ĐỘC QUYỀN • LIVE',
+    announcementSpeed: 'normal',
+    announcementMarquee: true,
+    announcementBlink: 'vivid',
+    announcementLockedNoDismiss: true,
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
@@ -103,6 +109,8 @@ function sanitizeSystemConfig(rawCfg = {}) {
   merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
   merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
   merged.updateWaitConfig = sanitizeUpdateWaitConfig(merged.updateWaitConfig);
+  merged.announcementLockedNoDismiss = true;
+  if (!merged.announcementBadge) merged.announcementBadge = 'ĐỘC QUYỀN • LIVE';
   return merged;
 }
 

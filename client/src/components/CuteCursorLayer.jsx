@@ -227,7 +227,8 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
 
     const isDinoActiveNow = () =>
       document.documentElement?.dataset?.dinoActive === 'true' ||
-      document.documentElement?.getAttribute('data-perf-tier') === 'lite';
+      document.documentElement?.getAttribute('data-perf-tier') === 'lite' ||
+      Boolean(document.querySelector('[data-arena-game-host="true"]'));
 
     const spawnParticle = (
       x,
