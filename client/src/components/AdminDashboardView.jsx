@@ -210,6 +210,10 @@ export default function AdminDashboardView({
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
+    announcementLinkChat: true,
+    announcementChatChannel: 'general',
+    announcementSyncChatPin: true,
+    announcementIncludeUpdates: true,
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
@@ -1295,7 +1299,7 @@ export default function AdminDashboardView({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-white/10 cursor-pointer">
                           <input
                             type="checkbox"
@@ -1303,9 +1307,47 @@ export default function AdminDashboardView({
                             onChange={(e) => setSysConfig((p) => ({ ...p, announcementMarquee: e.target.checked }))}
                             className="accent-pink-400 w-3.5 h-3.5"
                           />
-                          <span className="font-bold text-slate-200 text-[11px]">Chạy chữ ngang liền mạch (Marquee)</span>
+                          <span className="font-bold text-slate-200 text-[11px]">Chạy chữ ngang liền mạch</span>
+                        </label>
+                        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-sky-300/25 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sysConfig.announcementLinkChat !== false}
+                            onChange={(e) => setSysConfig((p) => ({ ...p, announcementLinkChat: e.target.checked }))}
+                            className="accent-sky-400 w-3.5 h-3.5"
+                          />
+                          <span className="font-bold text-sky-100 text-[11px]">Liên kết bấm mở Chat Chung</span>
+                        </label>
+                        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-amber-300/25 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sysConfig.announcementSyncChatPin !== false}
+                            onChange={(e) => setSysConfig((p) => ({ ...p, announcementSyncChatPin: e.target.checked }))}
+                            className="accent-amber-400 w-3.5 h-3.5"
+                          />
+                          <span className="font-bold text-amber-100 text-[11px]">Tự ghim vào đầu Kênh Chat Chung</span>
+                        </label>
+                        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-emerald-300/25 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sysConfig.announcementIncludeUpdates !== false}
+                            onChange={(e) => setSysConfig((p) => ({ ...p, announcementIncludeUpdates: e.target.checked }))}
+                            className="accent-emerald-400 w-3.5 h-3.5"
+                          />
+                          <span className="font-bold text-emerald-100 text-[11px]">Gộp thông báo bản cập nhật mới</span>
                         </label>
                       </div>
+                      <select
+                        value={sysConfig.announcementChatChannel || 'general'}
+                        onChange={(e) => setSysConfig((p) => ({ ...p, announcementChatChannel: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-sky-400/35 text-sky-200 font-bold text-xs"
+                        aria-label="Kênh Chat Chung liên kết"
+                      >
+                        <option value="general">🇻🇳 Liên kết kênh: Sảnh Chung Việt Nam</option>
+                        <option value="study_qa">📚 Liên kết kênh: Hỏi Bài Anh–Trung</option>
+                        <option value="parents">👨‍👩‍👧 Liên kết kênh: Góc Phụ Huynh</option>
+                        <option value="multiplayer">🎮 Liên kết kênh: Rủ Chơi 2–6 Người</option>
+                      </select>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
@@ -1340,6 +1382,10 @@ export default function AdminDashboardView({
                               announcementMarquee: sysConfig.announcementMarquee !== false,
                               announcementBlink: sysConfig.announcementBlink || 'vivid',
                               announcementLockedNoDismiss: true,
+                              announcementLinkChat: sysConfig.announcementLinkChat !== false,
+                              announcementChatChannel: sysConfig.announcementChatChannel || 'general',
+                              announcementSyncChatPin: sysConfig.announcementSyncChatPin !== false,
+                              announcementIncludeUpdates: sysConfig.announcementIncludeUpdates !== false,
                               appName: sysConfig.appName,
                               heroBadge: sysConfig.heroBadge
                             }),

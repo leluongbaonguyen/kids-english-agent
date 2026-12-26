@@ -167,6 +167,10 @@ const DEFAULT_SYSTEM_CONFIG = {
   announcementMarquee: true,
   announcementBlink: 'vivid', // 'gentle' | 'vivid'
   announcementLockedNoDismiss: true,
+  announcementLinkChat: true,
+  announcementChatChannel: 'general',
+  announcementSyncChatPin: true,
+  announcementIncludeUpdates: true,
   maintenanceMode: false,
   maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
   motion3dMode: 'ultra', // 'ultra' | 'balanced' | 'eco'
@@ -2643,6 +2647,14 @@ export class SystemAdminDO extends DurableObject {
     merged.announcementBadge = String(merged.announcementBadge || 'ĐỘC QUYỀN • LIVE').trim().slice(0, 26) || 'ĐỘC QUYỀN • LIVE';
     merged.announcementSpeed = validAnnSpeeds.has(merged.announcementSpeed) ? merged.announcementSpeed : 'normal';
     merged.announcementFont = validAnnFonts.has(merged.announcementFont) ? merged.announcementFont : 'vietnam_modern';
+    merged.announcementLinkChat = merged.announcementLinkChat !== false;
+    merged.announcementSyncChatPin = merged.announcementSyncChatPin !== false;
+    merged.announcementIncludeUpdates = merged.announcementIncludeUpdates !== false;
+    const validChatCh = new Set(['general', 'study_qa', 'parents', 'multiplayer']);
+    merged.announcementChatChannel = validChatCh.has(merged.announcementChatChannel) ? merged.announcementChatChannel : 'general';
+    if (merged.announcementSyncChatPin && merged.announcementEnabled && String(merged.announcementText || '').trim()) {
+      merged.communityChatAnnouncement = String(merged.announcementText).trim().slice(0, 280);
+    }
     merged.announcementMarquee = merged.announcementMarquee !== false;
     merged.announcementBlink = merged.announcementBlink === 'gentle' ? 'gentle' : 'vivid';
     merged.announcementLockedNoDismiss = true;

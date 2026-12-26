@@ -190,13 +190,16 @@ export const Header = memo(function Header({
       }
     };
     const onChatOpen = () => setChatUnreadCount(0);
+    const onOpenUpdate = () => setIsUpdateModalOpen(true);
     window.addEventListener('kids-ai-reminder-count', onCount);
     window.addEventListener('kids-community-chat-event', onChatEv);
     window.addEventListener('kids-open-community-chat', onChatOpen);
+    window.addEventListener('kids-open-app-update', onOpenUpdate);
     return () => {
       window.removeEventListener('kids-ai-reminder-count', onCount);
       window.removeEventListener('kids-community-chat-event', onChatEv);
       window.removeEventListener('kids-open-community-chat', onChatOpen);
+      window.removeEventListener('kids-open-app-update', onOpenUpdate);
     };
   }, []);
   const [updateState, setUpdateState] = useState(getAppUpdateState);

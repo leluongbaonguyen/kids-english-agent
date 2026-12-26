@@ -46,6 +46,10 @@ const DEFAULT_SNAPSHOT = {
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
+    announcementLinkChat: true,
+    announcementChatChannel: 'general',
+    announcementSyncChatPin: true,
+    announcementIncludeUpdates: true,
     maintenanceMode: false,
     maintenanceMessage: 'Hệ thống đang bảo trì nâng cấp dữ liệu song ngữ. Vui lòng quay lại sau ít phút!',
     motion3dMode: 'ultra',
@@ -111,6 +115,12 @@ function sanitizeSystemConfig(rawCfg = {}) {
   merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
   merged.updateWaitConfig = sanitizeUpdateWaitConfig(merged.updateWaitConfig);
   merged.announcementLockedNoDismiss = true;
+  merged.announcementLinkChat = merged.announcementLinkChat !== false;
+  merged.announcementSyncChatPin = merged.announcementSyncChatPin !== false;
+  merged.announcementIncludeUpdates = merged.announcementIncludeUpdates !== false;
+  if (!['general', 'study_qa', 'parents', 'multiplayer'].includes(merged.announcementChatChannel)) {
+    merged.announcementChatChannel = 'general';
+  }
   if (!['vietnam_modern', 'editorial_serif', 'kawaii_rounded'].includes(merged.announcementFont)) {
     merged.announcementFont = 'vietnam_modern';
   }

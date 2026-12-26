@@ -10,7 +10,9 @@ import {
   Gamepad2,
   ShieldAlert,
   VolumeX,
-  RefreshCw
+  RefreshCw,
+  Megaphone,
+  DownloadCloud
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
@@ -18,6 +20,14 @@ import { apiRequest } from '../services/apiClient.js';
 import { adminApi } from '../services/adminApi.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { ExclusiveBroadcastIcon } from './ExclusiveBroadcastIcons.jsx';
+import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { getAppUpdateState, subscribeAppUpdate } from '../services/appUpdateService.js';
+import {
+  clearUnreadChatTickerDot,
+  openUpdateFromBroadcast,
+  recordLatestChatForTicker
+} from '../services/broadcastHubBridge.js';
 
 export const COMMUNITY_CHAT_CHANNELS = [
   { id: 'general', icon: '🇻🇳', label: 'Sảnh Chung Việt Nam', short: 'Sảnh Chung' },
@@ -96,8 +106,23 @@ export default function CommunityChatModal({
   const [replyTo, setReplyTo] = useState(null);
   const [roomInviteCode, setRoomInviteCode] = useState(initialRoomInvite || '');
   const [errorNote, setErrorNote] = useState('');
+  const [liveSysCfg, setLiveSysCfg] = useState(() => getLiveSystemSnapshot()?.systemConfig || {});
+  const [appUpdateInfo, setAppUpdateInfo] = useState(() => getAppUpdateState());
   const activeMotif = useActiveLayoutMotif();
   const bottomRef = useRef(null);
+
+  useEffect(() => {
+    const u1 = subscribeLiveSystemConfig((snap) => setLiveSysCfg(snap?.systemConfig || {}));
+    const u2 = subscribeAppUpdate(setAppUpdateInfo);
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) clearUnreadChatTickerDot();
+  }, [isOpen]);
 
   const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
   const myUserId = String(currentUser?.id || '');
@@ -150,6 +175,7 @@ export default function CommunityChatModal({
         setOnlineUsersCount(Math.max(1, detail.onlineUsersCount));
       }
       if (detail.action === 'new_message' && detail.message) {
+        recordLatestChatForTicker({ ...detail.message, channel: detail.channel || channel });
         if (detail.channel === channel) {
           setMessages((prev) => {
             if (prev.some((m) => m.id === detail.message.id)) return prev;
@@ -242,6 +268,22 @@ export default function CommunityChatModal({
     }
   };
 
+  const handleBroadcastMessageToBanner = async (msg) => {
+    if (!isAdmin || !msg?.text) return;
+    try {
+      await adminApi.updateConfig({
+        announcementEnabled: true,
+        announcementText: String(msg.text).trim().slice(0, 240),
+        announcementSyncChatPin: true,
+        announcementLockedNoDismiss: true
+      });
+      playMatchSound();
+      addToast?.('📢 Đã đẩy tin nhắn này lên Thanh Quảng Cáo Khóa Cố Định toàn hệ thống!', 'success');
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể đẩy tin nhắn lên Banner.', 'error');
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -320,10 +362,33 @@ export default function CommunityChatModal({
           ))}
         </div>
 
-        {/* Admin Announcement & Pinned Messages */}
-        {(announcement || pinnedMessages.length > 0) && (
-          <div className="shrink-0 px-3.5 py-2 bg-amber-500/12 border-b border-amber-300/30 space-y-1">
-            {announcement && (
+        {/* Unified System Broadcast, New Update & Pinned Messages Header */}
+        {((liveSysCfg.announcementEnabled && liveSysCfg.announcementText) || appUpdateInfo?.hasUpdate || announcement || pinnedMessages.length > 0) && (
+          <div data-chat-broadcast-sync="true" className="shrink-0 px-3.5 py-2 bg-amber-500/12 border-b border-amber-300/30 space-y-1.5">
+            {liveSysCfg.announcementEnabled && liveSysCfg.announcementText && (
+              <div className="text-[11px] font-bold text-pink-100 flex items-center gap-2 min-w-0">
+                <ExclusiveBroadcastIcon id={liveSysCfg.announcementIcon || 'celestial_megaphone'} size={18} className="shrink-0" />
+                <span className="truncate">{liveSysCfg.announcementText}</span>
+              </div>
+            )}
+            {appUpdateInfo?.hasUpdate && (
+              <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-emerald-200 bg-emerald-500/15 border border-emerald-400/35 rounded-xl px-2.5 py-1">
+                <span className="truncate">
+                  🆕 Đã có bản cập nhật mới ({appUpdateInfo.latestBuildId || 'mới'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openUpdateFromBroadcast();
+                    onClose?.();
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 font-black text-[10px] shrink-0 cursor-pointer"
+                >
+                  <DownloadCloud className="w-3 h-3" /> Cập nhật
+                </button>
+              </div>
+            )}
+            {announcement && announcement !== liveSysCfg.announcementText && (
               <div className="text-[11px] font-black text-amber-200 flex items-center gap-1.5">
                 <span>📢</span>
                 <span className="truncate">{announcement}</span>
@@ -463,6 +528,15 @@ export default function CommunityChatModal({
                             className="px-1.5 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Pin className="w-3 h-3" /> {m.pinned ? 'Bỏ ghim' : 'Ghim'}
+                          </button>
+                          <button
+                            type="button"
+                            data-chat-push-banner-btn="true"
+                            onClick={() => handleBroadcastMessageToBanner(m)}
+                            className="px-1.5 py-0.5 rounded-lg bg-pink-500/25 hover:bg-pink-500/40 text-pink-100 inline-flex items-center gap-1 cursor-pointer"
+                            title="Đẩy tin nhắn này lên Thanh Quảng Cáo toàn hệ thống"
+                          >
+                            <Megaphone className="w-3 h-3" /> Đẩy Banner
                           </button>
                           {!isMine && (
                             <button
