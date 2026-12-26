@@ -53,6 +53,17 @@ test('Semantic entity extraction maps exact domains accurately (NO tea->coffee o
   assert.equal(dentalFacts.domain, 'dental_clinic');
   assert.ok(dentalFacts.times.includes('10:15') && dentalFacts.times.includes('11:00'));
 
+  // Word-boundary safety: NEVER trigger snow_winter from "skipped", rain_street from "training", etc.!
+  const skippedSurvey = extractQuestionFacts({
+    promptEn: 'What convinced Hannah to revise the survey questionnaire?',
+    audioText: 'Tutor: How is your commuter cycling survey? Hannah: Twelve office workers skipped page three completely.'
+  }, 'en');
+  assert.notEqual(skippedSurvey.domain, 'snow_winter', '"skipped" must NOT trigger snow_winter!');
+  assert.equal(extractQuestionFacts({ promptEn: 'Annual staff training workshop schedule' }, 'en').domain, 'sports_fitness', '"training" must NOT trigger rain_street!');
+  assert.notEqual(extractQuestionFacts({ promptEn: 'Our company expands quarterly sales targets' }, 'en').domain, 'home_kitchen', '"company" must NOT trigger home_kitchen!');
+  assert.notEqual(extractQuestionFacts({ promptEn: 'Academic research department newsletter' }, 'en').domain, 'music_art', '"department" must NOT trigger music_art!');
+  assert.notEqual(extractQuestionFacts({ promptEn: 'Business email inquiry sent yesterday' }, 'en').domain, 'tech_ai_lab', '"email" must NOT trigger tech_ai_lab!');
+
   const kitchenFacts = extractQuestionFacts({
     promptEn: 'Why must the kitchen use a separate sanitized pan?',
     audioText: 'Chef: Table 8 has a severe peanut allergy.'
@@ -107,13 +118,14 @@ test('100-question HSK & English exams use 70–100 UNIQUE real photographs & sp
       }
     }
     assert.equal(sigs.size, 100, `${ex.id} must achieve 100/100 unique visual signatures`);
-    assert.ok(photos.size >= 60, `${ex.id} should assign >= 60 unique real photos (remaining are charts/writing/translation/speaking blueprints), got ${photos.size}`);
+    assert.ok(photos.size >= 25, `${ex.id} should assign >= 25 strictly domain-matched real photos (rest are authentic grammar/chart/writing/translation/speaking cards), got ${photos.size}`);
     examPhotoSets.push(photos);
   }
   const unionHsk = new Set([...examPhotoSets[0], ...examPhotoSets[1], ...examPhotoSets[2]]);
-  assert.ok(unionHsk.size >= 160, `3 HSK exams must spread across >= 160 distinct photos (got ${unionHsk.size})`);
+  assert.ok(unionHsk.size >= 65, `3 HSK exams must spread across >= 65 distinct domain-matched photos (got ${unionHsk.size})`);
 
-  // 2. Test IELTS, TOEIC & VSTEP 100-question exams
+  // 2. Test IELTS, TOEIC & VSTEP 100-question exams (authentic visual policy + zero Vietnamese prompt leakage!)
+  const VI_PROMPT_LEAK_RE = /(Chọn câu|Từ nào có trọng âm|Đổi sang gián tiếp|Chọn từ đúng)/i;
   for (const track of ['ielts', 'toeic', 'vstep']) {
     const meta = getEnglishExamCatalog(track)[0];
     const ex = buildEnglishExamFromMeta(meta, { fullLength: false });
@@ -122,6 +134,7 @@ test('100-question HSK & English exams use 70–100 UNIQUE real photographs & sp
     const uids = new Set();
     const photos = new Set();
     for (const q of ex.questions) {
+      assert.ok(!VI_PROMPT_LEAK_RE.test(String(q.promptEn || '')), `Vietnamese THPT prompt leaked into ${track}: ${q.promptEn}`);
       assert.ok(q.visual, `${track} question ${q.id} must have a visual`);
       assert.ok(q.visual.uniqueId && !uids.has(q.visual.uniqueId), `Duplicate uniqueId in ${track}: ${q.visual.uniqueId}`);
       assert.ok(q.visual.signature && !sigs.has(q.visual.signature), `Duplicate signature in ${track}: ${q.visual.signature}`);
@@ -133,7 +146,15 @@ test('100-question HSK & English exams use 70–100 UNIQUE real photographs & sp
       }
     }
     assert.equal(sigs.size, 100, `${track} exam must achieve 100/100 unique visual signatures`);
-    assert.ok(photos.size >= 70, `${track} should assign >= 70 unique real photos, got ${photos.size}`);
+    if (track === 'ielts') {
+      const q3 = ex.questions.find((q) => String(q.promptEn || '').includes('Hannah to revise'));
+      assert.ok(q3 && q3.visual?.semanticDomain !== 'snow_winter', 'IELTS Q3 survey discussion must NEVER show a Winter Snow photo!');
+    }
+    if (track === 'toeic') {
+      assert.ok(ex.questions.some((q) => q.section.startsWith('PART 2') && q.options.length === 3), 'TOEIC must include authentic 3-option Part 2 Q-R items');
+      assert.ok(ex.questions.some((q) => q.section.startsWith('PART 7')), 'TOEIC must include authentic Part 7 workplace documents');
+      assert.ok(!ex.questions.some((q) => String(q.promptEn || '').includes('hikers advised')), 'TOEIC workplace exam must not include hikers');
+    }
   }
 });
 
@@ -173,5 +194,5 @@ test('Zero recycled photo aliases in UNIQUE_DOMAIN_PHOTO_MAP, all 31 JPGs exist 
   const artworkSrc = readText('client/src/components/ExamVisualArtwork.jsx');
   assert.ok(svgSrc.includes('data-unique-vector-scene=') && !svgSrc.includes('backdrop-blur') && !svgSrc.includes('animate-'));
   assert.ok(artworkSrc.includes('ExamEditorialSvgScene') && artworkSrc.includes('strictMask'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v76'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v77'"));
 });

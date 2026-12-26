@@ -155,37 +155,37 @@ function normalizeLegacySceneKey(rawKey = '') {
  * dental_clinic BEFORE hospital_clinic, snow_winter BEFORE mountain_trail, kitchen BEFORE restaurant!).
  */
 const DOMAIN_RULES = [
-  { domain: 'tea_house', re: /绿茶|红茶|乌龙茶|泡茶|茶馆|茶杯|喝茶|奶茶|green tea|oolong|teapot|tea house|herbal tea|matcha/i },
-  { domain: 'dental_clinic', re: /牙医|牙科|刷牙|补牙|dental|dentist|toothache|toothbrush/i },
-  { domain: 'pharmacy', re: /药店|买药|中药|感冒药|处方|pharmacy|prescription|aspirin|capsule|tablet/i },
-  { domain: 'hospital_clinic', re: /医院|医生|护士|发烧|感冒|生病|看病|手术|体检|病房|头痛|hospital|clinic|doctor|patient|surgical|fever|symptom|health/i },
-  { domain: 'snow_winter', re: /下.{0,1}雪|大雪|积雪|雪天|雪地|暴雪|雪花|滑雪|冬天|寒冷|冰冷|零下|羽绒服|snow|snowy|winter|frost|blizzard|below freezing|ski/i },
-  { domain: 'rain_street', re: /下雨|大雨|雨伞|折叠伞|带伞|湿|阴雨|rain|rainy|umbrella|storm|downpour|rainfall|flood|coastal fog/i },
-  { domain: 'home_kitchen', re: /厨房|做晚饭|做饭|菜板|煮汤|锅|炒菜|kitchen|cooking|stove|pan|broth|chef|sous-chef|utensils|recipe|baking/i },
-  { domain: 'restaurant', re: /饭馆|餐厅|菜单|点菜|筷子|饺子|面条|请客吃饭|晚饭|午饭|restaurant|menu|dining|waiter|tasting menu|table 8|dinner|lunch|breakfast|cuisine/i },
-  { domain: 'coffee_shop', re: /咖啡|美式|拿铁|面包|甜点|咖啡店|coffee|espresso|latte|flat white|oat-milk|barista|café|cafe|pastries|croissant/i },
-  { domain: 'fruit_market', re: /苹果|西瓜|香蕉|水果|草莓|橙子|葡萄|斤|菜市场|水果店|apple|fuji|pear|banana|fruit|produce|orchard|market|vendor|vegetable|organic/i },
-  { domain: 'clothing_boutique', re: /毛衣|皮鞋|衣服|裙子|大号|中号|袖子|打折|八五折|服装店|试穿|外套|coat|wool|sweater|jacket|shirt|dress|shoe|size|price tag|boutique|retail|fashion|clothing/i },
-  { domain: 'airport_gate', re: /机场|飞机|航班|护照|登机口|机票|行李|起飞|东航|airport|flight|boarding|gate|passport|airline|baggage|luggage|terminal|aviation|delayed/i },
-  { domain: 'train_station', re: /高铁|火车|火车站|检票口|动车|地铁|站台|候车|开车|train|railway|platform|express|subway|metro|station|commuter|passenger|track inspection/i },
-  { domain: 'warehouse_coldchain', re: /仓库|冷链|货箱|传感器|物流|装车|货架|口岸|快递|warehouse|pallet|cold-chain|sensor|freight|logistics|crate|truck|supply chain|loading|cargo|shipment/i },
-  { domain: 'library_desk', re: /图书馆|词典|借书|阅览|书店|小说|工具书|library|librarian|drop-box|overdue|dictionary|book|manuscript|archive|reading room|textbook/i },
-  { domain: 'school_classroom', re: /教室|上课|老师|学生|黑板|作业|大学|课程|学校|考试|classroom|lecture|professor|student|university|campus|school|curriculum|seminar|homework|scholarship|postgraduate/i },
-  { domain: 'mountain_trail', re: /爬山|登山|徒步|山顶|山林|远足|mountain|hike|hiker|trail|summit|ranger|refill station|national park|camping|backpack/i },
-  { domain: 'sunny_park', re: /公园|散步|跑步|阳光|天气好|凉快|出太阳|树荫|park|garden|jog|stroll|sunny|breeze|tree canopies|shaded|outdoor|plaza/i },
-  { domain: 'office_meeting', re: /办公室|开会|经理|汇报|报告|合同|公司|加班|同事|团队|项目|会议室|office|meeting|manager|boardroom|quarterly|report|colleague|client|audit|merger|contract|employee|workplace|hr|recruitment/i },
-  { domain: 'bank_finance', re: /银行|账号|刷卡|存款|汇款|价格|块钱|元|预算|投资|经济|bank|finance|budget|grant|tax|rebate|invest|price|economy|economical|billing|fee|cost|£|\$|¥/i },
-  { domain: 'hotel_lobby', re: /酒店|宾馆|房间|前台|退房|入住|民宿|hotel|booking|check-in|receptionist|guest|hospitality|lobby|accommodation|reservation/i },
-  { domain: 'museum_heritage', re: /文庙|古越|遗产|博物馆|历史|文物|传统|建筑|北京|河内|museum|heritage|monument|artefact|archive|timber|historic|architecture|culture|venetian/i },
-  { domain: 'tech_ai_lab', re: /电脑|手机|网络|软件|人工智能|AI|屏幕|数字|数据|互联网|机器人|computer|software|patch|broadband|digital|cyber|robot|algorithm|virtual lobby|remote link|cloud|video call|smartphone|app/i },
-  { domain: 'green_energy', re: /环保|节能|电池|太阳能|新能源|低碳|排放|气候|solar|renewable|green roof|heat island|energy|battery|carbon|climate|sustainable|sedum|rooftop|pollution/i },
-  { domain: 'ocean_ecology', re: /海洋|大海|海岸|岛|鱼|水|珊瑚|生态|保护|ocean|sea|coastal|marine|island|ferry|whale|wetland|longitude|latitude|maritime|shipwreck|river|rainfall|nautical/i },
-  { domain: 'sports_fitness', re: /运动|体育|锻炼|足球|篮球|游泳|比赛|健身|sport|fitness|exercise|match|race|training|athlete|gym|workout/i },
-  { domain: 'family_home', re: /爸爸|妈妈|妹妹|弟弟|哥哥|姐姐|家|客厅|卧室|周末|朋友|family|parents|mother|father|sister|brother|relative|home|living room|neighbor|weekend|sleep|bedroom|dream/i },
-  { domain: 'music_art', re: /音乐|画|电影|唱歌|展览|艺术|钢琴|书画|music|art|exhibition|painting|curation|film|piano|concert|guitar|theater/i },
-  { domain: 'cyber_law', re: /规定|规则|法律|安全|隐私|禁止|权利|责任|law|legislation|regulation|compliance|security|confidential|ethics|safety|policy|prevent|ban/i },
-  { domain: 'city_transit', re: /城市|交通|道路|公交|骑车|出租车|走路|街|city|urban|traffic|congestion|bus|street|bicycle|taxi|commute|corridor|pedestrian/i },
-  { domain: 'language_study', re: /汉语|中文|英语|词汇|语法|发音|翻译|声调|汉字|口语|写作|language|bilingual|vocabulary|grammar|pronunciation|translation|essay|idiom|synonym|collocation/i }
+  { domain: 'tea_house', re: /绿茶|红茶|乌龙茶|泡茶|茶馆|茶杯|喝茶|奶茶|\b(green tea|oolong|teapot|tea house|herbal tea|matcha)\b/i },
+  { domain: 'dental_clinic', re: /牙医|牙科|刷牙|补牙|\b(dental|dentist|toothache|toothbrush)\b/i },
+  { domain: 'pharmacy', re: /药店|买药|中药|感冒药|处方|\b(pharmacy|pharmacist|prescription|aspirin|capsule|tablet|tablets)\b/i },
+  { domain: 'hospital_clinic', re: /医院|医生|护士|发烧|感冒|生病|看病|手术|体检|病房|头痛|\b(hospital|clinic|doctor|patient|surgical|fever|symptom|healthcare|health)\b/i },
+  { domain: 'snow_winter', re: /下.{0,1}雪|大雪|积雪|雪天|雪地|暴雪|雪花|滑雪|冬天|寒冷|冰冷|零下|羽绒服|\b(snow|snowy|snowfall|winter|frost|blizzard|below freezing|ski|skiing|skier|skiers)\b/i },
+  { domain: 'rain_street', re: /下雨|大雨|雨伞|折叠伞|带伞|阴雨|\b(rain|rainy|umbrella|storm|downpour|rainfall|flood|coastal fog)\b/i },
+  { domain: 'home_kitchen', re: /厨房|做晚饭|做饭|菜板|煮汤|炒菜|\b(kitchen|cooking|stove|pan|pans|broth|chef|sous-chef|utensils|recipe|baking)\b/i },
+  { domain: 'restaurant', re: /饭馆|餐厅|菜单|点菜|筷子|饺子|面条|请客吃饭|晚饭|午饭|\b(restaurant|menu|dining|waiter|tasting menu|table 8|dinner|lunch|breakfast|cuisine|dumpling|dumplings)\b/i },
+  { domain: 'coffee_shop', re: /咖啡|美式|拿铁|面包|甜点|咖啡店|\b(coffee|espresso|latte|flat white|oat-milk|barista|café|cafe|pastries|croissant)\b/i },
+  { domain: 'fruit_market', re: /苹果|西瓜|香蕉|水果|草莓|橙子|葡萄|菜市场|水果店|\b(apple|apples|fuji|pear|pears|banana|fruit|produce|orchard|orchards|market|vendor|vegetable|vegetables|organic)\b/i },
+  { domain: 'clothing_boutique', re: /毛衣|皮鞋|衣服|裙子|大号|中号|袖子|打折|八五折|服装店|试穿|外套|\b(coat|wool|sweater|jacket|shirt|dress|shoe|shoes|price tag|boutique|retail|fashion|clothing|fitting room)\b/i },
+  { domain: 'airport_gate', re: /机场|飞机|航班|护照|登机口|机票|行李|起飞|东航|\b(airport|flight|boarding|gate|passport|airline|baggage|luggage|terminal|aviation|shuttle)\b/i },
+  { domain: 'train_station', re: /高铁|火车|火车站|检票口|动车|地铁|站台|候车|开车|\b(train|trains|railway|platform|express|subway|metro|station|passenger|passengers|track inspection)\b/i },
+  { domain: 'warehouse_coldchain', re: /仓库|冷链|货箱|传感器|物流|装车|货架|口岸|快递|\b(warehouse|pallet|pallets|cold-chain|sensor|sensors|freight|logistics|crate|crates|truck|supply chain|cargo|shipment|forklift)\b/i },
+  { domain: 'library_desk', re: /图书馆|词典|借书|阅览|书店|小说|工具书|\b(library|libraries|librarian|drop-box|overdue|dictionary|book|books|manuscript|archive|reading room|textbook)\b/i },
+  { domain: 'school_classroom', re: /教室|上课|老师|学生|黑板|作业|大学|课程|学校|考试|\b(classroom|lecture|professor|student|students|university|campus|school|curriculum|seminar|homework|scholarship|postgraduate|survey|questionnaire|tutor|pilot)\b/i },
+  { domain: 'mountain_trail', re: /爬山|登山|徒步|山顶|山林|远足|\b(mountain|hike|hiker|hikers|trail|summit|ranger|refill station|national park|camping|backpack)\b/i },
+  { domain: 'sunny_park', re: /公园|散步|跑步|阳光|天气好|凉快|出太阳|树荫|\b(park|garden|jog|stroll|sunny|breeze|tree canopies|shaded|outdoor|plaza)\b/i },
+  { domain: 'office_meeting', re: /办公室|开会|经理|汇报|报告|合同|公司|加班|同事|团队|项目|会议室|\b(office|meeting|manager|boardroom|quarterly|report|colleague|colleagues|client|audit|merger|contract|employee|employees|workplace|hr|recruitment|procurement|invoice|memorandum|supervisor)\b/i },
+  { domain: 'bank_finance', re: /银行|账号|刷卡|存款|汇款|价格|块钱|预算|投资|经济|\b(bank|banking|finance|financial|budget|grant|tax|rebate|invest|price|economy|economical|billing|fee|cost|£|\$|¥)\b/i },
+  { domain: 'hotel_lobby', re: /酒店|宾馆|房间|前台|退房|入住|民宿|\b(hotel|booking|check-in|receptionist|guest|hospitality|lobby|accommodation|reservation|apartments)\b/i },
+  { domain: 'museum_heritage', re: /文庙|古越|遗产|博物馆|历史|文物|传统|建筑|北京|河内|\b(museum|heritage|monument|artefact|artefacts|timber|historic|architecture|culture|venetian|courtyard)\b/i },
+  { domain: 'tech_ai_lab', re: /电脑|手机|网络|软件|人工智能|屏幕|数字|数据|互联网|机器人|\b(ai|computer|software|patch|broadband|digital|cyber|cybersecurity|robot|algorithm|virtual lobby|remote link|cloud|video call|smartphone|app|server|servers|backup|kernel)\b/i },
+  { domain: 'green_energy', re: /环保|节能|电池|太阳能|新能源|低碳|排放|气候|\b(solar|renewable|green roof|heat island|energy|battery|batteries|carbon|climate|sustainable|sedum|rooftop|pollution|wind turbine|hydrogen)\b/i },
+  { domain: 'ocean_ecology', re: /海洋|大海|海岸|岛屿|鱼类|珊瑚|生态|\b(ocean|sea|seas|coastal|marine|island|ferry|whale|whales|wetland|wetlands|maritime|shipwreck|river|rainfall|nautical|coral|reef|reefs)\b/i },
+  { domain: 'sports_fitness', re: /运动|体育|锻炼|足球|篮球|游泳|比赛|健身|\b(sport|sports|fitness|exercise|match|race|training|athlete|gym|workout|swimming|membership)\b/i },
+  { domain: 'family_home', re: /爸爸|妈妈|妹妹|弟弟|哥哥|姐姐|客厅|卧室|周末|朋友|\b(family|parents|mother|father|sister|brother|relative|living room|neighbor|weekend|sleep|bedroom|dream)\b/i },
+  { domain: 'music_art', re: /音乐|画展|电影|唱歌|展览|艺术|钢琴|书画|\b(music|art|arts|exhibition|painting|paintings|curation|film|piano|concert|guitar|theater|orchestra|symphony)\b/i },
+  { domain: 'cyber_law', re: /规定|规则|法律|安全|隐私|禁止|权利|责任|\b(law|laws|legislation|regulation|compliance|security|confidential|ethics|policy|courtroom|gavel|ban)\b/i },
+  { domain: 'city_transit', re: /城市|交通|道路|公交|骑车|出租车|走路|街道|\b(city|urban|traffic|congestion|bus|buses|street|bicycle|cycling|taxi|commute|commuter|corridor|pedestrian)\b/i },
+  { domain: 'language_study', re: /汉语|中文|英语|词汇|语法|发音|翻译|声调|汉字|口语|写作|\b(language|bilingual|vocabulary|grammar|pronunciation|translation|essay|idiom|synonym|collocation)\b/i }
 ];
 
 function detectPrimaryDomain(text = '', explicitKey = '') {
@@ -431,7 +431,7 @@ function extractSemanticTokens(text = '') {
  * Pick the SINGLE BEST, HIGHEST-RELEVANCE, UNUSED photograph for a question
  * from the 1,031-photo local library (31 hero JPGs + 1,000 WebP pool photos!).
  */
-function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, preferHero = false }) {
+function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, preferHero = false, strictDomainOnly = false }) {
   const heroUrl = UNIQUE_DOMAIN_PHOTO_MAP[domain];
   const hints = extractSemanticTokens(fullContext);
 
@@ -440,8 +440,10 @@ function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, prefer
     return { url: heroUrl, caption: '', isHero: true, license: 'Editorial HD' };
   }
 
-  // Search target domain bucket first, then semantic neighbor domains, then any remaining pool photo
-  const domainOrder = [domain, ...(DOMAIN_NEIGHBORS[domain] || []), ...Object.keys(EXAM_DOMAIN_PALETTES)];
+  // When strictDomainOnly is true (non-photo official exam items), NEVER fall back to unrelated domains!
+  const domainOrder = strictDomainOnly
+    ? [domain]
+    : [domain, ...(DOMAIN_NEIGHBORS[domain] || []), ...Object.keys(EXAM_DOMAIN_PALETTES)];
   const visitedDomains = new Set();
 
   for (const candDomain of domainOrder) {
@@ -489,7 +491,8 @@ function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, prefer
     }
   }
 
-  // Last-resort unused hero photo across any domain
+  // Last-resort unused hero photo across any domain (disabled when strictDomainOnly!)
+  if (strictDomainOnly) return null;
   for (const [d, url] of Object.entries(UNIQUE_DOMAIN_PHOTO_MAP)) {
     if (!usedPhotoFiles.has(url)) {
       return { url, caption: '', isHero: true, license: 'Editorial HD', matchedDomain: d };
@@ -505,23 +508,44 @@ function pickBestUniquePhoto({ domain, fullContext, seed, usedPhotoFiles, prefer
 function pickArchetype({ q, facts, usedPhotoFiles }) {
   const tp = String(q.type || 'mcq').toLowerCase();
   const sk = String(q.skill || 'reading').toLowerCase();
+  const sec = String(q.section || '').toLowerCase();
 
   // 1. Dedicated productive task formats ALWAYS get tailored structural blueprints
   if (tp === 'writing' || tp === 'summary' || sk === 'writing') return 'writing_blueprint';
   if (tp === 'translation' || sk === 'translation') return 'translation_bridge';
   if (tp === 'speaking' || sk === 'speaking') return 'speaking_cue_card';
 
-  // 2. If there are unused photos available in our 1,031-photo pool, assign REAL matched photography
-  //    to EVERY listening, reading, vocabulary, cloze, and everyday situational question!
-  if (usedPhotoFiles.size < EXAM_PHOTO_POOL_1000.length + Object.keys(UNIQUE_DOMAIN_PHOTO_MAP).length) {
-    // Keep crisp syntax diagram only for pure explicit word-order/error-spotting exercises
-    if (tp === 'word_order' || tp === 'sentence_order' || tp === 'error_spot') {
+  // 2. Explicit pure grammar / syntax / error spotting / TOEIC Part 2 & Part 5 / IELTS TFNG
+  //    NEVER attach random unrelated stock photos to pure exam-structure items!
+  const isExplicitPhotoTask = /part 1\s*[·:-]\s*photograph|看图|photo-anchored|\bphotograph\b|\bpicture\b/.test(sec) || Boolean(q.visual?.photoUrl);
+  if (tp === 'word_order' || tp === 'sentence_order' || tp === 'error_spot') {
+    return 'grammar_blueprint';
+  }
+  if (!isExplicitPhotoTask) {
+    if (/part 5|incomplete sentence|grammar|structured accuracy|language_study/.test(sec) || facts.domain === 'language_study') {
       return 'grammar_blueprint';
     }
-    return 'editorial_photo';
+    if (/part 2\s*[·:-]\s*question/.test(sec)) {
+      return 'scene_illustration';
+    }
+    if (tp === 'tfng' || tp === 'ynng' || tp === 'gap_fill') {
+      if (facts.percents.length >= 1 || facts.years.length >= 2) return 'data_infographic';
+      return 'vocab_concept_art';
+    }
+    if (/part 6|part 7|memorandum|invoice|schedule/.test(sec)) {
+      return 'calendar_card';
+    }
   }
 
-  // 3. Fallback procedural exhibits (if an exam ever exceeded 1,031 questions!)
+  // 3. Only attach real photos when explicitly a photo task OR a concrete domain-matched scenario
+  //    (NEVER slap random snow/ocean/general_life photos onto unrelated academic questions!)
+  if (usedPhotoFiles.size < EXAM_PHOTO_POOL_1000.length + Object.keys(UNIQUE_DOMAIN_PHOTO_MAP).length) {
+    if (isExplicitPhotoTask || (facts.domain && facts.domain !== 'general_life')) {
+      return 'editorial_photo';
+    }
+  }
+
+  // 4. Fallback crisp official procedural exhibits
   if (facts.domain === 'train_station' || facts.domain === 'airport_gate') {
     if (facts.codes.length > 0 || facts.times.length > 0) return 'transport_board';
   }
@@ -601,18 +625,20 @@ export function compileUniqueVisualForQuestion({
   let archetype = pickArchetype({ q, facts, usedPhotoFiles });
   const seed = hashVisualSeed(`${examId}:${q.id || qIdx}:${qIdx}:${facts.promptText.slice(0, 60)}`);
 
-  // Enforce STRICT per-exam photo uniqueness from our 1,031-photo pool (0 repeats inside any exam!)
+  // Enforce STRICT per-exam photo uniqueness AND strict domain relevance (never jump to unrelated snow/ocean!)
   let chosenPhoto = null;
   if (archetype === 'editorial_photo') {
+    const isExplicitPhoto = /part 1\s*[·:-]\s*photograph|看图|photo-anchored/.test(String(q.section || '').toLowerCase()) || Boolean(q.visual?.photoUrl);
     chosenPhoto = pickBestUniquePhoto({
       domain: facts.domain,
       fullContext: facts.fullContext,
       seed,
       usedPhotoFiles,
-      preferHero: q.skill === 'listening' && qIdx < 12
+      preferHero: q.skill === 'listening' && qIdx < 12,
+      strictDomainOnly: !isExplicitPhoto
     });
     if (!chosenPhoto) {
-      archetype = 'scene_illustration';
+      archetype = facts.percents.length >= 1 ? 'data_infographic' : facts.times.length > 0 ? 'clock_scene' : 'scene_illustration';
     } else {
       usedPhotoFiles.add(chosenPhoto.url);
     }

@@ -8,7 +8,13 @@
  */
 
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
-import { ENGLISH_THEORY_QUIZ_BANK } from '../data/englishTheoryEncyclopedia.js';
+import {
+  OFFICIAL_TOEIC_PART2_ITEMS,
+  OFFICIAL_IELTS_LISTENING_ITEMS,
+  OFFICIAL_TOEIC_PART7_ITEMS,
+  OFFICIAL_VSTEP_READING_ITEMS,
+  OFFICIAL_ETS_PART5_EXTRA
+} from './officialExamAuthenticBank.js';
 import { buildOfficialEnglishSectionTimers } from '../constants/englishExamsBlueprint.js';
 import { assignUniqueVisualsToExam } from './examUniqueVisualEngine.js';
 
@@ -433,9 +439,62 @@ export function expandEnglishExamTo100(baseExam, rng) {
   let vCursor = 0;
   let audioSeq = 1;
 
-  // 1. Listening dialogues & audio items (skipped when focusSkill !== 'listening')
+  // 1. Track-authentic Listening items (NO hikers/apples inside TOEIC Workplace!)
   if (!focusSkill || focusSkill === 'listening') {
-    for (const item of pickManyUnique(rng, EXTRA_ENGLISH_LISTENING_ITEMS, EXTRA_ENGLISH_LISTENING_ITEMS.length)) {
+    // 1a. IELTS & VSTEP official-sample-modeled academic/social dialogues & lectures
+    if (track !== 'toeic') {
+      for (const il of pickManyUnique(rng, OFFICIAL_IELTS_LISTENING_ITEMS, OFFICIAL_IELTS_LISTENING_ITEMS.length)) {
+        if (countSkill('listening') >= targetListen) break;
+        const shuf = shuffleWithCorrect(rng, il.opts.map((text) => ({ text })), il.c);
+        tryPush({
+          id: `${idPrefix}-il-${chosen.length + 1}`,
+          skill: 'listening',
+          section: il.part,
+          type: 'mcq',
+          accent: il.accent,
+          visual: il.sceneKey ? { type: 'scene', sceneKey: il.sceneKey, badge: `${track.toUpperCase()} LISTENING`, caption: il.q.slice(0, 48) } : undefined,
+          audioTurns: il.turns,
+          transcript: il.turns.map((t) => `${t.speaker}: ${t.text}`).join('\n'),
+          promptEn: il.q,
+          options: shuf.options,
+          correctIndex: shuf.correctIndex,
+          explanation: il.exp,
+          examTipVi: 'Tập trung bắt paraphrase ở lượt đáp của nhân vật có thẩm quyền (nhân viên, hướng dẫn viên, giảng viên).'
+        });
+      }
+    }
+
+    // 1b. TOEIC Part 2 authentic 3-option Question–Response items (NO printed answer spoilers!)
+    if (track === 'toeic') {
+      for (const p2 of pickManyUnique(rng, OFFICIAL_TOEIC_PART2_ITEMS, OFFICIAL_TOEIC_PART2_ITEMS.length)) {
+        if (countSkill('listening') >= targetListen) break;
+        const shuf = shuffleWithCorrect(rng, p2.opts.map((text) => ({ text })), p2.c);
+        const audioTurns = [
+          { speaker: 'Question', gender: 'male', accent: 'US', text: p2.q },
+          ...shuf.options.map((o) => ({ speaker: `Option ${o.id}`, gender: 'female', accent: 'UK', text: o.text }))
+        ];
+        tryPush({
+          id: `${idPrefix}-p2-${chosen.length + 1}`,
+          skill: 'listening',
+          section: 'PART 2 · QUESTION–RESPONSE — Mark the best response (A), (B), or (C)',
+          type: 'mcq',
+          accent: 'US',
+          audioTurns,
+          audioText: `${p2.q} ${shuf.options.map((o) => `${o.id}. ${o.text}`).join(' ')}`,
+          transcript: `Q: ${p2.q}\n${shuf.options.map((o) => `${o.id}: ${o.text}`).join('\n')}`,
+          promptEn: 'Listen to the spoken question and choose the most natural response (A, B, or C).',
+          options: shuf.options,
+          correctIndex: shuf.correctIndex,
+          explanation: p2.exp,
+          examTipVi: 'Loại ngay đáp án Yes/No với câu hỏi Wh- và cảnh giác bẫy lặp từ đồng âm.'
+        });
+      }
+    }
+
+    const eligibleExtra = track === 'toeic'
+      ? EXTRA_ENGLISH_LISTENING_ITEMS.filter((it) => !['mountain', 'market'].includes(it.sceneKey))
+      : EXTRA_ENGLISH_LISTENING_ITEMS;
+    for (const item of pickManyUnique(rng, eligibleExtra, eligibleExtra.length)) {
       if (countSkill('listening') >= targetListen) break;
       const shuf = shuffleWithCorrect(rng, item.options, item.correctIndex);
       tryPush({
@@ -461,23 +520,69 @@ export function expandEnglishExamTo100(baseExam, rng) {
 
     while (countSkill('listening') < targetListen && vCursor < vocabPool.length) {
       const v = vocabPool[vCursor++];
-      if (tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-l`, track, 'listening', audioSeq))) {
+      const cand = buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-l`, track, 'listening', audioSeq);
+      if (cand && cand.promptEn.includes('___________') && tryPush(cand)) {
         audioSeq += 1;
       }
     }
   }
 
-  // 2. Reading & Academic Lexis / Grammar (when full exam OR focusSkill === 'reading')
+  // 2. Reading & Academic Lexis / Grammar (100% PURE ENGLISH — ZERO Vietnamese THPT prompts!)
   if (!focusSkill || focusSkill === 'reading') {
     const readCap = focusSkill === 'reading' ? ENGLISH_TARGET_QUESTIONS : (track === 'toeic' ? ENGLISH_TARGET_QUESTIONS : ENGLISH_TARGET_QUESTIONS - 4);
-    for (const g of pickManyUnique(rng, ADVANCED_GRAMMAR_AND_LEXIS_BANK, ADVANCED_GRAMMAR_AND_LEXIS_BANK.length)) {
+
+    // 2a. Authentic TOEIC Part 7 single documents (PO, Notice, Invoice Email, HR Memo)
+    if (track === 'toeic') {
+      for (const doc of pickManyUnique(rng, OFFICIAL_TOEIC_PART7_ITEMS, OFFICIAL_TOEIC_PART7_ITEMS.length)) {
+        if (chosen.length >= readCap) break;
+        const shuf = shuffleWithCorrect(rng, doc.opts.map((text) => ({ text })), doc.c);
+        tryPush({
+          id: `${idPrefix}-p7-${chosen.length + 1}`,
+          skill: 'reading',
+          section: 'PART 7 · READING COMPREHENSION — Single Passage',
+          passageTitle: doc.title,
+          passageEn: doc.passage,
+          type: 'mcq',
+          promptEn: doc.q,
+          options: shuf.options,
+          correctIndex: shuf.correctIndex,
+          explanation: doc.exp,
+          examTipVi: 'Quét ngày tháng, số lượng và điều kiện ngoại lệ (prior to / unless / remaining) trong văn bản.'
+        });
+      }
+    }
+
+    // 2b. Authentic VSTEP / IELTS Reading Comprehension passages (B1–C1)
+    if (track !== 'toeic') {
+      for (const rd of pickManyUnique(rng, OFFICIAL_VSTEP_READING_ITEMS, OFFICIAL_VSTEP_READING_ITEMS.length)) {
+        if (chosen.length >= readCap) break;
+        const shuf = shuffleWithCorrect(rng, rd.opts.map((text) => ({ text })), rd.c);
+        tryPush({
+          id: `${idPrefix}-vr-${chosen.length + 1}`,
+          skill: 'reading',
+          section: track === 'vstep' ? 'READING · B1–C1 PASSAGE COMPREHENSION' : 'READING · ACADEMIC COMPREHENSION & INFERENCE',
+          passageTitle: rd.title,
+          passageEn: rd.passage,
+          type: 'mcq',
+          promptEn: rd.q,
+          options: shuf.options,
+          correctIndex: shuf.correctIndex,
+          explanation: rd.exp,
+          examTipVi: 'Đối chiếu câu chứa từ khóa rồi nhận diện ý tương đương (paraphrase), tránh bẫy chép nguyên chữ.'
+        });
+      }
+    }
+
+    // 2c. Pure-English ETS Part 5 + C1 Grammar & Collocations (NO Vietnamese questions!)
+    const pureGrammarBank = [...ADVANCED_GRAMMAR_AND_LEXIS_BANK, ...OFFICIAL_ETS_PART5_EXTRA];
+    for (const g of pickManyUnique(rng, pureGrammarBank, pureGrammarBank.length)) {
       if (chosen.length >= readCap) break;
       const shuf = shuffleWithCorrect(rng, g.opts.map((text) => ({ text })), g.c);
       tryPush({
         id: `${idPrefix}-ag-${chosen.length + 1}`,
         skill: 'reading',
         section: track === 'toeic'
-          ? 'PART 5 · INCOMPLETE SENTENCES — Advanced Grammar & Collocations'
+          ? 'PART 5 · INCOMPLETE SENTENCES — Grammar & Business Collocations'
           : track === 'vstep'
           ? 'READING & USE OF ENGLISH · B2–C1 Structure & Lexis'
           : 'READING & ACADEMIC LEXIS · Band 7.5–9.0 Precision',
@@ -487,28 +592,6 @@ export function expandEnglishExamTo100(baseExam, rng) {
         correctIndex: shuf.correctIndex,
         explanation: g.exp,
         examTipVi: 'Phân tích cấu trúc mệnh đề, đảo ngữ, thức giả định và collocation học thuật trước khi chọn đáp án.'
-      });
-    }
-
-    const theoryPool = pickManyUnique(rng, Array.isArray(ENGLISH_THEORY_QUIZ_BANK) ? ENGLISH_THEORY_QUIZ_BANK : [], 70);
-    for (const tq of theoryPool) {
-      if (chosen.length >= readCap) break;
-      if (!tq?.question || !Array.isArray(tq.options) || tq.options.length < 3) continue;
-      const correctIdx = typeof tq.answerIndex === 'number'
-        ? tq.answerIndex
-        : tq.options.findIndex((o) => o === tq.answer);
-      if (correctIdx < 0) continue;
-      const shuf = shuffleWithCorrect(rng, tq.options.map((text) => ({ text: String(text) })), correctIdx);
-      tryPush({
-        id: `${idPrefix}-th-${chosen.length + 1}`,
-        skill: 'reading',
-        section: track === 'toeic' ? 'PART 5 · GRAMMAR ACCURACY' : 'READING & GRAMMAR · Structured Accuracy',
-        type: 'mcq',
-        promptEn: tq.question,
-        options: shuf.options,
-        correctIndex: shuf.correctIndex,
-        explanation: tq.explanation || `Đáp án đúng: ${tq.options[correctIdx]}`,
-        examTipVi: 'Kiểm tra dấu hiệu thì, dạng động từ và cấu trúc câu gốc.'
       });
     }
   }
