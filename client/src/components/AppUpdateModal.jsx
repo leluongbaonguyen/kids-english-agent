@@ -98,21 +98,19 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-lg ${
-                state.hasUpdate
-                  ? 'bg-gradient-to-tr from-emerald-400 via-cyan-500 to-indigo-500'
-                  : 'bg-gradient-to-tr from-cyan-500 to-fuchsia-500'
-              }`}
-            >
-              <DownloadCloud className="w-5 h-5" />
+            <div className="relative w-11 h-11 rounded-2xl overflow-hidden border-2 border-pink-200/75 bg-gradient-to-tr from-pink-400 via-purple-400 to-sky-400 shrink-0 shadow-lg">
+              <img
+                src="/mascots/astral_moon_fox.webp"
+                alt="Cáo Mặt Trăng"
+                className="w-full h-full object-cover"
+              />
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-white font-heading truncate">
                 Cập Nhật Phiên Bản Mới Nhất
               </h2>
               <p className="text-[11px] text-cyan-200 font-bold truncate">
-                {state.platform} • Tự động sao lưu trước khi làm mới
+                {state.platform} • Nghỉ êm 10s tải dữ liệu siêu mượt
               </p>
             </div>
           </div>
@@ -245,10 +243,36 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
           </div>
         )}
 
-        {/* Live 5-Step Update Progress */}
+        {/* Live 5-Step Update Progress + Cute 0% -> 100% Bar */}
         {Array.isArray(state.updateSteps) && state.updateSteps.length > 0 && (
-          <div className="rounded-2xl bg-slate-950/90 border border-cyan-400/35 p-3.5 space-y-2">
-            <div className="text-[11px] font-black text-cyan-200">⚙️ Tiến trình cập nhật an toàn (5 bước):</div>
+          <div className="rounded-2xl bg-slate-950/90 border border-pink-300/40 p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black">
+              <span className="text-pink-100">
+                🌸 Tiến trình cập nhật êm ái (5 bước)
+                {isUpdating && state.countdownSec > 0 ? ` • Còn ~${state.countdownSec}s` : ''}
+              </span>
+              <span className="tabular-nums text-amber-200">
+                {Math.round(Number(state.progressPct) || 0)}% / 100%
+              </span>
+            </div>
+            <div
+              data-update-progress-bar="true"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(Number(state.progressPct) || 0)}
+              className="w-full h-3.5 rounded-full bg-slate-900 border border-white/20 p-[2px] overflow-hidden"
+            >
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.max(4, Math.min(100, Number(state.progressPct) || 0))}%`,
+                  background:
+                    'linear-gradient(90deg, #38bdf8 0%, #c084fc 38%, #f472b6 72%, #fde047 100%)',
+                  transition: 'width 200ms linear'
+                }}
+              />
+            </div>
             <div className="space-y-1.5">
               {state.updateSteps.map((step) => (
                 <div key={step.id} className="flex items-center gap-2 text-xs">

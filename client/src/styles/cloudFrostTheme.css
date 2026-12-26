@@ -24,9 +24,9 @@
   /* 4. Miniature Cloud Ribbon for Feature Cards & Interactive Tiles (168x76) */
   --cloud-card-vein: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='76' viewBox='0 0 168 76' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M78 58 C90 42, 114 42, 126 52 C136 44, 154 47, 162 58 C166 66, 154 73, 140 71 C124 69, 102 72, 82 66 Z' fill='%23ffffff' fill-opacity='0.036' stroke='%23e2e8f0' stroke-opacity='0.17' stroke-width='1.05'/%3E%3Cpath d='M92 59 C102 50, 118 51, 128 58 C138 53, 149 55, 154 61' stroke='%23f9a8d4' stroke-opacity='0.19' stroke-width='0.9'/%3E%3Cpath d='M12 22 C24 11, 44 12, 52 21 C60 15, 74 18, 76 26 C77 32, 66 36, 54 34' stroke='%237dd3fc' stroke-opacity='0.14' stroke-width='0.9'/%3E%3C/g%3E%3C/svg%3E");
 
-  /* Only ultra desktop tier enables subtle compositor blur on fixed chrome/modals — ZERO nested blur! */
-  --frost-blur-shell: blur(8px) saturate(132%);
-  --frost-blur-modal: blur(6px) saturate(125%);
+  /* Zero backdrop-filter readback across all tiers — crisp silk-frost gradients + vector cloud veins run 60 FPS everywhere! */
+  --frost-blur-shell: none;
+  --frost-blur-modal: none;
   --frost-rim-light: rgba(255, 255, 255, 0.24);
   --frost-rim-pink: rgba(249, 168, 212, 0.34);
   --frost-rim-cyan: rgba(125, 211, 252, 0.30);
@@ -45,8 +45,8 @@ html body header.mobile-top-header {
   background-position: left top, right bottom, center !important;
   background-repeat: no-repeat, no-repeat, no-repeat !important;
   background-size: 190px auto, 190px auto, cover !important;
-  backdrop-filter: var(--frost-blur-shell) !important;
-  -webkit-backdrop-filter: var(--frost-blur-shell) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-color: rgba(249, 168, 212, 0.38) !important;
 }
 
@@ -86,8 +86,8 @@ html body .mobile-bottom-bar > div {
   background-position: center bottom, center !important;
   background-repeat: no-repeat, no-repeat !important;
   background-size: 220px auto, cover !important;
-  backdrop-filter: var(--frost-blur-shell) !important;
-  -webkit-backdrop-filter: var(--frost-blur-shell) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-color: rgba(249, 168, 212, 0.38) !important;
 }
 
@@ -193,9 +193,9 @@ main button.rounded-3xl.border:not(:disabled):hover,
    4. ALL MODALS, 3D STUDY CLOCK, AI COPILOT DRAWER & DICTIONARY OVERLAYS
    ============================================================================ */
 .viewport-modal-backdrop {
-  background-color: rgba(6, 9, 24, 0.78) !important;
-  backdrop-filter: var(--frost-blur-modal) !important;
-  -webkit-backdrop-filter: var(--frost-blur-modal) !important;
+  background-color: rgba(6, 9, 24, 0.84) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .viewport-modal-panel,

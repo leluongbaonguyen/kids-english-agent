@@ -3,11 +3,15 @@
  * Sync-Before-Update, Cache Storage Purge & Clean Reload Engine
  */
 
-import { safeReloadForNewVersion, APP_RELOADING_EVENT } from '../utils/lazyWithRetry.js';
+import { safeReloadForNewVersion, APP_RELOADING_EVENT, triggerImmediateReload } from '../utils/lazyWithRetry.js';
 import { syncCloudVaultNow, snapshotAllLocalStorageToVault } from './userStateVault.js';
 
 export const APP_UPDATE_EVENT = 'kids-app-update-state';
 export const APP_VERSION_LABEL = 'V20.0';
+export const UPDATE_GRACE_DURATION_MS = 10000;
+
+let pendingFinishReloadUrl = '';
+let pendingFinishTimer = null;
 
 /* global __APP_BUILD_ID__, __APP_BUILT_AT__ */
 const LOCAL_BUILD_ID = typeof __APP_BUILD_ID__ !== 'undefined' ? String(__APP_BUILD_ID__) : 'dev_local';
@@ -47,7 +51,10 @@ let state = {
   lastCheckedAt: null,
   error: '',
   updateStep: 0,
-  updateSteps: []
+  updateSteps: [],
+  progressPct: 0,
+  countdownSec: 0,
+  readyToReload: false
 };
 
 function emitState(partial = {}) {
@@ -182,13 +189,25 @@ function withTimeout(promise, ms = 4000) {
   ]);
 }
 
+export function finishUpdateReloadNow() {
+  if (typeof window === 'undefined') return false;
+  if (pendingFinishTimer) {
+    clearInterval(pendingFinishTimer);
+    pendingFinishTimer = null;
+  }
+  const target = pendingFinishReloadUrl;
+  pendingFinishReloadUrl = '';
+  emitState({ progressPct: 100, countdownSec: 0, readyToReload: true });
+  return triggerImmediateReload(target);
+}
+
 /**
- * 5-Step Zero-Data-Loss Force Update:
+ * 5-Step Zero-Data-Loss Graceful Update (10-second calm rest window with 0% -> 100% progress):
  * 1. Flush & sync all user data to IndexedDB + Cloud Vault
  * 2. Update/activate latest Service Worker (or clear stale SW)
- * 3. Purge 100% of stale Cache Storage entries (v20/v21/old bundles)
+ * 3. Purge 100% of stale Cache Storage entries (old bundles)
  * 4. Verify latest build-meta.json from Cloudflare
- * 5. Hard-reload SPA cleanly with cache-busting query while keeping exact #/route
+ * 5. Calmly count down the rest of UPDATE_GRACE_DURATION_MS (10s) then hard-reload cleanly keeping exact #/route
  */
 export async function applyLatestAppUpdate() {
   if (typeof window === 'undefined') return { ok: false };
@@ -198,28 +217,75 @@ export async function applyLatestAppUpdate() {
     { id: 2, label: 'Làm mới Service Worker chạy nền (Desktop & Mobile PWA)', status: 'pending' },
     { id: 3, label: 'Xóa sạch 100% bộ nhớ đệm giao diện cũ (Cache Storage)', status: 'pending' },
     { id: 4, label: 'Xác thực gói phiên bản mới nhất từ máy chủ Cloudflare', status: 'pending' },
-    { id: 5, label: 'Khởi động lại ứng dụng sạch vào đúng trang hiện tại', status: 'pending' }
+    { id: 5, label: 'Nghỉ nhẹ cho mượt & mở lại ứng dụng sạch vào đúng trang hiện tại', status: 'pending' }
   ];
 
-  const markStep = (idx, statusText) => {
+  const startedAt = Date.now();
+  let stepFloorPct = 0;
+  let allChecksDone = false;
+
+  if (pendingFinishTimer) {
+    clearInterval(pendingFinishTimer);
+    pendingFinishTimer = null;
+  }
+
+  const computeClock = () => {
+    const elapsed = Date.now() - startedAt;
+    const ratio = Math.min(1, elapsed / UPDATE_GRACE_DURATION_MS);
+    const timePct = Math.round(ratio * (allChecksDone ? 100 : 94));
+    const progressPct = Math.min(allChecksDone ? 100 : 95, Math.max(stepFloorPct, timePct));
+    const countdownSec = Math.max(0, Math.ceil((UPDATE_GRACE_DURATION_MS - elapsed) / 1000));
+    return { elapsed, ratio, progressPct, countdownSec };
+  };
+
+  const progressTicker = setInterval(() => {
+    const { progressPct, countdownSec } = computeClock();
+    emitState({
+      status: 'updating',
+      progressPct,
+      countdownSec,
+      readyToReload: allChecksDone
+    });
+  }, 180);
+  pendingFinishTimer = progressTicker;
+
+  const markStep = (idx, statusText, floorPct = stepFloorPct) => {
     stepDefs[idx].status = statusText;
+    stepFloorPct = Math.max(stepFloorPct, floorPct);
+    const { progressPct, countdownSec } = computeClock();
     emitState({
       status: 'updating',
       updateStep: idx + 1,
       updateSteps: stepDefs.map((s) => ({ ...s })),
+      progressPct,
+      countdownSec,
+      readyToReload: allChecksDone,
       error: ''
     });
   };
 
   try {
+    window.sessionStorage.removeItem('kids_chunk_reload_ts_v1');
+    window.dispatchEvent(
+      new CustomEvent(APP_RELOADING_EVENT, {
+        detail: {
+          reason: 'manual_app_update',
+          at: startedAt,
+          durationMs: UPDATE_GRACE_DURATION_MS
+        }
+      })
+    );
+  } catch {}
+
+  try {
     // Step 1: Backup & Cloud Sync (never lose user edits!)
-    markStep(0, 'running');
+    markStep(0, 'running', 4);
     await withTimeout(snapshotAllLocalStorageToVault(false), 1800);
     await withTimeout(syncCloudVaultNow(false), 3800);
-    markStep(0, 'done');
+    markStep(0, 'done', 22);
 
     // Step 2: Refresh Service Worker
-    markStep(1, 'running');
+    markStep(1, 'running', 26);
     if ('serviceWorker' in navigator) {
       try {
         const regs = await navigator.serviceWorker.getRegistrations();
@@ -238,20 +304,20 @@ export async function applyLatestAppUpdate() {
         }
       } catch {}
     }
-    markStep(1, 'done');
+    markStep(1, 'done', 44);
 
     // Step 3: Purge all Cache Storage buckets
-    markStep(2, 'running');
+    markStep(2, 'running', 48);
     if ('caches' in window) {
       try {
         const keys = await window.caches.keys();
         await Promise.all(keys.map((k) => window.caches.delete(k).catch(() => false)));
       } catch {}
     }
-    markStep(2, 'done');
+    markStep(2, 'done', 66);
 
     // Step 4: Verify server build-meta.json fresh
-    markStep(3, 'running');
+    markStep(3, 'running', 70);
     let latestBuildId = state.latestBuildId;
     try {
       const res = await withTimeout(fetch(`/build-meta.json?_t=${Date.now()}`, { cache: 'no-store' }), 3000);
@@ -260,22 +326,43 @@ export async function applyLatestAppUpdate() {
         if (meta?.buildId) latestBuildId = String(meta.buildId);
       }
     } catch {}
-    markStep(3, 'done');
+    markStep(3, 'done', 86);
 
-    // Step 5: Clean reload with cache-busting query param (Loading-only transition, never bounce to Intro)
-    markStep(4, 'running');
-    try {
-      window.sessionStorage.removeItem('kids_chunk_reload_ts_v1');
-      window.dispatchEvent(new CustomEvent(APP_RELOADING_EVENT, { detail: { reason: 'manual_app_update', at: Date.now() } }));
-    } catch {}
+    // Step 5: Graceful rest until full 10-second timeline completes (user may click "Vào ngay" once >= 90%)
+    allChecksDone = true;
+    markStep(4, 'running', 90);
     const url = new URL(window.location.href);
     url.searchParams.set('_v', `${latestBuildId || Date.now()}_${Date.now()}`);
-    await new Promise((r) => setTimeout(r, 260));
-    window.location.replace(`${url.pathname}${url.search}${url.hash}`);
+    pendingFinishReloadUrl = `${url.pathname}${url.search}${url.hash}`;
+
+    const remainingMs = Math.max(260, UPDATE_GRACE_DURATION_MS - (Date.now() - startedAt));
+    await new Promise((r) => setTimeout(r, remainingMs));
+
+    // If user already tapped "Vào ngay", pendingFinishReloadUrl is cleared
+    if (!pendingFinishReloadUrl) {
+      return { ok: true, latestBuildId };
+    }
+
+    markStep(4, 'done', 100);
+    emitState({ progressPct: 100, countdownSec: 0, readyToReload: true });
+    clearInterval(progressTicker);
+    if (pendingFinishTimer === progressTicker) pendingFinishTimer = null;
+    await new Promise((r) => setTimeout(r, 220));
+    const finalUrl = pendingFinishReloadUrl;
+    pendingFinishReloadUrl = '';
+    if (finalUrl) {
+      window.location.replace(finalUrl);
+    }
     return { ok: true, latestBuildId };
   } catch (err) {
+    clearInterval(progressTicker);
+    if (pendingFinishTimer === progressTicker) pendingFinishTimer = null;
+    pendingFinishReloadUrl = '';
     emitState({
       status: 'error',
+      progressPct: 0,
+      countdownSec: 0,
+      readyToReload: false,
       error: err?.message || 'Cập nhật gặp lỗi tạm thời — hãy thử lại.'
     });
     return { ok: false, error: err?.message };

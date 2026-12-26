@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
-import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion, APP_RELOADING_EVENT } from './utils/lazyWithRetry.js';
+import { lazyWithRetry, isChunkLoadError, safeReloadForNewVersion, APP_RELOADING_EVENT, triggerImmediateReload, SAFE_RELOAD_GRACE_MS } from './utils/lazyWithRetry.js';
 import { Header } from './components/Header.jsx';
 import {
   SystemVerticalSidebar,
@@ -82,6 +82,7 @@ import {
   syncDocumentTitleForLearner,
   LEARNER_IDENTITY_EVENT
 } from './services/learnerIdentityEngine.js';
+import { getAppUpdateState, subscribeAppUpdate, finishUpdateReloadNow } from './services/appUpdateService.js';
 import {
   installAccountPersistenceLifecycle,
   ensureCurrentAccountInitialized,
@@ -323,6 +324,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [sessionLockEnabled, setSessionLockEnabled] = useState(() => isSessionGuardActive());
   const [manualIntroOpen, setManualIntroOpen] = useState(false);
   const [appReloadingReason, setAppReloadingReason] = useState('');
+  const [appReloadDurationMs, setAppReloadDurationMs] = useState(SAFE_RELOAD_GRACE_MS);
+  const [appUpdateProgress, setAppUpdateProgress] = useState(null);
   const [guardModal, setGuardModal] = useState({ isOpen: false, mode: 'logout' });
   const [vaultModalOpen, setVaultModalOpen] = useState(false);
   const [ecoModalOpen, setEcoModalOpen] = useState(false);
@@ -507,10 +510,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   useEffect(() => {
     const onReloading = (ev) => {
       setAppReloadingReason(ev?.detail?.reason || 'updating');
+      setAppReloadDurationMs(Number(ev?.detail?.durationMs) || SAFE_RELOAD_GRACE_MS);
     };
     window.addEventListener(APP_RELOADING_EVENT, onReloading);
     return () => window.removeEventListener(APP_RELOADING_EVENT, onReloading);
   }, []);
+
+  useEffect(() => {
+    if (appReloadingReason !== 'manual_app_update') return undefined;
+    setAppUpdateProgress(getAppUpdateState());
+    return subscribeAppUpdate((next) => setAppUpdateProgress(next));
+  }, [appReloadingReason]);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -1147,10 +1157,27 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   // 0. SMOOTH LOADING-ONLY SCREEN DURING VERSION UPDATE / CHUNK SYNC (NEVER OUT TO INTRO!)
   if (appReloadingReason) {
+    const isManualUpdate = appReloadingReason === 'manual_app_update';
+    const activeStepIdx = isManualUpdate ? Math.max(0, (appUpdateProgress?.updateStep || 1) - 1) : -1;
+    const activeStepLabel =
+      isManualUpdate && Array.isArray(appUpdateProgress?.updateSteps)
+        ? appUpdateProgress.updateSteps[activeStepIdx]?.label || ''
+        : '';
     return (
       <AppShellSkeleton
-        message="Đang tải phiên bản mới..."
-        subMessage="Đang giữ nguyên tài khoản & đúng bài học hiện tại của bạn..."
+        message={isManualUpdate ? 'Đang cập nhật phiên bản mới...' : 'Đang đồng bộ gói giao diện mới...'}
+        subMessage="Đang giữ nguyên tài khoản, điểm thưởng & đúng bài học hiện tại của bạn..."
+        durationMs={appReloadDurationMs || SAFE_RELOAD_GRACE_MS}
+        progressPct={isManualUpdate && typeof appUpdateProgress?.progressPct === 'number' ? appUpdateProgress.progressPct : null}
+        countdownSec={isManualUpdate && typeof appUpdateProgress?.countdownSec === 'number' ? appUpdateProgress.countdownSec : null}
+        stepLabel={activeStepLabel}
+        onSkipWait={
+          isManualUpdate
+            ? appUpdateProgress?.readyToReload
+              ? () => finishUpdateReloadNow()
+              : null
+            : () => triggerImmediateReload()
+        }
       />
     );
   }

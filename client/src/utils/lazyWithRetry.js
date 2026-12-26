@@ -1,8 +1,12 @@
 import { lazy } from 'react';
 
 const RELOAD_GUARD_KEY = 'kids_chunk_reload_ts_v1';
-const RELOAD_COOLDOWN_MS = 12000;
+const RELOAD_COOLDOWN_MS = 18000;
+export const SAFE_RELOAD_GRACE_MS = 10000;
 export const APP_RELOADING_EVENT = 'kids-app-reloading';
+
+let pendingReloadTimer = null;
+let pendingReloadUrl = '';
 
 export function isChunkLoadError(err) {
   const msg = String(err?.message || err || '').toLowerCase();
@@ -18,11 +22,39 @@ export function isChunkLoadError(err) {
 }
 
 /**
- * Safely cache-busts the HTML shell while preserving exact `#/route` hash & localStorage/Vault state.
- * Emits APP_RELOADING_EVENT so the app shows ONLY a sleek Loading screen (never kicks out to Intro).
- * Guarded by a 12-second session cooldown so true offline loss never loops.
+ * Allows the user to skip the remaining grace countdown once sync/checks are ready.
  */
-export function safeReloadForNewVersion(reason = 'chunk_mismatch') {
+export function triggerImmediateReload(targetUrl = '') {
+  if (typeof window === 'undefined') return false;
+  if (pendingReloadTimer) {
+    clearTimeout(pendingReloadTimer);
+    pendingReloadTimer = null;
+  }
+  const finalUrl = targetUrl || pendingReloadUrl;
+  pendingReloadUrl = '';
+  try {
+    if (finalUrl) {
+      window.location.replace(finalUrl);
+    } else {
+      window.location.reload();
+    }
+    return true;
+  } catch {
+    try {
+      window.location.reload();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * Safely cache-busts the HTML shell while preserving exact `#/route` hash & localStorage/Vault state.
+ * Waits a calm 10-second breathing window (SAFE_RELOAD_GRACE_MS) with a cute 0% -> 100% progress screen
+ * so data loads smoothly without jarring freezes or sudden refreshes.
+ */
+export function safeReloadForNewVersion(reason = 'chunk_mismatch', graceMs = SAFE_RELOAD_GRACE_MS) {
   if (typeof window === 'undefined') return false;
   try {
     const now = Date.now();
@@ -31,19 +63,24 @@ export function safeReloadForNewVersion(reason = 'chunk_mismatch') {
       return false;
     }
     window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
+    const waitMs = Math.max(0, Number(graceMs) || SAFE_RELOAD_GRACE_MS);
     try {
-      window.dispatchEvent(new CustomEvent(APP_RELOADING_EVENT, { detail: { reason, at: now } }));
+      window.dispatchEvent(
+        new CustomEvent(APP_RELOADING_EVENT, {
+          detail: { reason, at: now, durationMs: waitMs }
+        })
+      );
     } catch {}
     const url = new URL(window.location.href);
     url.searchParams.set('_v', String(now));
-    console.info(`[lazyWithRetry] Reloading app to sync new deployed chunks (${reason})`);
-    setTimeout(() => {
-      try {
-        window.location.replace(`${url.pathname}${url.search}${url.hash}`);
-      } catch {
-        window.location.reload();
-      }
-    }, 90);
+    pendingReloadUrl = `${url.pathname}${url.search}${url.hash}`;
+    console.info(`[lazyWithRetry] Graceful ${waitMs}ms reload to sync new deployed chunks (${reason})`);
+    if (pendingReloadTimer) {
+      clearTimeout(pendingReloadTimer);
+    }
+    pendingReloadTimer = setTimeout(() => {
+      triggerImmediateReload(pendingReloadUrl);
+    }, waitMs);
     return true;
   } catch {
     try {
@@ -64,7 +101,7 @@ export function lazyWithRetry(importFn) {
     try {
       return await importFn();
     } catch (firstErr) {
-      await new Promise((r) => setTimeout(r, 280));
+      await new Promise((r) => setTimeout(r, 320));
       try {
         return await importFn();
       } catch (secondErr) {

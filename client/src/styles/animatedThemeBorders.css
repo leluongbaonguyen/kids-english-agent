@@ -135,8 +135,33 @@ main section[class*="rounded-[2"]::after,
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: 0.94;
+  opacity: 0.9;
   animation: tbOrbitAngle var(--tb-duration, 5.5s) linear infinite;
+  animation-play-state: paused;
+}
+
+/* Hover / keyboard focus wakes the smooth Houdini border orbit (0% idle GPU cost across entire app!) */
+:is(
+  .uni-ornate-frame,
+  .studio-surface,
+  .arena-panel,
+  .arena-panel-accent,
+  .arena-hero-flagship,
+  .kawaii-hero-card,
+  .campaign-studio-surface,
+  .viewport-modal-panel,
+  [data-fold-section],
+  [data-quiz-runner="true"],
+  [data-hsk-question-card="true"],
+  [data-lesson-modal-card="true"],
+  html body header.mobile-top-header,
+  .system-vsidebar,
+  html body .mobile-bottom-bar > div,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"],
+  .tb-animated-frame
+):is(:hover, :focus-within)::after {
+  animation-play-state: running;
 }
 
 /* Eliminate double-overdraw when an animated frame is nested directly inside another animated frame:
@@ -288,6 +313,17 @@ html body header.mobile-top-header::before,
   contain: layout style paint;
   transform: translate3d(0, 0, 0);
   animation: tbRibbonShimmer calc(var(--tb-duration, 5.5s) * 0.85) ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+:is(
+  .kawaii-hero-card,
+  .arena-hero-flagship,
+  html body header.mobile-top-header,
+  .system-vsidebar,
+  .viewport-modal-panel
+):hover::before {
+  animation-play-state: running;
 }
 
 /* Dense inner card grids: static crisp border at rest, ignite full animated rim on hover/focus (0% idle GPU cost!) */
@@ -605,4 +641,9 @@ html[data-theme="daylight"] .theme-mascot-3d-medallion.is-crystal-halo {
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   animation: tbOrbitAngle var(--tb-duration, 5.5s) linear infinite;
+  animation-play-state: paused;
+}
+
+.theme-mascot-3d-medallion.has-live-ring:hover::after {
+  animation-play-state: running;
 }
