@@ -42,6 +42,7 @@ const DEFAULT_SNAPSHOT = {
     announcementIcon: 'celestial_megaphone',
     announcementBadge: 'ĐỘC QUYỀN • LIVE',
     announcementSpeed: 'normal',
+    announcementFont: 'vietnam_modern',
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
@@ -110,6 +111,9 @@ function sanitizeSystemConfig(rawCfg = {}) {
   merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
   merged.updateWaitConfig = sanitizeUpdateWaitConfig(merged.updateWaitConfig);
   merged.announcementLockedNoDismiss = true;
+  if (!['vietnam_modern', 'editorial_serif', 'kawaii_rounded'].includes(merged.announcementFont)) {
+    merged.announcementFont = 'vietnam_modern';
+  }
   if (!merged.announcementBadge) merged.announcementBadge = 'ĐỘC QUYỀN • LIVE';
   return merged;
 }

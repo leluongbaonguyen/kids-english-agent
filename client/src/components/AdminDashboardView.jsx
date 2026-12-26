@@ -206,6 +206,7 @@ export default function AdminDashboardView({
     announcementIcon: 'celestial_megaphone',
     announcementBadge: 'ĐỘC QUYỀN • LIVE',
     announcementSpeed: 'normal',
+    announcementFont: 'vietnam_modern',
     announcementMarquee: true,
     announcementBlink: 'vivid',
     announcementLockedNoDismiss: true,
@@ -1187,6 +1188,7 @@ export default function AdminDashboardView({
                                 announcementIcon: sysConfig.announcementIcon || 'celestial_megaphone',
                                 announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
                                 announcementSpeed: sysConfig.announcementSpeed || 'normal',
+                                announcementFont: sysConfig.announcementFont || 'vietnam_modern',
                                 announcementMarquee: sysConfig.announcementMarquee !== false,
                                 announcementBlink: sysConfig.announcementBlink || 'vivid',
                                 announcementLockedNoDismiss: true
@@ -1278,6 +1280,22 @@ export default function AdminDashboardView({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <select
+                          value={sysConfig.announcementFont || 'vietnam_modern'}
+                          onChange={(e) => setSysConfig((p) => ({ ...p, announcementFont: e.target.value }))}
+                          className="px-3 py-2 rounded-xl bg-slate-950 border border-pink-300/35 text-amber-100 font-bold"
+                          aria-label="Phông chữ tiếng Việt chạy quảng cáo"
+                        >
+                          <option value="vietnam_modern">✨ Be Vietnam Pro — Chuẩn dấu sắc nét</option>
+                          <option value="editorial_serif">👑 Playfair Display — Cổ điển sang trọng</option>
+                          <option value="kawaii_rounded">🌸 Nunito — Bo tròn dễ thương</option>
+                        </select>
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-950/45 border border-rose-400/35 text-[11px] font-bold text-rose-200">
+                          🔒 Khóa cứng: Người dùng KHÔNG thể tự ẩn
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2">
                         <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/90 border border-white/10 cursor-pointer">
                           <input
                             type="checkbox"
@@ -1287,9 +1305,6 @@ export default function AdminDashboardView({
                           />
                           <span className="font-bold text-slate-200 text-[11px]">Chạy chữ ngang liền mạch (Marquee)</span>
                         </label>
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-950/45 border border-rose-400/35 text-[11px] font-bold text-rose-200">
-                          🔒 Khóa cứng: Người dùng KHÔNG thể tự ẩn
-                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1321,6 +1336,7 @@ export default function AdminDashboardView({
                               announcementIcon: sysConfig.announcementIcon || 'celestial_megaphone',
                               announcementBadge: sysConfig.announcementBadge || 'ĐỘC QUYỀN • LIVE',
                               announcementSpeed: sysConfig.announcementSpeed || 'normal',
+                              announcementFont: sysConfig.announcementFont || 'vietnam_modern',
                               announcementMarquee: sysConfig.announcementMarquee !== false,
                               announcementBlink: sysConfig.announcementBlink || 'vivid',
                               announcementLockedNoDismiss: true,

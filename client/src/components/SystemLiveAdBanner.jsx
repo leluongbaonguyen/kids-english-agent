@@ -16,6 +16,12 @@ const SPEED_CLASS = {
   fast: 'lb-speed-fast'
 };
 
+const FONT_CLASS = {
+  vietnam_modern: 'lb-font-vietnam',
+  editorial_serif: 'lb-font-serif',
+  kawaii_rounded: 'lb-font-round'
+};
+
 const COPIES_PER_HALF = 4;
 
 /**
@@ -37,6 +43,7 @@ export const SystemLiveAdBanner = memo(function SystemLiveAdBanner({
   const displayText = text || 'Chào mừng bạn đến với Kids Academy Pro — Học viện song ngữ độc quyền!';
   const themeCls = THEME_CLASS[config.announcementType] || THEME_CLASS.promo;
   const speedCls = SPEED_CLASS[config.announcementSpeed] || SPEED_CLASS.normal;
+  const fontCls = FONT_CLASS[config.announcementFont] || FONT_CLASS.vietnam_modern;
   const iconId = config.announcementIcon || 'celestial_megaphone';
   const badgeText = String(config.announcementBadge || '').trim().slice(0, 18);
   const useMarquee = config.announcementMarquee !== false;
@@ -60,7 +67,7 @@ export const SystemLiveAdBanner = memo(function SystemLiveAdBanner({
       data-no-dismiss="true"
       role="status"
       aria-live="polite"
-      className={`lb-banner-shell ${themeCls} ${speedCls} ${vividBlink ? 'lb-blink-vivid' : ''} w-full px-2.5 sm:px-3 py-1.5 flex items-center gap-2 shadow-md ${className}`}
+      className={`lb-banner-shell ${themeCls} ${speedCls} ${fontCls} ${vividBlink ? 'lb-blink-vivid' : ''} w-full px-2.5 sm:px-3 py-1.5 flex items-center gap-2 shadow-md ${className}`}
     >
       {/* Compact Left Exclusive Emblem + Subtle Live Dot (zero duplicate labels) */}
       <div
