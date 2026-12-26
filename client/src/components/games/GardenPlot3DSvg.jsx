@@ -213,6 +213,58 @@ function renderBotanicalSprite(species, growth) {
         </g>
       )}
 
+      {shape === 'rose' && (
+        <g>
+          <path d="M60 79 Q58 58 60 35" stroke={INK} strokeWidth="7.5" fill="none" strokeLinecap="round" />
+          <path d="M60 79 Q58 58 60 35" stroke="#15803d" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+          <path d="M58 62 Q36 58 32 45 Q47 45 58 56 Z" fill="#22c55e" stroke={INK} strokeWidth="1.5" />
+          <path d="M62 58 Q84 54 88 41 Q73 41 62 52 Z" fill="#4ade80" stroke={INK} strokeWidth="1.5" />
+          {/* Layered velvet rose spiral petals */}
+          <circle cx="60" cy="30" r="19" fill={c2} stroke={INK} strokeWidth="1.6" />
+          <circle cx="51" cy="24" r="11" fill={c1} stroke={INK} strokeWidth="1.3" />
+          <circle cx="69" cy="24" r="11" fill={c1} stroke={INK} strokeWidth="1.3" />
+          <circle cx="60" cy="36" r="12" fill={c1} stroke={INK} strokeWidth="1.3" />
+          <circle cx="60" cy="29" r="9.5" fill={c2} stroke={INK} strokeWidth="1.2" />
+          <path d="M55 28 Q60 22 65 28 Q61 34 57 30" fill="none" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+        </g>
+      )}
+
+      {shape === 'tulip' && (
+        <g>
+          <path d="M60 79 L60 36" stroke={INK} strokeWidth="7.5" fill="none" strokeLinecap="round" />
+          <path d="M60 79 L60 36" stroke="#16a34a" strokeWidth="4.5" fill="none" strokeLinecap="round" />
+          <path d="M58 78 Q36 58 34 38 Q48 52 58 68 Z" fill="#22c55e" stroke={INK} strokeWidth="1.5" />
+          <path d="M62 78 Q84 58 86 38 Q72 52 62 68 Z" fill="#4ade80" stroke={INK} strokeWidth="1.5" />
+          {/* Cupped tulip petals */}
+          <path d="M60 46 Q41 44 42 18 Q52 24 60 12 Q68 24 78 18 Q79 44 60 46 Z" fill={c1} stroke={INK} strokeWidth="1.7" />
+          <path d="M60 46 Q49 38 51 20 Q60 27 69 20 Q71 38 60 46 Z" fill={c2} stroke={INK} strokeWidth="1.2" opacity="0.85" />
+          <ellipse cx="52" cy="26" rx="3" ry="7" fill="#fff" opacity="0.4" />
+        </g>
+      )}
+
+      {shape === 'cloud_tree' && (
+        <g>
+          <path d="M54 79 Q58 58 54 44 L66 44 Q62 58 66 79 Z" fill="#e2e8f0" stroke={INK} strokeWidth="1.7" />
+          <circle cx="39" cy="39" r="15" fill={c2} stroke={INK} strokeWidth="1.5" />
+          <circle cx="81" cy="39" r="15" fill={c2} stroke={INK} strokeWidth="1.5" />
+          <circle cx="52" cy="26" r="16" fill={c1} stroke={INK} strokeWidth="1.5" />
+          <circle cx="69" cy="25" r="15" fill={c1} stroke={INK} strokeWidth="1.5" />
+          <ellipse cx="60" cy="34" rx="22" ry="12" fill="#ffffff" opacity="0.48" />
+          <circle cx="60" cy="18" r="5" fill="#fde047" stroke={INK} strokeWidth="1.1" />
+        </g>
+      )}
+
+      {shape === 'star_flower' && (
+        <g>
+          <path d="M60 79 Q58 58 60 36" stroke={INK} strokeWidth="7.2" fill="none" strokeLinecap="round" />
+          <path d="M60 79 Q58 58 60 36" stroke="#312e81" strokeWidth="4.2" fill="none" strokeLinecap="round" />
+          <ellipse cx="60" cy="30" rx="28" ry="8" transform="rotate(-18 60 30)" fill="none" stroke="#fde047" strokeWidth="2.2" />
+          <polygon points="60,8 66,23 82,23 69,32 74,47 60,38 46,47 51,32 38,23 54,23" fill={c1} stroke={INK} strokeWidth="1.6" />
+          <circle cx="60" cy="28" r="8" fill={c2} stroke="#fff" strokeWidth="1.3" />
+          <circle cx="58" cy="26" r="2.6" fill="#fef9c3" />
+        </g>
+      )}
+
       {/* Stage 4 golden sparkle glints */}
       {growth >= 4 && (
         <g fill="#fef08a" stroke="#b45309" strokeWidth="0.6">
@@ -241,9 +293,9 @@ export default function GardenPlot3DSvg({
   return (
     <svg
       width={size}
-      height={Math.round(size * 0.94)}
-      viewBox="0 0 120 114"
-      className="select-none pointer-events-none shrink-0"
+      height={Math.round(size * 1.12)}
+      viewBox="0 -24 120 138"
+      className="select-none pointer-events-none shrink-0 overflow-visible"
       aria-hidden="true"
     >
       <defs>

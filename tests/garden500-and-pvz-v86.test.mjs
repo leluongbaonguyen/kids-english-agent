@@ -6,6 +6,9 @@ import path from 'node:path';
 import {
   GARDEN_500_PLANTS,
   GARDEN_ZONES_10,
+  GARDEN_ZONES_12,
+  GARDEN_EXTRA_100_PLANTS,
+  GARDEN_600_PLANTS,
   GARDEN_500_STORAGE_KEY,
   getGarden500State,
   getGardenDailyAlertSnapshot,
@@ -53,6 +56,11 @@ test('v86 Garden 500 Catalog has exactly 500 unique plants across 10 zones × 50
   for (const z of GARDEN_ZONES_10) {
     assert.equal(GARDEN_500_PLANTS.filter((p) => p.zoneId === z.id).length, 50);
   }
+  // v91: +100 exotic species across Zones 11 & 12 => 600 unique total plants!
+  assert.equal(GARDEN_ZONES_12.length, 12);
+  assert.equal(GARDEN_EXTRA_100_PLANTS.length, 100);
+  assert.equal(GARDEN_600_PLANTS.length, 600);
+  assert.equal(new Set(GARDEN_600_PLANTS.map((p) => p.id)).size, 600);
 });
 
 test('v86 Garden 500 daily watering alert, decay, weeding, fertilizing, harvest ×2 & plot unlock work accurately', () => {
@@ -169,7 +177,15 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   assert.ok(garden.includes('data-launch-pvz-btn="true"'));
   assert.ok(garden.includes('data-garden-fence="true"'));
   assert.ok(garden.includes('data-garden-action-fx="true"'));
+  assert.ok(garden.includes('data-garden-study-gate="true"'));
+  assert.ok(garden.includes('data-garden-reward-modal="true"'));
+  assert.ok(garden.includes('data-garden-quiz-sources="true"'));
+  assert.ok(garden.includes('GARDEN_600_PLANTS'));
   assert.ok(!garden.includes('backdrop-blur'));
+
+  const plotSvg = readText('client/src/components/games/GardenPlot3DSvg.jsx');
+  assert.ok(plotSvg.includes('viewBox="0 -24 120 138"'), 'GardenPlot3DSvg must reserve 24px top headroom so stage-4 blooms never clip!');
+  assert.ok(plotSvg.includes("shape === 'rose'") && plotSvg.includes("shape === 'tulip'") && plotSvg.includes("shape === 'cloud_tree'") && plotSvg.includes("shape === 'star_flower'"));
 
   const gCss = readText('client/src/styles/gardenEstatePro.css');
   assert.ok(!gCss.includes('backdrop-filter') && !gCss.includes('infinite'));
@@ -208,5 +224,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v90'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v91'"));
 });

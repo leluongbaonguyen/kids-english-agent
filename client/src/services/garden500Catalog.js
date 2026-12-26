@@ -70,6 +70,12 @@ function buildGarden500Catalog() {
       const suffixVi = useSub ? `${mod[0]} ${sub[0]}` : `${z.name.split(' ')[0]} ${mod[0]}`;
       const suffixEn = useSub ? `${mod[1]} ${sub[1]}` : `${mod[1]}`;
       const tagNum = String(idx).padStart(3, '0');
+      // Give rich botanical visual variety even within the same zone!
+      const shapeByNoun =
+        noun[1] === 'Rose' ? 'rose' :
+        noun[1] === 'Tulip' ? 'tulip' :
+        noun[1] === 'Lotus' ? 'lotus' :
+        z.shape;
       out.push({
         id: `g500_${tagNum}`,
         index: idx,
@@ -79,7 +85,7 @@ function buildGarden500Catalog() {
         zoneEmoji: z.emoji,
         rarity: z.rarity,
         unlockLv: z.unlockLv,
-        shape: z.shape,
+        shape: shapeByNoun,
         nameVi: `${noun[0]} ${suffixVi}`,
         nameEn: `${suffixEn} ${noun[1]}`,
         zh: `${mod[2]}${noun[2]}`,
@@ -98,6 +104,67 @@ function buildGarden500Catalog() {
 
 export const GARDEN_500_PLANTS = buildGarden500Catalog();
 export const GARDEN_500_MAP = Object.freeze(Object.fromEntries(GARDEN_500_PLANTS.map((p) => [p.id, p])));
+
+// +100 BRAND-NEW EXOTIC SPECIES (v91: Zones 11 & 12 => 600 Total Unique Plants!)
+export const GARDEN_EXTRA_ZONES_2 = Object.freeze([
+  { id: 'z11', index: 11, name: 'Địa Đàng Bầu Trời', emoji: '☁️', rarity: 'Tiên Cảnh', unlockLv: 92, shape: 'cloud_tree', colors: ['#7dd3fc', '#f9a8d4', '#fde047', '#a7f3d0', '#c4b5fd'], xpBase: 410, coinBase: 245 },
+  { id: 'z12', index: 12, name: 'Rừng Sao Ngân Hà', emoji: '🪐', rarity: 'Vũ Trụ', unlockLv: 98, shape: 'star_flower', colors: ['#fbbf24', '#e879f9', '#38bdf8', '#fb7185', '#4ade80'], xpBase: 510, coinBase: 320 }
+]);
+
+const EXOTIC_NOUNS_10 = [
+  ['Mộc Mây', 'Cloud Tree', '云树', 'yúnshù'],
+  ['Sen Trời', 'Sky Lotus', '天莲', 'tiānlián'],
+  ['Lan Băng', 'Frost Orchid', '冰兰', 'bīnglán'],
+  ['Đào Tiên', 'Fairy Peach', '仙桃', 'xiāntáo'],
+  ['Cúc Sao', 'Star Daisy', '星菊', 'xīngjú'],
+  ['Hồng Lửa', 'Ember Rose', '焰玫', 'yànméi'],
+  ['Cỏ Ngân Hà', 'Galaxy Herb', '银草', 'yíncǎo'],
+  ['Nấm Trăng', 'Moon Cap', '月菇', 'yuègū'],
+  ['Pha Lê Quang', 'Prism Bloom', '棱花', 'lénghuā'],
+  ['Bonsai Rồng', 'Dragon Bonsai', '龙盆', 'lóngpén']
+];
+
+function buildExtra100Catalog() {
+  const out = [];
+  let idx = 501;
+  for (let zi = 0; zi < GARDEN_EXTRA_ZONES_2.length; zi += 1) {
+    const z = GARDEN_EXTRA_ZONES_2[zi];
+    for (let si = 0; si < 50; si += 1) {
+      const noun = EXOTIC_NOUNS_10[si % EXOTIC_NOUNS_10.length];
+      const mod = VARIANT_MODS[Math.floor(si / 10) % VARIANT_MODS.length];
+      const sub = SUB_SPECIES[(zi * 3 + si) % SUB_SPECIES.length];
+      const colorPrimary = z.colors[si % z.colors.length];
+      const colorAccent = z.colors[(si + 2) % z.colors.length];
+      out.push({
+        id: `g600_${String(idx).padStart(3, '0')}`,
+        index: idx,
+        zoneId: z.id,
+        zoneIndex: z.index,
+        zoneName: z.name,
+        zoneEmoji: z.emoji,
+        rarity: z.rarity,
+        unlockLv: z.unlockLv,
+        shape: si % 3 === 0 ? (zi === 0 ? 'cloud_tree' : 'star_flower') : z.shape,
+        nameVi: `${noun[0]} ${mod[0]} ${sub[0]}`,
+        nameEn: `${mod[1]} ${sub[1]} ${noun[1]}`,
+        zh: `${mod[2]}${sub[2]}${noun[2]}`,
+        py: noun[3],
+        colorPrimary,
+        colorAccent,
+        xpReward: z.xpBase + (si % 10) * 12,
+        coinReward: z.coinBase + (si % 10) * 9,
+        waterNeed: 3
+      });
+      idx += 1;
+    }
+  }
+  return Object.freeze(out);
+}
+
+export const GARDEN_ZONES_12 = Object.freeze([...GARDEN_ZONES_10, ...GARDEN_EXTRA_ZONES_2]);
+export const GARDEN_EXTRA_100_PLANTS = buildExtra100Catalog();
+export const GARDEN_600_PLANTS = Object.freeze([...GARDEN_500_PLANTS, ...GARDEN_EXTRA_100_PLANTS]);
+export const GARDEN_600_MAP = Object.freeze(Object.fromEntries(GARDEN_600_PLANTS.map((p) => [p.id, p])));
 
 export function getTodayDayKey(nowMs = Date.now()) {
   const d = new Date(nowMs);
@@ -224,7 +291,7 @@ export function getGardenDailyAlertSnapshot(stateOverride = null, nowMs = Date.n
 }
 
 export function plant500SpeciesOnPlot(idx, speciesId) {
-  if (!GARDEN_500_MAP[speciesId]) return readEstate();
+  if (!GARDEN_600_MAP[speciesId]) return readEstate();
   const st = readEstate();
   const todayKey = getTodayDayKey();
   const nextPlots = st.plots.map((p, i) =>
@@ -311,7 +378,7 @@ export function harvest500Plot(idx) {
   const st = readEstate();
   const p = st.plots[idx];
   if (!p || p.growth < 4) return { ok: false, state: st };
-  const sp = GARDEN_500_MAP[p.speciesId] || GARDEN_500_PLANTS[0];
+  const sp = GARDEN_600_MAP[p.speciesId] || GARDEN_500_PLANTS[0];
   const fertMult = p.fertilized ? 2 : 1;
   const xpEarned = sp.xpReward * fertMult;
   const coinsEarned = sp.coinReward * fertMult;

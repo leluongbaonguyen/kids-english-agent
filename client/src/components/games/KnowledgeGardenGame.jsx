@@ -11,7 +11,11 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-  Plus
+  Plus,
+  Volume2,
+  BookOpen,
+  Award,
+  X
 } from 'lucide-react';
 import SuperExerciseRunner from '../SuperExerciseRunner.jsx';
 import { GameTopBar, SegmentedBar, CelebrationBurst } from './GameStudioHud.jsx';
@@ -28,9 +32,9 @@ import {
   recordArenaSessionResult
 } from '../../services/superArenaStorage.js';
 import {
-  GARDEN_500_PLANTS,
-  GARDEN_500_MAP,
-  GARDEN_ZONES_10,
+  GARDEN_600_PLANTS,
+  GARDEN_600_MAP,
+  GARDEN_ZONES_12,
   getGarden500State,
   subscribeGarden500,
   getGardenDailyAlertSnapshot,
@@ -43,12 +47,15 @@ import {
   harvest500Plot,
   unlockExtraGardenPlot
 } from '../../services/garden500Catalog.js';
+import { PVZ_QUIZ_SOURCES, drawPvzRichQuestion } from '../../services/pvzQuestionBankAdapter.js';
+import { speakWord, speakChineseWord } from '../../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../../services/learningProgressHub.js';
 import { getGameLevelEngine } from '../../services/gameLevelSystem.js';
 import '../../styles/gardenEstatePro.css';
 import {
   playClickSound,
   playMatchSound,
+  playMismatchSound,
   playVictorySound,
   playHarvestChimeSound
 } from '../../utils/gameAudio.js';
@@ -171,7 +178,46 @@ export default function KnowledgeGardenGame({
 
   const coins = arenaState?.coins || 0;
   const chainMult = Number(Math.min(1.6, 1 + harvestChain * 0.15).toFixed(2));
-  const selectedSpecies = GARDEN_500_MAP[selectedSpeciesId] || GARDEN_500_PLANTS[0];
+  const selectedSpecies = GARDEN_600_MAP[selectedSpeciesId] || GARDEN_600_PLANTS[0];
+
+  // Mandatory Study-to-Garden Exercise Gate + Auto-Read TTS + Detailed Harvest Reward Card!
+  const [studySourceId, setStudySourceId] = useState('all');
+  const [autoReadGate, setAutoReadGate] = useState(true);
+  const [studyGate, setStudyGate] = useState(null); // { action, idx, plot, ex, needed, done, feedback, species }
+  const [rewardModal, setRewardModal] = useState(null); // { species, xpBase, coinsBase, bioPct, chainMult, weatherMult, fertMult, finalXp, finalCoins, finalStars, lootDrop }
+
+  const readGateAudio = (ex, rate = 0.95) => {
+    if (!ex) return;
+    const text = String(ex.audioText || ex.term || ex.prompt || '').trim();
+    if (!text) return;
+    try {
+      if (ex.lang === 'zh' || /[\u4e00-\u9fff]/.test(text)) speakChineseWord(text, '');
+      else speakWord(text, { lang: 'en', instant: true, rate });
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!studyGate?.ex || !autoReadGate) return undefined;
+    const t = setTimeout(() => readGateAudio(studyGate.ex, 0.95), 90);
+    return () => clearTimeout(t);
+  }, [studyGate?.ex?.id, autoReadGate]);
+
+  const openStudyGateForAction = (action, idx = 0, plot = null) => {
+    const needed = action === 'fertilize' ? 2 : 1;
+    const ex = drawPvzRichQuestion({
+      sourceId: studySourceId,
+      langFilter,
+      tier: effGardenTier,
+      arenaState,
+      questionIndex: Date.now() + idx,
+      sessionSalt: Date.now() + idx * 31
+    });
+    if (!ex) {
+      executeGardenAction(action, idx, plot);
+      return;
+    }
+    setStudyGate({ action, idx, plot, ex, needed, done: 0, feedback: null, species: selectedSpecies });
+  };
 
   const notify = (msg) => {
     setToast(msg);
@@ -221,6 +267,201 @@ export default function KnowledgeGardenGame({
     }
   };
 
+  const executeGardenAction = (action, idx, plot) => {
+    if (action === 'water_all') {
+      playHarvestChimeSound(3);
+      const { state, count } = waterAll500Plots();
+      setEstate(state);
+      if (count > 0) {
+        setBurstKey((k) => k + 1);
+        syncStars(Math.min(12, count + 1), 'garden_600_water_all', `Tưới toàn bộ ${count} luống sau khi làm bài`);
+        notify(`💧 Xuất sắc! Hoàn thành bài tập & đã tưới mát ${count} luống cây!`);
+      } else {
+        notify('✨ Toàn bộ luống cây đã đủ ẩm hôm nay!');
+      }
+      return;
+    }
+    if (action === 'weed_all') {
+      playMatchSound();
+      const { state, removed, bonusCoins } = weedAll500Plots();
+      setEstate(state);
+      if (removed > 0) {
+        setBurstKey((k) => k + 1);
+        syncStars(removed + 1, 'garden_600_weed_all', `Nhổ cỏ ${removed} luống`);
+        notify(`🌿 Hoàn thành bài tập & nhổ sạch cỏ ở ${removed} luống (+${bonusCoins}🪙)!`);
+      } else {
+        notify('✨ Không còn cỏ dại trong vườn!');
+      }
+      return;
+    }
+
+    if (action === 'plant') {
+      const next = plant500SpeciesOnPlot(idx, selectedSpecies.id);
+      setEstate(next);
+      playMatchSound();
+      triggerPlotFx(idx, 'plant', '🌱', `Gieo ${selectedSpecies.nameVi.split(' ')[0]}`);
+      if (!farmEvent) spawnNextFarmEvent(next.plots, -1);
+      const bio = computePlotBiodiversityBonus(next.plots, idx);
+      syncStars(1, 'garden_600_plant', `Hoàn thành bài tập gieo ${selectedSpecies.nameVi}`);
+      notify(
+        bio.pct > 0
+          ? `🌱 Đã gieo ${selectedSpecies.nameVi} tại ${plotCode(idx)} • 🌿 Cộng hưởng +${bio.pct}%!`
+          : `🌱 Đã gieo #${selectedSpecies.index} ${selectedSpecies.nameVi} (${selectedSpecies.zh}) tại ô ${plotCode(idx)} (+1⭐)!`
+      );
+      return;
+    }
+
+    if (action === 'harvest') {
+      const res = harvest500Plot(idx);
+      if (res.ok) {
+        const nextChain = harvestChain + 1;
+        const nextChainMult = Number(Math.min(1.6, 1 + nextChain * 0.15).toFixed(2));
+        const bio = computePlotBiodiversityBonus(plots, idx);
+        const fertMult = plot?.fertilized ? 2 : 1;
+        const finalXp = Math.round(res.xpEarned * weather.xpMult * bio.mult * nextChainMult);
+        const finalCoins = Math.round(res.coinsEarned * bio.mult * nextChainMult);
+        const finalStars = Math.max(2, Math.round((finalCoins / 18) * weather.starMult));
+        const lootDrop =
+          res.species.index >= 501 ? '👑 Vé Huyền Thoại PvZ (+1 Cây Vũ Trụ)' :
+          bio.pct >= 30 ? '🧪 Phân Bón Sao ×1' : '💧 Giọt Sương Vàng ×1';
+        setEstate(res.state);
+        setHarvestChain(nextChain);
+        setBurstKey((k) => k + 1);
+        playVictorySound();
+        triggerPlotFx(idx, 'harvest', '🌾', `+${finalXp} XP • +${finalStars}⭐`);
+        syncStars(finalStars, 'garden_600_harvest', `Thu hoạch ${res.species.nameVi}`);
+        spawnNextFarmEvent(res.state.plots, idx);
+        setRewardModal({
+          species: res.species,
+          xpBase: res.species.xpReward,
+          coinsBase: res.species.coinReward,
+          fertMult,
+          bioPct: bio.pct,
+          weatherMult: weather.xpMult,
+          weatherLabel: `${weather.emoji} ${weather.label}`,
+          chainMult: nextChainMult,
+          finalXp,
+          finalCoins,
+          finalStars,
+          lootDrop
+        });
+      }
+      return;
+    }
+
+    if (action === 'weed') {
+      const res = weed500Plot(idx);
+      setEstate(res.state);
+      playMatchSound();
+      setBurstKey((k) => k + 1);
+      triggerPlotFx(idx, 'weed', '✂️', `+${res.bonusCoins || 10}🪙`);
+      syncStars(2, 'garden_600_weed', `Nhổ cỏ ô ${plotCode(idx)}`);
+      notify(`🌿 Đã nhổ sạch cỏ dại tại ô ${plotCode(idx)} (+${res.bonusCoins || 10}🪙 & +2⭐)!`);
+      return;
+    }
+
+    if (action === 'fertilize') {
+      const next = fertilize500Plot(idx);
+      setEstate(next);
+      playHarvestChimeSound(2);
+      setBurstKey((k) => k + 1);
+      triggerPlotFx(idx, 'fertilize', '🧪', '×2 Thu Hoạch!');
+      syncStars(2, 'garden_600_fertilize', `Bón phân ô ${plotCode(idx)}`);
+      notify(`🧪 Đã hoàn thành 2 câu & bón phân hữu cơ ô ${plotCode(idx)} (×2 thu hoạch)!`);
+      return;
+    }
+
+    // Default: water!
+    const next = water500Plot(idx);
+    setEstate(next);
+    playHarvestChimeSound(1);
+    setBurstKey((k) => k + 1);
+    triggerPlotFx(idx, 'water', '🚿', '💧 100%');
+    syncStars(1, 'garden_600_water', `Tưới nước ô ${plotCode(idx)}`);
+    notify(
+      plot?.hasWeed
+        ? `💧 Đã tưới ô ${plotCode(idx)} (100%)! Hãy nhổ cỏ dại để cây lớn nhanh!`
+        : `💧 Đã tưới mát ô ${plotCode(idx)} (độ ẩm 100% • +1⭐)!`
+    );
+  };
+
+  const handleAnswerStudyGate = (opt) => {
+    if (!studyGate || studyGate.feedback) return;
+    const isOk = Boolean(opt?.isCorrect);
+    try {
+      const saved = recordArenaSessionResult({
+        mode: studyGate.ex.mode || 'mcq',
+        gameId: 'garden',
+        tier: effGardenTier,
+        solved: 1,
+        correct: isOk ? 1 : 0,
+        sessionBestStreak: isOk ? 1 : 0,
+        exerciseIds: studyGate.ex.uid ? [studyGate.ex.uid] : []
+      });
+      if (saved?.state) onStateUpdated?.(saved);
+    } catch {}
+
+    if (!isOk) {
+      playMismatchSound();
+      setStudyGate((prev) => ({
+        ...prev,
+        feedback: { ok: false, answerDisplay: prev.ex.answerDisplay, explanationVi: prev.ex.explanationVi }
+      }));
+      setTimeout(() => {
+        setStudyGate((prev) => {
+          if (!prev) return null;
+          const nextEx = drawPvzRichQuestion({
+            sourceId: studySourceId,
+            langFilter,
+            tier: effGardenTier,
+            arenaState,
+            questionIndex: Date.now() + 7,
+            sessionSalt: Date.now() + 71
+          });
+          return nextEx ? { ...prev, ex: nextEx, feedback: null } : null;
+        });
+      }, 1750);
+      return;
+    }
+
+    const nextDone = studyGate.done + 1;
+    if (nextDone < studyGate.needed) {
+      playMatchSound();
+      setStudyGate((prev) => ({
+        ...prev,
+        done: nextDone,
+        feedback: { ok: true, answerDisplay: `Tuyệt vời! Còn ${prev.needed - nextDone} câu nữa để bón phân ×2!`, explanationVi: prev.ex.explanationVi }
+      }));
+      setTimeout(() => {
+        setStudyGate((prev) => {
+          if (!prev) return null;
+          const nextEx = drawPvzRichQuestion({
+            sourceId: studySourceId,
+            langFilter,
+            tier: effGardenTier,
+            arenaState,
+            questionIndex: Date.now() + 13,
+            sessionSalt: Date.now() + 113
+          });
+          return nextEx ? { ...prev, ex: nextEx, feedback: null } : null;
+        });
+      }, 1050);
+      return;
+    }
+
+    // All required study questions passed -> unlock & perform the gardening action!
+    const { action, idx, plot } = studyGate;
+    setStudyGate((prev) => ({
+      ...prev,
+      done: nextDone,
+      feedback: { ok: true, answerDisplay: '🎉 HOÀN THÀNH BÀI TẬP! Đang thực hiện chăm vườn...', explanationVi: prev.ex.explanationVi }
+    }));
+    setTimeout(() => {
+      setStudyGate(null);
+      executeGardenAction(action, idx, plot);
+    }, 850);
+  };
+
   const handlePlotClick = (plot, idx) => {
     playClickSound();
     const isEventHere = farmEvent && farmEvent.idx === idx && plot.growth > 0 && plot.growth < 4;
@@ -238,72 +479,30 @@ export default function KnowledgeGardenGame({
       return;
     }
 
-    // Empty soil -> plant selected 500-catalog species immediately
     if (plot.growth === 0 || activeTool === 'plant') {
-      const next = plant500SpeciesOnPlot(idx, selectedSpecies.id);
-      setEstate(next);
-      playMatchSound();
-      triggerPlotFx(idx, 'plant', '🌱', `Gieo ${selectedSpecies.nameVi.split(' ')[0]}`);
-      if (!farmEvent) spawnNextFarmEvent(next.plots, -1);
-      const bio = computePlotBiodiversityBonus(next.plots, idx);
-      notify(
-        bio.pct > 0
-          ? `🌱 Đã gieo ${selectedSpecies.nameVi} (${selectedSpecies.nameEn}) tại ${plotCode(idx)} • 🌿 Cộng hưởng +${bio.pct}%!`
-          : `🌱 Đã gieo #${selectedSpecies.index} ${selectedSpecies.nameVi} (${selectedSpecies.zh}) tại ô ${plotCode(idx)}.`
-      );
+      openStudyGateForAction('plant', idx, plot);
       return;
     }
-
-    // Ripe stage 4 -> harvest immediately
-    if (plot.growth >= 4 || (activeTool === 'harvest' && plot.growth >= 4)) {
-      const res = harvest500Plot(idx);
-      if (res.ok) {
-        const nextChain = harvestChain + 1;
-        const nextChainMult = Number(Math.min(1.6, 1 + nextChain * 0.15).toFixed(2));
-        const bio = computePlotBiodiversityBonus(plots, idx);
-        const finalXp = Math.round(res.xpEarned * weather.xpMult * bio.mult * nextChainMult);
-        const finalStars = Math.max(1, Math.round((res.coinsEarned / 15) * weather.starMult));
-        setEstate(res.state);
-        setHarvestChain(nextChain);
-        setBurstKey((k) => k + 1);
-        playHarvestChimeSound(nextChain);
-        triggerPlotFx(idx, 'harvest', '🌾', `+${finalXp} XP • +${finalStars}⭐`);
-        syncStars(finalStars, 'garden_500_harvest', `Thu hoạch ${res.species.nameVi}`);
-        spawnNextFarmEvent(res.state.plots, idx);
-        notify(
-          `🎉 Thu hoạch ${res.species.nameVi} (${plotCode(idx)})${bio.pct > 0 ? ` [🌿+${bio.pct}%]` : ''} [Chuỗi ×${nextChainMult}]: +${finalXp} XP • +${finalStars} ⭐!`
-        );
-      } else {
-        notify(`🌾 Ô ${plotCode(idx)} chưa chín rộ (${plot.growth}/4). Hãy tưới nước hoặc bón phân!`);
+    if (plot.growth >= 4 || activeTool === 'harvest') {
+      if (plot.growth < 4) {
+        notify(`🌾 Ô ${plotCode(idx)} chưa chín rộ (${plot.growth}/4). Hãy làm bài tập để tưới nước / bón phân!`);
+        return;
       }
+      openStudyGateForAction('harvest', idx, plot);
       return;
     }
-
     if (activeTool === 'weed') {
-      const res = weed500Plot(idx);
-      setEstate(res.state);
-      if (res.removed) {
-        playMatchSound();
-        setBurstKey((k) => k + 1);
-        triggerPlotFx(idx, 'weed', '✂️', `+${res.bonusCoins}🪙`);
-        syncStars(2, 'garden_500_weed', `Nhổ cỏ ô ${plotCode(idx)}`);
-        notify(`🌿 Đã nhổ sạch cỏ dại tại ô ${plotCode(idx)}! (+${res.bonusCoins}🪙 & +2⭐)`);
-      } else {
+      if (!plot.hasWeed) {
         notify(`✨ Ô ${plotCode(idx)} không có cỏ dại!`);
+        return;
       }
+      openStudyGateForAction('weed', idx, plot);
       return;
     }
-
     if (activeTool === 'fertilize') {
-      const next = fertilize500Plot(idx);
-      setEstate(next);
-      playHarvestChimeSound(2);
-      setBurstKey((k) => k + 1);
-      triggerPlotFx(idx, 'fertilize', '🧪', '×2 Thu Hoạch!');
-      notify(`🧪 Đã bón phân hữu cơ ô ${plotCode(idx)}! Đất giàu dinh dưỡng (+1 giai đoạn & ×2 thu hoạch)!`);
+      openStudyGateForAction('fertilize', idx, plot);
       return;
     }
-
     if (activeTool === 'quiz') {
       const modeList = Object.keys(GARDEN_SPECIES);
       const modeId = modeList[idx % modeList.length] || 'mcq';
@@ -319,45 +518,15 @@ export default function KnowledgeGardenGame({
       setActiveDrill({ plotIndex: idx, mode: modeId, eventKind: null, exercises: batch });
       return;
     }
-
-    // Default tool: water!
-    const next = water500Plot(idx);
-    setEstate(next);
-    playHarvestChimeSound(1);
-    setBurstKey((k) => k + 1);
-    triggerPlotFx(idx, 'water', '🚿', '💧 100%');
-    syncStars(1, 'garden_500_water', `Tưới nước ô ${plotCode(idx)}`);
-    notify(
-      plot.hasWeed
-        ? `💧 Đã tưới nước ô ${plotCode(idx)} (độ ẩm 100%)! Hãy nhổ cỏ dại để cây lớn nhanh!`
-        : `💧 Đã tưới mát ô ${plotCode(idx)}! Độ ẩm 100% — cây vươn cao!`
-    );
+    openStudyGateForAction('water', idx, plot);
   };
 
   const handleWaterAll = () => {
-    playHarvestChimeSound(3);
-    const { state, count } = waterAll500Plots();
-    setEstate(state);
-    if (count > 0) {
-      setBurstKey((k) => k + 1);
-      syncStars(Math.min(10, count), 'garden_500_water_all', `Tưới toàn bộ ${count} luống`);
-      notify(`💧 Tuyệt vời! Đã tưới mát toàn bộ ${count} luống cây hằng ngày (độ ẩm 100%)!`);
-    } else {
-      notify('✨ Toàn bộ luống cây đã đủ ẩm hôm nay!');
-    }
+    openStudyGateForAction('water_all', 0, null);
   };
 
   const handleWeedAll = () => {
-    playMatchSound();
-    const { state, removed, bonusCoins } = weedAll500Plots();
-    setEstate(state);
-    if (removed > 0) {
-      setBurstKey((k) => k + 1);
-      syncStars(removed, 'garden_500_weed_all', `Nhổ cỏ ${removed} luống`);
-      notify(`🌿 Đã nhổ sạch cỏ ở ${removed} luống! (+${bonusCoins}🪙)`);
-    } else {
-      notify('✨ Không còn cỏ dại trong vườn!');
-    }
+    openStudyGateForAction('weed_all', 0, null);
   };
 
   const handleUnlockPlot = () => {
@@ -375,7 +544,7 @@ export default function KnowledgeGardenGame({
   // Search + Zone filter + Pagination (20 per page for instant zero-lag scrolling!)
   const filteredCatalog = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return GARDEN_500_PLANTS.filter((sp) => {
+    return GARDEN_600_PLANTS.filter((sp) => {
       if (activeZoneId !== 'all' && sp.zoneId !== activeZoneId) return false;
       if (!q) return true;
       return (
@@ -475,15 +644,15 @@ export default function KnowledgeGardenGame({
   return (
     <div className="arena-shell arena-stage-3d-enter space-y-4 text-white">
       <GameTopBar
-        badge="KHU VƯỜN 3D • 500 LOÀI"
+        badge="KHU VƯỜN 3D • 600 LOÀI • HỌC MỚI TRỒNG ĐƯỢC"
         badgeCls="bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
-        title="Vườn Thực Vật 3D (500 Loài Cây)"
+        title="Vườn Thực Vật 3D (600 Loài Cây)"
         subtitle={`${weather.emoji} ${weather.label} • Chuỗi ×${chainMult} • Mở ${plots.length}/24 luống • Chín rộ: ${dailyAlert.ripeCount}`}
-        objective={`Trồng xen kẽ 500 loài từ 10 khu vực để nhận 🌿 Cộng Hưởng +15%→+45% & giữ ẩm hằng ngày!`}
+        objective={`Bắt buộc giải bài tập Anh–Trung mới được trồng, tưới, bón phân, nhổ cỏ & thu hoạch 600 loài cây!`}
         accentGrad="from-emerald-950 via-teal-950 to-slate-900"
         stats={[
           { label: 'Đã thu hoạch', value: `${estate.totalHarvested || 0} cây`, tone: 'border-emerald-400/40 text-emerald-200' },
-          { label: 'Bộ sưu tập', value: `${dailyAlert.discoveredCount}/500`, tone: 'border-cyan-400/40 text-cyan-200' },
+          { label: 'Bộ sưu tập', value: `${dailyAlert.discoveredCount}/600`, tone: 'border-cyan-400/40 text-cyan-200' },
           { label: 'Cần tưới', value: `${dailyAlert.needsWaterCount} ô`, tone: dailyAlert.isMandatoryAlert ? 'border-rose-400/60 text-rose-200' : 'border-emerald-400/40 text-emerald-200' },
           { label: 'Xu', value: `${coins} 🪙`, tone: 'border-yellow-400/40 text-yellow-200' }
         ]}
@@ -666,7 +835,7 @@ export default function KnowledgeGardenGame({
 
         <div className="garden-gate-arch">
           <span>🌿</span>
-          <span>KHU VƯỜN THỰC VẬT 3D • {plots.length}/24 LUỐNG • {dailyAlert.discoveredCount}/500 LOÀI</span>
+          <span>KHU VƯỜN THỰC VẬT 3D • {plots.length}/24 LUỐNG • {dailyAlert.discoveredCount}/600 LOÀI</span>
           <span>{weather.emoji}</span>
         </div>
 
@@ -678,7 +847,7 @@ export default function KnowledgeGardenGame({
 
           <div data-even-grid="true" className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             {plots.map((plot, idx) => {
-              const sp = GARDEN_500_MAP[plot.speciesId] || GARDEN_500_PLANTS[idx % GARDEN_500_PLANTS.length];
+              const sp = GARDEN_600_MAP[plot.speciesId] || GARDEN_600_PLANTS[idx % GARDEN_600_PLANTS.length];
               const hasBug = farmEvent?.idx === idx && farmEvent.kind === 'bug' && plot.growth > 0 && plot.growth < 4;
               const hasButterfly = farmEvent?.idx === idx && farmEvent.kind === 'butterfly' && plot.growth > 0 && plot.growth < 4;
               const isReady = plot.growth >= 4;
@@ -792,15 +961,43 @@ export default function KnowledgeGardenGame({
         </div>
       </div>
 
-      {/* 500-SPECIES SEARCHABLE & PAGINATED BOTANICAL CATALOG / DEX */}
+      {/* Study Gate Question Source Selector Bar */}
+      <div className="arena-panel rounded-2xl px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto" data-garden-quiz-sources="true">
+        <span className="inline-flex items-center gap-1 text-[10.5px] font-black text-amber-200 whitespace-nowrap mr-1 shrink-0">
+          <BookOpen className="w-3.5 h-3.5" /> Bài tập bắt buộc:
+        </span>
+        {PVZ_QUIZ_SOURCES.map((src) => (
+          <button
+            key={src.id}
+            type="button"
+            onClick={() => setStudySourceId(src.id)}
+            className={`px-2.5 py-1 rounded-lg border text-[10.5px] font-black whitespace-nowrap cursor-pointer ${
+              studySourceId === src.id ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-950 border-white/15 text-slate-300'
+            }`}
+          >
+            {src.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setAutoReadGate((v) => !v)}
+          className={`ml-auto px-2.5 py-1 rounded-lg border text-[10.5px] font-black whitespace-nowrap cursor-pointer shrink-0 ${
+            autoReadGate ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-slate-950 border-white/15 text-slate-300'
+          }`}
+        >
+          🔊 {autoReadGate ? 'Tự Đọc: Bật' : 'Tự Đọc: Tắt'}
+        </button>
+      </div>
+
+      {/* 600-SPECIES SEARCHABLE & PAGINATED BOTANICAL CATALOG / DEX */}
       <div className="arena-panel rounded-2xl p-3.5 sm:p-4 space-y-3" data-garden-500-catalog="true">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div className="text-xs sm:text-sm font-black text-amber-300 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4" /> Bách Khoa & Kho Giống 500 Loài Cây ({dailyAlert.discoveredCount}/500 đã thu hoạch)
+              <Sparkles className="w-4 h-4" /> Bách Khoa & Kho Giống 600 Loài Cây ({dailyAlert.discoveredCount}/600 đã thu hoạch)
             </div>
             <div className="text-[11px] text-slate-300">
-              Chọn 1 loài rồi chuyển sang công cụ “Gieo Hạt” hoặc bấm vào luống đất trống để trồng ngay!
+              Chọn 1 trong 600 loài (12 khu vực), sau đó giải đúng câu hỏi để gieo hạt &amp; nuôi cây!
             </div>
           </div>
           <div className="relative w-full sm:w-64">
@@ -815,7 +1012,7 @@ export default function KnowledgeGardenGame({
           </div>
         </div>
 
-        {/* 10 Botanical Zone Tabs */}
+        {/* 12 Botanical Zone Tabs (600 Total Species!) */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
@@ -824,9 +1021,9 @@ export default function KnowledgeGardenGame({
               activeZoneId === 'all' ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-slate-950 text-slate-300 border-white/15'
             }`}
           >
-            🌍 Tất cả (500)
+            🌍 Tất cả (600)
           </button>
-          {GARDEN_ZONES_10.map((z) => (
+          {GARDEN_ZONES_12.map((z) => (
             <button
               key={z.id}
               type="button"
@@ -869,7 +1066,9 @@ export default function KnowledgeGardenGame({
                     {count > 0 ? `×${count}` : sp.rarity}
                   </span>
                 </div>
-                <GardenPlot3DSvg species={sp} growth={4} moisture={80} size={62} />
+                <div className="pt-2 pb-1 flex items-center justify-center">
+                  <GardenPlot3DSvg species={sp} growth={4} moisture={80} size={74} />
+                </div>
                 <div className="w-full text-center min-w-0">
                   <div className="text-[10.5px] font-black truncate">{sp.nameVi}</div>
                   <div className="text-[9px] text-cyan-200/80 truncate">{sp.nameEn} • {sp.zh}</div>
@@ -907,6 +1106,141 @@ export default function KnowledgeGardenGame({
           </div>
         </div>
       </div>
+
+      {/* MANDATORY STUDY-TO-GARDEN EXERCISE GATE MODAL */}
+      {studyGate && (
+        <div
+          data-garden-study-gate="true"
+          className="fixed inset-0 z-[99990] bg-slate-950/90 flex items-center justify-center p-3"
+        >
+          <div className="w-full max-w-lg rounded-3xl border-2 border-emerald-400/75 bg-[#121833] p-4 sm:p-5 space-y-3 shadow-2xl text-white">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-black text-amber-300 uppercase tracking-wide">
+                  {studyGate.ex.sourceLabel} • Tiến độ {studyGate.done}/{studyGate.needed} câu
+                </div>
+                <h3 className="text-sm sm:text-base font-black text-white truncate">
+                  {studyGate.action === 'plant' ? `🌱 Giải bài tập để gieo ${studyGate.species.nameVi}` :
+                   studyGate.action === 'water' || studyGate.action === 'water_all' ? '💧 Giải bài tập để tưới nước' :
+                   studyGate.action === 'fertilize' ? '🧪 Giải 2 bài tập để bón phân ×2' :
+                   studyGate.action === 'weed' || studyGate.action === 'weed_all' ? '🌿 Giải bài tập để nhổ cỏ' :
+                   '🌾 Kiểm tra kiến thức để thu hoạch lớn!'}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => readGateAudio(studyGate.ex, 0.72)}
+                  className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-300/40 text-amber-200 text-[10px] font-black cursor-pointer"
+                >
+                  🐢 0.75×
+                </button>
+                <button
+                  type="button"
+                  onClick={() => readGateAudio(studyGate.ex, 0.95)}
+                  className="p-1.5 rounded-lg bg-cyan-500/25 border border-cyan-300/45 text-cyan-100 cursor-pointer"
+                  aria-label="Đọc lại câu hỏi"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudyGate(null)}
+                  className="p-1.5 rounded-lg bg-white/10 text-slate-300 cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-slate-950/80 border border-white/15 p-3.5 space-y-1">
+              {studyGate.ex.visualEmoji && <div className="text-3xl text-center">{studyGate.ex.visualEmoji}</div>}
+              <div className="text-sm sm:text-base font-black text-white leading-snug">{studyGate.ex.prompt}</div>
+              {studyGate.ex.promptSub && <div className="text-xs text-cyan-200/90">{studyGate.ex.promptSub}</div>}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {studyGate.ex.options.slice(0, 4).map((opt, idx) => (
+                <button
+                  key={`${opt.id}_${idx}`}
+                  type="button"
+                  disabled={Boolean(studyGate.feedback)}
+                  onClick={() => handleAnswerStudyGate(opt)}
+                  className={`p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer transition ${
+                    studyGate.feedback
+                      ? opt.isCorrect
+                        ? 'bg-emerald-600/40 border-emerald-300 text-emerald-100'
+                        : 'bg-slate-950/60 border-white/10 text-slate-400'
+                      : 'bg-slate-900 border-white/20 hover:bg-emerald-600/30 hover:border-emerald-300 text-white'
+                  }`}
+                >
+                  <div>{String.fromCharCode(65 + idx)}. {opt.label}</div>
+                  {opt.sub && <div className="text-[10px] font-normal text-amber-200/85 mt-0.5">{opt.sub}</div>}
+                </button>
+              ))}
+            </div>
+
+            {studyGate.feedback && (
+              <div className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                studyGate.feedback.ok
+                  ? 'bg-emerald-950/90 border-emerald-400 text-emerald-100'
+                  : 'bg-rose-950/90 border-rose-400 text-rose-100'
+              }`}>
+                <div>{studyGate.feedback.ok ? studyGate.feedback.answerDisplay : `❌ Chưa đúng! Đáp án: ${studyGate.feedback.answerDisplay} — thử câu khác nhé!`}</div>
+                {studyGate.feedback.explanationVi && (
+                  <div className="text-[11px] font-normal opacity-90 mt-0.5">{studyGate.feedback.explanationVi}</div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* DETAILED HARVEST REWARD CELEBRATION MODAL */}
+      {rewardModal && (
+        <div
+          data-garden-reward-modal="true"
+          className="fixed inset-0 z-[99990] bg-slate-950/90 flex items-center justify-center p-3"
+          onClick={() => setRewardModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border-2 border-amber-300 bg-gradient-to-b from-[#173028] to-[#11152c] p-5 space-y-3 text-center shadow-2xl text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[10.5px] font-black uppercase">
+              <Award className="w-3.5 h-3.5" /> THU HOẠCH RỰC RỠ • {rewardModal.species.rarity}
+            </div>
+            <div className="flex justify-center pt-3">
+              <GardenPlot3DSvg species={rewardModal.species} growth={4} moisture={100} fertilized={rewardModal.fertMult > 1} size={156} />
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-white">{rewardModal.species.nameVi}</h3>
+              <div className="text-xs text-cyan-200">{rewardModal.species.nameEn} • {rewardModal.species.zh} ({rewardModal.species.py})</div>
+            </div>
+            <div className="rounded-2xl bg-slate-950/75 border border-white/15 p-3 text-left text-xs space-y-1">
+              <div className="flex justify-between"><span>Thưởng gốc ({rewardModal.species.zoneName}):</span><span className="font-bold text-amber-200">+{rewardModal.xpBase} XP • +{rewardModal.coinsBase}🪙</span></div>
+              <div className="flex justify-between"><span>Thời tiết ({rewardModal.weatherLabel}):</span><span className="font-bold text-emerald-300">×{rewardModal.weatherMult}</span></div>
+              <div className="flex justify-between"><span>Cộng hưởng đa dạng:</span><span className="font-bold text-cyan-300">+{rewardModal.bioPct}%</span></div>
+              <div className="flex justify-between"><span>Chuỗi thu hoạch &amp; phân bón:</span><span className="font-bold text-fuchsia-300">×{rewardModal.chainMult} • ×{rewardModal.fertMult}</span></div>
+              <div className="pt-1.5 mt-1 border-t border-white/15 flex justify-between text-sm font-black text-amber-300">
+                <span>TỔNG NHẬN:</span>
+                <span>+{rewardModal.finalXp} XP • +{rewardModal.finalCoins}🪙 • +{rewardModal.finalStars}⭐</span>
+              </div>
+            </div>
+            <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/45 py-2 px-3 text-xs font-black text-emerald-100">
+              🎁 Quà Bonus: {rewardModal.lootDrop}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRewardModal(null)}
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-amber-400 text-slate-950 font-black text-sm cursor-pointer"
+            >
+              ✨ Tuyệt Vời! Tiếp Tục Trồng Cây
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
