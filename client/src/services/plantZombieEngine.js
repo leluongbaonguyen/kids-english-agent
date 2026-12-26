@@ -8,7 +8,7 @@
  */
 
 export const PVZ_ROWS = 5;
-export const PVZ_COLS = 9;
+export const PVZ_COLS = 12; // Extended 12-column strategic battlefield (60 tiles!)
 
 export const PVZ_PLANT_ROLES = Object.freeze([
   { id: 'all', label: 'Tất cả (36)' },
@@ -99,18 +99,21 @@ export function createInitialPvzState({ level = 1, hellState = null } = {}) {
   const safeLv = Math.max(1, Math.min(100, Number(level) || 1));
   const totalWaves = Math.min(14, 5 + Math.floor(safeLv / 12) + (hellState?.isHellActive ? 2 : 0));
   return {
-    sun: hellState?.isHellActive ? 225 : 300,
+    sun: hellState?.isHellActive ? 250 : 350,
     score: 0,
     killed: 0,
+    plantFood: 1, // Start with 1 free Super Plant Food charge!
+    pfCharge: 0,
     wave: 1,
     totalWaves,
-    waveTimer: 7.0,
-    sunDropTimer: 3.0,
+    waveTimer: 7.5,
+    sunDropTimer: 2.8,
     plants: [], // { uid, plantId, row, col, hp, maxHp, atkCd, sunCd, boosted }
-    zombies: [], // { uid, zId, row, x (0..9.2), hp, maxHp, speed, dmg, slowSec, eatCd }
-    projectiles: [], // { uid, row, x, dmg, kind, slow, splash }
-    sunOrbs: [], // { uid, x, y, val, ttl }
-    mowers: Array.from({ length: PVZ_ROWS }, (_, row) => ({ row, x: -0.25, active: true, running: false })),
+    zombies: [],
+    projectiles: [],
+    sunOrbs: [],
+    cooldowns: {},
+    mowers: Array.from({ length: PVZ_ROWS }, (_, row) => ({ row, x: -0.28, active: true, running: false })),
     status: 'playing', // 'playing' | 'won' | 'lost'
     uidSeq: 1,
     fxEvents: [], // Transient combat VFX queue consumed by Canvas renderer
@@ -203,9 +206,9 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
   if (st.wave <= st.totalWaves) {
     st.waveTimer -= safeDt;
     if (st.waveTimer <= 0) {
-      const count = st.wave === 1
+  const count = st.wave === 1
         ? 2
-        : Math.min(10, Math.round((2 + st.wave * 0.85) * Math.min(1.5, st.hellMult)));
+        : Math.min(14, Math.round((2 + st.wave * 1.15) * Math.min(1.5, st.hellMult)));
       const maxZIdx = st.wave === 1
         ? 2 // Fair Wave 1: Basic, Flag & Cone only — never swarms Bucketheads immediately!
         : Math.min(PVZ_ZOMBIES.length - 1, Math.floor(2 + (st.wave / st.totalWaves) * (PVZ_ZOMBIES.length - 2)));
@@ -214,16 +217,16 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
           ? PVZ_ZOMBIES[PVZ_ZOMBIES.length - 1]
           : PVZ_ZOMBIES[Math.min(maxZIdx, Math.floor(rng() * (maxZIdx + 1)))];
         const row = Math.floor(rng() * PVZ_ROWS);
-        const hpScale = 1 + (st.level - 1) * 0.02 + (st.hellMult - 1) * 0.3;
+        const hpScale = 1 + (st.level - 1) * 0.02 + (st.hellMult - 1) * 0.28;
         st.uidSeq += 1;
         st.zombies.push({
           uid: `z_${st.uidSeq}`,
           zId: zSpec.id,
           row,
-          x: PVZ_COLS + 0.15 + i * 0.48,
+          x: PVZ_COLS + 0.15 + i * 0.56,
           hp: Math.round(zSpec.hp * hpScale),
           maxHp: Math.round(zSpec.hp * hpScale),
-          speed: (zSpec.speed / 100) * Math.min(1.75, st.hellSpeedMult),
+          speed: (zSpec.speed / 92) * Math.min(1.65, st.hellSpeedMult),
           dmg: zSpec.dmg,
           slowSec: 0,
           eatCd: 0
@@ -312,7 +315,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
   // Move projectiles & resolve collisions
   const liveProj = [];
   for (const pr of st.projectiles) {
-    pr.x += safeDt * 4.8;
+    pr.x += safeDt * 6.2;
     let consumed = false;
     for (const z of st.zombies) {
       if (z.hp <= 0 || z.row !== pr.row) continue;
@@ -376,7 +379,7 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
   // Sweep active running lawnmowers
   for (const m of st.mowers) {
     if (!m.running) continue;
-    m.x += safeDt * 6.5;
+    m.x += safeDt * 8.2;
     for (const z of st.zombies) {
       if (z.row === m.row && z.x <= m.x + 0.55) z.hp = -999;
     }
@@ -390,6 +393,11 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
       const spec = PVZ_ZOMBIES.find((sp) => sp.id === z.zId);
       st.killed += 1;
       st.score += spec?.reward || 20;
+      st.pfCharge = (st.pfCharge || 0) + 1;
+      if (st.pfCharge >= 6) {
+        st.pfCharge = 0;
+        st.plantFood = Math.min(3, (st.plantFood || 0) + 1);
+      }
       st.fxEvents?.push({ type: 'ko', row: z.row, x: z.x, color: spec?.color || '#4ade80', reward: spec?.reward || 20 });
     } else {
       remainingZ.push(z);
@@ -402,4 +410,18 @@ export function stepPlantZombieSimulation(st, dt = 0.05, rng = Math.random) {
     st.status = 'won';
   }
   return st;
+}
+
+export function triggerPlantFoodUlt(st) {
+  if (!st || st.status !== 'playing' || (st.plantFood || 0) <= 0) return { ok: false };
+  st.plantFood -= 1;
+  st.sun += 100;
+  for (const pl of st.plants) pl.hp = pl.maxHp;
+  for (const z of st.zombies) {
+    z.hp -= 160;
+    z.slowSec = Math.max(z.slowSec, 2.5);
+    z.hitFlash = 0.25;
+  }
+  st.fxEvents?.push({ type: 'freeze_all', row: 2, col: 6, color: '#fde047', label: '⚡ SIÊU NỘ THỰC VẬT!' });
+  return { ok: true };
 }

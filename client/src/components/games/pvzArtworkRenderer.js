@@ -362,11 +362,23 @@ export function drawPvzLawnAndEnvironment(ctx, W, H, lawnX, lawnY, cellW, cellH,
     // Draw authentic hand-painted 16:9 orthographic backyard board edge-to-edge!
     ctx.drawImage(painted, 0, 0, W, H);
     if (themeMode === 'day') {
-      // Warm sunlit golden morning glaze turning the lush emerald board into a bright daylight garden!
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.14)';
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.15)';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(134, 239, 172, 0.10)';
-      ctx.fillRect(lawnX, lawnY, PVZ_COLS * cellW, PVZ_ROWS * cellH);
+    }
+    // Perfectly align crisp 12×5 mowed checkerboard grid over the painted grass zone!
+    for (let r = 0; r < PVZ_ROWS; r += 1) {
+      for (let col = 0; col < PVZ_COLS; col += 1) {
+        const tx = lawnX + col * cellW;
+        const ty = lawnY + r * cellH;
+        const even = (r + col) % 2 === 0;
+        ctx.fillStyle = themeMode === 'day'
+          ? (even ? 'rgba(134, 239, 172, 0.24)' : 'rgba(22, 163, 74, 0.16)')
+          : (even ? 'rgba(52, 211, 153, 0.14)' : 'rgba(6, 78, 59, 0.24)');
+        ctx.fillRect(tx, ty, cellW, cellH);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx + 0.5, ty + 0.5, cellW - 1, cellH - 1);
+      }
     }
   } else {
     const baked = bakeLawnBackdrop(W, H, lawnX, lawnY, cellW, cellH, themeMode);
@@ -571,7 +583,282 @@ export function drawPvzPlant(ctx, spec, x, y, scale = 1.18, tick = 0, opts = {})
 
   ctx.translate(-recoil * 6, bob);
 
-  if (spec.role === 'sun') {
+  if (spec.id === 'sun_shroom') {
+    // Glowing spotted yellow-violet night mushroom
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    rRect(ctx, -9, 2, 18, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+    const cg = ctx.createRadialGradient(-6, -12, 2, 0, -6, 23);
+    cg.addColorStop(0, '#fef9c3');
+    cg.addColorStop(0.65, '#facc15');
+    cg.addColorStop(1, '#a855f7');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 22, 15, 0, Math.PI, 0);
+    ctx.quadraticCurveTo(22, 6, 0, 7);
+    ctx.quadraticCurveTo(-22, 6, -22, -6);
+    ctx.fill();
+    ctx.stroke();
+    drawExpressiveEye(ctx, -6, 11, 2.8);
+    drawExpressiveEye(ctx, 6, 11, 2.8);
+  } else if (spec.id === 'cabbage_pult' || spec.id === 'corn_pult' || spec.id === 'winter_melon') {
+    // Authentic catapult plant holding cabbage / butter corn / frosted melon!
+    drawBroadLeaves(ctx, r, spec.id === 'winter_melon' ? '#38bdf8' : '#22c55e', '#14532d');
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, 14);
+    ctx.quadraticCurveTo(-18, -6, -12, -24);
+    ctx.stroke();
+    const bg = ctx.createRadialGradient(-4, -2, 2, 0, 2, 22);
+    bg.addColorStop(0, spec.accent);
+    bg.addColorStop(0.65, spec.color);
+    bg.addColorStop(1, '#0c2d1f');
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, spec.id === 'winter_melon' ? 23 : 19, spec.id === 'winter_melon' ? 18 : 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Catapult payload in raised sling
+    ctx.fillStyle = spec.id === 'corn_pult' ? '#fde047' : spec.id === 'winter_melon' ? '#bae6fd' : '#86efac';
+    ctx.beginPath();
+    ctx.arc(-12, -24, spec.id === 'winter_melon' ? 9.5 : 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawExpressiveEye(ctx, -4, 1, 3.6);
+    drawExpressiveEye(ctx, 8, 1, 3.6);
+  } else if (spec.id === 'ice_shroom' || spec.id === 'fume_shroom' || spec.id === 'puff_shroom' || spec.id === 'hypno_shroom') {
+    ctx.fillStyle = spec.id === 'ice_shroom' ? '#e0f2fe' : '#f3e8ff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    rRect(ctx, -11, 2, 22, 20, 7);
+    ctx.fill();
+    ctx.stroke();
+    const mg = ctx.createRadialGradient(-7, -14, 3, 0, -6, 25);
+    mg.addColorStop(0, spec.accent);
+    mg.addColorStop(0.65, spec.color);
+    mg.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(0, -6, spec.id === 'puff_shroom' ? 16 : 23, Math.PI, 0);
+    ctx.quadraticCurveTo(23, 8, 0, 9);
+    ctx.quadraticCurveTo(-23, 8, -23, -6);
+    ctx.fill();
+    ctx.stroke();
+    if (spec.id === 'fume_shroom') {
+      rRect(ctx, 11, -12, 16, 12, 5);
+      ctx.fillStyle = '#a855f7';
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (spec.id === 'hypno_shroom') {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, -11, 10, 0, Math.PI * 1.5);
+      ctx.stroke();
+    }
+    drawExpressiveEye(ctx, -6, 11, 3);
+    drawExpressiveEye(ctx, 6, 11, 3);
+  } else if (spec.id === 'cactus_spike' || spec.id === 'spikeweed') {
+    if (spec.id === 'spikeweed') {
+      // Flat spiky ground thorn mat!
+      ctx.fillStyle = '#4d7c0f';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 28, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      [-18, -9, 0, 9, 18].forEach((sx) => {
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, 14);
+        ctx.lineTo(sx, -4);
+        ctx.lineTo(sx + 4, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else {
+      // Armed desert cactus turret
+      ctx.fillStyle = '#65a30d';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.1;
+      rRect(ctx, -12, -26, 24, 50, 12);
+      ctx.fill();
+      ctx.stroke();
+      rRect(ctx, -26, -12, 16, 12, 6);
+      ctx.fill();
+      ctx.stroke();
+      rRect(ctx, 10, -16, 18, 12, 6);
+      ctx.fill();
+      ctx.stroke();
+      drawExpressiveEye(ctx, -4, -12, 3.3, true);
+      drawExpressiveEye(ctx, 6, -12, 3.3, true);
+    }
+  } else if (spec.id === 'chomper') {
+    drawBroadLeaves(ctx, r, '#22c55e', '#14532d');
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-4, 18);
+    ctx.quadraticCurveTo(-12, 4, -2, -6);
+    ctx.stroke();
+    ctx.fillStyle = '#9333ea';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(2, -10, 21, 0.35, Math.PI * 2 - 0.35);
+    ctx.lineTo(2, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    [[14, -18], [16, -2], [8, -15], [8, -5]].forEach(([tx, ty]) => {
+      ctx.beginPath();
+      ctx.moveTo(tx - 3, ty);
+      ctx.lineTo(tx, ty + (ty < -10 ? 6 : -6));
+      ctx.lineTo(tx + 3, ty);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (spec.id === 'jalapeno') {
+    // Fierce curved blazing red chili pepper!
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -24);
+    ctx.quadraticCurveTo(22, -14, 16, 16);
+    ctx.quadraticCurveTo(4, 28, -8, 12);
+    ctx.quadraticCurveTo(-18, -8, -4, -24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#15803d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.lineTo(-10, -30);
+    ctx.stroke();
+    drawExpressiveEye(ctx, -4, -4, 3.6, true);
+    drawExpressiveEye(ctx, 8, -4, 3.6, true);
+  } else if (spec.id === 'garlic_guard') {
+    const gg = ctx.createRadialGradient(-5, -8, 3, 0, 2, 22);
+    gg.addColorStop(0, '#ffffff');
+    gg.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = gg;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.bezierCurveTo(22, -10, 26, 22, 0, 22);
+    ctx.bezierCurveTo(-26, 22, -22, -10, 0, -24);
+    ctx.fill();
+    ctx.stroke();
+    drawExpressiveEye(ctx, -7, 2, 3.8);
+    drawExpressiveEye(ctx, 7, 2, 3.8);
+  } else if (spec.id === 'clover_magnet') {
+    drawBroadLeaves(ctx, r, '#10b981', '#047857');
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, -8, 15, Math.PI, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-19, -8, 8, 8);
+    ctx.fillRect(11, -8, 8, 8);
+  } else if (spec.id === 'frost_reed' || spec.id === 'crystal_mint' || spec.id === 'laser_radish') {
+    drawBroadLeaves(ctx, r, spec.color, '#0f172a');
+    ctx.fillStyle = spec.color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(14, -4);
+    ctx.lineTo(7, 20);
+    ctx.lineTo(-7, 20);
+    ctx.lineTo(-14, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = spec.accent;
+    ctx.beginPath();
+    ctx.arc(0, -6, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    drawExpressiveEye(ctx, -5, -6, 2.5, true);
+    drawExpressiveEye(ctx, 5, -6, 2.5, true);
+  } else if (spec.id === 'world_tree' || spec.id === 'phoenix_bloom' || spec.id === 'storm_flower' || spec.id === 'shadow_pea') {
+    ctx.strokeStyle = spec.accent;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, -4, 26 + Math.sin(tick * 6) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    if (spec.id === 'world_tree') {
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.1;
+      rRect(ctx, -10, -2, 20, 26, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(0, -12, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -16, 7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (spec.id === 'phoenix_bloom') {
+      [[-18, -8], [18, -8]].forEach(([wx, wy]) => {
+        ctx.fillStyle = '#f97316';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(wx, wy, 14, 7, wx < 0 ? -0.5 : 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(0, -6, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -6, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawBroadLeaves(ctx, r, spec.color, '#1e1b4b');
+      ctx.fillStyle = spec.color;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(0, -6, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = spec.accent;
+      ctx.beginPath();
+      ctx.moveTo(4, -22);
+      ctx.lineTo(-4, -4);
+      ctx.lineTo(3, -4);
+      ctx.lineTo(-4, 12);
+      ctx.lineTo(8, -8);
+      ctx.lineTo(1, -8);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (spec.role === 'sun') {
     drawBroadLeaves(ctx, r, '#22c55e', '#15803d');
     const heads = spec.id === 'twin_sun' ? [-12, 12] : [0];
     heads.forEach((hx, hi) => {

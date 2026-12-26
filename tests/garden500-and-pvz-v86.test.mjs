@@ -122,7 +122,7 @@ test('v86 Garden 500 daily watering alert, decay, weeding, fertilizing, harvest 
 
 test('v86 Plant vs Zombie engine has 36 unique plants, 12 zombies, quiz boost discount, instants, mine & win/loss ticks', () => {
   assert.equal(PVZ_ROWS, 5);
-  assert.equal(PVZ_COLS, 9);
+  assert.equal(PVZ_COLS, 12);
   assert.equal(PVZ_PLANT_ROLES.length, 9);
   assert.equal(PVZ_PLANTS.length, 36);
   assert.equal(PVZ_ZOMBIES.length, 12);
@@ -224,5 +224,5 @@ test('v86 UI wiring preserves existing contracts (BRAIN_GAMES=8, GAME_LEVEL_ENGI
   const hub = readText('client/src/components/HomeHubPage.jsx');
   assert.ok(hub.includes('data-daily-garden-alert="true"'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v91'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v92'"));
 });
