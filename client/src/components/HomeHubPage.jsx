@@ -39,6 +39,7 @@ import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import MobileNativeHomeApp from './MobileNativeHomeApp.jsx';
 import {
   getAutopilotConfig,
   isAutopilotFeatureActive,
@@ -563,6 +564,33 @@ export default function HomeHubPage({
 
   return (
     <div className="cq-container w-full mx-auto py-0.5 space-y-2.5 animate-fadeIn font-sans">
+      {/* DEDICATED STANDALONE NATIVE MOBILE APP HOME (<768px — Completely distinct from Desktop Web!) */}
+      <div className="md:hidden">
+        <MobileNativeHomeApp
+          vocabDatabase={vocabDatabase}
+          masteredCards={masteredCards}
+          masteredEnCount={masteredEnCount}
+          masteredZhCount={masteredZhCount}
+          enPct={enPct}
+          zhPct={zhPct}
+          effectiveStars={effectiveStars}
+          effectiveStreak={effectiveStreak}
+          learnerShortName={lastActorWord || learner.shortName || 'Bạn nhỏ'}
+          liveSnap={liveSnap}
+          attendanceInfo={attendanceInfo}
+          dailyQuests={dailyQuests}
+          gardenAlert={gardenAlert}
+          canUseDailyPlanner={canUseDailyPlanner}
+          onDailyCheckIn={handleDailyCheckIn}
+          onClaimQuest={handleClaimQuest}
+          onNavigateTab={onNavigateTab}
+          onOpenLongman={onOpenLongman}
+          addToast={addToast}
+        />
+      </div>
+
+      {/* DESKTOP & TABLET STUDIO WEB HUB (>=768px — Full Studio Experience Preserved) */}
+      <div className="hidden md:block space-y-2.5">
       {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (SINGLE MICRO-LINE ON PHONES!) */}
       <section className="studio-surface kawaii-hero-card rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 relative overflow-x-clip">
         <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-1.5 sm:gap-3.5 items-center">
@@ -1194,6 +1222,7 @@ export default function HomeHubPage({
         </section>
       </div>
         )}
+      </div>
       </div>
     </div>
   );

@@ -11,11 +11,16 @@ import {
   Lock,
   Music,
   Zap,
-  DownloadCloud
+  DownloadCloud,
+  Smartphone
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { reclaimInactiveRouteCachesNow } from '../services/resourceLifecycleManager.js';
+import {
+  getMobileAppRuntimeState,
+  triggerNativePwaInstall
+} from '../services/mobileZoomLockEngine.js';
 import {
   getLiveSystemSnapshot,
   subscribeLiveSystemConfig,
@@ -495,6 +500,28 @@ export function AppLauncherDrawer({
                 >
                   <UserCheck className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Học Sinh</span>
+                </button>
+              )}
+
+              {!getMobileAppRuntimeState().isStandalonePwa && (
+                <button
+                  type="button"
+                  data-launcher-install-app="true"
+                  onClick={async () => {
+                    const r = await triggerNativePwaInstall();
+                    if (!r.ok) {
+                      window.alert?.(
+                        r.reason === 'ios_manual_guide'
+                          ? 'Trên iPhone/iPad (Safari): Bấm Chia sẻ (⬆️) -> chọn "Thêm vào MH chính" để cài thành App toàn màn hình!'
+                          : 'Mở menu trình duyệt (⋮) -> chọn "Thêm vào màn hình chính" để cài thành App!'
+                      );
+                    }
+                    onClose();
+                  }}
+                  className="md:hidden p-2 rounded-xl bg-cyan-950/60 border border-cyan-400/40 text-cyan-200 hover:text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Cài App Gốc</span>
                 </button>
               )}
 

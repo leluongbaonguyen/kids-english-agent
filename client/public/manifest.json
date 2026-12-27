@@ -1,6 +1,6 @@
 {
   "short_name": "Kids Academy",
-  "name": "Kids Academy Pro — Học Viện Song Ngữ 3D & Siêu AI",
+  "name": "Kids Academy Pro — App Học Song Ngữ 3D & Gia Sư AI",
   "id": "/",
   "icons": [
     {
@@ -28,34 +28,43 @@
       "purpose": "maskable"
     }
   ],
-  "start_url": "/",
-  "background_color": "#f5f3ee",
-  "theme_color": "#f5f3ee",
+  "start_url": "/?source=pwa",
+  "background_color": "#0b071c",
+  "theme_color": "#0b071c",
   "display": "standalone",
-  "orientation": "any",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "scope": "/",
+  "categories": ["education", "books"],
   "shortcuts": [
     {
-      "name": "Kế Hoạch Hằng Ngày",
-      "short_name": "Kế Hoạch",
-      "description": "Lịch làm việc, học tập, ăn uống & chuông nhắc siêu cute",
-      "url": "/#/ke-hoach-ngay",
+      "name": "Lộ Trình Học Song Ngữ",
+      "short_name": "Lộ Trình",
+      "description": "Học tiếp đúng bài Anh CEFR & Trung HSK 1–9",
+      "url": "/#/lo-trinh-6-cap",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Siêu Trí Tuệ 3,000+",
-      "short_name": "Siêu Game",
-      "description": "6 Siêu Bài Tập 3,000 bài/dạng & 7 Siêu Game Vũ Trụ 3D (gồm Cờ Tỉ Phú)",
+      "name": "Từ Vựng Anh Ngữ 3D",
+      "short_name": "Anh 3D",
+      "description": "1,500+ thẻ từ minh họa 3D & phát âm chuẩn bản ngữ",
+      "url": "/#/tu-vung-anh",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Từ Điển & Đề HSK 1–9",
+      "short_name": "Trung HSK",
+      "description": "Kho 11,000 từ HSK 3.0, bộ thủ & phòng thi CBT",
+      "url": "/#/tieng-trung-hsk",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Thi & Đấu Trường 3D",
+      "short_name": "Đấu Trường",
+      "description": "300 ải phản xạ, game học thuật & luyện đề quốc tế",
       "url": "/#/sieu-tri-tue",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Trung Tâm Học Tập 3D",
-      "short_name": "Trung Tâm",
-      "description": "Anh 3D, Tiếng Trung HSK 1-9 & Siêu AI",
-      "url": "/#/trung-tam-hoc-tap",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
-  "description": "Học Viện Song Ngữ 3D, Siêu AI Omni-Governor & Lịch Trình Hằng Ngày Thông Báo Chuẩn App."
+  "description": "Ứng dụng học Song Ngữ Anh – Trung tối giản, siêu dễ thương & đồng bộ đám mây Cloudflare."
 }

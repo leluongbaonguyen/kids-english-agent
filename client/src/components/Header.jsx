@@ -333,7 +333,7 @@ export const Header = memo(function Header({
                 data-sidebar-header-toggle="true"
                 onClick={onToggleVerticalSidebar}
                 aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
-                className={`inline-flex h-8 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
+                className={`hidden md:inline-flex h-8 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
                   ? 'w-8 sm:w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/60 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
                   : 'w-8 sm:w-9 lg:w-auto lg:px-2.5 bg-slate-900/60 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
                   }`}

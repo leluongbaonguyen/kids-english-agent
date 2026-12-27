@@ -1,0 +1,219 @@
+/* ============================================================================
+   MOBILE NATIVE APP PRO — MINIMALIST KAWAII STANDALONE EXPERIENCE (V114)
+   - Dedicated native mobile app aesthetic (<768px) completely distinct from Desktop Web
+   - Hard zoom-lock ergonomics (16px inputs, overscroll-behavior-y: none, touch-action: pan-x pan-y)
+   - Tactile pastel-cosmic & soft-daylight pearl glass cards (ZERO backdrop-filter, ZERO infinite loops)
+   - Harmonizes with cloudFrostTheme.css transparency & sparse Ruyi ornamental silk clouds
+   ============================================================================ */
+
+/* Global Zoom-Lock Typography Guard */
+html[data-zoom-locked="true"] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  /* 1. Native App Scroll & Zoom Lock Ergonomics */
+  html,
+  body {
+    overscroll-behavior-y: none;
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  header,
+  nav,
+  button,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Guarantee >=16px on all editable controls so iOS Safari NEVER auto-zooms on focus */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* 2. Native Mobile App Top Bar Polish */
+  html body header.mobile-top-header {
+    border-radius: 18px !important;
+    padding: 4px 10px !important;
+    min-height: 38px !important;
+    box-shadow: 0 6px 20px rgba(8, 5, 24, 0.24);
+  }
+
+  /* 3. Native Mobile Home App — Cosmic Dark Kawaii Surfaces */
+  .mob-native-home {
+    padding-top: 2px;
+  }
+
+  .mob-app-hero {
+    background: linear-gradient(155deg, rgba(28, 19, 64, 0.42) 0%, rgba(16, 14, 44, 0.36) 55%, rgba(36, 16, 54, 0.40) 100%);
+    border: 1px solid rgba(249, 168, 212, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 10px 28px rgba(8, 5, 24, 0.30);
+  }
+
+  .mob-mascot-squircle {
+    background: linear-gradient(145deg, rgba(244, 114, 182, 0.28) 0%, rgba(56, 189, 248, 0.24) 100%);
+    border: 1.5px solid rgba(251, 207, 232, 0.55);
+    box-shadow: 0 4px 14px rgba(244, 114, 182, 0.24);
+  }
+
+  .mob-bento-card {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      0 6px 18px rgba(8, 5, 24, 0.26);
+  }
+
+  .mob-bento-en {
+    background: linear-gradient(155deg, rgba(14, 48, 78, 0.38) 0%, rgba(16, 26, 56, 0.34) 100%);
+  }
+
+  .mob-bento-zh {
+    background: linear-gradient(155deg, rgba(78, 18, 56, 0.38) 0%, rgba(44, 16, 48, 0.34) 100%);
+  }
+
+  .mob-bento-path {
+    background: linear-gradient(155deg, rgba(72, 42, 16, 0.36) 0%, rgba(38, 22, 44, 0.34) 100%);
+  }
+
+  .mob-bento-arena {
+    background: linear-gradient(155deg, rgba(56, 22, 86, 0.38) 0%, rgba(26, 18, 60, 0.34) 100%);
+  }
+
+  .mob-app-card,
+  .mob-loop-pill,
+  .mob-quick-pill {
+    background: rgba(18, 14, 44, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  /* 4. Native Mobile Home App — Soft Daylight Pearl Theme Harmony */
+  html[data-theme="daylight"] .mob-app-hero {
+    background: linear-gradient(155deg, rgba(255, 252, 248, 0.58) 0%, rgba(253, 244, 248, 0.52) 60%, rgba(240, 249, 255, 0.54) 100%);
+    border-color: rgba(219, 39, 119, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 8px 22px rgba(99, 66, 128, 0.10);
+  }
+
+  html[data-theme="daylight"] .mob-mascot-squircle {
+    background: linear-gradient(145deg, rgba(251, 207, 232, 0.72) 0%, rgba(186, 230, 253, 0.72) 100%);
+    border-color: rgba(244, 114, 182, 0.45);
+  }
+
+  html[data-theme="daylight"] .mob-bento-en {
+    background: linear-gradient(155deg, rgba(224, 242, 254, 0.62) 0%, rgba(240, 249, 255, 0.54) 100%);
+    border-color: rgba(2, 132, 199, 0.28);
+  }
+
+  html[data-theme="daylight"] .mob-bento-zh {
+    background: linear-gradient(155deg, rgba(252, 231, 243, 0.62) 0%, rgba(255, 241, 242, 0.54) 100%);
+    border-color: rgba(225, 29, 72, 0.26);
+  }
+
+  html[data-theme="daylight"] .mob-bento-path {
+    background: linear-gradient(155deg, rgba(254, 243, 199, 0.62) 0%, rgba(255, 251, 235, 0.54) 100%);
+    border-color: rgba(217, 119, 6, 0.28);
+  }
+
+  html[data-theme="daylight"] .mob-bento-arena {
+    background: linear-gradient(155deg, rgba(237, 233, 254, 0.62) 0%, rgba(245, 243, 255, 0.54) 100%);
+    border-color: rgba(124, 58, 237, 0.26);
+  }
+
+  html[data-theme="daylight"] .mob-app-card,
+  html[data-theme="daylight"] .mob-loop-pill,
+  html[data-theme="daylight"] .mob-quick-pill,
+  html[data-theme="daylight"] .mob-mini-meter {
+    background: rgba(255, 252, 248, 0.56);
+    border-color: rgba(148, 163, 184, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 4px 12px rgba(71, 85, 105, 0.08);
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-white {
+    color: #18122b !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-slate-100,
+  html[data-theme="daylight"] .mob-native-home .text-slate-300 {
+    color: #3f3858 !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-cyan-200,
+  html[data-theme="daylight"] .mob-native-home .text-cyan-200\/90,
+  html[data-theme="daylight"] .mob-native-home .text-cyan-300,
+  html[data-theme="daylight"] .mob-native-home .text-cyan-100 {
+    color: #0369a1 !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-pink-200,
+  html[data-theme="daylight"] .mob-native-home .text-pink-200\/90,
+  html[data-theme="daylight"] .mob-native-home .text-rose-100 {
+    color: #be185d !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-amber-200,
+  html[data-theme="daylight"] .mob-native-home .text-amber-200\/90,
+  html[data-theme="daylight"] .mob-native-home .text-amber-100 {
+    color: #b45309 !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-violet-200,
+  html[data-theme="daylight"] .mob-native-home .text-violet-200\/90,
+  html[data-theme="daylight"] .mob-native-home .text-fuchsia-100 {
+    color: #6d28d9 !important;
+  }
+
+  html[data-theme="daylight"] .mob-native-home .text-emerald-200,
+  html[data-theme="daylight"] .mob-native-home .text-emerald-300 {
+    color: #047857 !important;
+  }
+
+  html[data-theme="daylight"] .mob-primary-cta {
+    background: linear-gradient(95deg, #f472b6 0%, #c084fc 52%, #38bdf8 100%) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.9) !important;
+    box-shadow: 0 8px 22px rgba(236, 72, 153, 0.28);
+  }
+
+  html[data-theme="daylight"] .mob-primary-cta svg {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+  }
+
+  /* 5. Native Floating 5-Tab Bottom Bar Refinement */
+  html body [data-mobile-native-dock="true"] > div {
+    border-radius: 22px !important;
+    padding: 3px 6px !important;
+  }
+
+  html[data-theme="daylight"] body [data-mobile-native-dock="true"] > div {
+    background: rgba(255, 252, 248, 0.72) !important;
+    border-color: rgba(219, 39, 119, 0.22) !important;
+    box-shadow: 0 -4px 20px rgba(99, 66, 128, 0.12);
+  }
+
+  html[data-theme="daylight"] .mobile-dock-label-active {
+    color: #18122b !important;
+  }
+
+  html[data-theme="daylight"] .mobile-dock-label-idle,
+  html[data-theme="daylight"] .mobile-dock-icon-idle {
+    color: #645a7e !important;
+  }
+
+  /* 6. Clean Subpage App Rhythm: Soft Rounded Cards & Tactile Press */
+  [data-roadmap-diagnostic-header="true"],
+  [data-roadmap-daily-loop="true"] {
+    border-radius: 18px !important;
+  }
+}
