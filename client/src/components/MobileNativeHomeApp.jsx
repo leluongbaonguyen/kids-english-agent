@@ -265,6 +265,14 @@ export default function MobileNativeHomeApp({
               >
                 {tierMeta.icon} {tierMeta.name}
               </button>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('kids-open-backdrop-studio'))}
+                className="px-2 py-0.5 rounded-full text-[9.5px] font-black border border-pink-300/45 bg-white/10 text-pink-100 cursor-pointer shrink-0"
+                title="Chọn 20 Bộ Nền & Hiệu Ứng"
+              >
+                🎨 20 Nền
+              </button>
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
               <span className="mob-chip-soft inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black text-cyan-200 border border-cyan-300/35 bg-cyan-500/15">

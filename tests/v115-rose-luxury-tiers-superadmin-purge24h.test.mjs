@@ -145,8 +145,20 @@ test('v115 Automatic 24-Hour Permanent Ephemeral Data Purge & Super Admin SQLite
   }
 
   const adminSrc = readUtf8('client/src/components/AdminDashboardView.jsx');
-  assert.ok(adminSrc.includes('SuperAdminCommandPanel') && adminSrc.includes("'super_command'"));
+  assert.ok(adminSrc.includes('SuperAdminCommandPanel') && adminSrc.includes("useState('super_command')"));
+  assert.ok(doSrc.includes('v116_strict_level1_lock_migrated'), 'Must migrate legacy SQLite accounts to strict Level-1 lock');
+
+  const cssSrc = readUtf8('client/src/styles/rosePinkLuxuryDesign.css');
+  assert.ok(
+    cssSrc.includes('html[data-perf-tier="lite"][data-backdrop-clarity="crisp"]'),
+    'Must restore crisp 20 backdrops even on lite/old devices'
+  );
+
+  const headerSrc = readUtf8('client/src/components/Header.jsx');
+  assert.ok(headerSrc.includes('data-header-quick-backdrop-btn="true"'));
+  assert.ok(headerSrc.includes('data-header-top-tier-btn="true"'));
+  assert.ok(headerSrc.includes('data-header-live-update-pill="true"'));
 
   const swSrc = readUtf8('client/public/sw.js');
-  assert.ok(swSrc.includes("const CACHE_VERSION = 'v115';"));
+  assert.ok(swSrc.includes("const CACHE_VERSION = 'v116';"));
 });

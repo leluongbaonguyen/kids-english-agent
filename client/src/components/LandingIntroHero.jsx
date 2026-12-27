@@ -445,10 +445,10 @@ export default function LandingIntroHero({
                 type="button"
                 data-intro-replay-video-btn="true"
                 onClick={() => setIntroVideoOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 hover:from-pink-500/40 hover:to-cyan-500/40 text-amber-100 border border-amber-300/50 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn shadow"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black rose-btn-soft hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn shadow"
                 title="Mở xem Video Giới Thiệu Chính Thức"
               >
-                <Film className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <Film className="w-3.5 h-3.5 text-pink-300 shrink-0" />
                 <span>Xem Video</span>
               </button>
               <ThemeModeToggle variant="segmented" size="sm" />
@@ -456,7 +456,7 @@ export default function LandingIntroHero({
                 <button
                   type="button"
                   onClick={() => (onOpenAuth ? onOpenAuth() : handleNav('auth'))}
-                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-900/90 hover:bg-slate-800 text-cyan-200 border border-cyan-400/40 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
+                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-[#190f2e]/90 hover:bg-pink-500/20 text-pink-100 border border-pink-300/45 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
                 >
                   <span>🔑</span>
                   <span>Đăng Nhập</span>
@@ -490,7 +490,7 @@ export default function LandingIntroHero({
                     handleNav('home');
                   }
                 }}
-                className="btn-3d-kawaii px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border border-white/75 cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn"
+                className="rose-btn-primary px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn hover:brightness-110 transition"
               >
                 <span>{isAuthenticated ? 'Vào Trung Tâm 3D' : 'Vào Học Ngay 3D'}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
@@ -603,9 +603,9 @@ export default function LandingIntroHero({
               {/* Symmetrical 3-Column Equal Highlights Strip */}
               <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-3.5 border-t border-white/10 grid grid-cols-3 gap-1.5 sm:gap-2.5">
                 {[
-                  { flag: '🇬🇧', title: 'Anh Ngữ 3D', meta: '1,500 Từ · L1–L6', accent: 'text-cyan-300', border: 'border-cyan-400/25 bg-cyan-500/[0.07]' },
-                  { flag: '🇨🇳', title: 'HSK 3.0 Chuẩn', meta: '2,310 Từ · 100 Đề', accent: 'text-rose-300', border: 'border-rose-400/25 bg-rose-500/[0.07]' },
-                  { flag: '✨', title: 'AI & Lật Thẻ', meta: 'WebRTC · Tập Viết', accent: 'text-amber-300', border: 'border-amber-400/25 bg-amber-500/[0.07]' }
+                  { flag: '🌸', title: 'Gói Cơ Bản', meta: 'L1–L2 · HSK 1–2', accent: 'text-pink-200', border: 'border-pink-300/35 bg-pink-500/[0.09]' },
+                  { flag: '💎', title: 'Gói Nâng Cao', meta: 'L1–L4 · HSK 1–5', accent: 'text-fuchsia-200', border: 'border-pink-300/45 bg-fuchsia-500/[0.11]' },
+                  { flag: '👑', title: 'Gói VIP Pro', meta: 'Full L1–L6 · HSK 1–9', accent: 'text-rose-200', border: 'border-rose-300/55 bg-rose-500/[0.14]' }
                 ].map((pillar) => (
                   <div
                     key={pillar.title}
@@ -664,9 +664,9 @@ export default function LandingIntroHero({
                       handleNav('home');
                     }
                   }}
-                  className="btn-3d-kawaii sm:col-span-7 w-full px-6 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-[15px] font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border-2 border-white/85 flex items-center justify-center gap-2 cursor-pointer group touch-anchor-btn"
+                  className="rose-btn-primary sm:col-span-7 w-full px-6 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-[15px] font-black flex items-center justify-center gap-2 cursor-pointer group touch-anchor-btn hover:brightness-110 transition"
                 >
-                  <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950 text-slate-950 shrink-0" />
+                  <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-white text-white shrink-0" />
                   <span className="whitespace-nowrap">MỞ TRUNG TÂM HỌC TẬP 3D</span>
                   <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform shrink-0" />
                 </button>
@@ -677,7 +677,7 @@ export default function LandingIntroHero({
                     trigger3DSparkleBurst(e.clientX, e.clientY, 10);
                     handleNav('memory_game');
                   }}
-                  className="btn-3d-kawaii sm:col-span-5 w-full px-5 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 border border-pink-200/60 flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn"
+                  className="rose-btn-soft sm:col-span-5 w-full px-5 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer touch-anchor-btn hover:brightness-110 transition"
                 >
                   <span>🃏</span>
                   <span className="whitespace-nowrap">Chơi Lật Thẻ 3D</span>

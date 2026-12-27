@@ -96,5 +96,5 @@ test('v114 mobileNativeApp.css has balanced braces, zero blur/infinite loops, Da
   assert.equal(depth, 0, `Unbalanced braces in mobileNativeApp.css (net=${depth})`);
 
   const swSrc = readUtf8('client/public/sw.js');
-  assert.ok(swSrc.includes("const CACHE_VERSION = 'v115';"));
+  assert.ok(swSrc.includes("const CACHE_VERSION = 'v116';"));
 });

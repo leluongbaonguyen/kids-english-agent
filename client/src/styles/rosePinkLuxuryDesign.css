@@ -1,54 +1,76 @@
 /* ============================================================================
-   ROSE-PINK LUXURY MINIMALIST DESIGN SYSTEM & ENTRANCE FX (V115)
+   ROSE-PINK LUXURY MINIMALIST DESIGN SYSTEM & ENTRANCE FX (V116)
    ----------------------------------------------------------------------------
    1. COMPLETELY ELIMINATES ALL ANIMATED BORDERS (`::after` conic-gradient loops)
+      AND ALL LEGACY GOLD/YELLOW/RAINBOW BORDERS ACROSS EVERY SINGLE ELEMENT
    2. APPLIES REFINED BLUSH-ROSE PINK HAIRLINE BORDERS ACROSS ENTIRE SYSTEM
-   3. RESTORES CRISP 20-BACKDROP VISIBILITY (`data-backdrop-clarity="crisp"`)
-   4. UPGRADES LEARNER GREETING HERO TO LUMINOUS ROSE-PEARL HIGH-CONTRAST LUXURY
-   5. ADDS SILKY GPU-ONLY ENTRANCE EFFECTS & BALANCED AIRY SPACING (NO CRAMPING!)
-   6. ZERO `backdrop-filter`, ZERO `infinite` CSS BORDER LOOPS — LOCKED 60 FPS!
+   3. RESTORES 100% CRISP 20-BACKDROP VISIBILITY ON ALL DEVICES (INCLUDING LITE!)
+   4. EVEN, BREATHABLE AIRY LAYOUT SPACING (BEATS COMPACT CRAMPING — KHÔNG DỒN CỤC)
+   5. UPGRADES LEARNER GREETING HERO TO LUMINOUS ROSE-PEARL LUXURY SPOTLIGHT
+   6. ZERO `backdrop-filter` — LOCKED 60 FPS ON EVERY DEVICE
    ============================================================================ */
 
 :root {
-  --rose-border: rgba(244, 114, 182, 0.42);
-  --rose-border-strong: rgba(244, 114, 182, 0.72);
-  --rose-border-soft: rgba(249, 168, 212, 0.28);
-  --rose-glow: 0 10px 30px rgba(236, 72, 153, 0.14);
-  --rose-surface-dark: rgba(17, 12, 34, 0.34);
-  --rose-surface-card: rgba(20, 14, 40, 0.30);
+  --rose-border: rgba(244, 114, 182, 0.46);
+  --rose-border-strong: rgba(244, 114, 182, 0.78);
+  --rose-border-soft: rgba(249, 168, 212, 0.30);
+  --rose-glow: 0 12px 32px -12px rgba(236, 72, 153, 0.22);
+  --rose-glow-hover: 0 16px 36px -10px rgba(236, 72, 153, 0.34);
+  --rose-surface-panel: rgba(20, 12, 36, 0.44);
+  --rose-surface-card: rgba(26, 15, 44, 0.40);
+  --rose-surface-chrome: rgba(17, 10, 32, 0.56);
+
+  /* Override ALL legacy gold/cyan theme border tokens to refined Rose-Pink */
+  --cf-theme-border: rgba(244, 114, 182, 0.44);
+  --cf-theme-border-strong: rgba(244, 114, 182, 0.74);
+  --cf-theme-border-cyan: rgba(249, 168, 212, 0.42);
+  --kawaii-pink-rim: rgba(244, 114, 182, 0.52);
+  --kawaii-gold-rim: rgba(244, 114, 182, 0.62);
+  --kawaii-cyan-rim: rgba(249, 168, 212, 0.44);
 }
 
 html[data-theme="daylight"] {
-  --rose-border: rgba(236, 72, 153, 0.30);
-  --rose-border-strong: rgba(219, 39, 119, 0.56);
+  --rose-border: rgba(236, 72, 153, 0.32);
+  --rose-border-strong: rgba(219, 39, 119, 0.60);
   --rose-border-soft: rgba(244, 114, 182, 0.22);
-  --rose-glow: 0 8px 24px rgba(219, 39, 119, 0.10);
-  --rose-surface-dark: rgba(255, 251, 253, 0.56);
-  --rose-surface-card: rgba(255, 252, 254, 0.50);
+  --rose-glow: 0 10px 26px -12px rgba(219, 39, 119, 0.14);
+  --rose-glow-hover: 0 14px 32px -10px rgba(219, 39, 119, 0.22);
+  --rose-surface-panel: rgba(255, 250, 253, 0.64);
+  --rose-surface-card: rgba(255, 252, 254, 0.58);
+  --rose-surface-chrome: rgba(255, 249, 252, 0.74);
+
+  --cf-theme-border: rgba(236, 72, 153, 0.30);
+  --cf-theme-border-strong: rgba(219, 39, 119, 0.56);
+  --cf-theme-border-cyan: rgba(244, 114, 182, 0.30);
 }
 
 /* ============================================================================
-   1. HARD REMOVAL OF ALL ANIMATED BORDERS & GOLD/RAINBOW RIM CLUTTER
+   1. HARD REMOVAL OF 100% ANIMATED BORDERS & GOLD/RAINBOW RIM CLUTTER
    ============================================================================ */
-.uni-ornate-frame::after,
-.studio-surface::after,
-.arena-panel::after,
-.arena-panel-accent::after,
-.arena-hero-flagship::after,
-.kawaii-hero-card::after,
-.campaign-studio-surface::after,
-.viewport-modal-panel::after,
-[data-fold-section]::after,
-[data-quiz-runner="true"]::after,
-[data-hsk-question-card="true"]::after,
-[data-lesson-modal-card="true"]::after,
-html body header.mobile-top-header::after,
-.system-vsidebar::after,
-html body .mobile-bottom-bar > div::after,
-main section[class*="rounded-3xl"]::after,
-main section[class*="rounded-[2"]::after,
-.tb-animated-frame::after,
-.theme-mascot-3d-medallion.has-live-ring::after {
+html body :is(
+  .uni-ornate-frame,
+  .studio-surface,
+  .arena-panel,
+  .arena-panel-accent,
+  .arena-hero-flagship,
+  .kawaii-hero-card,
+  .campaign-studio-surface,
+  .viewport-modal-panel,
+  [data-fold-section],
+  [data-quiz-runner="true"],
+  [data-hsk-question-card="true"],
+  [data-lesson-modal-card="true"],
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"],
+  .tb-animated-frame,
+  .arena-cute-card,
+  .kawaii-kpi-card,
+  [data-motif-card],
+  .theme-mascot-3d-medallion.has-live-ring
+)::after {
   content: none !important;
   display: none !important;
   animation: none !important;
@@ -56,119 +78,253 @@ main section[class*="rounded-[2"]::after,
   background: none !important;
 }
 
-/* Remove tacky gold top/full ::before rim overrides so clean Rose-Pink border shines */
-.uni-ornate-frame::before,
-.studio-surface::before,
-.kawaii-hero-card::before,
-.arena-hero-flagship::before,
-.campaign-studio-surface::before,
-.viewport-modal-panel::before,
-[data-fold-section]::before,
-html body header.mobile-top-header::before,
-.system-vsidebar::before,
-html body .mobile-bottom-bar > div::before,
-main section[class*="rounded-3xl"]::before,
-main section[class*="rounded-[2"]::before {
-  border-color: var(--rose-border-soft) !important;
+/* Replace legacy gold/rainbow ::before top bars with ultra-clean rose-pearl sheen line */
+html body :is(
+  .uni-ornate-frame,
+  .studio-surface,
+  .kawaii-hero-card,
+  .arena-hero-flagship,
+  .campaign-studio-surface,
+  .viewport-modal-panel,
+  [data-fold-section],
+  [data-quiz-runner="true"],
+  [data-hsk-question-card="true"],
+  [data-lesson-modal-card="true"],
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"]
+)::before {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  height: auto !important;
+  border: none !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  animation: none !important;
   background-image: linear-gradient(
     90deg,
-    transparent 4%,
-    rgba(244, 114, 182, 0.55) 32%,
-    rgba(251, 207, 232, 0.72) 50%,
-    rgba(244, 114, 182, 0.55) 68%,
-    transparent 96%
+    transparent 6%,
+    rgba(244, 114, 182, 0.50) 30%,
+    rgba(253, 242, 248, 0.78) 50%,
+    rgba(244, 114, 182, 0.50) 70%,
+    transparent 94%
   ) !important;
+  background-size: 100% 1.5px !important;
+  background-position: center top !important;
+  background-repeat: no-repeat !important;
+  opacity: 0.90 !important;
 }
 
 /* ============================================================================
-   2. UNIFIED BLUSH-ROSE PINK BORDER SYSTEM ACROSS ALL LAYOUTS & CARDS
+   2. UNIFIED BLUSH-ROSE PINK LUXURY BORDER & VELVET GLASS ACROSS ALL LAYOUTS
    ============================================================================ */
 html body header.mobile-top-header,
-.system-vsidebar,
+html body .landing-intro-header,
+html body .system-vsidebar,
 html body .mobile-bottom-bar > div,
-nav[aria-label="Đường dẫn trang hiện tại"],
-.studio-surface,
-.kawaii-hero-card,
-.arena-panel,
-.arena-panel-accent,
-.arena-hero-flagship,
-.campaign-studio-surface,
-.viewport-modal-panel,
-.glass-panel,
-[data-fold-section],
-.kawaii-kpi-card,
-.mob-app-hero,
-.mob-app-card,
-.mob-bento-card,
-.mob-loop-pill,
-.mob-quick-pill,
-main section[class*="rounded-2xl"],
-main section[class*="rounded-3xl"],
-main section[class*="rounded-[2"] {
+html body nav[aria-label="Đường dẫn trang hiện tại"],
+html body .studio-surface,
+html body .kawaii-hero-card,
+html body .arena-panel,
+html body .arena-panel-accent,
+html body .arena-hero-flagship,
+html body .campaign-studio-surface,
+html body .viewport-modal-panel,
+html body .glass-panel,
+html body [data-fold-section],
+html body .cloud-frost-section,
+html body .studio-card,
+html body .glass-card,
+html body .arena-cute-card,
+html body .kawaii-kpi-card,
+html body .mob-app-hero,
+html body .mob-app-card,
+html body .mob-bento-card,
+html body .mob-loop-pill,
+html body .mob-quick-pill,
+html body [data-header-tools-folder-panel="true"],
+html body [data-header-backdrop-popover="true"],
+html body aside[aria-label*="Gia Sư AI"],
+html body main section[class*="rounded-2xl"],
+html body main section[class*="rounded-3xl"],
+html body main section[class*="rounded-[2"] {
   border: 1px solid var(--rose-border) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 245, 251, 0.16),
     var(--rose-glow) !important;
 }
 
-/* Subtle refined rose hover lift on interactive cards */
-html:not([data-visual-fx="calm"]) :is(
+/* Unify inner bordered cards & panels so zero muddy brown/amber/cyan border clashes leak through */
+html body main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not([data-preserve-border="true"]),
+html body main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not([data-preserve-border="true"]),
+html body main div.rounded-xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not([data-preserve-border="true"]) {
+  border-color: var(--rose-border) !important;
+}
+
+/* Refined Midnight Velvet Plum / Rose-Pearl Glass fills (Zero muddy navy/brown!) */
+html:not([data-theme="daylight"]) body :is(
+  .studio-surface,
+  .kawaii-hero-card,
+  .glass-panel,
+  .arena-hero-flagship,
+  .arena-panel,
+  .arena-panel-accent,
+  [data-fold-section],
+  .cloud-frost-section
+) {
+  background-image:
+    var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
+    linear-gradient(
+      148deg,
+      rgba(28, 15, 48, var(--cf-panel-alpha, 0.30)) 0%,
+      rgba(17, 11, 34, calc(var(--cf-panel-alpha, 0.30) * 0.94)) 55%,
+      rgba(32, 14, 46, var(--cf-panel-alpha, 0.30)) 100%
+    ) !important;
+}
+
+html:not([data-theme="daylight"]) body header.mobile-top-header,
+html:not([data-theme="daylight"]) body .landing-intro-header {
+  background-image:
+    var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
+    linear-gradient(
+      95deg,
+      rgba(26, 13, 44, calc(var(--cf-shell-alpha, 0.28) + 0.24)) 0%,
+      rgba(18, 11, 36, calc(var(--cf-shell-alpha, 0.28) + 0.22)) 52%,
+      rgba(32, 13, 44, calc(var(--cf-shell-alpha, 0.28) + 0.24)) 100%
+    ) !important;
+}
+
+html[data-theme="daylight"] body :is(
+  .studio-surface,
+  .kawaii-hero-card,
+  .glass-panel,
+  .arena-hero-flagship,
+  [data-fold-section],
+  .cloud-frost-section
+) {
+  background-image:
+    var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
+    linear-gradient(
+      150deg,
+      rgba(255, 250, 253, 0.66) 0%,
+      rgba(253, 245, 250, 0.58) 54%,
+      rgba(255, 247, 252, 0.66) 100%
+    ) !important;
+}
+
+/* Smooth hover elevation with luminous rose rim */
+html:not([data-visual-fx="calm"]) body :is(
   .kawaii-kpi-card,
+  .studio-card,
+  .glass-card,
+  .arena-cute-card,
   .mob-bento-card,
   .mob-loop-pill,
   .mob-quick-pill,
   .rose-luxury-card
 ):hover {
   border-color: var(--rose-border-strong) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 251, 0.26),
+    var(--rose-glow-hover) !important;
   transform: translateY(-2px);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease;
 }
 
 /* ============================================================================
-   3. CRISP 20-BACKDROP VISIBILITY (FIXES BLURRED/INVISIBLE 20 BACKDROPS!)
+   3. 100% CRISP 20-BACKDROP VISIBILITY ON ALL DEVICES (INCLUDING LITE / OLD PC!)
+   Overrides zeroLossGpuPerf.css hiding of .kawaii-backdrop-svg so users on ANY
+   device immediately see all 20 Kawaii Backdrops when switching!
    ============================================================================ */
-html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-svg {
-  filter: saturate(1.16) contrast(1.03) !important;
+html[data-backdrop-clarity] .kawaii-static-backdrop,
+html[data-perf-tier="lite"][data-backdrop-clarity] .kawaii-static-backdrop {
+  display: block !important;
+  opacity: 1 !important;
+}
+
+html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-svg,
+html[data-perf-tier="lite"][data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-svg {
+  display: block !important;
+  filter: saturate(1.22) contrast(1.04) !important;
   opacity: 0.98 !important;
   transform: translate3d(0, 0, 0) !important;
 }
 
-html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-mesh {
-  filter: saturate(1.18) brightness(1.06) !important;
+html[data-backdrop-clarity="dreamy"] .kawaii-static-backdrop .kawaii-backdrop-svg,
+html[data-perf-tier="lite"][data-backdrop-clarity="dreamy"] .kawaii-static-backdrop .kawaii-backdrop-svg {
+  display: block !important;
+  filter: blur(3px) saturate(1.20) !important;
+  opacity: 0.94 !important;
+  transform: translate3d(0, 0, 0) scale(1.02) !important;
+}
+
+html[data-backdrop-clarity] .kawaii-static-backdrop .kawaii-backdrop-mesh,
+html[data-perf-tier="lite"][data-backdrop-clarity] .kawaii-static-backdrop .kawaii-backdrop-mesh {
+  display: block !important;
+  filter: saturate(1.20) brightness(1.06) !important;
 }
 
 /* ============================================================================
    4. EVEN, BREATHABLE DESKTOP & TABLET LAYOUT RHYTHM (KHÔNG DỒN CỤC!)
+   Cleanly outranks compactCleanLayout.css (`html[data-ui-density="compact"]`)
+   so every workspace has luxury whitespace & symmetrical alignment!
    ============================================================================ */
 @media (min-width: 768px) {
-  main.app-main-scroll-pad {
-    padding-left: 16px !important;
-    padding-right: 16px !important;
+  html[data-ui-density] main.app-main-scroll-pad {
+    max-width: 1320px !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+    gap: 16px !important;
   }
 
-  main .cq-container {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  main .cq-container > section,
-  main .cq-container > div > section {
+  html[data-ui-density] main :is(
+    .studio-surface,
+    .glass-panel,
+    .arena-hero-flagship,
+    .kawaii-hero-card,
+    .campaign-studio-surface,
+    .cloud-frost-section
+  ):not([data-dino-stage="true"]):not([data-coviet-paper]) {
+    padding: 18px 22px !important;
     border-radius: 22px !important;
   }
 
-  main .kawaii-hero-card {
-    padding: 18px 22px !important;
+  html[data-ui-density] main .space-y-2\.5 > :not([hidden]) ~ :not([hidden]),
+  html[data-ui-density] main .space-y-3 > :not([hidden]) ~ :not([hidden]),
+  html[data-ui-density] main .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem !important;
+  }
+
+  html[data-ui-density] main .space-y-5 > :not([hidden]) ~ :not([hidden]),
+  html[data-ui-density] main .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1.25rem !important;
+  }
+
+  html[data-ui-density] main .gap-4,
+  html[data-ui-density] main .gap-5,
+  html[data-ui-density] main .gap-6 {
+    gap: 1rem !important;
+  }
+
+  html[data-ui-density] main .kawaii-kpi-card {
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
   }
 }
 
 /* ============================================================================
-   5. LUMINOUS LEARNER GREETING HERO & SILKY ENTRANCE EFFECTS
+   5. LUMINOUS LEARNER GREETING SPOTLIGHT & SILKY SYSTEM-WIDE ENTRANCE FX
    ============================================================================ */
 @keyframes kidsLuxuryEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.992);
+    transform: translate3d(0, 14px, 0) scale(0.99);
   }
   100% {
     opacity: 1;
@@ -179,7 +335,7 @@ html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-mes
 @keyframes kidsGreetingBloom {
   0% {
     opacity: 0;
-    transform: translate3d(-10px, 6px, 0) scale(0.97);
+    transform: translate3d(-12px, 6px, 0) scale(0.96);
   }
   100% {
     opacity: 1;
@@ -189,8 +345,8 @@ html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-mes
 
 @keyframes kidsXpGrow {
   0% {
-    transform: scaleX(0.15);
-    opacity: 0.5;
+    transform: scaleX(0.12);
+    opacity: 0.45;
   }
   100% {
     transform: scaleX(1);
@@ -198,88 +354,160 @@ html[data-backdrop-clarity="crisp"] .kawaii-static-backdrop .kawaii-backdrop-mes
   }
 }
 
-html:not([data-visual-fx="calm"]) main .cq-container > * {
-  animation: kidsLuxuryEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes kidsRoseTextSheen {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
-html:not([data-visual-fx="calm"]) main .cq-container > *:nth-child(2) {
-  animation-delay: 55ms;
+/* Silky staggered entrance across ALL system pages (even on lite devices unless user chose 'calm') */
+html:not([data-visual-fx="calm"]) main > div > * {
+  animation: kidsLuxuryEnter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:not([data-visual-fx="calm"]) main .cq-container > *:nth-child(3) {
-  animation-delay: 110ms;
+html:not([data-visual-fx="calm"]) main .cq-container > *,
+html:not([data-visual-fx="calm"]) main section {
+  animation: kidsLuxuryEnter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-html:not([data-visual-fx="calm"]) main .cq-container > *:nth-child(4) {
-  animation-delay: 165ms;
+html:not([data-visual-fx="calm"]) main section:nth-of-type(2) {
+  animation-delay: 60ms;
 }
 
-/* Luminous Greeting Banner */
+html:not([data-visual-fx="calm"]) main section:nth-of-type(3) {
+  animation-delay: 120ms;
+}
+
+html:not([data-visual-fx="calm"]) main section:nth-of-type(4) {
+  animation-delay: 180ms;
+}
+
+/* Radiant Spotlight Learner Greeting Banner */
 .kids-luminous-greeting {
-  animation: kidsGreetingBloom 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(
+    118deg,
+    rgba(244, 114, 182, 0.18) 0%,
+    rgba(192, 132, 252, 0.12) 48%,
+    rgba(251, 113, 133, 0.14) 100%
+  );
+  border: 1px solid rgba(249, 168, 212, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 10px 28px -10px rgba(236, 72, 153, 0.38);
+  animation: kidsGreetingBloom 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-theme="daylight"] .kids-luminous-greeting {
+  background: linear-gradient(
+    118deg,
+    rgba(252, 231, 243, 0.85) 0%,
+    rgba(255, 245, 250, 0.92) 52%,
+    rgba(243, 232, 255, 0.82) 100%
+  );
+  border: 1px solid rgba(236, 72, 153, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 24px -10px rgba(219, 39, 119, 0.22);
 }
 
 .kids-luminous-name {
-  background: linear-gradient(96deg, #ffffff 0%, #fce7f3 38%, #f472b6 76%, #fda4af 100%);
+  background: linear-gradient(96deg, #ffffff 0%, #fbcfe8 28%, #f472b6 54%, #fda4af 78%, #ffffff 100%);
+  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 14px rgba(244, 114, 182, 0.44));
+  color: transparent !important;
+  text-shadow: none !important;
+  filter: drop-shadow(0 0 16px rgba(244, 114, 182, 0.52));
+}
+
+html[data-visual-fx="vivid"] .kids-luminous-name {
+  animation: kidsRoseTextSheen 5.5s ease-in-out infinite;
 }
 
 html[data-theme="daylight"] .kids-luminous-name {
-  background: linear-gradient(96deg, #831843 0%, #db2777 52%, #be185d 100%);
+  background: linear-gradient(96deg, #831843 0%, #db2777 45%, #ec4899 75%, #9d174d 100%);
+  background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 10px rgba(219, 39, 119, 0.20));
+  color: transparent !important;
+  filter: drop-shadow(0 2px 10px rgba(219, 39, 119, 0.24));
 }
 
 .kids-rank-pill-rose {
-  background: linear-gradient(120deg, rgba(244, 114, 182, 0.24) 0%, rgba(192, 132, 252, 0.20) 100%) !important;
-  border: 1px solid rgba(249, 168, 212, 0.58) !important;
-  color: #fdf2f8 !important;
-  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.22);
+  background: linear-gradient(120deg, rgba(244, 114, 182, 0.30) 0%, rgba(192, 132, 252, 0.24) 100%) !important;
+  border: 1px solid rgba(251, 207, 232, 0.68) !important;
+  color: #fff5f9 !important;
+  box-shadow: 0 4px 16px rgba(236, 72, 153, 0.30);
 }
 
 html[data-theme="daylight"] .kids-rank-pill-rose {
-  background: linear-gradient(120deg, rgba(252, 231, 243, 0.92) 0%, rgba(243, 232, 255, 0.88) 100%) !important;
-  border: 1px solid rgba(236, 72, 153, 0.42) !important;
+  background: linear-gradient(120deg, rgba(252, 231, 243, 0.96) 0%, rgba(243, 232, 255, 0.92) 100%) !important;
+  border: 1px solid rgba(236, 72, 153, 0.48) !important;
   color: #9d174d !important;
 }
 
 .kids-xp-bar-fill {
-  background: linear-gradient(90deg, #f472b6 0%, #ec4899 48%, #f9a8d4 100%) !important;
+  background: linear-gradient(90deg, #f472b6 0%, #ec4899 48%, #fbcfe8 100%) !important;
   transform-origin: left center;
-  animation: kidsXpGrow 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  box-shadow: 0 0 12px rgba(244, 114, 182, 0.55);
+  animation: kidsXpGrow 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 0 14px rgba(244, 114, 182, 0.65);
 }
 
 .kids-mascot-luminous-frame {
-  background: linear-gradient(145deg, rgba(244, 114, 182, 0.28) 0%, rgba(251, 207, 232, 0.20) 100%) !important;
-  border: 1.5px solid rgba(249, 168, 212, 0.72) !important;
+  background: linear-gradient(145deg, rgba(244, 114, 182, 0.34) 0%, rgba(251, 207, 232, 0.24) 100%) !important;
+  border: 1.5px solid rgba(251, 207, 232, 0.82) !important;
   box-shadow:
-    0 6px 22px rgba(236, 72, 153, 0.30),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+    0 8px 24px rgba(236, 72, 153, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
 }
 
 /* ============================================================================
-   6. SUPER-CUTE PINNED AI CHATBOX PILL
+   6. COHESIVE ROSE-PINK LUXURY BUTTONS & SUPER-CUTE PINNED AI CHATBOX PILL
    ============================================================================ */
-.kids-cute-ai-pill {
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.92) 0%, rgba(219, 39, 119, 0.88) 54%, rgba(168, 85, 247, 0.90) 100%);
-  border: 1.5px solid rgba(251, 207, 232, 0.85);
+.rose-btn-primary {
+  background: linear-gradient(135deg, #f472b6 0%, #ec4899 52%, #db2777 100%) !important;
+  border: 1px solid rgba(253, 242, 248, 0.65) !important;
+  color: #ffffff !important;
   box-shadow:
-    0 10px 28px rgba(236, 72, 153, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 22px -6px rgba(236, 72, 153, 0.52) !important;
+}
+
+.rose-btn-soft {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.22) 0%, rgba(168, 85, 247, 0.18) 100%) !important;
+  border: 1px solid rgba(249, 168, 212, 0.50) !important;
+  color: #fdf2f8 !important;
+}
+
+html[data-theme="daylight"] .rose-btn-soft {
+  background: linear-gradient(135deg, rgba(252, 231, 243, 0.90) 0%, rgba(243, 232, 255, 0.82) 100%) !important;
+  border: 1px solid rgba(236, 72, 153, 0.38) !important;
+  color: #831843 !important;
+}
+
+.kids-cute-ai-pill {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.95) 0%, rgba(219, 39, 119, 0.92) 52%, rgba(168, 85, 247, 0.92) 100%);
+  border: 1.5px solid rgba(253, 242, 248, 0.88);
+  box-shadow:
+    0 12px 30px rgba(236, 72, 153, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
 }
 
 .kids-cute-ai-pill:hover {
   transform: translateY(-2px) scale(1.03);
   box-shadow:
-    0 14px 34px rgba(236, 72, 153, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    0 16px 36px rgba(236, 72, 153, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 .kids-cute-ai-pill:active {

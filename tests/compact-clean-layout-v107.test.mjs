@@ -66,5 +66,5 @@ test('App shell, Header, Sidebar, Breadcrumb, HomeHub & Floating Widgets are dec
   assert.ok(aiOrbJsx.includes('data-ai-cute-pinned="true"'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v115';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v116';"));
 });

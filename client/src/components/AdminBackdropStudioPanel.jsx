@@ -57,10 +57,10 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewCursorId = '',
   onPreviewCursor,
   onPublishCursorConfig,
-  initialMode = 'motifs',
+  initialMode = 'backdrops',
   isSaving = false
 }) {
-  const [studioMode, setStudioMode] = useState(initialMode || 'motifs'); // 'motifs' | 'backdrops' | 'cursors'
+  const [studioMode, setStudioMode] = useState(initialMode || 'backdrops'); // 'backdrops' | 'motifs' | 'cursors'
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [motifCategory, setMotifCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');

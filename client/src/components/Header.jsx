@@ -197,6 +197,7 @@ export const Header = memo(function Header({
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
   const [isQuickAudioOpen, setIsQuickAudioOpen] = useState(false);
   const [isToolsFolderOpen, setIsToolsFolderOpen] = useState(false);
+  const [isBackdropPopoverOpen, setIsBackdropPopoverOpen] = useState(false);
   const [compactFold, setCompactFold] = useState(() => getGlobalCompactFold());
   const [studyTimerSnap, setStudyTimerSnap] = useState(() => getStudyTimerState());
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
@@ -299,8 +300,11 @@ export const Header = memo(function Header({
     });
     const unsubUpdate = subscribeAppUpdate(setUpdateState);
     const openLauncher = () => setIsLauncherOpen(true);
-    const openUpdate = () => {
-      if (canAccessSystemOps) setIsUpdateModalOpen(true);
+    const openUpdate = () => setIsUpdateModalOpen(true);
+    const openBackdropStudio = () => {
+      setIsToolsFolderOpen(false);
+      setIsQuickAudioOpen(false);
+      setIsBackdropPopoverOpen(true);
     };
     const openVoiceStudio = (e) => {
       const requestedTab = e?.detail?.langTab || null;
@@ -311,10 +315,12 @@ export const Header = memo(function Header({
       if (e.key === 'Escape') {
         setIsQuickAudioOpen(false);
         setIsToolsFolderOpen(false);
+        setIsBackdropPopoverOpen(false);
       }
     };
     window.addEventListener('kids-open-app-launcher', openLauncher);
     window.addEventListener('kids-open-app-update', openUpdate);
+    window.addEventListener('kids-open-backdrop-studio', openBackdropStudio);
     window.addEventListener('kids-open-voice-studio', openVoiceStudio);
     window.addEventListener('keydown', onEsc);
     return () => {
@@ -324,6 +330,7 @@ export const Header = memo(function Header({
       unsubUpdate();
       window.removeEventListener('kids-open-app-launcher', openLauncher);
       window.removeEventListener('kids-open-app-update', openUpdate);
+      window.removeEventListener('kids-open-backdrop-studio', openBackdropStudio);
       window.removeEventListener('kids-open-voice-studio', openVoiceStudio);
       window.removeEventListener('keydown', onEsc);
     };
@@ -430,8 +437,173 @@ export const Header = memo(function Header({
             </button>
           </div>
 
-          {/* Right: Ultra-Clean Mobile Strip (ONLY Stars Profile + Tiện Ích on <sm; full controls on sm+) */}
+          {/* Right: Sleek Rose-Pink Luxury Action Strip (Direct 20 Backdrops + 3-Tier Plan + Live Update Pill!) */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
+            {/* 0.5. Instant Live Update Pill (Visible to ALL users whenever a newer Cloudflare build is detected!) */}
+            {updateState.hasUpdate && (
+              <button
+                type="button"
+                data-header-live-update-pill="true"
+                onClick={() => setIsUpdateModalOpen(true)}
+                className="inline-flex h-8 sm:h-9 px-2.5 rounded-xl sm:rounded-2xl text-[10.5px] font-black rose-btn-primary items-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                title="Đã có bản nâng cấp giao diện mới — bấm để đồng bộ ngay!"
+              >
+                <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
+                <span>Cập nhật mới ✨</span>
+              </button>
+            )}
+
+            {/* 0.7. Direct 1-Tap 3-Tier Subscription Badge (Cơ Bản · Nâng Cao · VIP Pro) */}
+            <button
+              type="button"
+              data-header-top-tier-btn="true"
+              onClick={() => openSubscriptionUpgradeModal({ tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro' })}
+              className="hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black rose-btn-soft hover:brightness-110 transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              title={`Gói hiện tại: ${activeTierMeta.name} — Bấm để xem 3 gói Cơ Bản · Nâng Cao · VIP Pro & Nạp mở khóa`}
+            >
+              <span>{activeTierMeta.icon}</span>
+              <span>{activeTierMeta.name}</span>
+            </button>
+
+            {/* 0.8. Direct 1-Tap 20 Backdrops & Visual FX Picker Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                data-header-quick-backdrop-btn="true"
+                aria-expanded={isBackdropPopoverOpen}
+                onClick={() => {
+                  setIsToolsFolderOpen(false);
+                  setIsQuickAudioOpen(false);
+                  setIsBackdropPopoverOpen((prev) => !prev);
+                }}
+                className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                  isBackdropPopoverOpen
+                    ? 'rose-btn-primary'
+                    : 'bg-[#1b1033]/70 border-pink-300/45 text-pink-100 hover:text-white hover:border-pink-300/80'
+                }`}
+                title="Chọn ngay 1 trong 20 Bộ Nền Nghệ Thuật & Hiệu Ứng Toàn Hệ Thống"
+              >
+                <span>🎨</span>
+                <span className="hidden lg:inline">20 Nền</span>
+              </button>
+
+              {isBackdropPopoverOpen && (
+                <>
+                  <div className="fixed inset-0 z-40 bg-slate-950/45 sm:bg-transparent" onClick={() => setIsBackdropPopoverOpen(false)} />
+                  <div
+                    data-header-backdrop-popover="true"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[360px] max-w-[96vw] max-h-[80dvh] overflow-y-auto custom-scrollbar mx-auto z-[95] rounded-2xl sm:rounded-3xl bg-[#150c2b]/96 border border-pink-300/55 shadow-2xl p-3.5 space-y-3 animate-fadeIn"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-pink-300/20">
+                      <span className="text-xs font-black text-pink-100 flex items-center gap-1.5">
+                        <span>🎨</span>
+                        <span>20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsBackdropPopoverOpen(false)}
+                        className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-pink-100 cursor-pointer"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold text-pink-200/85">✨ Chế độ Hiệu Ứng Vào &amp; Lấp Lánh:</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {VISUAL_FX_MODES.map((m) => {
+                          const active = visualCfg.fxMode === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              title={m.desc}
+                              onClick={() => {
+                                const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
+                                setVisualCfg(applied);
+                                addToast?.(`${m.icon} Hiệu ứng toàn hệ thống: "${m.label}"!`, 'success');
+                              }}
+                              className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
+                                active
+                                  ? 'rose-btn-primary'
+                                  : 'bg-[#1f133b]/80 border-pink-300/25 text-pink-100 hover:border-pink-300/60'
+                              }`}
+                            >
+                              {m.icon} {m.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {BACKDROP_CLARITY_MODES.map((cm) => {
+                        const active = visualCfg.backdropClarity === cm.id;
+                        return (
+                          <button
+                            key={cm.id}
+                            type="button"
+                            title={cm.desc}
+                            onClick={() => {
+                              const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
+                              setVisualCfg(applied);
+                              addToast?.(`${cm.icon} Đã bật "${cm.label}"!`, 'success');
+                            }}
+                            className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
+                              active
+                                ? 'bg-pink-500/30 border-pink-300 text-white'
+                                : 'bg-[#1f133b]/80 border-pink-300/20 text-pink-100/80 hover:border-pink-300/50'
+                            }`}
+                          >
+                            {cm.icon} {cm.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-pink-200/85">
+                        <span>🌌 Chọn 1 trong 20 Bộ Nền (áp dụng tức thì):</span>
+                        <span className="text-pink-300 font-black">20/20 mở sẵn</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
+                        {KAWAII_BACKDROPS_CATALOG.map((bg) => {
+                          const active = visualCfg.effectiveBackdropId === bg.id;
+                          return (
+                            <button
+                              key={bg.id}
+                              type="button"
+                              onClick={() => {
+                                const applied = applyVisualStudioToDocument(
+                                  { userBackdropId: bg.id, backdropClarity: 'crisp' },
+                                  { persistUser: true }
+                                );
+                                setVisualCfg(applied);
+                                addToast?.(`${bg.icon} Đã đổi nền sang "${bg.name}"!`, 'success');
+                              }}
+                              className={`px-2.5 py-2 rounded-xl text-[10.5px] font-bold border text-left flex items-center gap-2 cursor-pointer truncate transition ${
+                                active
+                                  ? 'bg-pink-500/30 border-pink-300 text-white shadow'
+                                  : 'bg-[#1f133b]/75 border-pink-300/20 text-pink-100/90 hover:border-pink-300/60 hover:text-white'
+                              }`}
+                            >
+                              <span
+                                className="h-4 w-4 rounded-full shrink-0 border border-white/70 shadow-sm"
+                                style={{ background: bg.previewSwatch || '#f472b6' }}
+                              />
+                              <span className="truncate">
+                                #{String(bg.number).padStart(2, '0')} {bg.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
             {/* 0.9. Live Zoom Classroom Button (Shown inline on sm+; tucked inside Tiện Ích on narrow phones for ultra-clean top bar!) */}
             <button
               type="button"
@@ -439,10 +611,10 @@ export const Header = memo(function Header({
               onClick={() => openGlobalZoomClassroom()}
               className={`hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                 zoomInClass
-                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
+                  ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'
                   : zoomLiveCount > 0
-                    ? 'bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-300/60 text-cyan-100 hover:text-white'
-                    : 'bg-slate-900/60 border-cyan-400/35 text-cyan-200 hover:text-white hover:border-cyan-300/75'
+                    ? 'rose-btn-soft text-pink-100 hover:text-white'
+                    : 'bg-[#1b1033]/70 border-pink-300/35 text-pink-100 hover:text-white hover:border-pink-300/75'
               }`}
               title={
                 zoomInClass
@@ -470,11 +642,11 @@ export const Header = memo(function Header({
                 setChatUnreadCount(0);
                 window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
               }}
-              className="hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              className="hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black bg-[#1b1033]/70 border border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
               title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
               aria-label="Kênh Chat Chung"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <MessageCircle className="h-3.5 w-3.5 text-pink-300 shrink-0" />
               <span>Chat Chung</span>
               {chatUnreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
@@ -491,7 +663,7 @@ export const Header = memo(function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[10.5px] sm:text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
+                className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-[#1b1033]/70 border border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80 transition cursor-pointer active:scale-95 text-[10.5px] sm:text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
                 title={`Hồ sơ của ${learner.fullName} — Sao thành tích & Chuỗi ngày học`}
               >
                 {learner.hasRealUser && (
@@ -561,13 +733,13 @@ export const Header = memo(function Header({
                 }}
                 className={`relative inline-flex h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                   isToolsFolderOpen
-                    ? 'bg-gradient-to-r from-amber-400/30 via-pink-500/30 to-cyan-500/30 border-amber-300 text-white shadow-md'
-                    : 'bg-slate-900/60 border-cyan-300/35 text-cyan-100 hover:text-white hover:border-cyan-300/75'
+                    ? 'rose-btn-primary shadow-md'
+                    : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80'
                 }`}
                 title="Mở bảng Tiện Ích Nhanh (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)"
                 aria-label="Mở tiện ích nhanh"
               >
-                <SlidersHorizontal className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-amber-300' : 'text-cyan-300'}`} />
+                <SlidersHorizontal className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-white' : 'text-pink-300'}`} />
                 <span className="hidden sm:inline">Tiện Ích</span>
                 <ChevronDown className={`hidden sm:inline h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
                 {((canAccessSystemOps && (updateState.hasUpdate || isChildLocked)) || aiReminderCount > 0) && (
@@ -1355,7 +1527,7 @@ export const Header = memo(function Header({
             coStudyRoomCode={coStudyRoom?.roomState?.roomCode}
           />
         )}
-        {canAccessSystemOps && isUpdateModalOpen && (
+        {isUpdateModalOpen && (
           <AppUpdateModal
             isOpen={isUpdateModalOpen}
             onClose={() => setIsUpdateModalOpen(false)}

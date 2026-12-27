@@ -161,10 +161,10 @@ export async function checkForAppUpdate({ force = false, silent = false } = {}) 
     const swWaiting = Boolean(swRegistration?.waiting);
     const cacheInfo = await inspectCaches();
 
-    // Silent background checks share Cloudflare Edge CDN cache (/build-meta.json without ?_t=);
-    // manual force checks bypass cache cleanly for instant verification.
+    // Silent background checks share Edge CDN /build-meta.json without ?_t= cache-buster,
+    // while cache: 'no-store' ensures stale browser tabs always see freshly deployed builds.
     const metaUrl = force ? `/build-meta.json?_t=${now}` : '/build-meta.json';
-    const res = await fetch(metaUrl, { cache: force ? 'no-store' : 'default' });
+    const res = await fetch(metaUrl, { cache: 'no-store' });
     if (!res.ok) {
       return emitState({
         status: swWaiting ? 'update_available' : 'error',

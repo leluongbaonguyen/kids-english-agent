@@ -363,7 +363,7 @@ test('Client Anti-Stampede, Burst Smoothing, Git Safety & v105 Service Worker In
     'broadcastHubBridge must throttle top marquee ticker dispatches during chat bursts');
 
   const swSrc = readText('client/public/sw.js');
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v115'"), 'sw.js must be bumped to CACHE_VERSION v105');
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v116'"), 'sw.js must be bumped to CACHE_VERSION v105');
 
   const gitignoreSrc = readText('.gitignore');
   assert.ok(gitignoreSrc.includes('marketing/*.mp4'), '.gitignore must exclude large >100MB marketing/*.mp4 files');

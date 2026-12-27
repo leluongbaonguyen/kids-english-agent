@@ -8,8 +8,11 @@ const SPARKLE_COLORS = ['#f472b6', '#38bdf8', '#fde047', '#c084fc', '#34d399', '
 
 function isMotionActive() {
   if (typeof window === 'undefined' || getEcoMode() === 'eco') return false;
+  const visualFx = document.documentElement?.dataset?.visualFx || 'vivid';
+  if (visualFx === 'calm') return false;
   const snap = getDevicePerfSnapshot();
-  if (snap.effectiveTier === 'lite') return false;
+  // Allow lightweight click sparkles in 'vivid' mode even on lite devices (pure 5-dot 500ms burst, zero idle CPU!)
+  if (snap.effectiveTier === 'lite') return visualFx === 'vivid';
   return Boolean(snap.allowMotion);
 }
 

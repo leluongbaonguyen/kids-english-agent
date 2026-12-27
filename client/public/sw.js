@@ -6,7 +6,7 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v115';
+const CACHE_VERSION = 'v116';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const FONT_CACHE = `kids-academy-fonts-${CACHE_VERSION}`;

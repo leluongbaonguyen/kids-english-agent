@@ -1209,6 +1209,36 @@ export class SystemAdminDO extends DurableObject {
     if (sql.exec('SELECT COUNT(*) AS cnt FROM audit_logs').one().cnt === 0) {
       this._recordAudit('SYSTEM.BOOT', 'SYSTEM', 'sqlite_do', 'Khởi tạo thành công hệ quản trị Cloudflare SQLite Durable Object V9.0', 'System');
     }
+
+    // One-time idempotent migration (v116): enforce strict Level-1-only lock on legacy production rows
+    const migratedV116 = sql
+      .exec("SELECT value_json FROM system_config WHERE key = 'v116_strict_level1_lock_migrated'")
+      .toArray()[0];
+    if (!migratedV116) {
+      const level1OnlyJson = JSON.stringify({ L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
+      sql.exec(
+        "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('global_level_locks', ?, ?, 'system')",
+        level1OnlyJson,
+        now
+      );
+      sql.exec(
+        "UPDATE users SET unlocked_levels_json = ?, updated_at = ? WHERE role != 'admin'",
+        level1OnlyJson,
+        now
+      );
+      sql.exec(
+        "INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES ('v116_strict_level1_lock_migrated', ?, ?, 'system')",
+        JSON.stringify({ migratedAt: now, policy: 'L1_only_auto_unlock_on_completion' }),
+        now
+      );
+      this._recordAudit(
+        'LEVELS.STRICT_L1_MIGRATION',
+        'SYSTEM',
+        'global_level_locks',
+        'Áp dụng khóa toàn bộ cấp L2–L6 cho mọi tài khoản học viên cũ & mới — chỉ mở Cấp 1 (L1 & HSK 1), tự mở khi hoàn thành',
+        'system'
+      );
+    }
   }
 
   _bumpRevision(actor = 'admin') {
@@ -2124,7 +2154,7 @@ export class SystemAdminDO extends DurableObject {
       level,
       masteredWords: mergedExtra.masteredWords,
       completedTopics: mergedExtra.completedTopics,
-      unlockedLevels: safeJsonParse(existing.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      unlockedLevels: safeJsonParse(existing.unlocked_levels_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false }),
       updatedAt: now
     };
   }
@@ -5537,7 +5567,7 @@ export class SystemAdminDO extends DurableObject {
       wordTarget: Number(a.word_target) || 200
     }));
     const cfgRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_level_locks'").toArray()[0];
-    const levelOverrides = safeJsonParse(cfgRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+    const levelOverrides = safeJsonParse(cfgRow?.value_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
     const userRow = sql.exec('SELECT unlocked_levels_json, role FROM users WHERE id = ?', uid).toArray()[0];
     const unlockedLevels = safeJsonParse(userRow?.unlocked_levels_json, levelOverrides);
     const revRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'global_revision'").toArray()[0];

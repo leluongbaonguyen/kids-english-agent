@@ -69,6 +69,7 @@ import {
   evaluateHskLevelAccess,
   openSubscriptionUpgradeModal,
   notifyServerAutoUnlockLevel,
+  setAdminPreviewTier,
   getTierMeta
 } from '../services/subscriptionTierEngine.js';
 
@@ -465,13 +466,39 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
 
           {/* Primary 1-Click Resume Exact Active Lesson CTA */}
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {currentUserObj?.role === 'admin' && (
+              <button
+                type="button"
+                data-admin-preview-lock-toggle="true"
+                onClick={() => {
+                  const next = subState?.previewTierOverride ? '' : 'basic';
+                  setAdminPreviewTier(next);
+                  addToast?.(
+                    next
+                      ? '👁️ Đang xem thử giao diện khóa L2–L6 của Học Viên gói Cơ Bản!'
+                      : '👑 Đã quay lại quyền Siêu Admin (Mở toàn bộ).',
+                    'info'
+                  );
+                }}
+                className="px-3 py-2 rounded-2xl rose-btn-soft text-[11px] font-black cursor-pointer whitespace-nowrap"
+              >
+                {subState?.previewTierOverride ? '👑 Thoát Xem Thử' : '👁️ Xem Thử Khóa Cơ Bản'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openSubscriptionUpgradeModal({ tier: effectiveTier === 'basic' ? 'advanced' : 'vip_pro' })}
+              className="px-3 py-2 rounded-2xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/55 text-pink-100 text-[11px] font-black cursor-pointer whitespace-nowrap"
+            >
+              {effectiveTierMeta.icon} Gói {effectiveTierMeta.name} · Nâng cấp
+            </button>
             <button
               type="button"
               data-roadmap-resume-cta="true"
               onClick={handleContinueActiveLesson}
-              className="btn-3d-kawaii flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 text-slate-950 font-black text-xs border border-white/80 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rose-btn-primary flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl font-black text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap hover:brightness-110 transition"
             >
-              <Play className="h-3.5 w-3.5 fill-slate-950 shrink-0" />
+              <Play className="h-3.5 w-3.5 fill-white shrink-0" />
               <span>
                 {enEval.nextRecommendedUnit && roadmap.focusLang !== 'zh'
                   ? `Học Tiếp: ${enEval.nextRecommendedUnit.track.id} · ${enEval.nextRecommendedUnit.unit.name.slice(0, 18)}`
@@ -480,6 +507,16 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           </div>
+        </div>
+
+        {/* Strict Level-1 Sequential Lock & 3-Tier Plan Notice */}
+        <div className="rounded-2xl px-3.5 py-2 bg-pink-500/12 border border-pink-300/35 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="font-bold text-pink-100">
+            🔒 <strong>Quy tắc mở khóa chuẩn:</strong> Bắt đầu từ <strong>Cấp 1 (L1 &amp; HSK 1)</strong> — hoàn thành ≥ <strong>{enUnlockThreshold}%</strong> tự động mở cấp tiếp theo · Phân chia 3 gói <strong>🌸 Cơ Bản · 💎 Nâng Cao · 👑 VIP Pro</strong>.
+          </span>
+          <span className="font-black text-pink-200 whitespace-nowrap">
+            {isAdminUser ? '👑 Quyền Siêu Admin' : `${effectiveTierMeta.icon} Đang dùng: ${effectiveTierMeta.name}`}
+          </span>
         </div>
 
         {/* Even 4-Card Live Diagnostic KPI Strip */}

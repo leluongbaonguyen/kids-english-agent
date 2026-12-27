@@ -79,6 +79,7 @@ import {
   sanitizeCloudGlassConfig,
   applyCloudGlassConfigToDocument
 } from '../services/cloudGlassStudioService.js';
+import { applyVisualStudioToDocument } from '../services/visualEffectsStudioService.js';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
@@ -180,7 +181,7 @@ export default function AdminDashboardView({
   previewCursorId = '',
   onPreviewCursor
 }) {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('super_command');
   const [lastLiveActionMsg, setLastLiveActionMsg] = useState('');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
   const [opsSubTab, setOpsSubTab] = useState('flags'); // 'flags' | 'releases' | 'audit' | 'trash_backup'
@@ -3021,6 +3022,7 @@ export default function AdminDashboardView({
                 onPublishBackdrop={(nextId) => {
                   const chosen = resolveKawaiiBackdrop(nextId);
                   setSysConfig((prev) => ({ ...prev, kawaiiBackdropId: chosen.id }));
+                  applyVisualStudioToDocument({ userBackdropId: chosen.id, backdropClarity: 'crisp' }, { persistUser: true });
                   onPreviewBackdrop?.('');
                   runLiveMutation(
                     () => adminApi.updateConfig({ kawaiiBackdropId: chosen.id }),
