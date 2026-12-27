@@ -53,6 +53,10 @@ import {
   isAutopilotFeatureActive,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import {
+  consumeEnglishRoadmapTarget,
+  ROADMAP_DEEP_LINK_EVENT
+} from '../services/roadmapService.js';
 
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 
@@ -446,13 +450,37 @@ export default function FullSystemVocabularyView({
 }) {
   const { isChildLocked, activateLock, requestUnlock, lockedTarget } = useChildLock();
 
-  // Navigation & Filtering States
-  const [selectedLogicalTopic, setSelectedLogicalTopic] = useState('all'); // 'all' | 12 logical domains
-  const [selectedLevel, setSelectedLevel] = useState('all'); // 'all' | 'L1'..'L6'
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  // Navigation & Filtering States (Deep-Linked Directly from Roadmap!)
+  const initialRoadmapJump = useMemo(() => consumeEnglishRoadmapTarget(), []);
+  const [selectedLogicalTopic, setSelectedLogicalTopic] = useState(
+    () => initialRoadmapJump?.topicId || 'all'
+  ); // 'all' | 12 logical domains
+  const [selectedLevel, setSelectedLevel] = useState(
+    () => initialRoadmapJump?.level || 'all'
+  ); // 'all' | 'L1'..'L6' | BIO/COLOR/NUM/ENC
+  const [selectedCategory, setSelectedCategory] = useState(
+    () => initialRoadmapJump?.unitId || 'all'
+  );
   const [selectedWordType, setSelectedWordType] = useState('all');
   const [masteryFilter, setMasteryFilter] = useState('all'); // 'all' | 'mastered' | 'unmastered'
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const onRoadmapJump = (e) => {
+      const detail = e?.detail;
+      if (!detail || detail.kind !== 'en') return;
+      consumeEnglishRoadmapTarget();
+      setSelectedLogicalTopic(detail.topicId || 'all');
+      setSelectedLevel(detail.level || 'all');
+      setSelectedCategory(detail.unitId || 'all');
+      setSelectedWordType('all');
+      setMasteryFilter('all');
+      setSearchQuery('');
+      setCurrentPage(1);
+    };
+    window.addEventListener(ROADMAP_DEEP_LINK_EVENT, onRoadmapJump);
+    return () => window.removeEventListener(ROADMAP_DEEP_LINK_EVENT, onRoadmapJump);
+  }, []);
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
       const q = sessionStorage.getItem('kids_en_search_query');

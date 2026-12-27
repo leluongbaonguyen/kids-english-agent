@@ -712,7 +712,7 @@ export default function CoStudyMultiplayerHub({ addToast, onNavigateTab, current
       {popQuiz && (
         <ViewportModalPortal
           zIndexClass="z-[999925]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-md"
+          backdropClassName="bg-slate-950/85 "
         >
           <div className="viewport-modal-panel w-full max-w-md max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl bg-slate-900 border-2 border-cyan-400/70 p-6 shadow-2xl space-y-4 text-center">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-black">

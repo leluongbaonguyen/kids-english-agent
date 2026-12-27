@@ -282,7 +282,7 @@ export default function BodyFatMapSvg({
 
           {/* Top Controls: Render Mode + 6-Pack Model Switch + Laser Scan Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-1.5 relative z-20">
-            <div className="inline-flex rounded-xl bg-slate-900/90 border border-white/10 p-0.5 text-[10px] font-black backdrop-blur-md">
+            <div className="inline-flex rounded-xl bg-slate-900/90 border border-white/10 p-0.5 text-[10px] font-black ">
               {[
                 { id: 'crystal', label: isSixPackActive ? '📸 Ảnh Gốc' : '✨ Pha Lê' },
                 { id: 'heatmap', label: '🔥 Nhiệt Mỡ' },
@@ -482,7 +482,7 @@ export default function BodyFatMapSvg({
                       color: isSel ? '#ffffff' : color,
                       boxShadow: isSel ? `0 0 12px ${color}66` : 'none'
                     }}
-                    className={`absolute -translate-y-1/2 z-30 min-w-[52px] px-2 py-0.5 rounded-full border text-[10.5px] font-mono-code font-black backdrop-blur-md cursor-pointer transition-all duration-200 ${
+                    className={`absolute -translate-y-1/2 z-30 min-w-[52px] px-2 py-0.5 rounded-full border text-[10.5px] font-mono-code font-black cursor-pointer transition-all duration-200 ${
                       isSel ? 'bg-slate-900/95 scale-105' : 'bg-slate-950/75 hover:bg-slate-900/90'
                     }`}
                   >

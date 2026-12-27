@@ -234,7 +234,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
   });
 
   return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn font-sans cursor-pointer" onClick={onClose}>
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 p-2 sm:p-4 overflow-y-auto animate-fadeIn font-sans cursor-pointer" onClick={onClose}>
       <div className="w-full max-w-5xl max-h-[88vh] overflow-y-auto my-auto rounded-3xl border-2 border-cyan-500/60 bg-gradient-to-br from-slate-950 via-cyan-950/40 to-slate-950 p-5 md:p-8 space-y-6 shadow-2xl text-white cursor-default custom-scrollbar" onClick={(e) => e.stopPropagation()}>
         
         {/* Header & Step Wizard Track */}

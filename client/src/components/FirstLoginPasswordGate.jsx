@@ -91,7 +91,7 @@ export default function FirstLoginPasswordGate({ currentUser, onPasswordChanged,
   };
 
   return (
-    <div className="fixed inset-0 z-[999930] flex items-center justify-center bg-slate-950/90 backdrop-blur-xl p-3 sm:p-5 overflow-y-auto">
+    <div className="fixed inset-0 z-[999930] flex items-center justify-center bg-slate-950/90 p-3 sm:p-5 overflow-y-auto">
       <div className="w-full max-w-md rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-slate-900 via-indigo-950/90 to-slate-950 p-5 sm:p-7 text-white shadow-[0_0_60px_rgba(245,158,11,0.3)] space-y-5 my-auto">
         <div className="text-center space-y-2">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-400 via-orange-500 to-rose-500 flex items-center justify-center shadow-lg border border-white/40">

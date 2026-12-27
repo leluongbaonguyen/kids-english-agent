@@ -7,7 +7,7 @@ export default function SmartErrorAlertBanner({ activeError, onClose, onSelfDiag
   const banner = (
     <div
       data-viewport-modal="true"
-      className="fixed top-[calc(env(safe-area-inset-top,0px)+74px)] md:top-[116px] left-1/2 -translate-x-1/2 z-[999990] w-[calc(100vw-20px)] max-w-xl p-2.5 sm:p-3 bg-rose-950/95 border-2 border-rose-500/80 rounded-2xl shadow-[0_0_30px_rgba(244,63,94,0.4)] text-white backdrop-blur-xl animate-toast-in flex items-center justify-between gap-2.5"
+      className="fixed top-[calc(env(safe-area-inset-top,0px)+74px)] md:top-[116px] left-1/2 -translate-x-1/2 z-[999990] w-[calc(100vw-20px)] max-w-xl p-2.5 sm:p-3 bg-rose-950/95 border-2 border-rose-500/80 rounded-2xl shadow-[0_0_30px_rgba(244,63,94,0.4)] text-white animate-toast-in flex items-center justify-between gap-2.5"
     >
       <div className="flex items-center gap-3 overflow-hidden">
         <div className="p-2 rounded-xl bg-rose-600 text-white shrink-0 shadow animate-pulse">

@@ -175,5 +175,5 @@ test('System-wide Cloud-Glass CSS, Theme-Adaptive Borders, UI Controls, Worker S
   assert.ok(liveCfg.includes('syncSystemDefaultCloudGlass'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v112';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v113';"));
 });

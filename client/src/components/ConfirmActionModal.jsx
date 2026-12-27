@@ -25,7 +25,7 @@ export function ConfirmActionModal({
       onClose={onCancel}
       zIndexClass="z-[1000010]"
       ariaLabel={title}
-      backdropClassName="bg-slate-950/85 backdrop-blur-md"
+      backdropClassName="bg-slate-950/85 "
     >
       <div className="w-full max-w-md rounded-3xl border border-white/15 bg-gradient-to-b from-[#131832] via-[#0d1126] to-[#0a0d1d] p-5 sm:p-6 shadow-2xl text-left space-y-4">
         <div className="flex items-start justify-between gap-3">

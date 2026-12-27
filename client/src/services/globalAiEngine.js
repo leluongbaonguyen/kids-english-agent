@@ -24,6 +24,10 @@ import {
   buildGameStrategyGuide,
   inferGameIdFromText
 } from './aiCoachHub.js';
+import {
+  runClientRootDiagnostic,
+  formatRootDiagnosticForAi
+} from './rootSystemGovernance.js';
 
 export const GEMINI_KEY_STORAGE = 'kids_gemini_api_key_v1';
 
@@ -459,7 +463,7 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
 
     lines.unshift(
       'THÔNG TIN HỆ THỐNG THỜI GIAN THỰC (CLOUDFLARE SQLITE & EDGE TELEMETRY):\n' +
-      `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Version: ${cfg.versionLabel || 'V20.0'}, Revision: #${revNum})\n` +
+      `- Ứng dụng: ${cfg.appName || 'KIDS ACADEMY PRO'} (Revision: #${revNum})\n` +
       `- Chế độ bảo trì: ${cfg.maintenanceMode ? 'BẬT' : 'Tắt'} | Hiệu ứng tương tác: ${cfg.motion3dMode || 'ultra'}\n` +
       `- Modules: ${enabledCnt}/${mods.length} modules đang bật\n` +
       `- Tài khoản người dùng: ${users.length} | Tổng bài học Units: ${lessons.length}\n` +
@@ -467,6 +471,15 @@ export async function retrieveAppKnowledgeGrounding(query, mode = 'tutor', optio
       `- Cơ sở dữ liệu: Cloudflare Durable Object SQLite (Live Edge Synchronization)\n` +
       'GHI CHÚ QUẢN TRỊ: Khi đề xuất hoặc thực thi sửa đổi, hãy xuất kèm khối hành động chuẩn :::system_action { "type": "...", "label": "...", "summary": "...", "payload": { ... } }:::'
     );
+  }
+
+  if (
+    mode === 'admin_ops' ||
+    mode === 'study_plan' ||
+    /gốc rễ|chẩn đoán|tối ưu|hệ thống|lag|ram|cache|vault|lộ trình|audit/i.test(cleanQ)
+  ) {
+    const rootDiagBlock = formatRootDiagnosticForAi();
+    if (rootDiagBlock) lines.unshift(rootDiagBlock);
   }
 
   // Ground AI with today's Daily Planner snapshot ONLY for Nguyễn Ngọc Minh Anh account
@@ -521,6 +534,47 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
   const reminders = rag?.reminders || evaluateSmartReminders(snapshot, getAiCoachPrefs());
 
   const allowPlanner = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
+
+  if (
+    mode === 'admin_ops' ||
+    /gốc rễ|chẩn đoán hệ thống|root audit|tối ưu hệ thống|dọn rác|chữa lành hệ thống|self.?heal/i.test(qLower)
+  ) {
+    const diag = runClientRootDiagnostic();
+    sections.push(`🩺 **Báo Cáo Chẩn Đoán Gốc Rễ 10 Tầng Hệ Thống (Điểm sức khỏe: ${diag.healthScore}/100):**`);
+    sections.push(
+      diag.subsystems
+        .map((s) => `• ${s.status === 'ok' ? '🟢' : s.status === 'warn' ? '🟡' : '🔴'} **${s.icon} ${s.name}:** ${s.metric} — *${s.detail}*`)
+        .join('\n')
+    );
+    if (mode === 'admin_ops') {
+      sections.push(
+        `:::system_action\n${JSON.stringify({
+          type: 'SYSTEM_ROOT_AUDIT',
+          label: '🔍 Kiểm Toán Gốc Rễ (Client 10 Tầng + Cloudflare SQLite)',
+          summary: 'Chạy đối soát logic & toàn vẹn toàn bộ bảng SQLite + 10 tầng runtime',
+          payload: {}
+        }, null, 2)}\n:::`
+      );
+      sections.push(
+        `:::system_action\n${JSON.stringify({
+          type: 'SYSTEM_OPTIMIZE',
+          label: '⚡ Tối Ưu Toàn Hệ Thống & Xả RAM Tức Thì',
+          summary: 'Dọn phiên hết hạn, nén log, bật tối ưu siêu mượt & giải phóng RAM trang ẩn',
+          payload: { mode: 'ultra_smooth', pruneSessions: true, pruneLogs: true, pruneChat: false }
+        }, null, 2)}\n:::`
+      );
+    } else {
+      sections.push(
+        `:::system_action\n${JSON.stringify({
+          type: 'CLIENT_SELF_HEAL',
+          label: '🧹 Tự Chữa Lành & Xả RAM Trên Thiết Bị Này',
+          summary: 'Sửa khóa JSON lỗi (bảo toàn 100% điểm & tài khoản) và giải phóng bộ nhớ đệm trang ẩn',
+          payload: {}
+        }, null, 2)}\n:::`
+      );
+    }
+    return sections.join('\n\n');
+  }
 
   if (/google\s*dịch|mở\s*dịch|dịch\s*(?:tiếng\s*)?armenia|armenia.*việt|hy\s*[-–→↔]\s*vi/i.test(qLower)) {
     sections.push(`🌐 **Trình Dịch Đa Ngôn Ngữ & Google Dịch (Armenia hy ↔ Việt vi):**`);
@@ -890,18 +944,18 @@ export async function askGlobalAiTutor({
       ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.'
       : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.',
     allowPlannerPrompt
-      ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
-      : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
+      ? 'Khi gợi ý hành động cụ thể cho người học (nhảy thẳng vào bài lộ trình, cập nhật mục tiêu lộ trình, mở phòng chữa lỗi, tự làm sạch RAM, mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ROADMAP_JUMP, ROADMAP_UPDATE_GOALS, OPEN_MISTAKE_CLINIC, CLIENT_SELF_HEAL, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
+      : 'Khi gợi ý hành động cụ thể cho người học (nhảy thẳng vào bài lộ trình, cập nhật mục tiêu lộ trình, mở phòng chữa lỗi, tự làm sạch RAM, mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, ROADMAP_JUMP, ROADMAP_UPDATE_GOALS, OPEN_MISTAKE_CLINIC, CLIENT_SELF_HEAL, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
   ].join('\n');
   if (mode === 'admin_ops') {
     promptIntro = [
-      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & TỪ ĐIỂN SONG NGỮ).',
+      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI (QUẢN TRỊ TẬN GỐC RỄ TOÀN BỘ HỆ THỐNG, LỘ TRÌNH HỌC & TỪ ĐIỂN SONG NGỮ).',
       'Khi trả lời yêu cầu quản trị, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
       ':::system_action',
       '{',
       allowPlannerPrompt
-        ? '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",'
-        : '  "type": "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "ADMIN_HEALTH_AUTOFIX" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
+        ? '  "type": "SYSTEM_ROOT_AUDIT" | "SYSTEM_OPTIMIZE" | "ADMIN_HEALTH_AUTOFIX" | "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "LEARNER_SET_LEVELS" | "USER_UNLOCK_ACCOUNT" | "USER_REVOKE_SESSIONS" | "BROADCAST_ANNOUNCEMENT" | "CHAT_MUTE_USER" | "RELEASE_ROLLBACK" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "ROADMAP_JUMP" | "ROADMAP_UPDATE_GOALS" | "OPEN_MISTAKE_CLINIC" | "CLIENT_SELF_HEAL" | "PLANNER_UPSERT_ITEM" | "PLANNER_BATCH_GENERATE" | "PLANNER_TOGGLE_DONE" | "PLANNER_DELETE_ITEM" | "PLANNER_ADD_WATER" | "TEST_CUTE_BELL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",'
+        : '  "type": "SYSTEM_ROOT_AUDIT" | "SYSTEM_OPTIMIZE" | "ADMIN_HEALTH_AUTOFIX" | "UPDATE_CONFIG" | "TOGGLE_MODULE" | "SET_FEATURE_FLAG" | "LEARNER_SET_LEVELS" | "USER_UNLOCK_ACCOUNT" | "USER_REVOKE_SESSIONS" | "BROADCAST_ANNOUNCEMENT" | "CHAT_MUTE_USER" | "RELEASE_ROLLBACK" | "ADD_VOCAB" | "ADD_CHINESE" | "DICT_LOOKUP" | "DICT_AUDIT" | "ADD_VIDEO" | "ADD_LESSON" | "ADD_HOMEWORK" | "CLEAR_ERRORS" | "PURGE_TRASH" | "BACKUP_SYSTEM" | "SAVE_RELEASE" | "ARENA_UNLOCK_ALL" | "ROADMAP_JUMP" | "ROADMAP_UPDATE_GOALS" | "OPEN_MISTAKE_CLINIC" | "CLIENT_SELF_HEAL" | "NAVIGATE_TO_TAB" | "ARENA_OPEN",',
       '  "label": "Tiêu đề hành động",',
       '  "summary": "Tóm tắt tác vụ ghi vào hệ thống thật",',
       '  "payload": { ... }',

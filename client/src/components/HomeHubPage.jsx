@@ -6,11 +6,8 @@ import {
   Shuffle,
   Flame,
   Star,
-  Layers,
-  Award,
   ChevronDown,
-  ChevronUp,
-  Calendar
+  ChevronUp
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';

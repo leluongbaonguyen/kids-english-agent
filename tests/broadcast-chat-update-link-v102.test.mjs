@@ -62,5 +62,5 @@ test('v102 2-way linking connects SystemLiveAdBanner, CommunityChatModal, Header
   assert.ok(headerSrc.includes('kids-open-app-update'));
   assert.ok(adminSrc.includes('announcementLinkChat') && adminSrc.includes('announcementSyncChatPin') && adminSrc.includes('announcementIncludeUpdates'));
   assert.ok(workerSrc.includes('merged.announcementSyncChatPin') && workerSrc.includes('merged.communityChatAnnouncement = String(merged.announcementText)'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v112'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v113'"));
 });

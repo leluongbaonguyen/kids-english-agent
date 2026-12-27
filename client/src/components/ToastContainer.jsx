@@ -23,7 +23,7 @@ export function ToastContainer({ toasts, onDismiss }) {
             key={toast.id}
             role={isError ? 'alert' : 'status'}
             onClick={() => onDismiss?.(toast.id)}
-            className={`relative overflow-hidden pointer-events-auto cursor-pointer w-fit max-w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-2xl backdrop-blur-xl animate-toast-in text-left ${
+            className={`relative overflow-hidden pointer-events-auto cursor-pointer w-fit max-w-full flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-2xl animate-toast-in text-left ${
               isSuccess
                 ? 'bg-emerald-950/95 border-emerald-400/60 text-emerald-50'
                 : isError

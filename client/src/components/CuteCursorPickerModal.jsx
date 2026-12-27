@@ -77,7 +77,7 @@ export const CuteCursorPickerModal = memo(function CuteCursorPickerModal({
     <ViewportModalPortal
       onClose={onClose}
       zIndexClass="z-[999940]"
-      backdropClassName="bg-slate-950/85 backdrop-blur-md"
+      backdropClassName="bg-slate-950/85 "
     >
       <div
         data-cute-cursor-picker="true"

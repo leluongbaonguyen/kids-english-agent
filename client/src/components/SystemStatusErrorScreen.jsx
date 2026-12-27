@@ -71,7 +71,7 @@ export function SystemStatusErrorScreen({
   return (
     <div className="w-full min-h-[72dvh] flex items-center justify-center p-3 sm:p-6 font-sans">
       <div
-        className={`relative w-full max-w-xl rounded-[2rem] border-2 ${cfg.border} bg-gradient-to-br from-[#1b1035]/95 via-[#111630]/95 to-[#090d1f]/98 p-6 sm:p-8 text-center space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-2xl overflow-hidden`}
+        className={`relative w-full max-w-xl rounded-[2rem] border-2 ${cfg.border} bg-gradient-to-br from-[#1b1035]/95 via-[#111630]/95 to-[#090d1f]/98 p-6 sm:p-8 text-center space-y-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] overflow-hidden`}
       >
         {/* Ambient 3D Glow */}
         <div

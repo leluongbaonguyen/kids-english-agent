@@ -598,7 +598,7 @@ export default function LessonRunnerModal({
 
   return createPortal(
     <div
-      className="quiz-fit-backdrop fixed inset-0 z-[999999] bg-slate-950/95 backdrop-blur-md animate-fadeIn cursor-pointer"
+      className="quiz-fit-backdrop fixed inset-0 z-[999999] bg-slate-950/95 animate-fadeIn cursor-pointer"
       onClick={() => {
         if (isChildLocked) {
           // When child locked, prevent closing on backdrop clicks (no annoying popup loops on mobile)
@@ -815,7 +815,7 @@ export default function LessonRunnerModal({
                   setIsFlipped(!isFlipped);
                   speakBilingualWord(currentWord);
                 }}
-                className={`max-w-md mx-auto min-h-[280px] rounded-3xl border-2 p-6 cursor-pointer transition-all duration-500 transform backdrop-blur-xl flex flex-col justify-between shadow-2xl ${
+                className={`max-w-md mx-auto min-h-[280px] rounded-3xl border-2 p-6 cursor-pointer transition-all duration-500 transform flex flex-col justify-between shadow-2xl ${
                   isFlipped
                     ? 'border-amber-400 bg-gradient-to-br from-slate-900 via-amber-950/40 to-slate-900'
                     : 'border-cyan-400 bg-gradient-to-br from-slate-900 via-cyan-950/40 to-slate-900'

@@ -44,7 +44,7 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
     <ViewportModalPortal
       onClose={onClose}
       zIndexClass="z-[999945]"
-      backdropClassName="bg-slate-950/80 backdrop-blur-md"
+      backdropClassName="bg-slate-950/80 "
     >
       <div
         className="viewport-modal-panel relative w-full max-w-4xl max-h-[88dvh] rounded-3xl bg-slate-900 border-2 border-purple-500/45 overflow-hidden flex flex-col text-white shadow-2xl"

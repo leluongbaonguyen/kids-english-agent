@@ -1166,7 +1166,19 @@ const ACTION_TYPE_ALIASES = {
   AUTOFIX_ALL_ERRORS: 'ADMIN_HEALTH_AUTOFIX',
   CREATE_RELEASE_SNAPSHOT: 'SAVE_RELEASE',
   START_STUDY_TIMER: 'OPEN_STUDY_CLOCK',
-  START_POMODORO: 'OPEN_STUDY_CLOCK'
+  START_POMODORO: 'OPEN_STUDY_CLOCK',
+  ROOT_AUDIT: 'SYSTEM_ROOT_AUDIT',
+  LOGIC_AUDIT: 'SYSTEM_ROOT_AUDIT',
+  OPTIMIZE_SYSTEM: 'SYSTEM_OPTIMIZE',
+  UNLOCK_USER: 'USER_UNLOCK_ACCOUNT',
+  REVOKE_USER_SESSIONS: 'USER_REVOKE_SESSIONS',
+  SET_LEARNER_LEVELS: 'LEARNER_SET_LEVELS',
+  SEND_BROADCAST: 'BROADCAST_ANNOUNCEMENT',
+  MUTE_CHAT_USER: 'CHAT_MUTE_USER',
+  ROLLBACK_RELEASE: 'RELEASE_ROLLBACK',
+  JUMP_ROADMAP: 'ROADMAP_JUMP',
+  UPDATE_ROADMAP_GOALS: 'ROADMAP_UPDATE_GOALS',
+  SELF_HEAL: 'CLIENT_SELF_HEAL'
 };
 
 export const ADMIN_ONLY_ACTION_TYPES = new Set([
@@ -1184,7 +1196,15 @@ export const ADMIN_ONLY_ACTION_TYPES = new Set([
   'ADMIN_HEALTH_AUTOFIX',
   'SAVE_RELEASE',
   'ARENA_UNLOCK_ALL',
-  'DICT_AUDIT'
+  'DICT_AUDIT',
+  'SYSTEM_ROOT_AUDIT',
+  'SYSTEM_OPTIMIZE',
+  'USER_UNLOCK_ACCOUNT',
+  'USER_REVOKE_SESSIONS',
+  'LEARNER_SET_LEVELS',
+  'BROADCAST_ANNOUNCEMENT',
+  'CHAT_MUTE_USER',
+  'RELEASE_ROLLBACK'
 ]);
 
 export const LEARNER_SAFE_ACTION_TYPES = new Set([
@@ -1204,7 +1224,11 @@ export const LEARNER_SAFE_ACTION_TYPES = new Set([
   'PLANNER_ADD_WATER',
   'OPEN_HANZI_STUDIO',
   'OPEN_STUDY_CLOCK',
-  'TEST_CUTE_BELL'
+  'TEST_CUTE_BELL',
+  'ROADMAP_JUMP',
+  'ROADMAP_UPDATE_GOALS',
+  'OPEN_MISTAKE_CLINIC',
+  'CLIENT_SELF_HEAL'
 ]);
 
 export function normalizeSystemActionType(rawType = '') {
@@ -1255,7 +1279,7 @@ export function formatAnalyticsGroundingBlock(snapshot, liveCtx = null, reminder
     `- Từ vựng: Anh 3D ${snapshot.enMastered}/${EN_VOCAB_TOTAL} | Trung dict ${snapshot.zhMastered}/${ZH_DICT_TOTAL} | HSK 3.0 ${snapshot.hsk30MasteredTotal}/${HSK30_TOTAL_WORDS} (đến hạn SRS: ${snapshot.hsk30DueCount})`,
     `- Viết & Video: ${snapshot.writingCount} chữ Hán (TB ${snapshot.hanziWriting?.avgScore || 0}đ, ${snapshot.hanziWriting?.dueReviewCount || 0} cần ôn SM-2${snapshot.hanziWriting?.weakestChars?.length ? `, hay sai: ${snapshot.hanziWriting.weakestChars.join('')}` : ''}) | ${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD | ${snapshot.hskExamsTaken} đề HSK đã thi`,
     snapshot.studyClock ? `- Đồng Hồ Học Tập 3D: ${snapshot.studyClock.todayMin}/${snapshot.studyClock.goalMin}p (${snapshot.studyClock.goalPct}%) | ${snapshot.studyClock.sessionsCount} phiên | Tập trung ${snapshot.studyClock.avgFocusScore}% | Trạng thái: ${snapshot.studyClock.activeStatus}` : '',
-    `- Siêu Trí Tuệ V6.0: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/${ARENA_TOTAL_TIERS}, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
+    `- Siêu Trí Tuệ: ${arena.stagesCleared}/${ARENA_TOTAL_STAGES} ải (Cấp ${arena.highestTier}/${ARENA_TOTAL_TIERS}, kế tiếp C${arena.nextStage.tier}-Ải ${arena.nextStage.stage}) | Giải ${arena.totalSolved} câu (${arena.accuracyPct}% đúng, chuỗi max ${arena.bestStreak}) | Sổ sai: ${arena.wrongBookCount} Arena + ${snapshot.hskWrongCount} HSK | Dạng yếu nhất: ${arena.weakestMode?.label}`,
     `- 8 Siêu Game: Cờ Tỉ Phú 3D (${arena.games.monopolyWins} thắng, đỉnh $${arena.games.monopolyBestWealth}, ${arena.games.monopolySeen}/3,000 bài) | Khủng Long 3D | Tháp T${arena.games.towerBestFloor}/10 | Mê cung ${arena.games.mazesEscaped} | Kho báu ${arena.games.treasuresFound} | Show ${arena.games.sprintBestScore}đ | Thú ${arena.pet.name} (no ${arena.pet.hunger}%, vui ${arena.pet.happiness}%) | Vườn (${arena.garden.readyCount} chín, ${arena.garden.emptyCount} trống, ${arena.garden.harvestedTrees} đã thu)`
   ];
   if (planner?.enabled) {

@@ -144,7 +144,7 @@ export default function UserVaultStatusModal({
   const lastRoute = ROUTE_MAP[diag.lastTab] || ROUTE_MAP.home;
 
   const modalBody = (
-    <div className="fixed inset-0 z-[100000] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 animate-fadeIn" onClick={onClose}>
+    <div className="fixed inset-0 z-[100000] bg-slate-950/80 flex items-center justify-center p-2.5 sm:p-4 animate-fadeIn" onClick={onClose}>
       <div className="w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-3xl border border-emerald-400/35 bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/60 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         {/* Pinned Header with Always-Visible Close Button */}
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-slate-950/75">

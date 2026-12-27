@@ -708,11 +708,11 @@ export default function HomeworkGradingStudioModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
       
       {/* CONFETTI CELEBRATION OVERLAY */}
       {showConfettiOverlay && (
-        <div className="fixed inset-0 z-[9999999] pointer-events-none flex items-center justify-center bg-emerald-950/40 backdrop-blur-sm animate-pulse">
+        <div className="fixed inset-0 z-[9999999] pointer-events-none flex items-center justify-center bg-emerald-950/40 animate-pulse">
           <div className="text-center p-8 rounded-3xl bg-slate-900 border-4 border-amber-400 shadow-2xl space-y-3">
             <div className="text-6xl animate-bounce">🎉 ⭐ 🏆 ⭐ 🎉</div>
             <h2 className="text-2xl font-black text-amber-300 font-heading">

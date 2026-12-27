@@ -211,7 +211,7 @@ exit
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[999999999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-2xl animate-fadeIn select-none"
+      className="fixed inset-0 z-[999999999] flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 animate-fadeIn select-none"
       style={{ isolation: 'isolate' }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {

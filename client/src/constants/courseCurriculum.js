@@ -216,6 +216,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L1',
     order: 1,
     phaseId: 'phase_1',
+    trackType: 'core',
+    cefrCode: 'Pre-A1',
+    prerequisites: [],
+    minPrereqPct: 0,
     icon: '🐣',
     cefr: 'Pre-A1 Starters',
     ageRange: '4–5 tuổi',
@@ -227,6 +231,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-amber-400/70',
     badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
     skillFocus: ['Phát âm đơn âm', 'Nhận diện hình ảnh 3D', 'Phản xạ nghe-chọn'],
+    companionLinks: {
+      phonetics: { label: '44 Âm IPA Nền Tảng', tab: 'phonetics' },
+      theory: { label: 'Ngữ Pháp A0–A1', tab: 'english_theory' },
+      practice: { label: 'Siêu Trí Tuệ Cấp 1', tab: 'super_arena' }
+    },
     outcomes: [
       'Gọi tên trôi chảy 143 sự vật quen thuộc quanh bé (gia đình, đồ chơi, thú cưng, lớp học).',
       'Nắm vững cặp tính từ trái nghĩa và động từ hành động cơ bản.',
@@ -237,6 +246,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'COLOR',
     order: 2,
     phaseId: 'phase_1',
+    trackType: 'enrichment',
+    cefrCode: 'Pre-A1',
+    prerequisites: [],
+    minPrereqPct: 0,
     icon: '🎨',
     cefr: 'Pre-A1 Visual',
     ageRange: '4–7 tuổi',
@@ -248,6 +261,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-fuchsia-400/70',
     badgeClass: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/40',
     skillFocus: ['Miêu tả sắc độ', 'Từ vựng mỹ thuật', 'Liên tưởng vật thể'],
+    companionLinks: {
+      phonetics: { label: 'Luyện Âm Đuôi IPA', tab: 'phonetics' },
+      theory: { label: 'Tính Từ Miêu Tả', tab: 'english_theory' },
+      practice: { label: 'Lật Thẻ 3D Màu Sắc', tab: 'memory_game' }
+    },
     outcomes: [
       'Phân biệt và gọi tên 115 sắc thái màu sắc tự nhiên, đá quý và kim loại.',
       'Biết ghép tính từ màu sắc trước danh từ để miêu tả tranh vẽ sinh động.',
@@ -258,6 +276,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'NUM',
     order: 3,
     phaseId: 'phase_1',
+    trackType: 'enrichment',
+    cefrCode: 'Pre-A1–A1',
+    prerequisites: ['L1'],
+    minPrereqPct: 40,
     icon: '🔢',
     cefr: 'Pre-A1–A1 Math',
     ageRange: '5–8 tuổi',
@@ -269,6 +291,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-emerald-400/70',
     badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
     skillFocus: ['Số đếm & Số thứ tự', 'Phân số tiếng Anh', 'Tư duy định lượng'],
+    companionLinks: {
+      phonetics: { label: 'Phân Biệt -teen/-ty', tab: 'phonetics' },
+      theory: { label: 'Số Thứ Tự & Lượng Từ', tab: 'english_theory' },
+      practice: { label: 'Siêu Trí Tuệ Toán-Anh', tab: 'super_arena' }
+    },
     outcomes: [
       'Đếm thành thạo từ 0 đến hàng nghìn tỷ, dùng đúng số thứ tự 1st–100th.',
       'Đọc viết tự tin phân số (half, quarter, two thirds) và bội số (double, triple).',
@@ -279,6 +306,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L2',
     order: 4,
     phaseId: 'phase_2',
+    trackType: 'core',
+    cefrCode: 'A1',
+    prerequisites: ['L1'],
+    minPrereqPct: 60,
     icon: '🦁',
     cefr: 'CEFR A1 Movers',
     ageRange: '5–7 tuổi',
@@ -290,6 +321,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-cyan-400/70',
     badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40',
     skillFocus: ['Giao tiếp hằng ngày', 'Miêu tả vị trí', 'Đặt câu ngắn'],
+    companionLinks: {
+      phonetics: { label: 'Phát Âm & Trọng Âm', tab: 'phonetics' },
+      theory: { label: 'Thì Hiện Tại & Giới Từ', tab: 'english_theory' },
+      practice: { label: 'Tình Huống Đời Sống', tab: 'daily_scenarios' }
+    },
     outcomes: [
       'Nói được lịch trình sinh hoạt hằng ngày, môn học và sở thích thể thao.',
       'Sử dụng thành thạo giới từ chỉ phương hướng và vị trí không gian.',
@@ -300,6 +336,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'BIO',
     order: 5,
     phaseId: 'phase_2',
+    trackType: 'enrichment',
+    cefrCode: 'A1–A2',
+    prerequisites: ['L2'],
+    minPrereqPct: 40,
     icon: '🌿',
     cefr: 'CEFR A1–A2 Science',
     ageRange: '6–10 tuổi',
@@ -311,6 +351,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-lime-400/70',
     badgeClass: 'bg-lime-500/20 text-lime-300 border-lime-400/40',
     skillFocus: ['Khoa học tự nhiên', 'Phân loại sinh vật', 'Đọc hiểu khám phá'],
+    companionLinks: {
+      phonetics: { label: 'Trọng Âm Từ Đa Âm Tiết', tab: 'phonetics' },
+      theory: { label: 'So Sánh & Mô Tả Tự Nhiên', tab: 'english_theory' },
+      practice: { label: 'Vườn 600 Loài & Game', tab: 'super_arena' }
+    },
     outcomes: [
       'Nhận diện chuẩn xác động vật thảo nguyên, săn mồi, chim muông và bò sát.',
       'Hiểu tên tiếng Anh của các loài thực vật đặc biệt (baobab, mangrove, venus flytrap).',
@@ -321,6 +366,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L3',
     order: 6,
     phaseId: 'phase_3',
+    trackType: 'core',
+    cefrCode: 'A2',
+    prerequisites: ['L2'],
+    minPrereqPct: 60,
     icon: '🚀',
     cefr: 'CEFR A2 Flyers',
     ageRange: '7–9 tuổi',
@@ -332,6 +381,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-emerald-400/70',
     badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
     skillFocus: ['Hội thoại tình huống', 'Diễn đạt tính cách', 'Từ vựng công nghệ'],
+    companionLinks: {
+      phonetics: { label: '97 Mẫu Nối & Bỏ Từ', tab: 'phonetics' },
+      theory: { label: 'Quá Khứ Đơn & Hiện Tại HT', tab: 'english_theory' },
+      practice: { label: '1,000 Tình Huống AI', tab: 'daily_scenarios' }
+    },
     outcomes: [
       'Tự tin giao tiếp khi đi du lịch, mua sắm, khám bệnh và gọi món tại nhà hàng.',
       'Miêu tả ngoại hình, tính cách con người và các hiện tượng thiên tai.',
@@ -342,6 +396,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'ENC',
     order: 7,
     phaseId: 'phase_3',
+    trackType: 'enrichment',
+    cefrCode: 'A2+',
+    prerequisites: ['L3'],
+    minPrereqPct: 40,
     icon: '🦕',
     cefr: 'CEFR A2+ Explorer',
     ageRange: '7–12 tuổi',
@@ -353,6 +411,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-sky-400/70',
     badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
     skillFocus: ['Kiến thức liên môn', 'Từ vựng chuyên ngành', 'Ghi nhớ hình ảnh 3D'],
+    companionLinks: {
+      phonetics: { label: 'Nghe Hiểu Nối Âm', tab: 'phonetics' },
+      theory: { label: 'Mệnh Đề Quan Hệ A2–B1', tab: 'english_theory' },
+      practice: { label: '100 Video Bài Giảng HD', tab: 'video_academy' }
+    },
     outcomes: [
       'Khám phá 20 chuyên đề bách khoa sống động từ khủng long, trái cây toàn cầu đến vũ trụ.',
       'Nắm chắc tên các nhạc cụ, máy cơ giới, kỳ quan kiến trúc và cơ quan cơ thể.',
@@ -363,6 +426,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L4',
     order: 8,
     phaseId: 'phase_4',
+    trackType: 'core',
+    cefrCode: 'B1',
+    prerequisites: ['L3'],
+    minPrereqPct: 60,
     icon: '👑',
     cefr: 'CEFR B1 Preliminary',
     ageRange: '8–10 tuổi',
@@ -374,6 +441,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-purple-400/70',
     badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
     skillFocus: ['Tư duy logic', 'Giải quyết vấn đề', 'Thuyết trình ngắn'],
+    companionLinks: {
+      phonetics: { label: 'Nối Từ & Nuốt Âm Bản Xứ', tab: 'phonetics' },
+      theory: { label: 'Câu Điều Kiện & Bị Động B1', tab: 'english_theory' },
+      practice: { label: 'Thi Thử VSTEP B1 / TOEIC', tab: 'english_exams' }
+    },
     outcomes: [
       'Diễn đạt ý kiến, giải quyết vấn đề và kể chuyện mạch lạc bằng tiếng Anh.',
       'Làm quen các thuật ngữ hóa học, toán học và giải phẫu cơ thể người.',
@@ -384,6 +456,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L5',
     order: 9,
     phaseId: 'phase_4',
+    trackType: 'core',
+    cefrCode: 'B1+',
+    prerequisites: ['L4'],
+    minPrereqPct: 60,
     icon: '🌟',
     cefr: 'CEFR B1+ Pioneer',
     ageRange: '10–12 tuổi',
@@ -395,6 +471,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-rose-400/70',
     badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/40',
     skillFocus: ['Đọc hiểu học thuật', 'Lập trình & STEM', 'Thành ngữ tự nhiên'],
+    companionLinks: {
+      phonetics: { label: 'Ngữ Điệu & Nối Âm Nâng Cao', tab: 'phonetics' },
+      theory: { label: 'Phrasal Verbs & Động Từ BQT', tab: 'english_theory' },
+      practice: { label: '500 Đề TOEIC & VSTEP B2', tab: 'english_exams' }
+    },
     outcomes: [
       'Đọc hiểu văn bản lịch sử, địa lý, sinh học tế bào, vật lý và lập trình cơ bản.',
       'Sử dụng thành thạo các thành ngữ tiếng Anh phổ biến trong giao tiếp.',
@@ -405,6 +486,10 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     id: 'L6',
     order: 10,
     phaseId: 'phase_4',
+    trackType: 'core',
+    cefrCode: 'B2–C1',
+    prerequisites: ['L5'],
+    minPrereqPct: 60,
     icon: '🌎',
     cefr: 'CEFR B2 Global / IELTS',
     ageRange: '12+ tuổi',
@@ -416,6 +501,11 @@ export const RESTRUCTURED_COURSE_TRACKS = [
     border: 'border-cyan-400/70',
     badgeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40',
     skillFocus: ['IELTS Academic', 'Tư duy hệ thống', 'Hùng biện & Lãnh đạo'],
+    companionLinks: {
+      phonetics: { label: 'Phản Xạ Nối Từ IELTS 8.0', tab: 'phonetics' },
+      theory: { label: 'Đảo Ngữ & Học Thuật C1–C2', tab: 'english_theory' },
+      practice: { label: '500 Đề IELTS & 1,000 Siêu Đề', tab: 'english_exams' }
+    },
     outcomes: [
       'Sử dụng từ vựng học thuật B2 cho bài viết luận và thuyết trình IELTS/TOEFL.',
       'Thảo luận tự tin về phần mềm & AI, tài chính cá nhân, đạo đức và toàn cầu hóa.',

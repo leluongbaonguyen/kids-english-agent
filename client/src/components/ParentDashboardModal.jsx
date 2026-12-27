@@ -357,7 +357,7 @@ export default function ParentDashboardModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 p-2 sm:p-4 overflow-y-auto animate-fadeIn cursor-pointer" onClick={onClose}>
       <div className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto my-auto rounded-3xl border-2 border-pink-400/80 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-4 sm:p-6 space-y-4 text-white shadow-2xl custom-scrollbar flex flex-col justify-between cursor-default" onClick={(e) => e.stopPropagation()}>
         
         <div>

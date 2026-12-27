@@ -410,7 +410,7 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
         <ViewportModalPortal
           onClose={() => setActiveAlarm(null)}
           zIndexClass="z-[999990]"
-          backdropClassName="bg-slate-950/80 backdrop-blur-md"
+          backdropClassName="bg-slate-950/80 "
         >
       <div
         className="viewport-modal-panel relative w-full max-w-md rounded-[2rem] border-2 border-pink-400/70 bg-gradient-to-br from-[#23103a] via-[#131735] to-[#0b0f24] p-5 sm:p-6 shadow-[0_24px_80px_rgba(236,72,153,0.55)] text-center space-y-4 overflow-hidden"

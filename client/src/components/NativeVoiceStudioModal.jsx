@@ -644,7 +644,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[999999] flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn overflow-y-auto"
+      className="fixed inset-0 z-[999999] flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 animate-fadeIn overflow-y-auto"
       style={{ margin: 0 }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >

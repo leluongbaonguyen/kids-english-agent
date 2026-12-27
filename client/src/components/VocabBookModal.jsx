@@ -69,7 +69,7 @@ export default function VocabBookModal({
   const paginatedVocab = filteredVocab.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return createPortal(
-    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-2 sm:p-4 animate-fadeIn cursor-pointer" onClick={onClose}>
+    <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-slate-950/95 p-2 sm:p-4 animate-fadeIn cursor-pointer" onClick={onClose}>
       <div className="relative w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden my-auto rounded-3xl border-2 border-indigo-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 text-white shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>
         
         {/* PINNED HEADER */}

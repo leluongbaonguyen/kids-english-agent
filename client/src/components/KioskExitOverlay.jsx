@@ -47,7 +47,7 @@ export default function KioskExitOverlay() {
       onClose={handleReturnToFullscreen}
       closeOnEsc={false}
       zIndexClass="z-[99999990]"
-      backdropClassName="bg-slate-950/95 backdrop-blur-2xl"
+      backdropClassName="bg-slate-950/95 "
       className="text-white select-none cursor-pointer"
     >
       {/* Background Animated Ambience */}

@@ -115,7 +115,7 @@ export default function EcoSleepControlModal({ isOpen, onClose, addToast }) {
     <ViewportModalPortal
       onClose={onClose}
       zIndexClass="z-[100000]"
-      backdropClassName="bg-slate-950/85 backdrop-blur-md"
+      backdropClassName="bg-slate-950/85 "
     >
       <div
         data-eco-sleep-modal="true"

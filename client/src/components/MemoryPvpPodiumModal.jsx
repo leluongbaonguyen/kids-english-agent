@@ -27,7 +27,7 @@ export default function MemoryPvpPodiumModal({
     <ViewportModalPortal
       onClose={onClose}
       zIndexClass="z-[999925]"
-      backdropClassName="bg-black/85 backdrop-blur-md"
+      backdropClassName="bg-black/85 "
       className="select-none"
     >
       <div className="viewport-modal-panel glass-panel w-full max-w-xl rounded-3xl border-2 border-yellow-400/80 bg-gradient-to-b from-slate-950 via-slate-900 to-indigo-950/95 shadow-[0_0_60px_rgba(250,204,21,0.4)] overflow-hidden relative flex flex-col max-h-[90dvh]">

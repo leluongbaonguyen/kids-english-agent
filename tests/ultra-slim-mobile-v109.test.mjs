@@ -42,5 +42,5 @@ test('v111 Mobile Shell & Core Pages merge headers into 1-row core bars + collap
   assert.ok(readUtf8('client/src/components/DailyScenariosStudioPage.jsx').includes('data-mobile-scenarios-more-tabs="true"'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v112';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v113';"));
 });

@@ -136,7 +136,7 @@ const COMMON_CHAR_PY = (() => {
     师: 'shi', 傅: 'fu', 保: 'bao', 安: 'an', 骑: 'qi', 手: 'shou', 顾: 'gu', 客: 'ke',
     分: 'fen', 钟: 'zhong', 提: 'ti', 前: 'qian', 后: 'hou', 点: 'dian', 单: 'dan', 码: 'ma',
     千: 'qian', 万: 'wan', 放: 'fang', 心: 'xin', 生: 'sheng', 气: 'qi', 真: 'zhen', 诚: 'cheng',
-    谢: 'xie', 欢: 'huan', 迎: 'ying', 光: 'guang', 临: 'lin', 麻: 'ma', 烦: 'fan', 抱: 'bao', 歉: 'qian',
+    欢: 'huan', 迎: 'ying', 光: 'guang', 临: 'lin', 麻: 'ma', 烦: 'fan', 抱: 'bao', 歉: 'qian',
     医: 'yi', 院: 'yuan', 药: 'yao', 痛: 'tong', 疼: 'teng', 发: 'fa', 烧: 'shao', 感: 'gan', 冒: 'mao',
     车: 'che', 站: 'zhan', 票: 'piao', 路: 'lu', 走: 'zou', 坐: 'zuo', 开: 'kai', 关: 'guan',
     家: 'jia', 爸: 'ba', 妈: 'ma', 哥: 'ge', 姐: 'jie', 弟: 'di', 妹: 'mei', 朋: 'peng', 友: 'you',

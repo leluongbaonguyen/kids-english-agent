@@ -78,6 +78,10 @@ import {
   isAutopilotFeatureActive,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import {
+  consumeChineseRoadmapTarget,
+  ROADMAP_DEEP_LINK_EVENT
+} from '../services/roadmapService.js';
 
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
@@ -404,7 +408,9 @@ const ChineseDictCard = memo(function ChineseDictCard({
 });
 
 export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
+  const initialZhJump = useMemo(() => consumeChineseRoadmapTarget(), []);
   const [activeSection, setActiveSection] = useState(() => {
+    if (initialZhJump?.section) return initialZhJump.section;
     try {
       const target = sessionStorage.getItem('kids_zh_target_section');
       if (target) {
@@ -414,8 +420,12 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
     } catch {}
     return 'dictionary'; // 'dictionary' | 'hsk30_11k' | 'curriculum_30' | 'study_abroad_prep' | 'exams'
   });
-  const [vocab30TargetLevel, setVocab30TargetLevel] = useState(1);
-  const [examTargetLevel, setExamTargetLevel] = useState('all');
+  const [vocab30TargetLevel, setVocab30TargetLevel] = useState(
+    () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? Number(initialZhJump.hskLevel) || 1 : 1)
+  );
+  const [examTargetLevel, setExamTargetLevel] = useState(
+    () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? String(initialZhJump.hskLevel) : 'all')
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
@@ -429,8 +439,30 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   });
   const deferredQuery = useDeferredValue(searchQuery);
   const [searchScope, setSearchScope] = useState('all'); // 'all' | 'hanzi_radical' | 'pinyin' | 'meaning_hanviet' | 'example'
-  const [selectedHsk, setSelectedHsk] = useState('all');
-  const [selectedHsk30, setSelectedHsk30] = useState('all'); // 'all' | '1'..'6' | '7'
+  const [selectedHsk, setSelectedHsk] = useState(
+    () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? String(Math.min(6, Number(initialZhJump.hskLevel) || 1)) : 'all')
+  );
+  const [selectedHsk30, setSelectedHsk30] = useState(
+    () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? String(Math.min(7, Number(initialZhJump.hskLevel) || 1)) : 'all')
+  ); // 'all' | '1'..'6' | '7'
+
+  useEffect(() => {
+    const onZhRoadmapJump = (e) => {
+      const detail = e?.detail;
+      if (!detail || detail.kind !== 'zh') return;
+      consumeChineseRoadmapTarget();
+      if (detail.section) setActiveSection(detail.section);
+      if (detail.hskLevel && detail.hskLevel !== 'all') {
+        const lv = Number(detail.hskLevel) || 1;
+        setVocab30TargetLevel(Math.min(7, lv));
+        setExamTargetLevel(String(lv));
+        setSelectedHsk(String(Math.min(6, lv)));
+        setSelectedHsk30(String(Math.min(7, lv)));
+      }
+    };
+    window.addEventListener(ROADMAP_DEEP_LINK_EVENT, onZhRoadmapJump);
+    return () => window.removeEventListener(ROADMAP_DEEP_LINK_EVENT, onZhRoadmapJump);
+  }, []);
   const [selectedDifficultyTier, setSelectedDifficultyTier] = useState('all'); // 'all' | 'basic' | 'intermediate' | 'advanced'
   const [selectedMasterTheme, setSelectedMasterTheme] = useState('all'); // 'all' | one of 18 I.1..III.6 themes
   const [showVocabToc, setShowVocabToc] = useState(true);
@@ -1949,7 +1981,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
           <div
             data-viewport-modal="true"
             onClick={() => setSelectedEntry(null)}
-            className="viewport-modal-backdrop fixed inset-0 z-[999925] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)]"
+            className="viewport-modal-backdrop fixed inset-0 z-[999925] bg-slate-950/85 flex items-center justify-center p-2.5 sm:p-4 pt-[max(env(safe-area-inset-top,0px),12px)] pb-[max(env(safe-area-inset-bottom,0px),12px)]"
           >
             <div
               onClick={(e) => e.stopPropagation()}

@@ -862,7 +862,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
                 setShowWidget(true);
               }}
               onDoubleClick={() => musicFloat.resetPosition()}
-              className={`music-collapse-orb relative flex items-center justify-center w-9 h-9 rounded-full border backdrop-blur-md transition-opacity duration-200 touch-none ${
+              className={`music-collapse-orb relative flex items-center justify-center w-9 h-9 rounded-full border transition-opacity duration-200 touch-none ${
                 musicFloat.isDragging
                   ? 'border-amber-300 scale-105 cursor-grabbing opacity-100 shadow-[0_6px_18px_rgba(236,72,153,0.45)]'
                   : isPlaying
@@ -915,7 +915,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
         <ViewportModalPortal
           onClose={() => setShowAdminModal(false)}
           zIndexClass="z-[999935]"
-          backdropClassName="bg-slate-950/85 backdrop-blur-md"
+          backdropClassName="bg-slate-950/85 "
           className="font-sans cursor-pointer"
         >
           <div className="viewport-modal-panel w-full max-w-3xl max-h-[90dvh] overflow-y-auto custom-scrollbar rounded-3xl border-2 border-purple-500/60 bg-gradient-to-br from-purple-950 via-slate-900 to-slate-950 p-5 sm:p-7 space-y-6 shadow-2xl cursor-default" onClick={(e) => e.stopPropagation()}>

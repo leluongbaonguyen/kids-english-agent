@@ -7,7 +7,7 @@ function ModalFrame({ title, subtitle, accent = 'border-purple-500/50', onClose,
     <ViewportModalPortal
       onClose={onClose}
       zIndexClass="z-[999940]"
-      backdropClassName="bg-slate-950/85 backdrop-blur-md"
+      backdropClassName="bg-slate-950/85 "
     >
       <form
         onSubmit={onSubmit}

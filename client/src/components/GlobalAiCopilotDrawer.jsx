@@ -32,6 +32,16 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import {
+  runClientRootDiagnostic,
+  runClientRootSelfHeal
+} from '../services/rootSystemGovernance.js';
+import {
+  jumpToEnglishRoadmapTarget,
+  jumpToChineseRoadmapTarget,
+  saveRoadmapGoalsToBackend
+} from '../services/roadmapService.js';
+import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
+import {
   upsertDailyPlanItem,
   batchImportDailyPlan,
   deleteDailyPlanItem,
@@ -225,6 +235,7 @@ export default function GlobalAiCopilotDrawer({
   const [revealAnswer, setRevealAnswer] = useState(false);
   const [selectedGameId, setSelectedGameId] = useState(() => getAiLiveContext()?.gameId || 'monopoly');
   const [liveSysSnap, setLiveSysSnap] = useState(() => getLiveSystemSnapshot());
+  const [rootDiag, setRootDiag] = useState(() => runClientRootDiagnostic());
   const [selectedAgentId, setSelectedAgentId] = useState('');
   const [pasteQuestion, setPasteQuestion] = useState('');
   const [engineStatus, setEngineStatus] = useState({
@@ -268,6 +279,7 @@ export default function GlobalAiCopilotDrawer({
 
   const refreshData = useCallback(() => {
     setSnapshot(collectSystemAnalyticsSnapshot(new Date(), { includePlanner: canUseDailyPlanner }));
+    setRootDiag(runClientRootDiagnostic());
     setPrefs(getAiCoachPrefs());
     setLiveCtx(getAiLiveContext());
     onRemindersChanged?.();
@@ -482,6 +494,114 @@ export default function GlobalAiCopilotDrawer({
             })
           );
           resultMsg = '🔔 Đã kích hoạt Chuông Báo Siêu Cute!';
+          break;
+        case 'ROADMAP_JUMP':
+          if (payload.lang === 'zh' || payload.hskLevel) {
+            jumpToChineseRoadmapTarget(
+              { hskLevel: payload.hskLevel || 1, section: payload.section || 'dictionary' },
+              onNavigateTab
+            );
+            resultMsg = `🀄 Đang mở đúng lộ trình HSK ${payload.hskLevel || 1}!`;
+          } else if (payload.level || payload.unitId || payload.topicId) {
+            jumpToEnglishRoadmapTarget(
+              { level: payload.level || 'all', unitId: payload.unitId || 'all', topicId: payload.topicId || 'all' },
+              onNavigateTab
+            );
+            resultMsg = `🇬🇧 Đang mở đúng bài lộ trình ${payload.unitId || payload.level || payload.topicId}!`;
+          } else {
+            onNavigateTab?.('detailed_path');
+            resultMsg = '🗺️ Đang mở Lộ Trình Học Song Ngữ!';
+          }
+          onClose?.();
+          break;
+        case 'ROADMAP_UPDATE_GOALS': {
+          const r = await saveRoadmapGoalsToBackend(payload);
+          resultMsg = r?.synced
+            ? '🎯 Đã cập nhật mục tiêu lộ trình lên Cloudflare SQLite!'
+            : '💾 Đã cập nhật mục tiêu lộ trình cục bộ!';
+          break;
+        }
+        case 'OPEN_MISTAKE_CLINIC':
+          openGlobalMistakeNotebook({
+            tab: payload.tab || 'overview',
+            source: payload.source || 'all'
+          });
+          onClose?.();
+          resultMsg = '🩺 Đã mở Trung Tâm Phân Tích & Chữa Lỗi AI!';
+          break;
+        case 'CLIENT_SELF_HEAL': {
+          const heal = runClientRootSelfHeal(activeTab);
+          setRootDiag(heal.diagnostic);
+          resultMsg = `🧹 Tự chữa lành xong! Sửa ${heal.repairedKeys.length} khóa lỗi • Xả ${heal.reclaimedCount} cache • Sức khỏe: ${heal.healthAfter}/100`;
+          break;
+        }
+
+        // ---- Admin SQLite Root Governance Actions (Server-Enforced Bearer RBAC) ----
+        case 'SYSTEM_ROOT_AUDIT': {
+          const clientDiag = runClientRootDiagnostic();
+          setRootDiag(clientDiag);
+          const serverAudit = await adminApi.runLogicAudit();
+          const issues = serverAudit?.issues?.length ?? serverAudit?.warnings?.length ?? 0;
+          resultMsg = `🔍 Root Audit xong! Client: ${clientDiag.healthScore}/100 (${clientDiag.okCount}/10 tầng OK) • SQLite Logic Issues: ${issues}`;
+          break;
+        }
+        case 'SYSTEM_OPTIMIZE': {
+          const opt = await adminApi.optimizeSystem({
+            mode: payload.mode || 'ultra_smooth',
+            pruneSessions: payload.pruneSessions !== false,
+            pruneLogs: payload.pruneLogs !== false,
+            pruneChat: Boolean(payload.pruneChat)
+          });
+          const heal = runClientRootSelfHeal(activeTab);
+          setRootDiag(heal.diagnostic);
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = `⚡ Tối ưu toàn hệ thống xong! Chế độ: ${opt?.mode || payload.mode || 'ultra_smooth'} • Sức khỏe Client: ${heal.healthAfter}/100`;
+          break;
+        }
+        case 'USER_UNLOCK_ACCOUNT':
+          if (!payload.userId) throw new Error('Thiếu userId cần mở khóa.');
+          await adminApi.unlockUser(payload.userId);
+          resultMsg = `🔓 Đã mở khóa tài khoản "${payload.userId}"!`;
+          break;
+        case 'USER_REVOKE_SESSIONS':
+          if (!payload.userId) throw new Error('Thiếu userId cần thu hồi phiên.');
+          await adminApi.revokeUserSessions(payload.userId);
+          resultMsg = `🛡️ Đã thu hồi toàn bộ phiên thiết bị của "${payload.userId}"!`;
+          break;
+        case 'LEARNER_SET_LEVELS':
+          if (!payload.learnerId) throw new Error('Thiếu learnerId cần điều chỉnh lộ trình.');
+          await adminApi.updateLearnerLevels(
+            payload.learnerId,
+            payload.unlockedLevels || { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true },
+            Boolean(payload.overrideAutoProgression)
+          );
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = `🗺️ Đã cập nhật phân quyền lộ trình cho "${payload.learnerId}"!`;
+          break;
+        case 'BROADCAST_ANNOUNCEMENT':
+          await adminApi.updateConfig({
+            announcementEnabled: payload.enabled !== false,
+            announcementText: String(payload.text || '').trim(),
+            ...(payload.type ? { announcementType: payload.type } : {})
+          });
+          if (payload.alsoChat && payload.text) {
+            await adminApi.broadcastChatAnnouncement({
+              channel: payload.channel || 'general',
+              text: String(payload.text).trim()
+            });
+          }
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = '📢 Đã phát sóng thông báo toàn hệ thống ngay lập tức!';
+          break;
+        case 'CHAT_MUTE_USER':
+          await adminApi.muteChatUser(payload);
+          resultMsg = `🔇 Đã cập nhật trạng thái hạn chế chat cho người dùng!`;
+          break;
+        case 'RELEASE_ROLLBACK':
+          if (!payload.id) throw new Error('Thiếu mã bản snapshot cần khôi phục.');
+          await adminApi.rollbackRelease(payload.id);
+          await refreshLiveSystemSnapshot(true);
+          resultMsg = `⏪ Đã khôi phục cấu hình hệ thống về snapshot #${payload.id}!`;
           break;
 
         // ---- Admin SQLite Actions (Server-Enforced Bearer RBAC) ----
@@ -1144,9 +1264,96 @@ export default function GlobalAiCopilotDrawer({
           </>
         )}
 
-        {/* ==================== VIEW 2: ANALYTICS COCKPIT ==================== */}
+        {/* ==================== VIEW 2: ANALYTICS & ROOT GOVERNANCE COCKPIT ==================== */}
         {activeView === 'analytics' && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-white">
+            {/* Root 10-Subsystem Live Telemetry & Self-Healing Governance Console */}
+            <div
+              data-ai-root-governance-panel="true"
+              className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-slate-950 via-emerald-950/25 to-indigo-950/50 p-3 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Giám Sát Gốc Rễ 10 Tầng Hệ Thống</span>
+                  </div>
+                  <div className="text-[10px] text-slate-300 mt-0.5">
+                    OK: <strong className="text-emerald-300">{rootDiag.okCount}/10</strong> • Cảnh báo: <strong className="text-amber-300">{rootDiag.warnCount}</strong> • Nghiêm trọng: <strong className="text-rose-300">{rootDiag.criticalCount}</strong>
+                  </div>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-black font-mono-code border shrink-0 ${
+                  rootDiag.healthScore >= 85
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                    : rootDiag.healthScore >= 65
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                      : 'bg-rose-500/25 border-rose-400/60 text-rose-200'
+                }`}>
+                  {rootDiag.healthScore}/100
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px]">
+                {rootDiag.subsystems.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className={`px-2 py-1.5 rounded-xl border flex items-start gap-1.5 ${
+                      sub.status === 'critical'
+                        ? 'bg-rose-950/40 border-rose-400/45'
+                        : sub.status === 'warn'
+                          ? 'bg-amber-950/35 border-amber-400/40'
+                          : 'bg-slate-900/80 border-white/10'
+                    }`}
+                  >
+                    <span className="shrink-0 mt-0.5">{sub.status === 'ok' ? '🟢' : sub.status === 'warn' ? '🟡' : '🔴'}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-black text-white truncate">{sub.icon} {sub.name}</div>
+                      <div className="text-[9.5px] text-slate-300 truncate" title={sub.detail}>{sub.metric}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  disabled={Boolean(isExecutingKey)}
+                  onClick={() => handleExecuteAction('quick_self_heal', { type: 'CLIENT_SELF_HEAL', payload: {} })}
+                  className="py-1.5 px-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-100 text-[10.5px] font-black cursor-pointer transition"
+                >
+                  🧹 Tự Chữa Lành &amp; Xả RAM
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(isExecutingKey)}
+                  onClick={() => handleExecuteAction('quick_roadmap_open', { type: 'ROADMAP_JUMP', payload: {} })}
+                  className="py-1.5 px-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 text-[10.5px] font-black cursor-pointer transition"
+                >
+                  🗺️ Mở Lộ Trình Học
+                </button>
+                {isAdminUser && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={Boolean(isExecutingKey)}
+                      onClick={() => handleExecuteAction('quick_root_audit', { type: 'SYSTEM_ROOT_AUDIT', isAdminAction: true, payload: {} })}
+                      className="py-1.5 px-2.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/50 text-indigo-100 text-[10.5px] font-black cursor-pointer transition"
+                    >
+                      🔍 Root Audit SQLite
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(isExecutingKey)}
+                      onClick={() => handleExecuteAction('quick_sys_opt', { type: 'SYSTEM_OPTIMIZE', isAdminAction: true, payload: { mode: 'ultra_smooth', pruneSessions: true, pruneLogs: true } })}
+                      className="py-1.5 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-100 text-[10.5px] font-black cursor-pointer transition"
+                    >
+                      ⚡ Tối Ưu Toàn Cục
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
             {/* Readiness + 5-Axis Radar */}
             <div className="rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
               <div className="space-y-2">

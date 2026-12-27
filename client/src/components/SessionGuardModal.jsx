@@ -46,7 +46,7 @@ export default function SessionGuardModal({
   };
 
   const modalContent = (
-    <div className="fixed inset-0 z-[99995] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+    <div className="fixed inset-0 z-[99995] bg-slate-950/85 flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
       <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto custom-scrollbar rounded-3xl bg-slate-900 border-2 border-emerald-400/50 shadow-[0_0_50px_rgba(16,185,129,0.25)] p-5 sm:p-6 space-y-4 text-slate-100">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">

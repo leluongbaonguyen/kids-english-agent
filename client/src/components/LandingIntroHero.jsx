@@ -33,7 +33,6 @@ import {
   ATTENDANCE_UPDATED_EVENT,
   ACCOUNT_SWITCHED_EVENT
 } from '../services/accountSessionEngine.js';
-import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
@@ -527,7 +526,7 @@ export default function LandingIntroHero({
       {/* Live Announcement Banner from Admin Cloudflare SQLite */}
       {liveSys.announcementEnabled && String(liveSys.announcementText || '').trim() && (
         <div className="max-w-5xl mx-auto px-3 sm:px-6 mt-3">
-          <div className="px-4 py-2 rounded-2xl bg-gradient-to-r from-pink-500/20 via-purple-500/25 to-cyan-500/20 border border-pink-300/45 text-center text-xs font-bold text-pink-100 shadow-lg backdrop-blur-md">
+          <div className="px-4 py-2 rounded-2xl bg-gradient-to-r from-pink-500/20 via-purple-500/25 to-cyan-500/20 border border-pink-300/45 text-center text-xs font-bold text-pink-100 shadow-lg ">
             📢 {liveSys.announcementText}
           </div>
         </div>

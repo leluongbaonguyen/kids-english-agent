@@ -497,7 +497,7 @@ function VocabZoomModal({ card, onClose, onPlayAudio, onToggleMastered, isMaster
         </div>
 
         {/* 3. PINNED BOTTOM ACTION & NAVIGATION BAR (Never cut off) */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 border-t border-slate-700/80 bg-slate-900/95 backdrop-blur-md z-10 shadow-lg">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 border-t border-slate-700/80 bg-slate-900/95 z-10 shadow-lg">
           <button
             disabled={!hasPrev}
             onClick={onPrevWord}
@@ -3515,7 +3515,7 @@ export function KidsEnglishDashboard({
                   className="relative rounded-3xl border-2 border-slate-800 bg-slate-950 p-5 md:p-6 space-y-6 shadow-xl overflow-hidden"
                 >
                   {!isUnlocked && (
-                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
+                    <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 bg-slate-950/95 text-center space-y-4 border-2 border-rose-500/50 rounded-3xl">
                       <div className="text-6xl animate-bounce">🔒</div>
                       <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight font-heading">
                         CẤP ĐỘ {pageLvlId} DÀNH CHO {learner.upperCallName} ĐANG BỊ KHÓA!

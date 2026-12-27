@@ -17,10 +17,9 @@ import {
   updateAutopilotConfig,
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
-import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
+import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import {
   LAYOUT_MOTIFS_CATALOG,
-  resolveLayoutMotif,
   applyLayoutMotifToDocument
 } from '../constants/layoutMotifsCatalog.js';
 import {

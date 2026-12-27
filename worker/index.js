@@ -3682,16 +3682,16 @@ export default {
                   `- Kho Unit bài học: ${snap.lessons?.length || 0} | Bài tập về nhà: ${snap.homework?.length || 0}`,
                   `- Lỗi hệ thống chưa xử lý: ${openErrors.length} lỗi | Thùng rác: ${snap.trash?.length || 0} mục | Cờ tính năng: ${snap.featureFlags?.length || 0}`,
                   '',
-                  'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG (OMNI ACTION PROTOCOL):',
-                  'Bạn quản lý cả Hệ Thống Từ Điển Song Ngữ (1,500+ Từ Anh 3D + 2,329+ Từ Trung HSK 3.0 + live SQLite overrides). Khi quản trị viên yêu cầu điều chỉnh hệ thống, kiểm duyệt/bổ sung từ điển, sửa lỗi, mở khóa ải/game hoặc điều hướng, xuất khối :::system_action JSON chuẩn với type hợp lệ thuộc danh sách: UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, ADMIN_HEALTH_AUTOFIX, SAVE_RELEASE, ARENA_UNLOCK_ALL, DICT_LOOKUP, DICT_AUDIT, NAVIGATE_TO_TAB, ARENA_OPEN.'
+                  'GIAO THỨC THỰC THI HÀNH ĐỘNG HỆ THỐNG TẬN GỐC RỄ (ROOT OMNI ACTION PROTOCOL):',
+                  'Bạn quản lý toàn bộ gốc rễ hệ thống: Cloudflare SQLite, Lộ Trình Học Song Ngữ, Từ Điển (1,500+ EN + 2,329+ ZH + 11k HSK 3.0), Hiệu Năng/Tối Ưu, Bảo Mật Tài Khoản/Phiên, Banner Live & Chat Chung. Khi quản trị viên yêu cầu chẩn đoán, tối ưu, kiểm duyệt, mở/khóa lộ trình, phát thông báo, mở khóa tài khoản hoặc sửa lỗi, xuất khối :::system_action JSON chuẩn với type thuộc: SYSTEM_ROOT_AUDIT, SYSTEM_OPTIMIZE, ADMIN_HEALTH_AUTOFIX, UPDATE_CONFIG, TOGGLE_MODULE, SET_FEATURE_FLAG, LEARNER_SET_LEVELS, USER_UNLOCK_ACCOUNT, USER_REVOKE_SESSIONS, BROADCAST_ANNOUNCEMENT, CHAT_MUTE_USER, RELEASE_ROLLBACK, ADD_VOCAB, ADD_CHINESE, ADD_VIDEO, ADD_LESSON, ADD_HOMEWORK, CLEAR_ERRORS, PURGE_TRASH, BACKUP_SYSTEM, SAVE_RELEASE, ARENA_UNLOCK_ALL, DICT_LOOKUP, DICT_AUDIT, ROADMAP_JUMP, ROADMAP_UPDATE_GOALS, OPEN_MISTAKE_CLINIC, CLIENT_SELF_HEAL, NAVIGATE_TO_TAB, ARENA_OPEN.'
                 ].join('\n');
               } else {
                 const plannerLine = allowPlanner
                   ? [`Lịch trình hằng ngày hiện tại (${planItems.length} mốc): ${planPreview || 'Chưa tạo lịch'}`]
                   : [];
                 const studentActions = allowPlanner
-                  ? 'NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL'
-                  : 'NAVIGATE_TO_TAB, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO';
+                  ? 'NAVIGATE_TO_TAB, ROADMAP_JUMP, ROADMAP_UPDATE_GOALS, OPEN_MISTAKE_CLINIC, CLIENT_SELF_HEAL, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, PLANNER_TOGGLE_DONE, PLANNER_ADD_WATER, OPEN_HANZI_STUDIO, TEST_CUTE_BELL'
+                  : 'NAVIGATE_TO_TAB, ROADMAP_JUMP, ROADMAP_UPDATE_GOALS, OPEN_MISTAKE_CLINIC, CLIENT_SELF_HEAL, DICT_LOOKUP, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO';
                 const studentActionHint = allowPlanner
                   ? 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, uống nước, lập kế hoạch ngày, tập viết chữ Hán, thử chuông cute'
                   : 'mở ải/game, ôn sổ sai, nhận thưởng, thu hoạch/gieo hạt vườn, chăm thú cưng, tập viết chữ Hán';

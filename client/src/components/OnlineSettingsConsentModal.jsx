@@ -292,7 +292,7 @@ export default function OnlineSettingsConsentModal({
   const incomingModalNode = incomingProposal ? (
     <div
       data-viewport-modal="true"
-      className="viewport-modal-backdrop fixed inset-0 z-[100020] bg-slate-950/82 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn select-none"
+      className="viewport-modal-backdrop fixed inset-0 z-[100020] bg-slate-950/82 flex items-center justify-center p-3 sm:p-4 animate-fadeIn select-none"
     >
       <div className="viewport-modal-panel w-full max-w-md rounded-3xl border-2 border-pink-400/65 bg-gradient-to-br from-[#191136] via-[#121633] to-[#0d1930] shadow-[0_24px_70px_rgba(236,72,153,0.42)] overflow-hidden text-white">
         {/* Glowing Top Countdown Bar */}

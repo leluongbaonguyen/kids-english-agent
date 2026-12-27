@@ -310,7 +310,7 @@ export default function GlobalAiCopilotWidget({
             <button
               type="button"
               onClick={handleOpenClick}
-              className={`group relative flex items-center justify-center w-9 h-9 rounded-full p-[1.5px] border backdrop-blur-md transition-opacity duration-200 ${
+              className={`group relative flex items-center justify-center w-9 h-9 rounded-full p-[1.5px] border transition-opacity duration-200 ${
                 aiFloat.isDragging
                   ? 'border-amber-300 scale-105 cursor-grabbing opacity-100 shadow-[0_6px_18px_rgba(168,85,247,0.45)]'
                   : activeNudge
