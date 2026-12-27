@@ -8,6 +8,8 @@
  */
 
 import { VOCABULARY_DATABASE } from '../constants/kidsVocabularyDatabase.js';
+import { UNIVERSAL_EN_ACADEMIC_PACKS } from '../constants/universal2000EnAcademic.js';
+import { UNIVERSAL_EN_DAILY_PACKS } from '../constants/universal2000EnDaily.js';
 import {
   OFFICIAL_TOEIC_PART2_ITEMS,
   OFFICIAL_IELTS_LISTENING_ITEMS,
@@ -20,6 +22,62 @@ import { assignUniqueVisualsToExam } from './examUniqueVisualEngine.js';
 
 export const ENGLISH_TARGET_QUESTIONS = 100;
 
+const VI_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
+const cleanEnLoans = (s) => String(s || '').replace(/(cafés?|résumés?|naïve|fiancés?|entrée|façade)/gi, '');
+const hasVietnamese = (s) => VI_DIACRITIC_RE.test(cleanEnLoans(s));
+
+let UNIVERSAL_EN_FLAT_CACHE = null;
+function getUniversalEnFlatPool() {
+  if (UNIVERSAL_EN_FLAT_CACHE) return UNIVERSAL_EN_FLAT_CACHE;
+  const academic = [];
+  const daily = [];
+  const flattenPacks = (packs, register, out) => {
+    for (const pack of packs) {
+      const items = Array.isArray(pack?.items) ? pack.items : [];
+      for (let i = 0; i < items.length; i += 1) {
+        const it = items[i];
+        const [chunked, target, dists, viTranslation, targetMeaning, ipa, _writeWord, microNote] = it || [];
+        if (!chunked || !target || !Array.isArray(dists) || dists.length !== 3) continue;
+        const fullSentence = String(chunked).replace(/\|/g, ' ').replace(/\s{2,}/g, ' ').trim();
+        if (!fullSentence.includes(target)) continue;
+        const allOpts = [target, ...dists];
+        if (allOpts.some((o) => !o || hasVietnamese(o))) continue;
+        out.push({
+          key: `${pack.patternId}-${i}`,
+          register,
+          patternName: pack.name || 'Academic Grammar & Lexis',
+          formula: pack.formula || '',
+          cefr: pack.cefr || 'B2–C1',
+          topic: pack.topic || '',
+          fullSentence,
+          target,
+          dists,
+          viTranslation: viTranslation || '',
+          targetMeaning: targetMeaning || '',
+          ipa: ipa || '',
+          microNote: microNote || ''
+        });
+      }
+    }
+  };
+  flattenPacks(UNIVERSAL_EN_ACADEMIC_PACKS, 'academic', academic);
+  flattenPacks(UNIVERSAL_EN_DAILY_PACKS, 'daily', daily);
+  UNIVERSAL_EN_FLAT_CACHE = { academic, daily, all: [...academic, ...daily] };
+  return UNIVERSAL_EN_FLAT_CACHE;
+}
+
+function rotatedSlice(arr, offset, count) {
+  const n = arr.length;
+  if (n === 0 || count <= 0) return [];
+  const start = ((offset % n) + n) % n;
+  const out = [];
+  const take = Math.min(count, n);
+  for (let i = 0; i < take; i += 1) {
+    out.push(arr[(start + i) % n]);
+  }
+  return out;
+}
+
 function pickManyUnique(rng, arr, count) {
   const out = [...arr];
   for (let i = out.length - 1; i > 0; i -= 1) {
@@ -27,6 +85,15 @@ function pickManyUnique(rng, arr, count) {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out.slice(0, Math.min(count, out.length));
+}
+
+function shuffleArrayRng(rng, arr) {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 function shuffleWithCorrect(rng, options, correctIdx) {
@@ -389,15 +456,72 @@ function buildVocabSpeakingPrompt(v, idPrefix, seqNum, accent = 'UK') {
   };
 }
 
+function buildUniversalEnQuestion(item, rng, idPrefix, track, skill, seqNum = 1) {
+  if (!item || !item.fullSentence || !item.target || !Array.isArray(item.dists) || item.dists.length !== 3) return null;
+  const escaped = item.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const masked = item.fullSentence.replace(new RegExp(escaped), '___________');
+  if (masked === item.fullSentence) return null;
+  const shuf = shuffleWithCorrect(
+    rng,
+    [item.target, ...item.dists].map((t) => ({ text: String(t).trim() })),
+    0
+  );
+  const expText = `Đáp án chuẩn là "${item.target}" ${item.ipa || ''}${item.targetMeaning ? ` (${item.targetMeaning})` : ''}.${item.microNote ? ` ${item.microNote}` : ''}${item.viTranslation ? ` Dịch: "${item.viTranslation}"` : ''}`;
+
+  if (skill === 'listening') {
+    const accents = ['UK', 'US', 'AU'];
+    const chosenAccent = accents[(seqNum + Math.floor(rng() * 3)) % accents.length];
+    return {
+      id: `${idPrefix}-ul-${item.key}`,
+      skill: 'listening',
+      section: track === 'toeic'
+        ? 'PART 3–4 · LISTENING COMPREHENSION & PHRASE COMPLETION'
+        : track === 'vstep'
+        ? 'LISTENING · CONTEXTUAL PHRASE COMPLETION'
+        : 'LISTENING · ACADEMIC & EVERYDAY COMPLETION',
+      type: 'mcq',
+      accent: chosenAccent,
+      audioText: item.fullSentence,
+      transcript: item.fullSentence,
+      promptEn: `Audio Item #${seqNum} (${chosenAccent}) — Listen carefully and select the phrase spoken in the blank:\n\n"${masked}"`,
+      options: shuf.options,
+      correctIndex: shuf.correctIndex,
+      explanation: expText,
+      examTipVi: item.formula ? `Gợi ý cấu trúc: ${item.formula}` : 'Chú ý cụm từ nối và dạng động từ người nói phát âm rõ trong câu.',
+      vocabHighlights: [{ term: item.target, ipa: item.ipa || '', vi: item.targetMeaning || item.patternName }]
+    };
+  }
+
+  return {
+    id: `${idPrefix}-ug-${item.key}`,
+    skill: 'reading',
+    section: track === 'toeic'
+      ? `PART 5 · INCOMPLETE SENTENCES — ${item.patternName}`
+      : track === 'vstep'
+      ? `READING & USE OF ENGLISH · ${item.cefr} (${item.patternName})`
+      : `READING & ACADEMIC USE OF ENGLISH · ${item.cefr} (${item.patternName})`,
+    type: 'mcq',
+    grammarPoint: item.patternName,
+    promptEn: `Choose the best option to complete the sentence:\n\n"${masked}"`,
+    options: shuf.options,
+    correctIndex: shuf.correctIndex,
+    explanation: expText,
+    examTipVi: item.formula ? `Cấu trúc: ${item.formula}` : 'Đọc kỹ ngữ cảnh và cấu trúc ngữ pháp trước/sau chỗ trống.',
+    vocabHighlights: [{ term: item.target, ipa: item.ipa || '', vi: item.targetMeaning || item.patternName }]
+  };
+}
+
 /**
  * Expand ANY IELTS / TOEIC / VSTEP exam (Full 1,500 Catalog OR 1,000 Section Super Exams)
- * seamlessly to EXACT 100 UNIQUE, ZERO-DUPLICATE QUESTIONS!
+ * seamlessly to EXACT 100 UNIQUE, ZERO-DUPLICATE QUESTIONS with LOW cross-exam overlap!
  */
 export function expandEnglishExamTo100(baseExam, rng) {
   if (!baseExam || !Array.isArray(baseExam.questions)) return baseExam;
   const track = baseExam.track || 'ielts';
   const focusSkill = baseExam.focusSkill || null;
+  const examNum = Math.max(1, Number(baseExam.examNumber) || 1);
   const idPrefix = String(baseExam.id || track).replace(/[^a-zA-Z0-9_-]/g, '');
+  const trackSalt = track === 'ielts' ? 1 : track === 'toeic' ? 3 : 7;
 
   const chosen = [];
   const seenPrompts = new Set();
@@ -435,15 +559,41 @@ export function expandEnglishExamTo100(baseExam, rng) {
   const countSkill = (sk) => chosen.filter((q) => (q.skill || 'reading') === sk).length;
 
   const targetListen = focusSkill ? (focusSkill === 'listening' ? 100 : 0) : (track === 'toeic' ? 45 : track === 'vstep' ? 35 : 30);
-  const vocabPool = pickManyUnique(rng, VOCABULARY_DATABASE || [], 420);
+
+  // Partitioned vocabulary & universal-2000 slices so consecutive exams draw DISJOINT windows!
+  const allVocab = VOCABULARY_DATABASE || [];
+  const clozeReadyVocab = allVocab.filter((v) => {
+    const w = String(v.word || '').trim();
+    const ex = String(v.example || v.funnyExample || '').trim();
+    return w.length >= 2 && ex.length >= 22 && new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(ex);
+  });
+  const vocabStride = focusSkill ? 127 : 97;
+  const vocabWindow = focusSkill ? 125 : 130;
+  const vocabStart = ((examNum - 1) * vocabStride + trackSalt * 137) % Math.max(1, clozeReadyVocab.length);
+  const vocabPool = shuffleArrayRng(rng, rotatedSlice(clozeReadyVocab, vocabStart, Math.min(vocabWindow, clozeReadyVocab.length)));
+  const fallbackVocab = shuffleArrayRng(rng, allVocab);
   let vCursor = 0;
+
+  const univ = getUniversalEnFlatPool();
+  const univOrdered = track === 'toeic'
+    ? [...univ.daily, ...univ.academic]
+    : [...univ.academic, ...univ.daily];
+  const univStride = focusSkill ? 113 : 89;
+  const univWindow = focusSkill ? 130 : 120;
+  const univStart = ((examNum - 1) * univStride + trackSalt * 89) % Math.max(1, univOrdered.length);
+  const univPool = shuffleArrayRng(rng, rotatedSlice(univOrdered, univStart, Math.min(univWindow, univOrdered.length)));
+  const univListenPool = shuffleArrayRng(rng, rotatedSlice(univ.daily, ((examNum - 1) * 73 + trackSalt * 41) % Math.max(1, univ.daily.length), Math.min(110, univ.daily.length)));
+  let uCursor = 0;
+  let ulCursor = 0;
   let audioSeq = 1;
 
-  // 1. Track-authentic Listening items (NO hikers/apples inside TOEIC Workplace!)
+  // 1. Track-authentic Listening items (small ROTATED quotas — never dump all!)
   if (!focusSkill || focusSkill === 'listening') {
-    // 1a. IELTS & VSTEP official-sample-modeled academic/social dialogues & lectures
+    // 1a. IELTS & VSTEP official-sample-modeled dialogues & lectures (1–2 rotated per exam)
     if (track !== 'toeic') {
-      for (const il of pickManyUnique(rng, OFFICIAL_IELTS_LISTENING_ITEMS, OFFICIAL_IELTS_LISTENING_ITEMS.length)) {
+      const ilQuota = focusSkill === 'listening' ? 3 : 1;
+      const ilSlice = rotatedSlice(OFFICIAL_IELTS_LISTENING_ITEMS, examNum - 1 + trackSalt, ilQuota);
+      for (const il of ilSlice) {
         if (countSkill('listening') >= targetListen) break;
         const shuf = shuffleWithCorrect(rng, il.opts.map((text) => ({ text })), il.c);
         tryPush({
@@ -464,10 +614,14 @@ export function expandEnglishExamTo100(baseExam, rng) {
       }
     }
 
-    // 1b. TOEIC Part 2 authentic 3-option Question–Response items (NO printed answer spoilers!)
+    // 1b. TOEIC Part 2 authentic 3-option Question–Response items (fix dedupe bug + rotate 3 per exam!)
     if (track === 'toeic') {
-      for (const p2 of pickManyUnique(rng, OFFICIAL_TOEIC_PART2_ITEMS, OFFICIAL_TOEIC_PART2_ITEMS.length)) {
-        if (countSkill('listening') >= targetListen) break;
+      const p2Quota = focusSkill === 'listening' ? 6 : 3;
+      const p2Start = ((examNum - 1) * p2Quota) % OFFICIAL_TOEIC_PART2_ITEMS.length;
+      const p2Slice = rotatedSlice(OFFICIAL_TOEIC_PART2_ITEMS, p2Start, p2Quota);
+      p2Slice.forEach((p2, idx) => {
+        if (countSkill('listening') >= targetListen) return;
+        const globalNo = ((p2Start + idx) % OFFICIAL_TOEIC_PART2_ITEMS.length) + 1;
         const shuf = shuffleWithCorrect(rng, p2.opts.map((text) => ({ text })), p2.c);
         const audioTurns = [
           { speaker: 'Question', gender: 'male', accent: 'US', text: p2.q },
@@ -482,19 +636,22 @@ export function expandEnglishExamTo100(baseExam, rng) {
           audioTurns,
           audioText: `${p2.q} ${shuf.options.map((o) => `${o.id}. ${o.text}`).join(' ')}`,
           transcript: `Q: ${p2.q}\n${shuf.options.map((o) => `${o.id}: ${o.text}`).join('\n')}`,
-          promptEn: 'Listen to the spoken question and choose the most natural response (A, B, or C).',
+          promptEn: `Part 2 · Question ${globalNo} — Listen to the spoken question and choose the most natural response (A, B, or C).`,
           options: shuf.options,
           correctIndex: shuf.correctIndex,
           explanation: p2.exp,
           examTipVi: 'Loại ngay đáp án Yes/No với câu hỏi Wh- và cảnh giác bẫy lặp từ đồng âm.'
         });
-      }
+      });
     }
 
+    // 1c. Extra listening scenarios (1–2 rotated per exam)
     const eligibleExtra = track === 'toeic'
       ? EXTRA_ENGLISH_LISTENING_ITEMS.filter((it) => !['mountain', 'market'].includes(it.sceneKey))
       : EXTRA_ENGLISH_LISTENING_ITEMS;
-    for (const item of pickManyUnique(rng, eligibleExtra, eligibleExtra.length)) {
+    const xlQuota = focusSkill === 'listening' ? 3 : 1;
+    const xlSlice = rotatedSlice(eligibleExtra, (examNum - 1) * xlQuota + trackSalt, xlQuota);
+    for (const item of xlSlice) {
       if (countSkill('listening') >= targetListen) break;
       const shuf = shuffleWithCorrect(rng, item.options, item.correctIndex);
       tryPush({
@@ -518,22 +675,45 @@ export function expandEnglishExamTo100(baseExam, rng) {
       });
     }
 
-    while (countSkill('listening') < targetListen && vCursor < vocabPool.length) {
-      const v = vocabPool[vCursor++];
-      const cand = buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-l`, track, 'listening', audioSeq);
-      if (cand && cand.promptEn.includes('___________') && tryPush(cand)) {
-        audioSeq += 1;
+    // 1d. Alternate rich universal-2000 listening sentences & partitioned vocab listening items
+    const listenTargetUniv = Math.floor((targetListen - countSkill('listening')) * 0.45);
+    let ulAdded = 0;
+    while (countSkill('listening') < targetListen && (uCursor < univListenPool.length || vCursor < vocabPool.length)) {
+      let cand = null;
+      if (ulAdded < listenTargetUniv && ulCursor < univListenPool.length && (audioSeq % 2 === 0 || vCursor >= vocabPool.length)) {
+        cand = buildUniversalEnQuestion(univListenPool[ulCursor++], rng, `${idPrefix}-l`, track, 'listening', audioSeq);
+        if (cand && tryPush(cand)) {
+          audioSeq += 1;
+          ulAdded += 1;
+        }
+        continue;
+      }
+      if (vCursor < vocabPool.length) {
+        const v = vocabPool[vCursor++];
+        cand = buildVocabAcademicQuestion(v, fallbackVocab, rng, `${idPrefix}-l`, track, 'listening', audioSeq);
+        if (cand && cand.promptEn.includes('___________') && tryPush(cand)) {
+          audioSeq += 1;
+        }
+      } else if (ulCursor < univListenPool.length) {
+        cand = buildUniversalEnQuestion(univListenPool[ulCursor++], rng, `${idPrefix}-l`, track, 'listening', audioSeq);
+        if (cand && tryPush(cand)) {
+          audioSeq += 1;
+          ulAdded += 1;
+        }
+      } else {
+        break;
       }
     }
   }
 
-  // 2. Reading & Academic Lexis / Grammar (100% PURE ENGLISH — ZERO Vietnamese THPT prompts!)
+  // 2. Reading & Academic Lexis / Grammar (100% PURE ENGLISH — partitioned & rotated!)
   if (!focusSkill || focusSkill === 'reading') {
     const readCap = focusSkill === 'reading' ? ENGLISH_TARGET_QUESTIONS : (track === 'toeic' ? ENGLISH_TARGET_QUESTIONS : ENGLISH_TARGET_QUESTIONS - 4);
 
-    // 2a. Authentic TOEIC Part 7 single documents (PO, Notice, Invoice Email, HR Memo)
+    // 2a. Authentic TOEIC Part 7 single documents (1–2 rotated per exam)
     if (track === 'toeic') {
-      for (const doc of pickManyUnique(rng, OFFICIAL_TOEIC_PART7_ITEMS, OFFICIAL_TOEIC_PART7_ITEMS.length)) {
+      const p7Quota = focusSkill === 'reading' ? 2 : 1;
+      for (const doc of rotatedSlice(OFFICIAL_TOEIC_PART7_ITEMS, examNum - 1, p7Quota)) {
         if (chosen.length >= readCap) break;
         const shuf = shuffleWithCorrect(rng, doc.opts.map((text) => ({ text })), doc.c);
         tryPush({
@@ -552,9 +732,10 @@ export function expandEnglishExamTo100(baseExam, rng) {
       }
     }
 
-    // 2b. Authentic VSTEP / IELTS Reading Comprehension passages (B1–C1)
+    // 2b. Authentic VSTEP / IELTS Reading Comprehension passages (1–2 rotated per exam)
     if (track !== 'toeic') {
-      for (const rd of pickManyUnique(rng, OFFICIAL_VSTEP_READING_ITEMS, OFFICIAL_VSTEP_READING_ITEMS.length)) {
+      const vrQuota = focusSkill === 'reading' ? 2 : 1;
+      for (const rd of rotatedSlice(OFFICIAL_VSTEP_READING_ITEMS, examNum - 1 + trackSalt, vrQuota)) {
         if (chosen.length >= readCap) break;
         const shuf = shuffleWithCorrect(rng, rd.opts.map((text) => ({ text })), rd.c);
         tryPush({
@@ -573,9 +754,11 @@ export function expandEnglishExamTo100(baseExam, rng) {
       }
     }
 
-    // 2c. Pure-English ETS Part 5 + C1 Grammar & Collocations (NO Vietnamese questions!)
+    // 2c. Pure-English ETS Part 5 + C1 Grammar (ONLY 4–6 rotated items per exam, NOT all 42!)
     const pureGrammarBank = [...ADVANCED_GRAMMAR_AND_LEXIS_BANK, ...OFFICIAL_ETS_PART5_EXTRA];
-    for (const g of pickManyUnique(rng, pureGrammarBank, pureGrammarBank.length)) {
+    const agQuota = focusSkill === 'reading' ? 6 : 4;
+    const agStart = ((examNum - 1) * agQuota + trackSalt * 5) % pureGrammarBank.length;
+    for (const g of rotatedSlice(pureGrammarBank, agStart, agQuota)) {
       if (chosen.length >= readCap) break;
       const shuf = shuffleWithCorrect(rng, g.opts.map((text) => ({ text })), g.c);
       tryPush({
@@ -594,6 +777,24 @@ export function expandEnglishExamTo100(baseExam, rng) {
         examTipVi: 'Phân tích cấu trúc mệnh đề, đảo ngữ, thức giả định và collocation học thuật trước khi chọn đáp án.'
       });
     }
+
+    // 2d. Fill Reading from partitioned Universal-2000 English Academic/Daily + Cloze Vocab!
+    let altTick = 0;
+    while (chosen.length < readCap && (uCursor < univPool.length || vCursor < vocabPool.length)) {
+      let added = false;
+      if (altTick % 2 === 0 && uCursor < univPool.length) {
+        const cand = buildUniversalEnQuestion(univPool[uCursor++], rng, `${idPrefix}-r`, track, 'reading', chosen.length + 1);
+        added = tryPush(cand);
+      } else if (vCursor < vocabPool.length) {
+        const cand = buildVocabAcademicQuestion(vocabPool[vCursor++], fallbackVocab, rng, `${idPrefix}-r`, track, 'reading', chosen.length + 1);
+        added = tryPush(cand);
+      } else if (uCursor < univPool.length) {
+        const cand = buildUniversalEnQuestion(univPool[uCursor++], rng, `${idPrefix}-r`, track, 'reading', chosen.length + 1);
+        added = tryPush(cand);
+      }
+      altTick += 1;
+      if (!added && altTick > 600) break;
+    }
   }
 
   // 3. Dedicated Writing Section Super Exam top-up (100 unique writing prompts!)
@@ -605,9 +806,10 @@ export function expandEnglishExamTo100(baseExam, rng) {
     }
   }
 
-  // 4. Speaking prompts (full IELTS/VSTEP OR 100 unique speaking prompts for Speaking Super Exams)
+  // 4. Speaking prompts (ONLY 1 rotated flagship speaking Q per full exam, NOT all 4!)
   if ((!focusSkill && track !== 'toeic') || focusSkill === 'speaking') {
-    for (const sp of EXTRA_SPEAKING_QUESTIONS) {
+    const spQuota = focusSkill === 'speaking' ? 2 : 1;
+    for (const sp of rotatedSlice(EXTRA_SPEAKING_QUESTIONS, examNum - 1, spQuota)) {
       if (chosen.length >= ENGLISH_TARGET_QUESTIONS) break;
       tryPush({
         id: `${idPrefix}-xsp-${chosen.length + 1}`,
@@ -633,16 +835,32 @@ export function expandEnglishExamTo100(baseExam, rng) {
     }
   }
 
-  // 5. Top up Reading contextual cloze to reach EXACT 100 unique questions
-  while (chosen.length < ENGLISH_TARGET_QUESTIONS && vCursor < vocabPool.length) {
-    const v = vocabPool[vCursor++];
-    tryPush(buildVocabAcademicQuestion(v, vocabPool, rng, `${idPrefix}-r`, track, focusSkill === 'listening' ? 'listening' : 'reading', audioSeq++));
+  // 5. Safety top-up using full fallback vocabulary if needed to hit EXACT 100 unique questions
+  let fbCursor = ((examNum - 1) * 73) % Math.max(1, fallbackVocab.length);
+  let safetySteps = 0;
+  while (chosen.length < ENGLISH_TARGET_QUESTIONS && safetySteps < fallbackVocab.length) {
+    const v = fallbackVocab[fbCursor % fallbackVocab.length];
+    fbCursor += 1;
+    safetySteps += 1;
+    const targetSkill = focusSkill === 'listening' ? 'listening' : focusSkill === 'writing' ? 'writing' : focusSkill === 'speaking' ? 'speaking' : 'reading';
+    if (targetSkill === 'writing') tryPush(buildVocabWritingPrompt(v, `${idPrefix}-fb`, chosen.length + 1));
+    else if (targetSkill === 'speaking') tryPush(buildVocabSpeakingPrompt(v, `${idPrefix}-fb`, chosen.length + 1, baseExam.accent || 'UK'));
+    else tryPush(buildVocabAcademicQuestion(v, fallbackVocab, rng, `${idPrefix}-fb`, track, targetSkill, audioSeq++));
   }
 
-  // Final skill ordering: Listening -> Reading -> Writing -> Speaking
+  // Keep seed flagship items grouped gently, shuffle filler items naturally so exams never start identically
   const order = { listening: 1, reading: 2, writing: 3, speaking: 4 };
-  chosen.sort((a, b) => (order[a.skill] || 9) - (order[b.skill] || 9));
-  const finalQuestions = chosen.slice(0, ENGLISH_TARGET_QUESTIONS);
+  const grouped = { listening: [], reading: [], writing: [], speaking: [] };
+  for (const q of chosen.slice(0, ENGLISH_TARGET_QUESTIONS)) {
+    const sk = order[q.skill] ? q.skill : 'reading';
+    grouped[sk].push(q);
+  }
+  const finalQuestions = [
+    ...shuffleArrayRng(rng, grouped.listening),
+    ...shuffleArrayRng(rng, grouped.reading),
+    ...grouped.writing,
+    ...grouped.speaking
+  ].slice(0, ENGLISH_TARGET_QUESTIONS);
   const sectionTimers = buildOfficialEnglishSectionTimers(track, finalQuestions);
 
   return assignUniqueVisualsToExam({

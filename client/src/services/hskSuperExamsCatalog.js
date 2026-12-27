@@ -185,6 +185,7 @@ export function getHskSuperCatalogTotals() {
 export async function buildHskSuperExam(meta, options = {}) {
   const base = {
     id: meta.id,
+    examNumber: meta.examNumber,
     level: meta.level || 3,
     title: meta.title,
     subtitle: meta.subtitle,

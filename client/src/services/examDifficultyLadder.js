@@ -534,11 +534,20 @@ const HELL_COSMIC_ENGLISH_QUESTIONS = [
   }
 ];
 
+function hashDifficultySeed(str = '') {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 /**
  * Apply ANY of the 8 Difficulty Tiers (Basic -> Cosmic Universe) cleanly to an HSK or English 100-Q exam:
  *  - Modulates section timers & total duration realistically
  *  - Sets strictAudioPlays & audioRate
- *  - Injects authentic Hell / Galaxy / Cosmic curated questions (matching focusSkill if section-focused!)
+ *  - Injects authentic Hell / Galaxy / Cosmic curated questions (rotated per exam.id, matching focusSkill!)
  *    while strictly preserving EXACT 100 UNIQUE, ZERO-DUPLICATE questions!
  */
 export function applyDifficultyToExam(exam, difficultyId = DEFAULT_EXAM_DIFFICULTY, lang = 'zh') {
@@ -547,11 +556,16 @@ export function applyDifficultyToExam(exam, difficultyId = DEFAULT_EXAM_DIFFICUL
   const questions = Array.isArray(exam.questions) ? exam.questions.map((q) => ({ ...q })) : [];
   const focusSkill = exam.focusSkill || null;
 
-  // Inject tier-appropriate Hell / Galaxy / Cosmic questions cleanly without changing total count (100) or duplicating prompts!
+  // Inject tier-appropriate Hell / Galaxy / Cosmic questions rotated by exam.id without duplicating prompts!
   if (meta.injectHardCount > 0 && questions.length >= 20) {
     const bank = lang === 'en' ? HELL_COSMIC_ENGLISH_QUESTIONS : HELL_COSMIC_HSK_QUESTIONS;
     const eligible = focusSkill ? bank.filter((q) => q.skill === focusSkill) : bank;
-    const toInject = eligible.slice(0, Math.min(meta.injectHardCount, eligible.length));
+    const injectCount = Math.min(meta.injectHardCount, eligible.length);
+    const startOffset = eligible.length > 0 ? hashDifficultySeed(`${exam.id || exam.title || ''}:${difficultyId}`) % eligible.length : 0;
+    const toInject = [];
+    for (let i = 0; i < injectCount; i += 1) {
+      toInject.push(eligible[(startOffset + i) % eligible.length]);
+    }
 
     const promptField = lang === 'en' ? 'promptEn' : 'promptZh';
     const existingPrompts = new Set(questions.map((q) => String(q[promptField] || '').trim()));
@@ -562,7 +576,7 @@ export function applyDifficultyToExam(exam, difficultyId = DEFAULT_EXAM_DIFFICUL
       // Replace the last question of the same skill (preserving exact 100 count & exact skill balance!)
       let replaceIdx = -1;
       for (let i = questions.length - 1; i >= 0; i -= 1) {
-        if ((questions[i].skill || 'reading') === hq.skill && !String(questions[i].id || '').startsWith('cosmic-')) {
+        if ((questions[i].skill || 'reading') === hq.skill && !String(questions[i].id || '').includes('cosmic-')) {
           replaceIdx = i;
           break;
         }

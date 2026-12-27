@@ -15,8 +15,73 @@
 import { loadHsk30Level } from './hsk30VocabService.js';
 import { getTierBlueprint, buildOfficialHskSectionTimers } from '../constants/hskCbtBlueprints.js';
 import { assignUniqueVisualsToExam } from './examUniqueVisualEngine.js';
+import { UNIVERSAL_ZH_ACADEMIC_PACKS } from '../constants/universal2000ZhAcademic.js';
+import { UNIVERSAL_ZH_DAILY_PACKS } from '../constants/universal2000ZhDaily.js';
 
 export const HSK_TARGET_QUESTIONS = 100;
+
+const VI_DIACRITIC_ZH_RE = /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i;
+
+let UNIVERSAL_ZH_FLAT_CACHE = null;
+function getUniversalZhFlatPool() {
+  if (UNIVERSAL_ZH_FLAT_CACHE) return UNIVERSAL_ZH_FLAT_CACHE;
+  const academic = [];
+  const daily = [];
+  const flatten = (packs, register, out) => {
+    for (const pack of packs) {
+      const items = Array.isArray(pack?.items) ? pack.items : [];
+      for (let i = 0; i < items.length; i += 1) {
+        const it = items[i];
+        const [chunkedZh, py, targetZh, targetPy, dists, viTranslation, targetMeaning, hanViet, _writeHz, microNote] = it || [];
+        if (!chunkedZh || !targetZh || !Array.isArray(dists) || dists.length !== 3) continue;
+        const fullZh = String(chunkedZh).replace(/\|/g, '').trim();
+        if (!fullZh.includes(targetZh)) continue;
+        const allOpts = [targetZh, ...dists];
+        if (allOpts.some((o) => !o || VI_DIACRITIC_ZH_RE.test(o))) continue;
+        out.push({
+          key: `${pack.patternId}-${i}`,
+          register,
+          hsk: Number(pack.hsk) || (register === 'academic' ? 5 : 2),
+          patternName: pack.name || 'CTI 3.0 语境',
+          formula: pack.formula || '',
+          fullZh,
+          py: py || '',
+          targetZh,
+          targetPy: targetPy || '',
+          dists,
+          viTranslation: viTranslation || '',
+          targetMeaning: targetMeaning || '',
+          hanViet: hanViet || '',
+          microNote: microNote || ''
+        });
+      }
+    }
+  };
+  flatten(UNIVERSAL_ZH_ACADEMIC_PACKS, 'academic', academic);
+  flatten(UNIVERSAL_ZH_DAILY_PACKS, 'daily', daily);
+  UNIVERSAL_ZH_FLAT_CACHE = { academic, daily };
+  return UNIVERSAL_ZH_FLAT_CACHE;
+}
+
+function rotatedSlice(arr, offset, count) {
+  const n = arr.length;
+  if (n === 0 || count <= 0) return [];
+  const start = ((offset % n) + n) % n;
+  const out = [];
+  const take = Math.min(count, n);
+  for (let i = 0; i < take; i += 1) {
+    out.push(arr[(start + i) % n]);
+  }
+  return out;
+}
+
+function extractExamNumber(baseExam) {
+  if (Number.isFinite(Number(baseExam?.examNumber)) && Number(baseExam.examNumber) > 0) {
+    return Number(baseExam.examNumber);
+  }
+  const m = String(baseExam?.id || '').match(/(\d+)\s*$/);
+  return m ? Math.max(1, Number(m[1])) : 1;
+}
 
 function hashSeed(str = '') {
   let h = 2166136261 >>> 0;
@@ -691,6 +756,52 @@ function buildWritingSentenceBuildPrompt(word, idPrefix, seqNum) {
   };
 }
 
+function buildUniversalZhDialogueQuestion(item, rng, idPrefix, skill, seqNum) {
+  if (!item || !item.fullZh || !item.targetZh || !Array.isArray(item.dists) || item.dists.length !== 3) return null;
+  const blanked = item.fullZh.replace(item.targetZh, '（　　　）');
+  if (blanked === item.fullZh) return null;
+  const opts = shuffleWithRng(rng, [item.targetZh, ...item.dists]);
+  const correctIndex = opts.findIndex((o) => o === item.targetZh);
+  if (correctIndex < 0) return null;
+
+  const isListen = skill === 'listening';
+  const sp1 = seqNum % 2 === 0 ? '女' : '男';
+  const sp2 = seqNum % 2 === 0 ? '男' : '女';
+  const opener = isListen
+    ? { zh: '你平时在对话里怎么自然地表达这个意思？', py: 'Nǐ píngshí zài duìhuà lǐ zěnme zìrán de biǎodá zhège yìsi?' }
+    : { zh: '根据这句话的上下文，括号里填入哪个词最合适？', py: 'Gēnjù zhè jù huà de shàngxiàwén, kuòhào lǐ tiánrù nǎge cí zuì héshì?' };
+
+  return {
+    id: `${idPrefix}-uz-${item.key}`,
+    skill: isListen ? 'listening' : 'reading',
+    section: isListen
+      ? `一、听力 · 真实情景短对话 #${seqNum} (Nghe chọn cụm chuẩn CTI)`
+      : `二、阅读 · ${item.patternName}`,
+    type: 'mcq',
+    grammarPoint: item.patternName,
+    dialogueTurns: [
+      { speaker: sp1, roleVi: 'Người hỏi', zh: opener.zh, py: opener.py },
+      { speaker: sp2, roleVi: isListen ? 'Người đáp (nghe toàn câu)' : 'Câu ngữ cảnh', zh: isListen ? item.fullZh : blanked, py: isListen ? '' : item.py }
+    ],
+    audioText: isListen ? `${sp1}：${opener.zh}\n${sp2}：${item.fullZh}` : undefined,
+    transcriptZh: isListen ? `${sp1}：${opener.zh}\n${sp2}：${item.fullZh}` : undefined,
+    promptZh: isListen
+      ? `听力对话 #${seqNum} · 请听对话，选出填入括号中最符合原文的词语：\n「${blanked}」`
+      : `阅读语法 #${seqNum} · 请选择最恰当的词语填入括号：\n${blanked}`,
+    promptPinyin: isListen ? '' : item.py,
+    options: opts.map((text, i) => ({
+      id: String.fromCharCode(65 + i),
+      text,
+      pinyin: text === item.targetZh ? item.targetPy : '',
+      vi: ''
+    })),
+    correctIndex,
+    explanation: `Đáp án chuẩn là 「${item.targetZh}」 [${item.targetPy}]${item.hanViet ? ` · Hán–Việt: ${item.hanViet}` : ''}${item.targetMeaning ? ` = ${item.targetMeaning}` : ''}.${item.microNote ? ` ${item.microNote}` : ''}${item.viTranslation ? ` Dịch: "${item.viTranslation}"` : ''}`,
+    examTipVi: item.formula ? `Cấu trúc chuẩn: ${item.formula}` : 'Đối chiếu mạch ngữ nghĩa và từ loại hai bên ngoặc trước khi chọn đáp án.',
+    vocabHighlights: [{ zh: item.targetZh, py: item.targetPy, vi: item.targetMeaning || item.patternName }]
+  };
+}
+
 /**
  * Expand ANY HSK exam (Flagship CBT 1–9, Legacy 100 HSK 2–3, Level Super 700, or Section Super 500)
  * to EXACT 100 UNIQUE DIALOGUE-DRIVEN QUESTIONS aligned with CTI HSK 3.0 official structure & real-time timers!
@@ -704,16 +815,42 @@ export async function expandHskExamTo100(baseExam, options = {}) {
   }
 
   const lv = Math.min(7, Math.max(1, Number(baseExam.level) || 2));
+  const examNum = extractExamNumber(baseExam);
   const focusSkill = options.focusSkill || baseExam.focusSkill || null;
   const bp = getTierBlueprint(lv);
-  const rng = createRng(hashSeed(`${baseExam.id || baseExam.title}:hsk100:v2dialogue:${focusSkill || 'all'}`));
+  const rng = createRng(hashSeed(`${baseExam.id || baseExam.title}:hsk100:v3div:${focusSkill || 'all'}`));
   const shardLoader = typeof options.shardLoader === 'function' ? options.shardLoader : loadHsk30Level;
 
   const shardLevels = lv === 1 ? [1, 2, 3] : lv === 2 ? [2, 1, 3] : [lv, Math.max(1, lv - 1), Math.min(7, lv + 1)];
   const loadedShards = await Promise.all([...new Set(shardLevels)].map((l) => Promise.resolve(shardLoader(l)).catch(() => [])));
-  const primaryPool = loadedShards[0] || [];
+  const primaryPool = (loadedShards[0] || []).filter((w) => w && w.s && w.vi);
   const combinedPool = loadedShards.flat().filter((w) => w && w.s && w.vi);
-  const pool = primaryPool.length >= 220 ? primaryPool : combinedPool;
+
+  // Use partitioned slices by examNum so consecutive exams draw DISJOINT vocabulary windows!
+  const baseVocab = primaryPool.length >= 260 ? primaryPool : combinedPool;
+  const stride = focusSkill ? 113 : 97;
+  const startOffset = ((examNum - 1) * stride + lv * 53) % Math.max(1, baseVocab.length);
+  const poolWindowSize = Math.min(baseVocab.length, focusSkill ? 130 : 125);
+  const pool = shuffleWithRng(rng, rotatedSlice(baseVocab, startOffset, poolWindowSize));
+  const distractorPool = baseVocab.length >= 20 ? baseVocab : combinedPool;
+
+  // Shuffled fallback combined pool (fixes unshuffled combinedPool[0..] bug that made Speaking 100/100 identical!)
+  const shuffledCombinedPool = shuffleWithRng(
+    rng,
+    rotatedSlice(combinedPool, ((examNum - 1) * 127 + lv * 71) % Math.max(1, combinedPool.length), Math.min(combinedPool.length, 420))
+  );
+  const fullShuffledCombined = shuffleWithRng(rng, combinedPool);
+
+  // Universal-2000 Chinese daily/academic packs for extra structural diversity (especially HSK 1–2 small shards!)
+  const uz = getUniversalZhFlatPool();
+  const uzLevelSorted = lv >= 4
+    ? [...uz.academic, ...uz.daily]
+    : [...uz.daily, ...uz.academic];
+  const uzStart = ((examNum - 1) * 73 + lv * 37) % Math.max(1, uzLevelSorted.length);
+  const uzPool = shuffleWithRng(rng, rotatedSlice(uzLevelSorted, uzStart, Math.min(120, uzLevelSorted.length)));
+  const uzListenPool = shuffleWithRng(rng, rotatedSlice(uz.daily, ((examNum - 1) * 61 + lv * 29) % Math.max(1, uz.daily.length), Math.min(110, uz.daily.length)));
+  let uzCursor = 0;
+  let uzlCursor = 0;
 
   const chosen = originalQs.map((q) => ({ ...q }));
   const seenPrompts = new Set(chosen.map((q) => String(q.promptZh || '').trim()));
@@ -741,9 +878,14 @@ export async function expandHskExamTo100(baseExam, options = {}) {
 
   const idPrefix = String(baseExam.id || `hsk${lv}`).replace(/[^a-zA-Z0-9_-]/g, '');
 
-  // 1. Add curated multi-turn Beijing dialogues into Listening
-  const dialoguePool = shuffleWithRng(rng, CURATED_LISTENING_DIALOGUES);
-  for (const d of dialoguePool) {
+  // 1. Add ONLY 2–3 level-matched rotated multi-turn Beijing dialogues (NOT all 12!)
+  const levelDialogues = CURATED_LISTENING_DIALOGUES.filter((d) =>
+    lv === 7 ? d.lv >= 4 : Math.abs(d.lv - lv) <= 2
+  );
+  const usableDialogues = levelDialogues.length >= 2 ? levelDialogues : CURATED_LISTENING_DIALOGUES;
+  const dlgQuota = focusSkill === 'listening' ? 3 : 2;
+  const dialogueSlice = rotatedSlice(usableDialogues, (examNum - 1) * dlgQuota + lv, dlgQuota);
+  for (const d of dialogueSlice) {
     if (countSkill('listening') >= TARGET_L) break;
     tryPush({
       id: `${idPrefix}-dlg-${chosen.length + 1}`,
@@ -763,24 +905,38 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     });
   }
 
-  // 2. Top up Listening to TARGET_L using 100% authentic multi-turn spoken dialogues
-  const shuffledWords = shuffleWithRng(rng, pool);
+  // 2. Top up Listening to TARGET_L using partitioned word dialogues + universal-2000 daily dialogues
   let cursor = 0;
   let listenSeq = 1;
-  while (countSkill('listening') < TARGET_L && cursor < shuffledWords.length) {
-    const w = shuffledWords[cursor++];
-    if (usedWordNos.has(w.n)) continue;
-    const q = buildWordListeningDialogueMcq(w, pool, rng, idPrefix, listenSeq);
-    if (tryPush(q)) {
-      usedWordNos.add(w.n);
-      listenSeq += 1;
+  while (countSkill('listening') < TARGET_L && (cursor < pool.length || uzlCursor < uzListenPool.length)) {
+    // Keep high share of vocab-example sentences (rich domain keywords -> high photo match rate!)
+    if (listenSeq % 4 === 0 && uzlCursor < uzListenPool.length && (lv <= 2 || focusSkill === 'listening')) {
+      const q = buildUniversalZhDialogueQuestion(uzListenPool[uzlCursor++], rng, idPrefix, 'listening', listenSeq);
+      if (tryPush(q)) listenSeq += 1;
+      continue;
+    }
+    if (cursor < pool.length) {
+      const w = pool[cursor++];
+      if (usedWordNos.has(w.n)) continue;
+      const q = buildWordListeningDialogueMcq(w, distractorPool, rng, idPrefix, listenSeq);
+      if (tryPush(q)) {
+        usedWordNos.add(w.n);
+        listenSeq += 1;
+      }
+    } else if (uzlCursor < uzListenPool.length) {
+      const q = buildUniversalZhDialogueQuestion(uzListenPool[uzlCursor++], rng, idPrefix, 'listening', listenSeq);
+      if (tryPush(q)) listenSeq += 1;
+    } else {
+      break;
     }
   }
 
-  // 3. Add curated dialogue-based CTI Grammar drills into Reading
-  for (const g of shuffleWithRng(rng, CURATED_GRAMMAR_DRILLS)) {
+  // 3. Add ONLY 2 level-matched rotated CTI Grammar drills (NOT all 8!)
+  const levelGrammar = CURATED_GRAMMAR_DRILLS.filter((g) => (lv === 1 ? g.lv <= 3 : lv === 7 ? g.lv >= 4 : Math.abs(g.lv - lv) <= 2));
+  const usableGrammar = levelGrammar.length >= 2 ? levelGrammar : CURATED_GRAMMAR_DRILLS;
+  const grQuota = focusSkill === 'reading' ? 3 : 2;
+  for (const g of rotatedSlice(usableGrammar, (examNum - 1) * grQuota + lv, grQuota)) {
     if (countSkill('reading') >= TARGET_R) break;
-    if (lv === 1 && g.lv >= 5) continue;
     tryPush({
       id: `${idPrefix}-gr-${chosen.length + 1}`,
       skill: 'reading',
@@ -795,25 +951,62 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     });
   }
 
-  // 4. Top up Reading to TARGET_R (alternating Dialogue Cloze & Dialogue Comprehension)
+  // 4. Top up Reading to TARGET_R (partitioned Dialogue Cloze + Comprehension + universal-2000 grammar)
   let readSeq = 1;
-  while (countSkill('reading') < TARGET_R && cursor < shuffledWords.length) {
-    const w = shuffledWords[cursor++];
-    if (usedWordNos.has(w.n)) continue;
-    const q = readSeq % 2 === 1
-      ? buildReadingDialogueClozeMcq(w, pool, rng, idPrefix, readSeq) || buildReadingDialogueComprehensionMcq(w, pool, rng, idPrefix, readSeq)
-      : buildReadingDialogueComprehensionMcq(w, pool, rng, idPrefix, readSeq);
-    if (tryPush(q)) {
-      usedWordNos.add(w.n);
-      readSeq += 1;
+  while (countSkill('reading') < TARGET_R && (cursor < pool.length || uzCursor < uzPool.length)) {
+    if (readSeq % 4 === 0 && uzCursor < uzPool.length) {
+      const q = buildUniversalZhDialogueQuestion(uzPool[uzCursor++], rng, idPrefix, 'reading', readSeq);
+      if (tryPush(q)) readSeq += 1;
+      continue;
+    }
+    if (cursor < pool.length) {
+      const w = pool[cursor++];
+      if (usedWordNos.has(w.n)) continue;
+      const q = readSeq % 2 === 1
+        ? buildReadingDialogueClozeMcq(w, distractorPool, rng, idPrefix, readSeq) || buildReadingDialogueComprehensionMcq(w, distractorPool, rng, idPrefix, readSeq)
+        : buildReadingDialogueComprehensionMcq(w, distractorPool, rng, idPrefix, readSeq);
+      if (tryPush(q)) {
+        usedWordNos.add(w.n);
+        readSeq += 1;
+      }
+    } else if (uzCursor < uzPool.length) {
+      const q = buildUniversalZhDialogueQuestion(uzPool[uzCursor++], rng, idPrefix, 'reading', readSeq);
+      if (tryPush(q)) readSeq += 1;
+    } else {
+      break;
     }
   }
 
-  // 5. HSK 7–9 Translation tasks (中越互译)
+  // 5. HSK 7–9 Translation tasks (中越互译) — combine shard ex[2] + 981 universal2000Zh VI-translated sentences!
   let trSeq = 1;
-  while (hasTranslation && countSkill('translation') < TARGET_TR && cursor < shuffledWords.length) {
-    const w = shuffledWords[cursor++];
-    if (usedWordNos.has(w.n)) continue;
+  let trFb = 0;
+  let uzTrCursor = 0;
+  const uzTransPool = hasTranslation
+    ? shuffleWithRng(rng, rotatedSlice([...uz.academic, ...uz.daily], ((examNum - 1) * 109) % Math.max(1, uz.academic.length + uz.daily.length), 105))
+    : [];
+  while (hasTranslation && countSkill('translation') < TARGET_TR && (uzTrCursor < uzTransPool.length || cursor < pool.length || trFb < shuffledCombinedPool.length)) {
+    if (uzTrCursor < uzTransPool.length) {
+      const uItem = uzTransPool[uzTrCursor++];
+      if (!uItem.fullZh || !uItem.viTranslation) continue;
+      tryPush({
+        id: `${idPrefix}-utr-${uItem.key}`,
+        skill: 'translation',
+        section: '四、翻译 · 中越互译 (Biên dịch Trung → Việt chuẩn HSK 7–9)',
+        type: 'translation',
+        targetLang: 'vi',
+        minChars: 8,
+        promptZh: `【翻译 #${trSeq}】请将下面这段中文语境句准确翻译成自然流畅的越南语：\n「${uItem.fullZh}」`,
+        promptPinyin: `Từ khóa học thuật: ${uItem.targetZh} (${uItem.targetPy})${uItem.hanViet ? ` · Hán–Việt: ${uItem.hanViet}` : ''}`,
+        requiredWords: [],
+        sampleAnswer: uItem.viTranslation,
+        explanation: `Bản dịch tham khảo chuẩn mực: "${uItem.viTranslation}".${uItem.microNote ? ` Lưu ý: ${uItem.microNote}` : ''}`,
+        examTipVi: 'Diễn đạt tự nhiên theo văn phong tiếng Việt chuẩn mực, giữ đúng sắc thái lập luận gốc.'
+      });
+      trSeq += 1;
+      continue;
+    }
+    const w = cursor < pool.length ? pool[cursor++] : shuffledCombinedPool[trFb++];
+    if (!w || usedWordNos.has(w.n)) continue;
     const q = buildHsk79TranslationItem(w, idPrefix, trSeq);
     if (tryPush(q)) {
       usedWordNos.add(w.n);
@@ -821,10 +1014,11 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     }
   }
 
-  // 6. HSK 2–9 Writing (Word Order + Pinyin→Hanzi fill input) — HSK 1 stays 100% Listening+Reading per CTI 3.0!
+  // 6. HSK 2–9 Writing (ONLY 2–3 rotated Word Orders + partitioned Pinyin→Hanzi fill input)
   if (hasWriting) {
     const reserveSp = hasSpeaking ? Math.max(0, TARGET_SP - countSkill('speaking')) : 0;
-    for (const wo of shuffleWithRng(rng, CURATED_WORD_ORDERS)) {
+    const woQuota = focusSkill === 'writing' ? 3 : 2;
+    for (const wo of rotatedSlice(CURATED_WORD_ORDERS, (examNum - 1) * woQuota + lv, woQuota)) {
       if (chosen.length >= HSK_TARGET_QUESTIONS - reserveSp) break;
       const shuffledTokens = shuffleWithRng(rng, wo.tokens);
       tryPush({
@@ -842,24 +1036,25 @@ export async function expandHskExamTo100(baseExam, options = {}) {
       });
     }
 
-    while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && cursor < shuffledWords.length) {
-      const w = shuffledWords[cursor++];
+    while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && cursor < pool.length) {
+      const w = pool[cursor++];
       if (usedWordNos.has(w.n)) continue;
       const q = buildWordPinyinFillInput(w, idPrefix) || buildWritingSentenceBuildPrompt(w, idPrefix, chosen.length + 1);
       if (tryPush(q)) usedWordNos.add(w.n);
     }
     let writeSeq = 1;
     let wFb = 0;
-    while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && wFb < combinedPool.length) {
-      const w = combinedPool[wFb++];
+    while (chosen.length < HSK_TARGET_QUESTIONS - reserveSp && wFb < shuffledCombinedPool.length) {
+      const w = shuffledCombinedPool[wFb++];
       if (usedWordNos.has(w.n)) continue;
       if (tryPush(buildWritingSentenceBuildPrompt(w, idPrefix, writeSeq++))) usedWordNos.add(w.n);
     }
   }
 
-  // 7. HSK 3–9 Companion Speaking HSKK prompts (or 100 Speaking prompts for Section Super Exams)
+  // 7. HSK 3–9 Companion Speaking HSKK prompts (ONLY 1 rotated flagship prompt + shuffled speaking pool!)
   if (hasSpeaking) {
-    for (const sp of CURATED_HSKK_PROMPTS) {
+    const spQuota = 1;
+    for (const sp of rotatedSlice(CURATED_HSKK_PROMPTS, examNum - 1, spQuota)) {
       if (chosen.length >= HSK_TARGET_QUESTIONS) break;
       tryPush({
         id: `${idPrefix}-sp-${chosen.length + 1}`,
@@ -879,35 +1074,45 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     }
     let spSeq = 1;
     let spCur = 0;
-    while (focusSkill === 'speaking' && chosen.length < HSK_TARGET_QUESTIONS && spCur < combinedPool.length) {
-      const w = combinedPool[spCur++];
+    // Prefer partitioned primary/combined pool shuffled per exam — NEVER unshuffled index 0!
+    while (chosen.length < HSK_TARGET_QUESTIONS && spCur < shuffledCombinedPool.length) {
+      const w = shuffledCombinedPool[spCur++];
       if (usedWordNos.has(w.n)) continue;
       if (tryPush(buildSpeakingDialoguePrompt(w, idPrefix, spSeq++))) usedWordNos.add(w.n);
     }
   }
 
-  // Safety top-up honoring focusSkill if pool needed extra items
+  // Safety top-up honoring focusSkill using SHUFFLED full combined pool
   let fallbackCursor = 0;
-  while (chosen.length < HSK_TARGET_QUESTIONS && fallbackCursor < combinedPool.length) {
-    const w = combinedPool[fallbackCursor++];
+  while (chosen.length < HSK_TARGET_QUESTIONS && fallbackCursor < fullShuffledCombined.length) {
+    const w = fullShuffledCombined[fallbackCursor++];
     if (usedWordNos.has(w.n)) continue;
     const q =
       focusSkill === 'listening'
-        ? buildWordListeningDialogueMcq(w, combinedPool, rng, `${idPrefix}-fb`, listenSeq++)
+        ? buildWordListeningDialogueMcq(w, distractorPool, rng, `${idPrefix}-fb`, listenSeq++)
         : focusSkill === 'writing'
         ? buildWritingSentenceBuildPrompt(w, `${idPrefix}-fb`, chosen.length + 1)
         : focusSkill === 'translation'
         ? buildHsk79TranslationItem(w, `${idPrefix}-fb`, trSeq++)
         : focusSkill === 'speaking'
         ? buildSpeakingDialoguePrompt(w, `${idPrefix}-fb`, chosen.length + 1)
-        : buildReadingDialogueComprehensionMcq(w, combinedPool, rng, `${idPrefix}-fb`, readSeq++);
+        : buildReadingDialogueComprehensionMcq(w, distractorPool, rng, `${idPrefix}-fb`, readSeq++);
     if (tryPush(q)) usedWordNos.add(w.n);
   }
 
-  // Official CTI skill order: Listening -> Reading -> Writing -> Translation -> Speaking
-  const order = { listening: 1, reading: 2, writing: 3, translation: 4, speaking: 5 };
-  chosen.sort((a, b) => (order[a.skill] || 9) - (order[b.skill] || 9));
-  const finalQuestions = chosen.slice(0, HSK_TARGET_QUESTIONS);
+  // Shuffle within each skill group while keeping official CTI order (Listening -> Reading -> Writing -> Translation -> Speaking)
+  const grouped = { listening: [], reading: [], writing: [], translation: [], speaking: [] };
+  for (const q of chosen.slice(0, HSK_TARGET_QUESTIONS)) {
+    const sk = grouped[q.skill] ? q.skill : 'reading';
+    grouped[sk].push(q);
+  }
+  const finalQuestions = [
+    ...shuffleWithRng(rng, grouped.listening),
+    ...shuffleWithRng(rng, grouped.reading),
+    ...shuffleWithRng(rng, grouped.writing),
+    ...shuffleWithRng(rng, grouped.translation),
+    ...shuffleWithRng(rng, grouped.speaking)
+  ].slice(0, HSK_TARGET_QUESTIONS);
   const sectionTimers = buildOfficialHskSectionTimers(lv, finalQuestions);
 
   return assignUniqueVisualsToExam({

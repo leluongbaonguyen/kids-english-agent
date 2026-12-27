@@ -730,9 +730,23 @@ const TOEIC_PART5_GRAMMAR = [
   { prompt: 'The architectural firm relocated its headquarters to a larger waterfront building _______ accommodate its growing engineering division.', options: [{ text: 'in order to' }, { text: 'so that' }, { text: 'because of' }, { text: 'even though' }], correctIndex: 0, explanation: 'Phía sau là động từ nguyên mẫu "accommodate" → dùng cụm chỉ mục đích "in order to + V".' }
 ];
 
+function rotateTake(arr, offset, count) {
+  const n = arr.length;
+  if (n === 0 || count <= 0) return [];
+  const start = ((offset % n) + n) % n;
+  const out = [];
+  const take = Math.min(count, n);
+  for (let i = 0; i < take; i += 1) {
+    out.push(arr[(start + i) % n]);
+  }
+  return out;
+}
+
 function buildToeicExamQuestions(rng, meta, fullLength = false) {
+  const examNum = Math.max(1, Number(meta.examNumber) || 1);
   const qs = [];
-  const photos = pickManyUnique(rng, TOEIC_PART1_PHOTOS, fullLength ? 4 : 2);
+  const p1Count = fullLength ? 3 : 2;
+  const photos = rotateTake(TOEIC_PART1_PHOTOS, (examNum - 1) * p1Count, p1Count);
   photos.forEach((ph, i) => {
     const shuf = shuffleWithCorrect(rng, ph.options, ph.correctIndex);
     qs.push({
@@ -756,7 +770,8 @@ function buildToeicExamQuestions(rng, meta, fullLength = false) {
     });
   });
 
-  const p2Items = pickManyUnique(rng, TOEIC_PART2_QR, fullLength ? 5 : 3);
+  const p2Count = fullLength ? 4 : 2;
+  const p2Items = rotateTake(TOEIC_PART2_QR, (examNum - 1) * p2Count, p2Count);
   p2Items.forEach((item, i) => {
     qs.push({
       id: `${meta.id}-p2-${i + 1}`,
@@ -765,7 +780,7 @@ function buildToeicExamQuestions(rng, meta, fullLength = false) {
       type: 'mcq',
       audioText: item.script,
       transcript: item.script,
-      promptEn: 'You will hear a question or statement and three responses spoken in English. Select the best response.',
+      promptEn: `Part 2 · Dialog #${((examNum - 1) * p2Count + i) % TOEIC_PART2_QR.length + 1}: Hear the question and three responses, then select the best response.`,
       options: [
         { id: 'A', text: 'Mark your answer (A)' },
         { id: 'B', text: 'Mark your answer (B)' },
@@ -861,8 +876,9 @@ function buildToeicExamQuestions(rng, meta, fullLength = false) {
     examTipVi: 'Đối chiếu dòng bị thay đổi trên bảng (14:30 Keynote) với thông tin mới nhất trong băng ghi âm.'
   });
 
-  // Part 5: Incomplete Sentences
-  const p5List = pickManyUnique(rng, TOEIC_PART5_GRAMMAR, fullLength ? 8 : 5);
+  // Part 5: Incomplete Sentences (rotated disjoint slice per exam!)
+  const p5Count = fullLength ? 5 : 3;
+  const p5List = rotateTake(TOEIC_PART5_GRAMMAR, (examNum - 1) * p5Count, p5Count);
   p5List.forEach((g, i) => {
     const shuf = shuffleWithCorrect(rng, g.options, g.correctIndex);
     qs.push({
@@ -1187,13 +1203,15 @@ export function buildEnglishExamFromMeta(examMeta, { fullLength = false } = {}) 
   }
 
   const rng = createRng(examMeta.seed || 12345);
+  const examNum = Math.max(1, Number(examMeta.examNumber) || 1);
   let questions = [];
 
   if (examMeta.track === 'ielts') {
-    const lSet = pick(rng, IELTS_LISTENING_SETS);
+    const lSet = IELTS_LISTENING_SETS[(examNum - 1) % IELTS_LISTENING_SETS.length];
     const p1 = lSet.buildPart1(rng);
-    const p4 = pick(rng, IELTS_PART4_LECTURES);
-    const rPassages = pickManyUnique(rng, IELTS_READING_PASSAGES, fullLength ? 2 : 1);
+    // Keep index 1 (Hannah) for exam #1, alternate cleanly across #1, #2, #3...
+    const p4 = IELTS_PART4_LECTURES[examNum % IELTS_PART4_LECTURES.length];
+    const rPassages = rotateTake(IELTS_READING_PASSAGES, examNum - 1, fullLength ? 2 : 1);
     const writingQs = buildIeltsWritingTasks(rng, examMeta);
     const speakingQs = buildIeltsSpeakingTasks(examMeta);
 

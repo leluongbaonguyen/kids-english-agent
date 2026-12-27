@@ -417,3 +417,76 @@ test('8-Tier Difficulty Ladder (Basic -> Hell -> Milky Way Galaxy -> Cosmic Univ
   assert.ok(cosmicEn.sectionTimers.totalSec < basicEn.sectionTimers.totalSec);
   assert.ok(cosmicEn.questions.some((q) => String(q.id).includes('cosmic-en-')), 'Cosmic Universe must inject curated ultra-hard English questions');
 });
+
+test('Cross-exam uniqueness guard: consecutive English & HSK exams have low overlap (<15%), Cosmic rotates hard sets, and legacy HSK DB is 100/100 unique', async () => {
+  const localShardLoader = async (lv) => {
+    const file = lv === 7 ? 'level-7-9.json' : `level-${lv}.json`;
+    return JSON.parse(fs.readFileSync(path.resolve('client/public/data/hsk30', file), 'utf8'));
+  };
+  const overlapPct = (qsA, qsB, field) => {
+    const norm = (s) => String(s || '').replace(/(?:Audio Item|听力对话|阅读对话|阅读理解|阅读语法|书写|口语|翻译)\s*#\d+/g, '#N').trim();
+    const sA = new Set(qsA.map((q) => norm(q[field])));
+    const sB = new Set(qsB.map((q) => norm(q[field])));
+    let shared = 0;
+    for (const x of sA) if (sB.has(x)) shared += 1;
+    return Math.round((shared / Math.max(1, sA.size)) * 100);
+  };
+
+  // 1. English Full Exams (IELTS, TOEIC, VSTEP)
+  for (const track of ['ielts', 'toeic', 'vstep']) {
+    const cat = getEnglishExamCatalog(track);
+    const e1 = buildEnglishExamFromMeta(cat[0]);
+    const e2 = buildEnglishExamFromMeta(cat[1]);
+    const e3 = buildEnglishExamFromMeta(cat[2]);
+    const p12 = overlapPct(e1.questions, e2.questions, 'promptEn');
+    const p13 = overlapPct(e1.questions, e3.questions, 'promptEn');
+    assert.ok(p12 <= 15, `${track} #1 vs #2 overlap too high: ${p12}%`);
+    assert.ok(p13 <= 15, `${track} #1 vs #3 overlap too high: ${p13}%`);
+  }
+
+  // 2. English Section Super Exams
+  for (const sk of ['listening', 'reading', 'writing', 'speaking']) {
+    const cat = getEnglishSectionSuperCatalog('ielts', sk);
+    const e1 = buildEnglishExamFromMeta(cat[0]);
+    const e2 = buildEnglishExamFromMeta(cat[1]);
+    const pct = overlapPct(e1.questions, e2.questions, 'promptEn');
+    assert.ok(pct <= 15, `IELTS Super ${sk} #1 vs #2 overlap too high: ${pct}%`);
+  }
+
+  // 3. HSK Level Super Exams (1, 2, 3, 4, 6, 7)
+  for (const lv of [1, 2, 3, 4, 6, 7]) {
+    const cat = getHskLevelSuperCatalog(lv);
+    const e1 = await buildHskSuperExam(cat[0], { shardLoader: localShardLoader });
+    const e2 = await buildHskSuperExam(cat[1], { shardLoader: localShardLoader });
+    const pct = overlapPct(e1.questions, e2.questions, 'promptZh');
+    assert.ok(pct <= 15, `HSK Super LV${lv} #1 vs #2 overlap too high: ${pct}%`);
+  }
+
+  // 4. HSK Section Super Exams (all 5 sections including Speaking HSKK & Translation)
+  for (const sec of ['listening', 'reading', 'writing', 'translation', 'speaking']) {
+    const cat = getHskSectionSuperCatalog(sec);
+    const e1 = await buildHskSuperExam(cat[0], { shardLoader: localShardLoader });
+    const e2 = await buildHskSuperExam(cat[1], { shardLoader: localShardLoader });
+    const pct = overlapPct(e1.questions, e2.questions, 'promptZh');
+    assert.ok(pct <= 15, `HSK Super Section ${sec} #1 vs #2 overlap too high: ${pct}%`);
+  }
+
+  // 5. Cosmic Universe injects >= 10 distinct hard questions & Master/Advanced tiers rotate per exam.id
+  const lv3Cat = getHskLevelSuperCatalog(3);
+  const b1 = await buildHskSuperExam(lv3Cat[0], { shardLoader: localShardLoader });
+  const b2 = await buildHskSuperExam(lv3Cat[1], { shardLoader: localShardLoader });
+  const c1 = applyDifficultyToExam(b1, 'cosmic_universe', 'zh');
+  const hardCosmic = c1.questions.filter((q) => String(q.id).includes('cosmic-hsk-'));
+  assert.ok(hardCosmic.length >= 10, `Expected >= 10 injected Cosmic HSK questions, got ${hardCosmic.length}`);
+  const m1 = applyDifficultyToExam(b1, 'master', 'zh');
+  const m2 = applyDifficultyToExam(b2, 'master', 'zh');
+  const hard1 = m1.questions.filter((q) => String(q.id).includes('cosmic-hsk-')).map((q) => q.promptZh);
+  const hard2 = m2.questions.filter((q) => String(q.id).includes('cosmic-hsk-')).map((q) => q.promptZh);
+  assert.ok(hard1.length >= 4 && hard2.length >= 4);
+  assert.ok(hard1.some((p) => !hard2.includes(p)), 'Difficulty ladder hard questions must rotate per exam.id');
+
+  // 6. Legacy 100 HSK 2–3 DB must have 100/100 unique exam sets (zero cloned exams)
+  assert.equal(HSK_EXAMS_DATABASE.length, 100);
+  const legacySigs = new Set(HSK_EXAMS_DATABASE.map((ex) => (ex.questions || []).map((q) => q.promptZh || q.prompt).join('||')));
+  assert.equal(legacySigs.size, 100, `Legacy HSK DB must have 100 unique exam sets, got ${legacySigs.size}`);
+});
