@@ -299,6 +299,17 @@ export class SystemAdminDO extends DurableObject {
     this._cachedHmacKey = null;
     this._cachedGlobalSettings = null;
     this._cachedPublicBootstrap = null;
+    // V105 High-Concurrency (2,000+ simultaneous users) in-DO caches & SQLite write batchers
+    this._pendingSessionLastSeen = new Map();
+    this._lastSessionFlushAt = Date.now();
+    this._dailyScenariosSeeded = false;
+    this._scenarioThemeCountsCache = null;
+    this._scenarioDetailCache = new Map();
+    this._lastZoomPruneAt = 0;
+    this._onlineUsersCountCache = { count: 0, at: 0 };
+    this._auditWriteCount = 0;
+    this._loginHistoryWriteCount = 0;
+    this._chatWriteCount = 0;
     // Register edge-level WebSocket Hibernation auto-response so idle client pings never wake the DO
     try {
       if (typeof this.ctx?.setWebSocketAutoResponse === 'function' && typeof WebSocketRequestResponsePair !== 'undefined') {
@@ -812,6 +823,9 @@ export class SystemAdminDO extends DurableObject {
       );
 
       CREATE INDEX IF NOT EXISTS idx_community_chat_channel ON community_chat_messages(channel, deleted, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_community_chat_pinned ON community_chat_messages(channel, deleted, pinned, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_community_chat_user_created ON community_chat_messages(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_daily_scenarios_seq ON daily_scenarios(seq);
 
       CREATE TABLE IF NOT EXISTS community_chat_mutes (
         user_id TEXT PRIMARY KEY,
@@ -1160,56 +1174,57 @@ export class SystemAdminDO extends DurableObject {
     return nextRev;
   }
 
-  _broadcastSystemConfigUpdate(revision, actor = 'admin') {
-    try {
-      const payload = JSON.stringify({
-        type: 'system_config_updated',
-        revision: Number(revision) || 1,
-        actor: String(actor || 'admin').slice(0, 64),
-        serverTime: Date.now()
-      });
-      for (const ws of this.ctx.getWebSockets()) {
-        try {
-          ws.send(payload);
-        } catch {}
-      }
-    } catch {}
-  }
-
-  _broadcastZoomClassEvent(action, room = null, extra = {}) {
-    if (typeof this.ctx.getWebSockets !== 'function') return 0;
+  _broadcastAllWebSockets(payloadObj) {
+    if (typeof this.ctx?.getWebSockets !== 'function') return 0;
     let sent = 0;
     try {
-      const payload = JSON.stringify({
-        type: 'zoom_class_event',
-        action: String(action || 'updated'),
-        room: room ? {
-          roomCode: room.roomCode,
-          title: room.title,
-          subject: room.subject,
-          hostUserId: room.hostUserId,
-          hostName: room.hostName,
-          hostRole: room.hostRole,
-          hostAvatar: room.hostAvatar,
-          status: room.status,
-          locked: Boolean(room.locked),
-          hasPasscode: Boolean(room.hasPasscode),
-          allowStudentDraw: Boolean(room.allowStudentDraw),
-          participantCount: Math.max(0, Number(room.participantCount) || 1),
-          startedAt: room.startedAt,
-          updatedAt: room.updatedAt
-        } : null,
-        ...extra,
-        serverTime: Date.now()
-      });
-      for (const ws of this.ctx.getWebSockets()) {
+      const serialized = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
+      const sockets = this.ctx.getWebSockets();
+      for (let i = 0; i < sockets.length; i += 1) {
+        const ws = sockets[i];
         try {
-          ws.send(payload);
+          ws.send(serialized);
           sent += 1;
-        } catch {}
+        } catch {
+          try { ws.close(1011, 'Stale socket pruned'); } catch {}
+        }
       }
     } catch {}
     return sent;
+  }
+
+  _broadcastSystemConfigUpdate(revision, actor = 'admin') {
+    this._broadcastAllWebSockets({
+      type: 'system_config_updated',
+      revision: Number(revision) || 1,
+      actor: String(actor || 'admin').slice(0, 64),
+      serverTime: Date.now()
+    });
+  }
+
+  _broadcastZoomClassEvent(action, room = null, extra = {}) {
+    return this._broadcastAllWebSockets({
+      type: 'zoom_class_event',
+      action: String(action || 'updated'),
+      room: room ? {
+        roomCode: room.roomCode,
+        title: room.title,
+        subject: room.subject,
+        hostUserId: room.hostUserId,
+        hostName: room.hostName,
+        hostRole: room.hostRole,
+        hostAvatar: room.hostAvatar,
+        status: room.status,
+        locked: Boolean(room.locked),
+        hasPasscode: Boolean(room.hasPasscode),
+        allowStudentDraw: Boolean(room.allowStudentDraw),
+        participantCount: Math.max(0, Number(room.participantCount) || 1),
+        startedAt: room.startedAt,
+        updatedAt: room.updatedAt
+      } : null,
+      ...extra,
+      serverTime: Date.now()
+    });
   }
 
   _recordAudit(action, entityType, entityId, summary, actor = 'Super Admin') {
@@ -1224,12 +1239,15 @@ export class SystemAdminDO extends DurableObject {
       String(actor || 'Admin'),
       new Date().toISOString()
     );
-    // Keep audit log bounded to latest 2000 records
-    sql.exec(`
-      DELETE FROM audit_logs WHERE id NOT IN (
-        SELECT id FROM audit_logs ORDER BY created_at DESC LIMIT 2000
-      )
-    `);
+    // Prune audit log every 50 writes instead of every single insert (prevents SQLite scan storms under burst traffic)
+    this._auditWriteCount = (this._auditWriteCount || 0) + 1;
+    if (this._auditWriteCount % 50 === 0) {
+      sql.exec(`
+        DELETE FROM audit_logs WHERE id NOT IN (
+          SELECT id FROM audit_logs ORDER BY created_at DESC LIMIT 2000
+        )
+      `);
+    }
   }
 
   _recordLoginHistory({
@@ -1264,11 +1282,15 @@ export class SystemAdminDO extends DurableObject {
       String(deviceMeta.country || '').slice(0, 16),
       new Date().toISOString()
     );
-    sql.exec(`
-      DELETE FROM login_history WHERE id NOT IN (
-        SELECT id FROM login_history ORDER BY created_at DESC LIMIT 2000
-      )
-    `);
+    // Prune login_history every 50 logins instead of running NOT IN subquery on every simultaneous student login
+    this._loginHistoryWriteCount = (this._loginHistoryWriteCount || 0) + 1;
+    if (this._loginHistoryWriteCount % 50 === 0) {
+      sql.exec(`
+        DELETE FROM login_history WHERE id NOT IN (
+          SELECT id FROM login_history ORDER BY created_at DESC LIMIT 2000
+        )
+      `);
+    }
   }
 
   _normalizeDeviceMeta(body = {}, reqMeta = {}) {
@@ -1427,12 +1449,11 @@ export class SystemAdminDO extends DurableObject {
       ).toArray()[0];
       if (!sessionRow || sessionRow.revoked_at || sessionRow.expires_at <= nowIso) return null;
 
-      // Throttle last_seen_at heartbeat writes to once every 60s
+      // Batch last_seen_at writes in RAM (5-min per-session threshold, flushed in 1 atomic SQLite transaction)
+      // Eliminates 33+ synchronous SQLite writes/sec under 2,000 concurrent active users!
       const lastSeenMs = Date.parse(sessionRow.last_seen_at || '');
-      if (!Number.isFinite(lastSeenMs) || (Date.now() - lastSeenMs) > 60000) {
-        try {
-          this.ctx.storage.sql.exec('UPDATE user_sessions SET last_seen_at = ? WHERE id = ?', nowIso, sessionRow.id);
-        } catch {}
+      if (!Number.isFinite(lastSeenMs) || (Date.now() - lastSeenMs) > 300000) {
+        this._queueSessionLastSeen(sessionRow.id, nowIso);
       }
 
       const formatted = this._formatUserPublic(userRow, false);
@@ -1442,6 +1463,44 @@ export class SystemAdminDO extends DurableObject {
     } catch {
       return null;
     }
+  }
+
+  _queueSessionLastSeen(sessionId, nowIso) {
+    if (!sessionId) return;
+    if (!this._pendingSessionLastSeen) this._pendingSessionLastSeen = new Map();
+    this._pendingSessionLastSeen.set(String(sessionId), String(nowIso || new Date().toISOString()));
+    const now = Date.now();
+    if (this._pendingSessionLastSeen.size >= 100 || (now - (this._lastSessionFlushAt || 0)) >= 120000) {
+      this._flushPendingSessionLastSeen(true);
+    }
+  }
+
+  _flushPendingSessionLastSeen(force = false) {
+    if (!this._pendingSessionLastSeen || this._pendingSessionLastSeen.size === 0) return 0;
+    const now = Date.now();
+    if (!force && this._pendingSessionLastSeen.size < 100 && (now - (this._lastSessionFlushAt || 0)) < 120000) {
+      return 0;
+    }
+    const entries = Array.from(this._pendingSessionLastSeen.entries());
+    this._pendingSessionLastSeen.clear();
+    this._lastSessionFlushAt = now;
+    const sql = this.ctx.storage.sql;
+    const runBatch = () => {
+      for (let i = 0; i < entries.length; i += 1) {
+        const [sid, iso] = entries[i];
+        try {
+          sql.exec('UPDATE user_sessions SET last_seen_at = ? WHERE id = ?', iso, sid);
+        } catch {}
+      }
+    };
+    try {
+      if (typeof this.ctx?.storage?.transactionSync === 'function') {
+        this.ctx.storage.transactionSync(runBatch);
+      } else {
+        runBatch();
+      }
+    } catch {}
+    return entries.length;
   }
 
   _formatUserPublic(row, includeSensitive = false, activeSessionsCount = undefined) {
@@ -2055,55 +2114,63 @@ export class SystemAdminDO extends DurableObject {
     const conflicts = [];
     const appliedEntries = [];
 
-    for (const item of list.slice(0, 500)) {
-      if (!item || typeof item.key !== 'string') continue;
-      const key = item.key.trim();
-      if (!isVaultKeyAllowedForUser(key, ownerRow)) continue;
-      const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
-      const deleted = item.deleted ? 1 : 0;
-      const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
-      if (value && value.length > 512000) continue;
+    const runVaultBatch = () => {
+      for (const item of list.slice(0, 500)) {
+        if (!item || typeof item.key !== 'string') continue;
+        const key = item.key.trim();
+        if (!isVaultKeyAllowedForUser(key, ownerRow)) continue;
+        const clientUpdatedAt = Math.min(Number(item.updatedAt) || now, now + 60000);
+        const deleted = item.deleted ? 1 : 0;
+        const value = deleted ? null : (typeof item.value === 'string' ? item.value : JSON.stringify(item.value ?? null));
+        if (value && value.length > 512000) continue;
 
-      const existing = sql.exec(
-        'SELECT vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND vault_key = ? LIMIT 1',
-        uid,
-        key
-      ).toArray();
+        const existing = sql.exec(
+          'SELECT vault_value, deleted, updated_at FROM user_vault_state WHERE owner_id = ? AND vault_key = ? LIMIT 1',
+          uid,
+          key
+        ).toArray();
 
-      const existingTs = existing.length > 0 ? Number(existing[0].updated_at) || 0 : 0;
-      if (existing.length > 0 && existingTs > clientUpdatedAt + 3000) {
-        conflicts.push({
+        const existingTs = existing.length > 0 ? Number(existing[0].updated_at) || 0 : 0;
+        if (existing.length > 0 && existingTs > clientUpdatedAt + 3000) {
+          conflicts.push({
+            key,
+            value: existing[0].deleted ? null : existing[0].vault_value,
+            deleted: Boolean(existing[0].deleted),
+            updatedAt: existingTs
+          });
+          continue;
+        }
+
+        // Server-authoritative monotonic commit timestamp guarantees `since` queries never miss a write
+        const effectiveTs = Math.max(now, existingTs + 1);
+
+        sql.exec(
+          `INSERT INTO user_vault_state (owner_id, vault_key, vault_value, deleted, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(owner_id, vault_key) DO UPDATE SET
+             vault_value = excluded.vault_value,
+             deleted = excluded.deleted,
+             updated_at = excluded.updated_at`,
+          uid,
           key,
-          value: existing[0].deleted ? null : existing[0].vault_value,
-          deleted: Boolean(existing[0].deleted),
-          updatedAt: existingTs
+          value,
+          deleted,
+          effectiveTs
+        );
+        applied += 1;
+        appliedEntries.push({
+          key,
+          value,
+          deleted: Boolean(deleted),
+          updatedAt: effectiveTs
         });
-        continue;
       }
+    };
 
-      // Server-authoritative monotonic commit timestamp guarantees `since` queries never miss a write
-      const effectiveTs = Math.max(now, existingTs + 1);
-
-      sql.exec(
-        `INSERT INTO user_vault_state (owner_id, vault_key, vault_value, deleted, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(owner_id, vault_key) DO UPDATE SET
-           vault_value = excluded.vault_value,
-           deleted = excluded.deleted,
-           updated_at = excluded.updated_at`,
-        uid,
-        key,
-        value,
-        deleted,
-        effectiveTs
-      );
-      applied += 1;
-      appliedEntries.push({
-        key,
-        value,
-        deleted: Boolean(deleted),
-        updatedAt: effectiveTs
-      });
+    if (typeof this.ctx?.storage?.transactionSync === 'function') {
+      this.ctx.storage.transactionSync(runVaultBatch);
+    } else {
+      runVaultBatch();
     }
 
     if (appliedEntries.length > 0) {
@@ -4158,6 +4225,8 @@ export class SystemAdminDO extends DurableObject {
   async alarm() {
     const sql = this.ctx.storage.sql;
     const nowMs = Date.now();
+    // Flush any queued session last_seen_at updates in 1 atomic SQLite transaction
+    try { this._flushPendingSessionLastSeen(true); } catch {}
 
     try {
       // Helper: verify push/planner owner is strictly the Nguyễn Ngọc Minh Anh account
@@ -4682,6 +4751,8 @@ export class SystemAdminDO extends DurableObject {
       clientId,
       sessionId: sid
     });
+    // Mark online users counter gently stale on join without forcing full scan immediately
+    if (this._onlineUsersCountCache) this._onlineUsersCountCache.at = 0;
     try {
       const activePeers = Math.min(8, existingPeers.length + 1);
       server.send(JSON.stringify({
@@ -5886,26 +5957,29 @@ export class SystemAdminDO extends DurableObject {
   // GLOBAL REAL-TIME COMMUNITY CHAT (STUDENTS + PARENTS + ADMIN) & LOGIC AUDIT
   // =========================================================================
   _broadcastCommunityChatEvent(eventPayload) {
-    const payload = JSON.stringify({
+    this._broadcastAllWebSockets({
       type: 'community_chat_event',
       ...eventPayload,
       serverTime: Date.now()
     });
-    for (const ws of this.ctx.getWebSockets()) {
-      try {
-        ws.send(payload);
-      } catch {}
-    }
   }
 
-  _countOnlineUniqueUsers() {
-    const ids = new Set();
-    for (const ws of this.ctx.getWebSockets()) {
-      try {
-        const att = ws.deserializeAttachment();
-        if (att?.userId) ids.add(String(att.userId));
-      } catch {}
+  _countOnlineUniqueUsers(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && this._onlineUsersCountCache && (now - this._onlineUsersCountCache.at) < 5000 && this._onlineUsersCountCache.at > 0) {
+      return this._onlineUsersCountCache.count;
     }
+    const ids = new Set();
+    if (typeof this.ctx?.getWebSockets === 'function') {
+      const sockets = this.ctx.getWebSockets();
+      for (let i = 0; i < sockets.length; i += 1) {
+        try {
+          const att = sockets[i].deserializeAttachment();
+          if (att?.userId) ids.add(String(att.userId));
+        } catch {}
+      }
+    }
+    this._onlineUsersCountCache = { count: ids.size, at: now };
     return ids.size;
   }
 
@@ -5942,13 +6016,19 @@ export class SystemAdminDO extends DurableObject {
             )
             .toArray();
 
-    let muteInfo = null;
-    if (userId) {
-      const mRow = sql.exec('SELECT * FROM community_chat_mutes WHERE user_id = ? LIMIT 1', String(userId)).toArray()[0];
-      if (mRow && new Date(mRow.muted_until).getTime() > Date.now()) {
-        muteInfo = { mutedUntil: mRow.muted_until, reason: mRow.reason || 'Tạm khóa chat bởi Quản trị viên' };
-      }
+    const nowIso = new Date().toISOString();
+    const activeMuteRows = sql
+      .exec('SELECT user_id, muted_until, reason FROM community_chat_mutes WHERE muted_until > ?', nowIso)
+      .toArray();
+    const activeMutesMap = {};
+    for (let i = 0; i < activeMuteRows.length; i += 1) {
+      const m = activeMuteRows[i];
+      activeMutesMap[String(m.user_id)] = {
+        mutedUntil: m.muted_until,
+        reason: m.reason || 'Tạm khóa chat bởi Quản trị viên'
+      };
     }
+    const muteInfo = userId && activeMutesMap[String(userId)] ? activeMutesMap[String(userId)] : null;
 
     const mapRow = (r) => ({
       id: r.id,
@@ -5976,6 +6056,7 @@ export class SystemAdminDO extends DurableObject {
       announcement: cfg.communityChatAnnouncement || '',
       onlineUsersCount: this._countOnlineUniqueUsers(),
       muteInfo,
+      activeMutesMap,
       pinnedMessages: pinnedRows.map(mapRow),
       messages: rows.reverse().map(mapRow)
     };
@@ -6057,12 +6138,15 @@ export class SystemAdminDO extends DurableObject {
       now
     );
 
-    // Keep storage trim (retain newest 2,500 messages globally)
-    try {
-      sql.exec(
-        'DELETE FROM community_chat_messages WHERE pinned = 0 AND id NOT IN (SELECT id FROM community_chat_messages ORDER BY created_at DESC LIMIT 2500)'
-      );
-    } catch {}
+    // Keep storage trim (retain newest 2,500 messages globally; prune every 50 inserts to prevent SQLite write storms)
+    this._chatWriteCount = (this._chatWriteCount || 0) + 1;
+    if (this._chatWriteCount % 50 === 0) {
+      try {
+        sql.exec(
+          'DELETE FROM community_chat_messages WHERE pinned = 0 AND id NOT IN (SELECT id FROM community_chat_messages ORDER BY created_at DESC LIMIT 2500)'
+        );
+      } catch {}
+    }
 
     const messageObj = {
       id,
@@ -6197,13 +6281,20 @@ export class SystemAdminDO extends DurableObject {
   }
 
   ensureDailyScenariosSeeded(forceReset = false) {
+    if (this._dailyScenariosSeeded && !forceReset) {
+      return { seeded: false, total: 1000 };
+    }
     const sql = this.ctx.storage.sql;
     if (forceReset) {
+      this._dailyScenariosSeeded = false;
+      this._scenarioThemeCountsCache = null;
+      if (this._scenarioDetailCache) this._scenarioDetailCache.clear();
       sql.exec('DELETE FROM daily_scenario_pages');
       sql.exec('DELETE FROM daily_scenarios');
     }
     const existing = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
     if (existing >= 1000 && !forceReset) {
+      this._dailyScenariosSeeded = true;
       return { seeded: false, total: existing };
     }
     const headers = generateAll1000ScenarioHeaders();
@@ -6245,14 +6336,21 @@ export class SystemAdminDO extends DurableObject {
       insertAll();
     }
     const total = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
+    if (total >= 1000) this._dailyScenariosSeeded = true;
+    this._scenarioThemeCountsCache = null;
     return { seeded: true, total };
   }
 
   listScenarioThemes(userId = '') {
     this.ensureDailyScenariosSeeded();
     const sql = this.ctx.storage.sql;
-    const countRows = sql.exec('SELECT theme_id, COUNT(*) AS total FROM daily_scenarios GROUP BY theme_id').toArray();
-    const countMap = new Map(countRows.map((r) => [r.theme_id, Number(r.total) || 0]));
+    if (!this._scenarioThemeCountsCache) {
+      const countRows = sql.exec('SELECT theme_id, COUNT(*) AS total FROM daily_scenarios GROUP BY theme_id').toArray();
+      const countMap = new Map(countRows.map((r) => [r.theme_id, Number(r.total) || 0]));
+      const totalScenarios = countRows.reduce((acc, r) => acc + (Number(r.total) || 0), 0);
+      this._scenarioThemeCountsCache = { countMap, totalScenarios };
+    }
+    const { countMap, totalScenarios } = this._scenarioThemeCountsCache;
 
     const completedMap = new Map();
     let totalCompleted = 0;
@@ -6284,7 +6382,6 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
-    const totalScenarios = Number(sql.exec('SELECT COUNT(*) AS c FROM daily_scenarios').toArray()[0]?.c || 0);
     const themes = DAILY_SCENARIO_THEMES.map((t) => ({
       id: t.id,
       seq: t.seq,
@@ -6398,65 +6495,48 @@ export class SystemAdminDO extends DurableObject {
     this.ensureDailyScenariosSeeded();
     const sql = this.ctx.storage.sql;
     const cleanId = String(id || '').trim();
-    const row = sql
-      .exec(
-        `SELECT s.*, COALESCE(p.completed, 0) AS completed, COALESCE(p.best_score, 0) AS best_score,
-                COALESCE(p.is_favorite, 0) AS is_favorite, COALESCE(p.last_step, 0) AS last_step
-         FROM daily_scenarios s
-         LEFT JOIN user_scenario_progress p ON p.scenario_id = s.id AND p.user_id = ?
-         WHERE s.id = ? OR s.code = ? LIMIT 1`,
-        String(userId || ''),
-        cleanId,
-        cleanId
-      )
-      .toArray()[0];
+    if (!this._scenarioDetailCache) this._scenarioDetailCache = new Map();
 
-    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy bài tình huống này trong CSDL.' };
+    // Serve immutable base scenario + hydrated 20-page screenplay from in-DO LRU cache (0 JSON parses under 2,000 students!)
+    let cachedBase = this._scenarioDetailCache.get(cleanId) || null;
+    if (!cachedBase) {
+      const row = sql
+        .exec('SELECT * FROM daily_scenarios WHERE id = ? OR code = ? LIMIT 1', cleanId, cleanId)
+        .toArray()[0];
+      if (!row) return { ok: false, status: 404, error: 'Không tìm thấy bài tình huống này trong CSDL.' };
 
-    const prevRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq < ? ORDER BY seq DESC LIMIT 1', row.seq).toArray()[0];
-    const nextRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq > ? ORDER BY seq ASC LIMIT 1', row.seq).toArray()[0];
-    const savedWords = userId
-      ? sql
-          .exec(
-            'SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
-            String(userId)
-          )
-          .toArray()
-      : [];
+      const prevRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq < ? ORDER BY seq DESC LIMIT 1', row.seq).toArray()[0];
+      const nextRow = sql.exec('SELECT id FROM daily_scenarios WHERE seq > ? ORDER BY seq ASC LIMIT 1', row.seq).toArray()[0];
 
-    // Read normalized 20-page screenplay from SQLite `daily_scenario_pages` (auto-upgrading any legacy or older-version row seamlessly while preserving user progress & saved words!)
-    let compactPages = null;
-    const pageRow = sql
-      .exec('SELECT pages_json, page_count FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1', row.id)
-      .toArray()[0];
-    if (pageRow?.pages_json) {
-      compactPages = safeJsonParse(pageRow.pages_json, null);
-    }
-    const needsUpgrade =
-      !Array.isArray(compactPages) ||
-      compactPages.length < 20 ||
-      compactPages[0]?.v !== SCENARIO_CONTENT_VERSION ||
-      !compactPages[0]?.visualExample?.imageUrl;
-    if (needsUpgrade) {
-      if (Number(row.seq) >= 1 && Number(row.seq) <= 1000) {
-        compactPages = generateCompact20PagesBySeq(Number(row.seq));
-        sql.exec(
-          `INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
-           VALUES (?, ?, ?, ?)`,
-          row.id,
-          compactPages.length,
-          JSON.stringify(compactPages),
-          new Date().toISOString()
-        );
-      } else if (!Array.isArray(compactPages) || compactPages.length === 0) {
-        compactPages = safeJsonParse(row.turns_json, []);
+      let compactPages = null;
+      const pageRow = sql
+        .exec('SELECT pages_json, page_count FROM daily_scenario_pages WHERE scenario_id = ? LIMIT 1', row.id)
+        .toArray()[0];
+      if (pageRow?.pages_json) {
+        compactPages = safeJsonParse(pageRow.pages_json, null);
       }
-    }
-    const hydratedTurns = hydrateCompactPages(compactPages);
-
-    return {
-      ok: true,
-      scenario: {
+      const needsUpgrade =
+        !Array.isArray(compactPages) ||
+        compactPages.length < 20 ||
+        compactPages[0]?.v !== SCENARIO_CONTENT_VERSION ||
+        !compactPages[0]?.visualExample?.imageUrl;
+      if (needsUpgrade) {
+        if (Number(row.seq) >= 1 && Number(row.seq) <= 1000) {
+          compactPages = generateCompact20PagesBySeq(Number(row.seq));
+          sql.exec(
+            `INSERT OR REPLACE INTO daily_scenario_pages (scenario_id, page_count, pages_json, updated_at)
+             VALUES (?, ?, ?, ?)`,
+            row.id,
+            compactPages.length,
+            JSON.stringify(compactPages),
+            new Date().toISOString()
+          );
+        } else if (!Array.isArray(compactPages) || compactPages.length === 0) {
+          compactPages = safeJsonParse(row.turns_json, []);
+        }
+      }
+      const hydratedTurns = hydrateCompactPages(compactPages);
+      cachedBase = {
         id: row.id,
         seq: row.seq,
         code: row.code,
@@ -6476,12 +6556,43 @@ export class SystemAdminDO extends DurableObject {
         pageCount: hydratedTurns.length,
         turns: hydratedTurns,
         vocab: safeJsonParse(row.vocab_json, []),
-        completed: Boolean(row.completed),
-        bestScore: Number(row.best_score) || 0,
-        isFavorite: Boolean(row.is_favorite),
-        lastStep: Number(row.last_step) || 0,
         prevId: prevRow?.id || null,
         nextId: nextRow?.id || null
+      };
+      if (this._scenarioDetailCache.size >= 64) {
+        const oldestKey = this._scenarioDetailCache.keys().next().value;
+        if (oldestKey) this._scenarioDetailCache.delete(oldestKey);
+      }
+      this._scenarioDetailCache.set(row.id, cachedBase);
+      if (row.code && row.code !== row.id) this._scenarioDetailCache.set(row.code, cachedBase);
+    }
+
+    const progRow = userId
+      ? sql
+          .exec(
+            'SELECT completed, best_score, is_favorite, last_step FROM user_scenario_progress WHERE user_id = ? AND scenario_id = ? LIMIT 1',
+            String(userId),
+            cachedBase.id
+          )
+          .toArray()[0]
+      : null;
+    const savedWords = userId
+      ? sql
+          .exec(
+            'SELECT word_zh, pinyin, meaning_vi, hsk_level, scenario_id FROM user_scenario_saved_words WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+            String(userId)
+          )
+          .toArray()
+      : [];
+
+    return {
+      ok: true,
+      scenario: {
+        ...cachedBase,
+        completed: Boolean(progRow?.completed),
+        bestScore: Number(progRow?.best_score) || 0,
+        isFavorite: Boolean(progRow?.is_favorite),
+        lastStep: Number(progRow?.last_step) || 0
       },
       savedWords: savedWords.map((w) => ({
         zh: w.word_zh,
@@ -6645,6 +6756,8 @@ export class SystemAdminDO extends DurableObject {
       JSON.stringify(turns),
       now
     );
+    this._scenarioThemeCountsCache = null;
+    if (this._scenarioDetailCache) this._scenarioDetailCache.clear();
     this._recordAudit('SCENARIO.SAVE', 'DAILY_SCENARIO', id, `Lưu tình huống "${titleVi}"`, actor);
     return { ok: true, id, seq };
   }
@@ -6657,6 +6770,8 @@ export class SystemAdminDO extends DurableObject {
     if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tình huống để xóa.' };
     sql.exec('DELETE FROM daily_scenario_pages WHERE scenario_id = ?', cleanId);
     sql.exec('DELETE FROM daily_scenarios WHERE id = ?', cleanId);
+    this._scenarioThemeCountsCache = null;
+    if (this._scenarioDetailCache) this._scenarioDetailCache.clear();
     this._recordAudit('SCENARIO.DELETE', 'DAILY_SCENARIO', cleanId, `Xóa tình huống "${row.title_vi}"`, actor);
     return { ok: true, deletedId: cleanId };
   }
@@ -6697,14 +6812,17 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
-  _pruneStaleZoomRooms() {
+  _pruneStaleZoomRooms(force = false) {
+    const now = Date.now();
+    if (!force && (now - (this._lastZoomPruneAt || 0)) < 300000) return;
+    this._lastZoomPruneAt = now;
     const sql = this.ctx.storage.sql;
-    const cutoff = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+    const cutoff = new Date(now - 12 * 3600 * 1000).toISOString();
     try {
       sql.exec(
         "UPDATE zoom_classrooms SET status = 'ended', ended_at = ?, updated_at = ? WHERE status = 'live' AND updated_at < ?",
-        new Date().toISOString(),
-        new Date().toISOString(),
+        new Date(now).toISOString(),
+        new Date(now).toISOString(),
         cutoff
       );
     } catch {}
@@ -6874,12 +6992,12 @@ export class SystemAdminDO extends DurableObject {
       pinned: false,
       createdAt: now
     };
-    if (typeof this.ctx.getWebSockets === 'function') {
-      const frame = JSON.stringify({ type: 'community_chat_event', action: 'new_message', channel: safeChannel, message: chatMsg });
-      for (const ws of this.ctx.getWebSockets()) {
-        try { ws.send(frame); } catch {}
-      }
-    }
+    this._broadcastAllWebSockets({
+      type: 'community_chat_event',
+      action: 'new_message',
+      channel: safeChannel,
+      message: chatMsg
+    });
     return chatMsg;
   }
 
@@ -7140,6 +7258,7 @@ export class SystemAdminDO extends DurableObject {
   }
 
   async webSocketClose(ws) {
+    if (this._onlineUsersCountCache) this._onlineUsersCountCache.at = 0;
     try { ws.close(1000, 'Closed'); } catch {}
   }
 

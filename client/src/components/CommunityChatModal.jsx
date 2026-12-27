@@ -110,6 +110,9 @@ export default function CommunityChatModal({
   const [appUpdateInfo, setAppUpdateInfo] = useState(() => getAppUpdateState());
   const activeMotif = useActiveLayoutMotif();
   const bottomRef = useRef(null);
+  const lastSoundAtRef = useRef(0);
+  const incomingQueueRef = useRef([]);
+  const flushTimerRef = useRef(null);
 
   useEffect(() => {
     const u1 = subscribeLiveSystemConfig((snap) => setLiveSysCfg(snap?.systemConfig || {}));
@@ -166,9 +169,54 @@ export default function CommunityChatModal({
     loadMessages(channel);
   }, [isOpen, channel, loadMessages]);
 
-  // Real-time WebSocket updates broadcast from Cloudflare SystemAdminDO!
+  // Real-time WebSocket updates broadcast from Cloudflare SystemAdminDO (micro-batched 120ms for 2,000-user burst smoothness!)
   useEffect(() => {
     if (!isOpen) return undefined;
+    const flushIncomingBatch = () => {
+      flushTimerRef.current = null;
+      const batch = incomingQueueRef.current;
+      if (!batch.length) return;
+      incomingQueueRef.current = [];
+      let hasPinned = false;
+      const pinnedAdditions = [];
+      let shouldChime = false;
+      for (let i = 0; i < batch.length; i += 1) {
+        const m = batch[i];
+        if (m.pinned) {
+          hasPinned = true;
+          pinnedAdditions.push(m);
+        }
+        if (String(m.userId) !== myUserId) shouldChime = true;
+      }
+      setMessages((prev) => {
+        const existingIds = new Set(prev.map((m) => m.id));
+        const next = [...prev];
+        let added = false;
+        for (let i = 0; i < batch.length; i += 1) {
+          if (!existingIds.has(batch[i].id)) {
+            existingIds.add(batch[i].id);
+            next.push(batch[i]);
+            added = true;
+          }
+        }
+        return added ? next.slice(-120) : prev;
+      });
+      if (hasPinned) {
+        setPinnedMessages((prev) => {
+          const map = new Map(prev.map((p) => [p.id, p]));
+          for (const pa of pinnedAdditions) map.set(pa.id, pa);
+          return Array.from(map.values()).slice(-5).reverse();
+        });
+      }
+      if (shouldChime) {
+        const now = Date.now();
+        if (now - lastSoundAtRef.current >= 1200) {
+          lastSoundAtRef.current = now;
+          playClickSound();
+        }
+      }
+    };
+
     const onLiveEvent = (ev) => {
       const detail = ev?.detail || {};
       if (typeof detail.onlineUsersCount === 'number') {
@@ -177,31 +225,53 @@ export default function CommunityChatModal({
       if (detail.action === 'new_message' && detail.message) {
         recordLatestChatForTicker({ ...detail.message, channel: detail.channel || channel });
         if (detail.channel === channel) {
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === detail.message.id)) return prev;
-            return [...prev.slice(-119), detail.message];
-          });
-          if (detail.message.pinned) {
-            setPinnedMessages((prev) => [detail.message, ...prev.filter((m) => m.id !== detail.message.id)].slice(0, 5));
-          }
-          if (String(detail.message.userId) !== myUserId) {
-            playClickSound();
+          incomingQueueRef.current.push(detail.message);
+          if (!flushTimerRef.current) {
+            flushTimerRef.current = setTimeout(flushIncomingBatch, 120);
           }
         }
       } else if (detail.action === 'delete_message' && detail.messageId) {
         setMessages((prev) => prev.filter((m) => m.id !== detail.messageId));
         setPinnedMessages((prev) => prev.filter((m) => m.id !== detail.messageId));
       } else if (detail.action === 'pin_message' && detail.messageId) {
-        loadMessages(channel);
+        // Update local pin state directly instead of causing 2,000 clients to fire HTTP loadMessages() simultaneously!
+        const isPinnedNow = Boolean(detail.pinned);
+        setMessages((prev) => {
+          let targetMsg = null;
+          const next = prev.map((m) => {
+            if (m.id === detail.messageId) {
+              targetMsg = { ...m, pinned: isPinnedNow };
+              return targetMsg;
+            }
+            return m;
+          });
+          if (targetMsg) {
+            setPinnedMessages((pPrev) =>
+              isPinnedNow
+                ? [targetMsg, ...pPrev.filter((p) => p.id !== targetMsg.id)].slice(0, 5)
+                : pPrev.filter((p) => p.id !== detail.messageId)
+            );
+          } else if (!isPinnedNow) {
+            setPinnedMessages((pPrev) => pPrev.filter((p) => p.id !== detail.messageId));
+          }
+          return next;
+        });
       }
     };
     window.addEventListener('kids-community-chat-event', onLiveEvent);
-    return () => window.removeEventListener('kids-community-chat-event', onLiveEvent);
-  }, [isOpen, channel, myUserId, loadMessages]);
+    return () => {
+      window.removeEventListener('kids-community-chat-event', onLiveEvent);
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      incomingQueueRef.current = [];
+    };
+  }, [isOpen, channel, myUserId]);
 
   useEffect(() => {
     if (isOpen && bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      bottomRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
     }
   }, [isOpen, messages.length]);
 

@@ -140,17 +140,20 @@ function checkRateLimit(request, scope, maxRequests, windowMs) {
 }
 
 // ============================================================================
-// HIGH-CONCURRENCY WORKER EDGE CACHE & IN-FLIGHT REQUEST COALESCING
+// HIGH-CONCURRENCY WORKER EDGE CACHE & IN-FLIGHT REQUEST COALESCING (V105 — 2,000+ USERS)
 // Protects single-instance SystemAdminDO from multi-user thundering herds
-// (thousands of concurrent students share 1 DO RPC per PoP per TTL window).
+// (thousands of concurrent students share 1 DO RPC per PoP per TTL window + Cloudflare Edge CDN).
 // ============================================================================
-const EDGE_BOOTSTRAP_TTL_MS = 25000;
-const EDGE_SETTINGS_TTL_MS = 30000;
-const EDGE_LEADERBOARD_TTL_MS = 12000;
-const EDGE_AUTH_TTL_MS = 18000;
-const EDGE_AUTH_MAX_ENTRIES = 4096;
-const EDGE_ARENA_POLICY_TTL_MS = 15000;
+const EDGE_BOOTSTRAP_TTL_MS = 30000;
+const EDGE_SETTINGS_TTL_MS = 35000;
+const EDGE_LEADERBOARD_TTL_MS = 15000;
+const EDGE_AUTH_TTL_MS = 45000;
+const EDGE_AUTH_MAX_ENTRIES = 8192;
+const EDGE_ARENA_POLICY_TTL_MS = 20000;
 const EDGE_VAPID_TTL_MS = 3600000;
+const EDGE_ZOOM_ROOMS_TTL_MS = 12000;
+const EDGE_CHAT_LIST_TTL_MS = 3000;
+const EDGE_SCENARIO_THEMES_TTL_MS = 20000;
 
 const edgeBootstrapCache = {
   data: null,
@@ -158,7 +161,9 @@ const edgeBootstrapCache = {
   etag: '',
   revision: 0,
   expiresAt: 0,
-  inflight: null
+  inflight: null,
+  inflightTargetRev: 0,
+  freshInflight: null
 };
 
 const edgeSettingsCache = {
@@ -177,6 +182,10 @@ const edgeLeaderboardCache = new Map(); // sortBy -> { data, expiresAt, inflight
 const edgeAuthCache = new Map(); // sha256(token) -> { user, userId, expiresAt }
 const edgeAuthInflight = new Map(); // sha256(token) -> Promise<user|null>
 const edgeArenaPolicyCache = new Map(); // userId -> { data, expiresAt, inflight }
+const edgeZoomRoomsCache = new Map(); // 'host'|'student' -> { data, expiresAt, inflight }
+const edgeCommunityChatCache = new Map(); // `${channel}:${limit}` -> { data, expiresAt, inflight }
+const edgeTtsInflight = new Map(); // hashHex -> Promise<{ audioBytes, contentType, modelTag, speakerTag, zhNativeActor } | null>
+const edgeScenarioThemesCache = new Map(); // userId -> { data, expiresAt, inflight }
 
 async function hashBearerTokenForCache(token) {
   const bytes = new TextEncoder().encode(String(token || ''));
@@ -287,7 +296,15 @@ async function getCoalescedArenaPolicy(getAdminStub, userId) {
   }
 }
 
-function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false, authAll = false, arenaPolicy = false } = {}) {
+function invalidateWorkerEdgeCaches({
+  bootstrap = false,
+  leaderboard = false,
+  authAll = false,
+  arenaPolicy = false,
+  zoomRooms = false,
+  communityChat = false,
+  scenarioThemes = false
+} = {}) {
   if (bootstrap) {
     edgeBootstrapCache.expiresAt = 0;
     edgeSettingsCache.expiresAt = 0;
@@ -301,18 +318,35 @@ function invalidateWorkerEdgeCaches({ bootstrap = false, leaderboard = false, au
   if (arenaPolicy) {
     edgeArenaPolicyCache.clear();
   }
+  if (zoomRooms) {
+    edgeZoomRoomsCache.clear();
+  }
+  if (communityChat) {
+    edgeCommunityChatCache.clear();
+  }
+  if (scenarioThemes) {
+    edgeScenarioThemesCache.clear();
+  }
 }
 
 async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0, forceFresh = false) {
   const now = Date.now();
-  const needFresh = Boolean(forceFresh) || (minRevision > 0 && edgeBootstrapCache.revision < minRevision);
+  const safeMinRev = Math.max(0, Number(minRevision) || 0);
+  const needFresh = Boolean(forceFresh) || (safeMinRev > 0 && edgeBootstrapCache.revision < safeMinRev);
   if (!needFresh && edgeBootstrapCache.data && now < edgeBootstrapCache.expiresAt) {
     return { ...edgeBootstrapCache, cacheStatus: 'HIT' };
   }
-  if (edgeBootstrapCache.inflight && !needFresh) {
+
+  // Coalesce concurrent requests waiting for the SAME or HIGHER revision (prevents 2,000-user WS config stampede!)
+  if (!forceFresh && edgeBootstrapCache.inflight && edgeBootstrapCache.inflightTargetRev >= safeMinRev) {
     const res = await edgeBootstrapCache.inflight;
     return { ...res, cacheStatus: 'COALESCED' };
   }
+  if (forceFresh && edgeBootstrapCache.freshInflight) {
+    const res = await edgeBootstrapCache.freshInflight;
+    return { ...res, cacheStatus: 'COALESCED' };
+  }
+
   const job = (async () => {
     const data = await getAdminStub().getPublicBootstrap();
     const revision = Number(data?.revision) || 1;
@@ -325,14 +359,132 @@ async function getCoalescedPublicBootstrap(getAdminStub, minRevision = 0, forceF
     edgeBootstrapCache.expiresAt = Date.now() + EDGE_BOOTSTRAP_TTL_MS;
     return { data, jsonText, etag, revision };
   })();
+
   edgeBootstrapCache.inflight = job;
+  edgeBootstrapCache.inflightTargetRev = Math.max(edgeBootstrapCache.inflightTargetRev, safeMinRev);
+  if (forceFresh) edgeBootstrapCache.freshInflight = job;
+
   try {
     const res = await job;
     return { ...res, cacheStatus: forceFresh ? 'BYPASS' : 'MISS' };
   } finally {
     if (edgeBootstrapCache.inflight === job) {
       edgeBootstrapCache.inflight = null;
+      edgeBootstrapCache.inflightTargetRev = 0;
     }
+    if (edgeBootstrapCache.freshInflight === job) {
+      edgeBootstrapCache.freshInflight = null;
+    }
+  }
+}
+
+async function getCoalescedActiveZoomRooms(getAdminStub, user) {
+  const isHostCapable = canHostZoomClassroom(user);
+  const slotKey = isHostCapable ? 'host' : 'student';
+  const now = Date.now();
+  const slot = edgeZoomRoomsCache.get(slotKey);
+  if (slot?.data && now < slot.expiresAt) {
+    return { data: slot.data, cacheStatus: 'HIT' };
+  }
+  if (slot?.inflight) {
+    return { data: await slot.inflight, cacheStatus: 'COALESCED' };
+  }
+  const job = (async () => {
+    const res = await getAdminStub().listActiveZoomClassrooms(isHostCapable ? user : { role: 'student' });
+    edgeZoomRoomsCache.set(slotKey, {
+      data: res,
+      expiresAt: Date.now() + EDGE_ZOOM_ROOMS_TTL_MS,
+      inflight: null
+    });
+    return res;
+  })();
+  edgeZoomRoomsCache.set(slotKey, { data: slot?.data || null, expiresAt: 0, inflight: job });
+  try {
+    return { data: await job, cacheStatus: 'MISS' };
+  } catch (err) {
+    edgeZoomRoomsCache.delete(slotKey);
+    throw err;
+  }
+}
+
+async function getCoalescedCommunityChat(getAdminStub, channel = 'general', limit = 60, userId = '') {
+  const safeChan = ['general', 'study_qa', 'parents', 'multiplayer', 'all'].includes(String(channel))
+    ? String(channel)
+    : 'general';
+  const safeLimit = Math.max(10, Math.min(120, Math.floor(Number(limit) || 60)));
+  const cacheKey = `${safeChan}:${safeLimit}`;
+  const now = Date.now();
+  const slot = edgeCommunityChatCache.get(cacheKey);
+
+  let basePayload = null;
+  let cacheStatus = 'MISS';
+  if (slot?.data && now < slot.expiresAt) {
+    basePayload = slot.data;
+    cacheStatus = 'HIT';
+  } else if (slot?.inflight) {
+    basePayload = await slot.inflight;
+    cacheStatus = 'COALESCED';
+  } else {
+    const job = (async () => {
+      const raw = await getAdminStub().listCommunityChatMessages({ channel: safeChan, limit: safeLimit, userId: '' });
+      if (edgeCommunityChatCache.size > 32) {
+        const oldest = edgeCommunityChatCache.keys().next().value;
+        if (oldest) edgeCommunityChatCache.delete(oldest);
+      }
+      edgeCommunityChatCache.set(cacheKey, {
+        data: raw,
+        expiresAt: Date.now() + EDGE_CHAT_LIST_TTL_MS,
+        inflight: null
+      });
+      return raw;
+    })();
+    edgeCommunityChatCache.set(cacheKey, { data: slot?.data || null, expiresAt: 0, inflight: job });
+    try {
+      basePayload = await job;
+    } catch (err) {
+      edgeCommunityChatCache.delete(cacheKey);
+      throw err;
+    }
+  }
+
+  const uid = String(userId || '');
+  const mutesMap = basePayload?.activeMutesMap && typeof basePayload.activeMutesMap === 'object'
+    ? basePayload.activeMutesMap
+    : null;
+  const userMute = uid && mutesMap && mutesMap[uid] ? mutesMap[uid] : null;
+  const muteInfo = userMute && new Date(userMute.mutedUntil).getTime() > Date.now() ? userMute : null;
+  const { activeMutesMap: _omitMutes, ...publicBase } = basePayload || {};
+  return {
+    data: { ...publicBase, muteInfo },
+    cacheStatus
+  };
+}
+
+async function getCoalescedScenarioThemes(getAdminStub, userId) {
+  const uid = String(userId || '');
+  const now = Date.now();
+  const slot = edgeScenarioThemesCache.get(uid);
+  if (slot?.data && now < slot.expiresAt) return { data: slot.data, cacheStatus: 'HIT' };
+  if (slot?.inflight) return { data: await slot.inflight, cacheStatus: 'COALESCED' };
+  const job = (async () => {
+    const res = await getAdminStub().listScenarioThemes(uid);
+    if (edgeScenarioThemesCache.size > 4096) {
+      const oldest = edgeScenarioThemesCache.keys().next().value;
+      if (oldest) edgeScenarioThemesCache.delete(oldest);
+    }
+    edgeScenarioThemesCache.set(uid, {
+      data: res,
+      expiresAt: Date.now() + EDGE_SCENARIO_THEMES_TTL_MS,
+      inflight: null
+    });
+    return res;
+  })();
+  edgeScenarioThemesCache.set(uid, { data: slot?.data || null, expiresAt: 0, inflight: job });
+  try {
+    return { data: await job, cacheStatus: 'MISS' };
+  } catch (err) {
+    edgeScenarioThemesCache.delete(uid);
+    throw err;
   }
 }
 
@@ -1548,19 +1700,92 @@ export default {
       try {
         const forceFresh = url.searchParams.get('fresh') === '1';
         const minRev = Math.max(0, Number(url.searchParams.get('rev') || 0));
+        const ifNoneMatch = forceFresh ? '' : (request.headers.get('If-None-Match') || '');
+
+        // Layer 0: Cloudflare PoP Edge Cache (caches.default) absorbs 2,000+ simultaneous bursts with 0 DO calls!
+        const edgeCache = typeof caches !== 'undefined' && caches?.default ? caches.default : null;
+        const edgeCacheKey = edgeCache && !forceFresh
+          ? new Request(`https://edge-bootstrap.internal/v1/bootstrap${minRev > 0 ? `?rev=${minRev}` : ''}`, { method: 'GET' })
+          : null;
+
+        if (edgeCache && edgeCacheKey) {
+          try {
+            const cdnHit = await edgeCache.match(edgeCacheKey);
+            if (cdnHit) {
+              const cdnEtag = cdnHit.headers.get('ETag') || '';
+              const cdnRev = Number(cdnHit.headers.get('X-Bootstrap-Rev') || 0);
+              if (minRev === 0 || cdnRev >= minRev) {
+                const etagMatched = Boolean(ifNoneMatch && cdnEtag) && ifNoneMatch
+                  .split(',')
+                  .some((tag) => {
+                    const trimmed = tag.trim();
+                    return trimmed === '*' || trimmed.replace(/^W\//i, '') === cdnEtag;
+                  });
+                const cdnCc = minRev > 0
+                  ? 'public, max-age=20, s-maxage=60, stale-while-revalidate=120'
+                  : 'public, max-age=15, s-maxage=30, stale-while-revalidate=120';
+                if (etagMatched) {
+                  return new Response(null, {
+                    status: 304,
+                    headers: {
+                      ...CORS_HEADERS,
+                      ...SECURITY_HEADERS,
+                      ...reqHeaders,
+                      ETag: cdnEtag,
+                      'Cache-Control': cdnCc,
+                      'X-Edge-Cache': 'CDN-HIT'
+                    }
+                  });
+                }
+                const bodyText = await cdnHit.text();
+                return new Response(bodyText, {
+                  status: 200,
+                  headers: {
+                    ...CORS_HEADERS,
+                    ...SECURITY_HEADERS,
+                    ...reqHeaders,
+                    'Content-Type': 'application/json; charset=utf-8',
+                    ETag: cdnEtag,
+                    'Cache-Control': cdnCc,
+                    'X-Edge-Cache': 'CDN-HIT'
+                  }
+                });
+              }
+            }
+          } catch {}
+        }
+
         const cached = await getCoalescedPublicBootstrap(getAdminStub, minRev, forceFresh);
         const etag = cached.etag;
-        const ifNoneMatch = forceFresh ? '' : (request.headers.get('If-None-Match') || '');
         const etagMatched = Boolean(ifNoneMatch) && ifNoneMatch
           .split(',')
           .some((tag) => {
             const trimmed = tag.trim();
             return trimmed === '*' || trimmed.replace(/^W\//i, '') === etag;
           });
-        const cacheControl =
-          forceFresh || minRev > 0
-            ? 'no-store, no-cache, must-revalidate'
-            : 'public, max-age=10, s-maxage=25, stale-while-revalidate=120';
+        // Revision-pinned requests (?rev=N without fresh=1) are safely cacheable across all 2,000 users!
+        const cacheControl = forceFresh
+          ? 'no-store, no-cache, must-revalidate'
+          : minRev > 0
+            ? 'public, max-age=20, s-maxage=60, stale-while-revalidate=120'
+            : 'public, max-age=15, s-maxage=30, stale-while-revalidate=120';
+
+        if (edgeCache && edgeCacheKey && cached.jsonText && (minRev === 0 || cached.revision >= minRev)) {
+          const edgeTtlSec = minRev > 0 ? 60 : 25;
+          const cacheResp = new Response(cached.jsonText, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              ETag: etag,
+              'X-Bootstrap-Rev': String(cached.revision),
+              'Cache-Control': `public, max-age=${edgeTtlSec}`
+            }
+          });
+          try {
+            ctx?.waitUntil?.(edgeCache.put(edgeCacheKey, cacheResp));
+          } catch {}
+        }
+
         if (etagMatched) {
           return new Response(null, {
             status: 304,
@@ -1884,11 +2109,14 @@ export default {
       if (method !== 'GET') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       try {
         const token = extractBearerToken(request);
-        const user = await getAdminStub().verifyToken(token);
+        const user = await verifyTokenCached(getAdminStub, token);
         if (!user) {
           return jsonResponse({ ok: false, success: false, error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn' }, 401, reqHeaders);
         }
-        return jsonResponse({ ok: true, success: true, data: { user } }, 200, reqHeaders);
+        return jsonResponse({ ok: true, success: true, data: { user } }, 200, {
+          ...reqHeaders,
+          'Cache-Control': 'private, max-age=15'
+        });
       } catch {
         return jsonResponse({ ok: false, success: false, error: 'Verify failed' }, 500, reqHeaders);
       }
@@ -2657,7 +2885,15 @@ export default {
         return jsonResponse({ ok: false, error: `Unknown admin endpoint: ${subPath}` }, 404, reqHeaders);
         } finally {
           if (isMutation) {
-            invalidateWorkerEdgeCaches({ bootstrap: true, leaderboard: true, authAll: true, arenaPolicy: true });
+            invalidateWorkerEdgeCaches({
+              bootstrap: true,
+              leaderboard: true,
+              authAll: true,
+              arenaPolicy: true,
+              zoomRooms: true,
+              communityChat: true,
+              scenarioThemes: true
+            });
           }
         }
       } catch (err) {
@@ -2936,8 +3172,12 @@ export default {
 
       const adminStub = getAdminStub();
       if (url.pathname === '/api/v1/scenarios/themes' && method === 'GET') {
-        const resThemes = await adminStub.listScenarioThemes(actor.id);
-        return jsonResponse(resThemes, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=30' });
+        const { data: resThemes, cacheStatus } = await getCoalescedScenarioThemes(getAdminStub, actor.id);
+        return jsonResponse(resThemes, 200, {
+          ...reqHeaders,
+          'Cache-Control': 'private, max-age=30',
+          'X-Edge-Cache': cacheStatus
+        });
       }
       if (url.pathname === '/api/v1/scenarios/ai-roleplay/profiles' && method === 'GET') {
         return jsonResponse({ ok: true, profiles: listAllRoleplayProfiles() }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=60' });
@@ -2985,6 +3225,7 @@ export default {
         if (!dec.ok) return jsonResponse({ ok: false, error: 'Invalid scenario id' }, 400, reqHeaders);
         const body = await request.json().catch(() => ({}));
         const resProg = await adminStub.recordScenarioProgress(actor.id, dec.value, body);
+        edgeScenarioThemesCache.delete(String(actor.id));
         return jsonResponse(resProg, resProg.ok ? 200 : (resProg.status || 400), reqHeaders);
       }
       const detailMatch = url.pathname.match(/^\/api\/v1\/scenarios\/([^/]+)$/);
@@ -3130,8 +3371,46 @@ export default {
           }
         } catch {}
 
+        // Singleflight coalescing for identical TTS synthesis requests (prevents 200 simultaneous classroom clicks hitting upstream!)
+        const existingTtsJob = edgeTtsInflight.get(hashHex);
+        if (existingTtsJob) {
+          const shared = await existingTtsJob;
+          if (shared?.audioBytes && shared.audioBytes.byteLength >= 64) {
+            return new Response(shared.audioBytes.slice(0), {
+              status: 200,
+              headers: {
+                ...CORS_HEADERS,
+                ...SECURITY_HEADERS,
+                ...reqHeaders,
+                'Content-Type': shared.contentType || 'audio/mpeg',
+                'Cache-Control': 'private, max-age=3600',
+                'X-TTS-Cache': 'COALESCED',
+                'X-TTS-Model': modelTag,
+                'X-TTS-Speaker': speakerTag,
+                'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
+              }
+            });
+          }
+        }
+
+        let resolveTtsJob = null;
+        const ttsJobPromise = new Promise((resolve) => {
+          resolveTtsJob = resolve;
+        });
+        edgeTtsInflight.set(hashHex, ttsJobPromise);
+        let settledTts = false;
+        const finishTtsJob = (payload = null) => {
+          if (settledTts) return;
+          settledTts = true;
+          if (edgeTtsInflight.get(hashHex) === ttsJobPromise) {
+            edgeTtsInflight.delete(hashHex);
+          }
+          resolveTtsJob?.(payload);
+        };
+
         let audioBytes = null;
         let contentType = 'audio/mpeg';
+        try {
 
         if (isZhCloud) {
           if (hasAzure) {
@@ -3299,8 +3578,11 @@ export default {
         }
 
         if (!audioBytes || audioBytes.byteLength < 64) {
+          finishTtsJob(null);
           return jsonResponse({ ok: false, error: 'Cloud TTS không trả về dữ liệu âm thanh hợp lệ.' }, 502, reqHeaders);
         }
+
+        finishTtsJob({ audioBytes, contentType });
 
         const cacheEntry = new Response(audioBytes, {
           status: 200,
@@ -3324,6 +3606,9 @@ export default {
             'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
           }
         });
+        } finally {
+          finishTtsJob(null);
+        }
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 502;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Lỗi tạo giọng nói Cloud Neural AI' }, status, reqHeaders);
@@ -4042,8 +4327,12 @@ export default {
       if (!user || !user.id) {
         return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập để xem danh sách phòng Zoom.' }, 401, reqHeaders);
       }
-      const res = await getAdminStub().listActiveZoomClassrooms(user);
-      return jsonResponse(res, 200, reqHeaders);
+      const { data: res, cacheStatus } = await getCoalescedActiveZoomRooms(getAdminStub, user);
+      return jsonResponse(res, 200, {
+        ...reqHeaders,
+        'Cache-Control': 'private, max-age=8',
+        'X-Edge-Cache': cacheStatus
+      });
     }
 
     if (url.pathname === '/api/v1/zoom/rooms' && method === 'POST') {
@@ -4061,6 +4350,7 @@ export default {
       }
       const body = await safeReadBody(request, 32768);
       const res = await getAdminStub().createZoomClassroom(user, body);
+      if (res?.ok) invalidateWorkerEdgeCaches({ zoomRooms: true, communityChat: true });
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
@@ -4104,6 +4394,7 @@ export default {
       if (subPath === 'invite' && method === 'POST') {
         const body = await safeReadBody(request, 8192);
         const res = await getAdminStub().inviteZoomClassroom(user, rawCode.value, body);
+        if (res?.ok) invalidateWorkerEdgeCaches({ zoomRooms: true, communityChat: true });
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
       }
 
@@ -4127,11 +4418,13 @@ export default {
       if (!subPath && method === 'PATCH') {
         const body = await safeReadBody(request, 32768);
         const res = await getAdminStub().updateZoomClassroom(user, rawCode.value, body);
+        if (res?.ok) invalidateWorkerEdgeCaches({ zoomRooms: true });
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
       }
 
       if (!subPath && method === 'DELETE') {
         const res = await getAdminStub().endZoomClassroom(user, rawCode.value);
+        if (res?.ok) invalidateWorkerEdgeCaches({ zoomRooms: true });
         return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
       }
     }
@@ -4155,8 +4448,12 @@ export default {
       }
       const channel = url.searchParams.get('channel') || 'general';
       const limit = Number(url.searchParams.get('limit') || 60);
-      const res = await getAdminStub().listCommunityChatMessages({ channel, limit, userId: user.id });
-      return jsonResponse(res, 200, reqHeaders);
+      const { data: res, cacheStatus } = await getCoalescedCommunityChat(getAdminStub, channel, limit, user.id);
+      return jsonResponse(res, 200, {
+        ...reqHeaders,
+        'Cache-Control': 'private, max-age=2',
+        'X-Edge-Cache': cacheStatus
+      });
     }
 
     if (url.pathname === '/api/v1/community-chat/messages' && method === 'POST') {
@@ -4171,6 +4468,7 @@ export default {
       }
       const body = await safeReadBody(request, 8192);
       const res = await getAdminStub().postCommunityChatMessage(user, body);
+      if (res?.ok) invalidateWorkerEdgeCaches({ communityChat: true });
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
@@ -4183,6 +4481,7 @@ export default {
       const msgId = safeDecodeUriComponent(url.pathname.slice('/api/v1/community-chat/messages/'.length));
       if (!msgId.ok || !msgId.value) return jsonResponse({ ok: false, error: 'Invalid id' }, 400, reqHeaders);
       const res = await getAdminStub().deleteCommunityChatMessage(user, msgId.value);
+      if (res?.ok) invalidateWorkerEdgeCaches({ communityChat: true });
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 

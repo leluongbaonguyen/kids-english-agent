@@ -232,20 +232,28 @@ export function ZoomClassroomProvider({ currentUser: propUser = null, isAuthenti
     }
   }, [isAuthenticated, canHost]);
 
-  // Live discovery poll when signed in so Header/Sidebar & Global Invite Banner always see live classes promptly
+  // Live discovery poll when signed in: staggered boot fetch + 3-minute jittered fallback poll
+  // (0ms real-time updates arrive instantly via SystemAdminDO WebSocket `kids-zoom-class-event`!)
   useEffect(() => {
     if (!isAuthenticated) {
       setActiveRooms([]);
       setLiveInviteAlert(null);
       return undefined;
     }
-    refreshActiveRooms(true);
+    const bootDelayMs = 800 + Math.floor(Math.random() * 1800);
+    const bootTimer = setTimeout(() => {
+      refreshActiveRooms(true);
+    }, bootDelayMs);
+    const fallbackPollMs = 180000 + Math.floor(Math.random() * 45000);
     const id = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden && !roomInfoRef.current?.roomCode) {
         refreshActiveRooms(true);
       }
-    }, 30000);
-    return () => clearInterval(id);
+    }, fallbackPollMs);
+    return () => {
+      clearTimeout(bootTimer);
+      clearInterval(id);
+    };
   }, [isAuthenticated, refreshActiveRooms]);
 
   // 0-second Real-Time Global Zoom Class Events (pushed via SystemAdminDO WebSocket to ALL online users!)

@@ -117,5 +117,5 @@ test('Core pages, HSK suites, modals, admin panels & games enforce strictly EVEN
   }
 
   const swSrc = readText('client/public/sw.js');
-  assert.match(swSrc, /const CACHE_VERSION = 'v(5[5-9]|[6-9]\d)';/, 'sw.js CACHE_VERSION must be bumped to >= v55');
+  assert.match(swSrc, /const CACHE_VERSION = 'v(5[5-9]|[6-9]\d|\d{3,})';/, 'sw.js CACHE_VERSION must be bumped to >= v55');
 });

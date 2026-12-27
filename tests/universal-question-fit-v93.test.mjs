@@ -25,5 +25,5 @@ test('v93 Universal Zero-Scroll Single-Viewport Question Modal CSS covers all de
   const runner = readText('client/src/components/SuperExerciseRunner.jsx');
   assert.ok(runner.includes('quiz-fit-shell') && runner.includes('quiz-fit-choices'));
 
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v104'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v105'"));
 });

@@ -318,12 +318,12 @@ export function installLiveSystemSync() {
     const rev = Number(ev?.detail?.revision) || 0;
     const isWsBroadcast = ev?.detail?.source === 'ws_broadcast';
     if (isWsBroadcast) {
-      // Spread simultaneous multi-user broadcast refreshes across 0..700ms jitter
+      // Spread simultaneous 2,000-user broadcast refreshes across 150..2600ms jitter AND use Edge-cacheable ?rev= (NO fresh=1/t= cache bust!)
       if (jitterTimer) clearTimeout(jitterTimer);
       jitterTimer = setTimeout(() => {
         jitterTimer = null;
-        refreshLiveSystemSnapshot(true, rev);
-      }, Math.floor(Math.random() * 700));
+        refreshLiveSystemSnapshot(false, rev);
+      }, 150 + Math.floor(Math.random() * 2450));
     } else {
       refreshLiveSystemSnapshot(true, rev);
     }
@@ -332,10 +332,11 @@ export function installLiveSystemSync() {
   window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onFocus);
   window.addEventListener('kids-system-config-updated', onConfigUpdated);
-  // 180s gentle fallback poll (real-time admin updates arrive instantly via WebSocket broadcast)
+  // 180s + random jitter gentle fallback poll (real-time admin updates arrive instantly via WebSocket broadcast)
+  const pollMs = 180000 + Math.floor(Math.random() * 30000);
   const timer = setInterval(() => {
     if (!document.hidden) refreshLiveSystemSnapshot(false);
-  }, 180000);
+  }, pollMs);
 
   return () => {
     autoRefreshInstalled = false;

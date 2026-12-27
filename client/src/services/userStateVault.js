@@ -1458,7 +1458,32 @@ export function getCloudSyncStatus() {
   };
 }
 
+let vaultHttpBootFallbackTimer = null;
+
+function cancelHttpBootPullFallback() {
+  if (vaultHttpBootFallbackTimer) {
+    clearTimeout(vaultHttpBootFallbackTimer);
+    vaultHttpBootFallbackTimer = null;
+  }
+}
+
+/**
+ * Eliminates duplicate boot vault pulls (WS vault_pull + HTTP GET /api/v1/user/vault):
+ * waits ~2.2s for WS onopen to perform the initial pull first; falls back to HTTP ONLY if WS fails or delays.
+ */
+function scheduleHttpBootPullFallback(delayMs = 2200) {
+  cancelHttpBootPullFallback();
+  const jitter = Math.floor(Math.random() * 600);
+  vaultHttpBootFallbackTimer = setTimeout(() => {
+    vaultHttpBootFallbackTimer = null;
+    if (hasCompletedInitialReconcile) return;
+    if (vaultWs && vaultWs.readyState === WebSocket.OPEN) return;
+    pullCloudVault(true).catch(() => {});
+  }, delayMs + jitter);
+}
+
 function disconnectCloudVaultWebSocket() {
+  cancelHttpBootPullFallback();
   if (vaultWsReconnectTimer) {
     clearTimeout(vaultWsReconnectTimer);
     vaultWsReconnectTimer = null;
@@ -1504,12 +1529,12 @@ function handleAuthTokenChange(nextToken) {
     return;
   }
 
-  // Logged in or switched account: rebuild snapshot from freshly isolated working set, then reconcile
+  // Logged in or switched account: rebuild snapshot from freshly isolated working set, then reconcile via WS (HTTP fallback only if WS delays)
   cachedDirtyMap = null;
   writeCloudMeta({ lastServerTime: 0, keyTimestamps: {} }, { immediate: true });
   rebuildSnapshotCache();
   connectCloudVaultWebSocket();
-  pullCloudVault(true).catch(() => {});
+  scheduleHttpBootPullFallback(2200);
 }
 
 export function installCloudVaultHooks() {
@@ -1718,7 +1743,7 @@ export function installCloudVaultHooks() {
 
   if (isCloudJwtToken(activeAuthToken)) {
     connectCloudVaultWebSocket();
-    pullCloudVault(true).catch(() => {});
+    scheduleHttpBootPullFallback(2200);
   }
 }
 
@@ -1741,19 +1766,22 @@ function connectCloudVaultWebSocket() {
     vaultWs = ws;
 
     ws.onopen = () => {
+      cancelHttpBootPullFallback();
       vaultWsBackoffMs = 1000;
       lastWsMessageAt = Date.now();
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
+      // Stagger ping interval slightly (42s..50s) so 2,000 open tabs never ping simultaneously
+      const pingIntervalMs = 42000 + Math.floor(Math.random() * 8000);
       vaultWsPingTimer = setInterval(() => {
         if (ws.readyState === WebSocket.OPEN) {
-          if (lastWsMessageAt > 0 && Date.now() - lastWsMessageAt > 95000) {
+          if (lastWsMessageAt > 0 && Date.now() - lastWsMessageAt > 105000) {
             try { ws.close(4000, 'Ping timeout'); } catch {}
             return;
           }
           // Raw '__PING__' triggers Cloudflare Edge Hibernation Auto-Response with 0 DO CPU wakeup
           try { ws.send('__PING__'); } catch {}
         }
-      }, 45000);
+      }, pingIntervalMs);
 
       // Immediately pull missed deltas over WS and push pending local edits
       const meta = readCloudMeta();

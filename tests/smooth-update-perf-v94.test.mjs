@@ -57,5 +57,5 @@ test('v94 GPU lag cleanup pauses resting animated borders and eliminates remaini
   assert.ok(!kawaiiSrc.includes('backdrop-filter: blur(4px)'), 'kawaiiProDesign must not apply blur(4px)');
   assert.ok(!indexSrc.includes('backdrop-filter: blur(8px)'), 'index.css must not apply blur(8px)');
 
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v104'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v105'"));
 });

@@ -50,3 +50,8 @@ server/.env
 *.sw?
 Thumbs.db
 ~$*
+
+# Large generated commercial promo media (>100 MB exceeds GitHub push limit)
+marketing/*.mp4
+marketing/*.mov
+marketing/*.mkv

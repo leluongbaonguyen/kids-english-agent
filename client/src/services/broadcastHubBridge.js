@@ -10,6 +10,8 @@ export const BROADCAST_HUB_EVENT = 'kids-broadcast-hub-updated';
 
 let latestChatBroadcast = null;
 let unreadChatPulse = false;
+let lastTickerDispatchAt = 0;
+let pendingTickerTimer = null;
 
 export function getBroadcastBridgeState() {
   return {
@@ -37,8 +39,23 @@ export function recordLatestChatForTicker(msg) {
     at: Date.now()
   };
   unreadChatPulse = true;
-  if (typeof window !== 'undefined') {
+  if (typeof window === 'undefined') return;
+  // Throttle marquee re-renders to at most once every 2.5s under 2,000-user chat bursts
+  const now = Date.now();
+  const elapsed = now - lastTickerDispatchAt;
+  if (elapsed >= 2500) {
+    lastTickerDispatchAt = now;
+    if (pendingTickerTimer) {
+      clearTimeout(pendingTickerTimer);
+      pendingTickerTimer = null;
+    }
     window.dispatchEvent(new CustomEvent(BROADCAST_HUB_EVENT, { detail: getBroadcastBridgeState() }));
+  } else if (!pendingTickerTimer) {
+    pendingTickerTimer = setTimeout(() => {
+      pendingTickerTimer = null;
+      lastTickerDispatchAt = Date.now();
+      window.dispatchEvent(new CustomEvent(BROADCAST_HUB_EVENT, { detail: getBroadcastBridgeState() }));
+    }, 2500 - elapsed);
   }
 }
 

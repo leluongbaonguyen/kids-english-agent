@@ -161,7 +161,10 @@ export async function checkForAppUpdate({ force = false, silent = false } = {}) 
     const swWaiting = Boolean(swRegistration?.waiting);
     const cacheInfo = await inspectCaches();
 
-    const res = await fetch(`/build-meta.json?_t=${now}`, { cache: 'no-store' });
+    // Silent background checks share Cloudflare Edge CDN cache (/build-meta.json without ?_t=);
+    // manual force checks bypass cache cleanly for instant verification.
+    const metaUrl = force ? `/build-meta.json?_t=${now}` : '/build-meta.json';
+    const res = await fetch(metaUrl, { cache: force ? 'no-store' : 'default' });
     if (!res.ok) {
       return emitState({
         status: swWaiting ? 'update_available' : 'error',
@@ -501,10 +504,11 @@ export function initAppUpdateMonitor() {
     else window.addEventListener('load', registerSw, { once: true });
   }
 
-  // Initial silent check after boot
+  // Staggered initial silent check after boot (2.5s..9s jitter prevents 2,000-user boot stampede)
+  const initialDelayMs = 2500 + Math.floor(Math.random() * 6500);
   setTimeout(() => {
-    checkForAppUpdate({ force: true, silent: true }).catch(() => {});
-  }, 1800);
+    checkForAppUpdate({ force: false, silent: true }).catch(() => {});
+  }, initialDelayMs);
 
   // Check whenever Desktop/Mobile PWA comes back to foreground
   document.addEventListener('visibilitychange', () => {
@@ -519,10 +523,11 @@ export function initAppUpdateMonitor() {
     checkForAppUpdate({ force: true, silent: true }).catch(() => {});
   });
 
-  // Periodic background check every 5 minutes while visible (reduces multi-user edge traffic)
+  // Periodic background check every 5 minutes + random jitter while visible (reduces multi-user edge traffic)
+  const periodicCheckMs = 300000 + Math.floor(Math.random() * 60000);
   setInterval(() => {
     if (document.visibilityState === 'visible') {
       checkForAppUpdate({ force: false, silent: true }).catch(() => {});
     }
-  }, 300000);
+  }, periodicCheckMs);
 }

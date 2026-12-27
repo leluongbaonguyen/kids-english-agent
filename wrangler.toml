@@ -8,7 +8,7 @@ binding = "ASSETS"
 
 [observability]
 enabled = true
-head_sampling_rate = 1
+head_sampling_rate = 0.2
 
 [[durable_objects.bindings]]
 name = "CO_STUDY_ROOM"
