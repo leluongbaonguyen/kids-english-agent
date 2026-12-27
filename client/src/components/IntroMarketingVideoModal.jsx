@@ -16,9 +16,9 @@ import {
 } from 'lucide-react';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 
-export const INTRO_VIDEO_URL = '/media/kids-academy-intro-commercial.mp4';
-export const INTRO_VIDEO_POSTER = '/media/kids-academy-intro-poster.jpg';
-export const INTRO_VIDEO_VTT = '/media/kids-academy-intro-commercial.vtt';
+export const INTRO_VIDEO_URL = '/media/kids-academy-intro-commercial.mp4?hd=1080p';
+export const INTRO_VIDEO_POSTER = '/media/kids-academy-intro-poster.jpg?hd=1080p';
+export const INTRO_VIDEO_VTT = '/media/kids-academy-intro-commercial.vtt?hd=1080p';
 
 export const INTRO_VIDEO_CHAPTERS = [
   {
@@ -349,7 +349,7 @@ export default function IntroMarketingVideoModal({
       <div
         ref={stageRef}
         data-intro-video-stage="true"
-        className="relative w-full max-w-5xl max-h-[94dvh] flex flex-col rounded-[22px] sm:rounded-[28px] overflow-hidden border border-pink-300/45 bg-gradient-to-b from-[#130d2e] via-[#0c0a20] to-[#080716] shadow-[0_28px_90px_rgba(2,6,23,0.88)]"
+        className="relative w-full max-w-[min(96vw,calc((94dvh-128px)*16/9),1220px)] max-h-[95dvh] flex flex-col rounded-[22px] sm:rounded-[28px] overflow-hidden border border-pink-300/45 bg-gradient-to-b from-[#130d2e] via-[#0c0a20] to-[#080716] shadow-[0_28px_90px_rgba(2,6,23,0.88)]"
       >
         {/* TOP CINEMA HEADER BAR: Brand + Live Film Pill + Instant SKIP Button */}
         <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-2 sm:py-3 border-b border-white/10 bg-[#0d0924]/95">
@@ -411,9 +411,9 @@ export default function IntroMarketingVideoModal({
           </div>
         </div>
 
-        {/* CENTER 16:9 HD VIDEO CINEMA VIEWPORT */}
+        {/* CENTER 16:9 FULL HD 1080P VIDEO CINEMA VIEWPORT */}
         <div
-          className="relative w-full aspect-video max-h-[64dvh] bg-[#04030d] flex items-center justify-center overflow-hidden cursor-pointer group"
+          className="relative w-full aspect-video max-h-[74dvh] bg-[#070518] flex items-center justify-center overflow-hidden cursor-pointer group"
           onClick={togglePlay}
         >
           <video
@@ -422,7 +422,7 @@ export default function IntroMarketingVideoModal({
             poster={INTRO_VIDEO_POSTER}
             playsInline
             preload="auto"
-            className="w-full h-full object-contain bg-black"
+            className="w-full h-full object-contain bg-[#070518]"
             onLoadedMetadata={(e) => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d) && d > 0) setDuration(d);

@@ -4507,7 +4507,7 @@ export default {
     // 7. Static SPA assets (./client/dist) with safe cache, security & RFC 7233 HTTP 206 media Range streaming
     if (url.pathname.startsWith('/media/')) {
       const KNOWN_MEDIA_SIZES = {
-        '/media/kids-academy-intro-commercial.mp4': 20837952
+        '/media/kids-academy-intro-commercial.mp4': 20375451
       };
       // Strip Range when fetching base asset so we can slice deterministically for Safari/iOS HTTP 206 compliance
       const baseReq = new Request(url.toString(), { method: request.method === 'HEAD' ? 'HEAD' : 'GET' });
