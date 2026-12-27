@@ -101,4 +101,12 @@ test('v112 First marketing intro video is web-optimized (<25 MiB), auto-plays on
   const swJs = readUtf8('client/public/sw.js');
   assert.ok(swJs.includes("const CACHE_VERSION = 'v112';"));
   assert.ok(swJs.includes("url.pathname.startsWith('/media/')"), 'Service Worker must bypass /media/ for HTTP 206 video streaming');
+
+  const wranglerToml = readUtf8('wrangler.toml');
+  assert.ok(wranglerToml.includes('run_worker_first = ["/media/*"]'), 'wrangler.toml must route /media/* through Worker for iOS Safari HTTP 206 Range streaming');
+
+  const workerIdx = readUtf8('worker/index.js');
+  assert.ok(workerIdx.includes("url.pathname.startsWith('/media/')"));
+  assert.ok(workerIdx.includes('status: 206'));
+  assert.ok(workerIdx.includes("'Accept-Ranges', 'bytes'"));
 });

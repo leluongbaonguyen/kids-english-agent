@@ -4504,7 +4504,104 @@ export default {
       }
     }
 
-    // 7. Static SPA assets (./client/dist) with safe cache & security headers
+    // 7. Static SPA assets (./client/dist) with safe cache, security & RFC 7233 HTTP 206 media Range streaming
+    if (url.pathname.startsWith('/media/')) {
+      // Strip Range when fetching base asset so we can slice deterministically for Safari/iOS HTTP 206 compliance
+      const baseReq = new Request(url.toString(), { method: request.method === 'HEAD' ? 'HEAD' : 'GET' });
+      const rawMedia = await env.ASSETS.fetch(baseReq);
+      if (!rawMedia.ok) return rawMedia;
+
+      const mediaHeaders = new Headers(rawMedia.headers);
+      mediaHeaders.set('Accept-Ranges', 'bytes');
+      mediaHeaders.set('X-Content-Type-Options', 'nosniff');
+      mediaHeaders.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+
+      const totalSize = Number(rawMedia.headers.get('content-length') || 0);
+      const rangeHeader = request.headers.get('range');
+
+      if (request.method === 'HEAD' || !rangeHeader || !totalSize || !rawMedia.body) {
+        return new Response(request.method === 'HEAD' ? null : rawMedia.body, {
+          status: rawMedia.status,
+          statusText: rawMedia.statusText,
+          headers: mediaHeaders
+        });
+      }
+
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+      if (!match) {
+        return new Response(rawMedia.body, { status: 200, headers: mediaHeaders });
+      }
+
+      let start = match[1] === '' ? NaN : Number(match[1]);
+      let end = match[2] === '' ? NaN : Number(match[2]);
+      if (Number.isNaN(start) && !Number.isNaN(end)) {
+        start = Math.max(0, totalSize - end);
+        end = totalSize - 1;
+      } else {
+        if (Number.isNaN(start)) start = 0;
+        if (Number.isNaN(end) || end >= totalSize) end = totalSize - 1;
+      }
+
+      if (start < 0 || start >= totalSize || start > end) {
+        try { await rawMedia.body.cancel(); } catch {}
+        mediaHeaders.set('Content-Range', `bytes */${totalSize}`);
+        mediaHeaders.delete('Content-Length');
+        return new Response(null, { status: 416, headers: mediaHeaders });
+      }
+
+      const sliceLength = end - start + 1;
+      const reader = rawMedia.body.getReader();
+      let offset = 0;
+      const rangedStream = new ReadableStream({
+        async pull(controller) {
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) {
+                controller.close();
+                return;
+              }
+              const chunkStart = offset;
+              const chunkEnd = offset + value.byteLength - 1;
+              offset += value.byteLength;
+
+              if (chunkEnd < start) continue;
+              if (chunkStart > end) {
+                await reader.cancel().catch(() => {});
+                controller.close();
+                return;
+              }
+
+              const sliceFrom = Math.max(0, start - chunkStart);
+              const sliceTo = Math.min(value.byteLength, end - chunkStart + 1);
+              controller.enqueue(value.subarray(sliceFrom, sliceTo));
+
+              if (chunkEnd >= end) {
+                await reader.cancel().catch(() => {});
+                controller.close();
+                return;
+              }
+              return;
+            }
+          } catch (err) {
+            try { await reader.cancel(); } catch {}
+            controller.error(err);
+          }
+        },
+        cancel() {
+          return reader.cancel().catch(() => {});
+        }
+      });
+
+      mediaHeaders.set('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+      mediaHeaders.set('Content-Length', String(sliceLength));
+      return new Response(rangedStream, {
+        status: 206,
+        statusText: 'Partial Content',
+        headers: mediaHeaders
+      });
+    }
+
     const assetRes = await env.ASSETS.fetch(request);
 
     if (url.pathname.startsWith('/assets/')) {
