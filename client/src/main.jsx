@@ -8,11 +8,13 @@ import { applyDocumentAttributes } from './services/devicePerformanceEngine.js';
 import { initAppUpdateMonitor } from './services/appUpdateService.js';
 import { initSystemPulseOnBoot } from './services/systemPulseState.js';
 import { applyTypographyPresetToDocument, getActiveFontPreset } from './services/typographyThemeService.js';
+import { applyCloudGlassConfigToDocument, getSavedCloudGlassConfig } from './services/cloudGlassStudioService.js';
 
 /* global __APP_BUILD_ID__ */
 installVitePreloadErrorGuard();
 initSystemPulseOnBoot(typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : '');
 applyUiTheme(getSavedUiTheme(), false);
+applyCloudGlassConfigToDocument(getSavedCloudGlassConfig(), { persistUser: false, emit: false });
 applyTypographyPresetToDocument(getActiveFontPreset(), { persistUser: false });
 applyDocumentAttributes();
 initAppUpdateMonitor();

@@ -190,6 +190,11 @@ const DEFAULT_SYSTEM_CONFIG = {
     thickness: 'medium',
     mascotStyle: 'realistic_3d'
   },
+  cloudGlassConfig: {
+    glassLevel: 'crystal_clear',
+    cloudVeinLevel: 'vivid',
+    themeBorderSync: 'alive'
+  },
   cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
   updateWaitConfig: {
     presetId: '10s',
@@ -2679,6 +2684,18 @@ export class SystemAdminDO extends DurableObject {
       speed: ['calm', 'balanced', 'vivid'].includes(rawBorder.speed) ? rawBorder.speed : 'balanced',
       thickness: ['thin', 'medium', 'bold'].includes(rawBorder.thickness) ? rawBorder.thickness : 'medium',
       mascotStyle: ['realistic_3d', 'crystal_halo'].includes(rawBorder.mascotStyle) ? rawBorder.mascotStyle : 'realistic_3d'
+    };
+    const rawCloudGlass = merged.cloudGlassConfig && typeof merged.cloudGlassConfig === 'object' ? merged.cloudGlassConfig : {};
+    merged.cloudGlassConfig = {
+      glassLevel: ['crystal_clear', 'silk_mist', 'velvet_pro'].includes(rawCloudGlass.glassLevel)
+        ? rawCloudGlass.glassLevel
+        : 'crystal_clear',
+      cloudVeinLevel: ['vivid', 'gentle', 'off'].includes(rawCloudGlass.cloudVeinLevel)
+        ? rawCloudGlass.cloudVeinLevel
+        : 'vivid',
+      themeBorderSync: ['alive', 'aurora', 'crisp'].includes(rawCloudGlass.themeBorderSync)
+        ? rawCloudGlass.themeBorderSync
+        : 'alive'
     };
     merged.cuteCursorConfig = sanitizeCuteCursorConfigServer(merged.cuteCursorConfig);
     const rawWait = merged.updateWaitConfig && typeof merged.updateWaitConfig === 'object' ? merged.updateWaitConfig : {};

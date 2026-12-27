@@ -153,33 +153,40 @@ html[data-theme="daylight"] .app-fixed-header {
 
 html[data-theme="daylight"] body header.mobile-top-header,
 html[data-theme="daylight"] .landing-intro-header {
-  background-color: rgba(255, 254, 252, 0.94) !important;
+  background-color: rgba(255, 254, 252, var(--cf-day-shell-alpha, 0.72)) !important;
   background-image:
-    var(--uni-cloud-crest-tl),
-    var(--uni-cloud-crest-br),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
     linear-gradient(
       96deg,
-      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.96)) 0%,
-      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.97)) 52%,
-      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.96)) 100%
+      rgba(255, 253, 255, var(--cf-day-shell-alpha, 0.72)) 0%,
+      rgba(248, 245, 254, var(--cf-day-shell-alpha, 0.72)) 52%,
+      rgba(241, 245, 254, var(--cf-day-shell-alpha, 0.72)) 100%
     ) !important;
-  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.28)) !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 190px auto, 190px auto, cover !important;
+  border-color: color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 44%, rgba(255, 255, 255, 0.4)) !important;
   box-shadow: var(--sd-shadow-shell) !important;
   color: var(--sd-ink-strong) !important;
 }
 
 html[data-theme="daylight"] .system-vsidebar {
-  background-color: rgba(255, 254, 252, 0.96) !important;
+  background-color: rgba(255, 254, 252, calc(var(--cf-day-shell-alpha, 0.72) + 0.08)) !important;
   background-image:
-    var(--uni-cloud-crest-tl),
-    var(--uni-cloud-crest-br),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    var(--cloud-vein-tile),
     linear-gradient(
       172deg,
-      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.97)) 0%,
-      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.98)) 54%,
-      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.97)) 100%
+      rgba(255, 253, 255, calc(var(--cf-day-shell-alpha, 0.72) + 0.08)) 0%,
+      rgba(248, 245, 254, calc(var(--cf-day-shell-alpha, 0.72) + 0.06)) 54%,
+      rgba(241, 245, 254, calc(var(--cf-day-shell-alpha, 0.72) + 0.08)) 100%
     ) !important;
-  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.26)) !important;
+  background-position: left top, right bottom, center top, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+  background-size: 190px auto, 190px auto, 260px 168px, cover !important;
+  border-color: color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 40%, rgba(255, 255, 255, 0.35)) !important;
   box-shadow:
     0 16px 38px -16px rgba(51, 65, 85, 0.16),
     0 0 0 1px rgba(139, 92, 246, 0.14),
@@ -228,36 +235,47 @@ html[data-theme="daylight"] [data-fold-section],
 html[data-theme="daylight"] .cloud-frost-section,
 html[data-theme="daylight"] main section[class*="rounded-3xl"],
 html[data-theme="daylight"] main section[class*="rounded-[2"] {
-  background-color: rgba(255, 254, 252, 0.94) !important;
+  background-color: rgba(255, 254, 252, var(--cf-day-panel-alpha, 0.64)) !important;
   background-image:
-    var(--uni-cloud-crest-tl),
-    var(--uni-cloud-crest-br),
+    var(--cloud-corner-tl),
+    var(--cloud-corner-br),
+    var(--cloud-vein-tile),
     linear-gradient(
       152deg,
-      var(--kawaii-velvet-top, rgba(255, 253, 255, 0.96)) 0%,
-      var(--kawaii-velvet-mid, rgba(248, 245, 254, 0.97)) 52%,
-      var(--kawaii-velvet-bot, rgba(241, 245, 254, 0.96)) 100%
+      rgba(255, 253, 255, var(--cf-day-panel-alpha, 0.64)) 0%,
+      rgba(248, 245, 254, var(--cf-day-panel-alpha, 0.64)) 52%,
+      rgba(241, 245, 254, var(--cf-day-panel-alpha, 0.64)) 100%
     ) !important;
-  background-position: left top, right bottom, center !important;
-  background-repeat: no-repeat, no-repeat, no-repeat !important;
-  background-size: 150px auto, 150px auto, cover !important;
-  border-color: var(--kawaii-pink-rim, rgba(139, 92, 246, 0.24)) !important;
+  background-position: left top, right bottom, center top, center !important;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat !important;
+  background-size: 200px auto, 200px auto, 280px 180px, cover !important;
+  border-color: color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 40%, rgba(255, 255, 255, 0.35)) !important;
   box-shadow: var(--sd-shadow-card) !important;
   color: var(--sd-ink-strong);
 }
 
 html[data-theme="daylight"] [data-fold-section] > .cloud-frost-header {
-  background-color: rgba(248, 246, 253, 0.85) !important;
-  background-image: linear-gradient(95deg, rgba(139, 92, 246, 0.08) 0%, rgba(56, 189, 248, 0.06) 55%, rgba(236, 72, 153, 0.07) 100%) !important;
+  background-color: rgba(248, 246, 253, var(--cf-day-card-alpha, 0.58)) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(95deg, rgba(139, 92, 246, 0.08) 0%, rgba(56, 189, 248, 0.06) 55%, rgba(236, 72, 153, 0.07) 100%) !important;
+  background-position: right center, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 168px auto, cover !important;
 }
 
 html[data-theme="daylight"] .studio-card,
 html[data-theme="daylight"] .glass-card,
 html[data-theme="daylight"] .card-3d-tilt,
 html[data-theme="daylight"] .arena-card-3d {
-  background-color: rgba(255, 254, 252, 0.95) !important;
-  background-image: linear-gradient(150deg, rgba(255, 254, 253, 0.98) 0%, rgba(246, 245, 252, 0.95) 100%) !important;
-  border-color: rgba(148, 163, 184, 0.26) !important;
+  background-color: rgba(255, 254, 252, var(--cf-day-card-alpha, 0.58)) !important;
+  background-image:
+    var(--cloud-card-vein),
+    linear-gradient(150deg, rgba(255, 254, 253, var(--cf-day-card-alpha, 0.58)) 0%, rgba(246, 245, 252, var(--cf-day-card-alpha, 0.58)) 100%) !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 160px auto, cover !important;
+  border-color: color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 36%, rgba(148, 163, 184, 0.24)) !important;
   box-shadow: var(--sd-shadow-card) !important;
   color: var(--sd-ink-strong);
 }

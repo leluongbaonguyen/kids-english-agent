@@ -19,11 +19,11 @@
 
   --uni-celestial-rim-top: linear-gradient(
     90deg,
-    rgba(249, 168, 212, 0.86) 0%,
-    rgba(253, 224, 71, 0.94) 26%,
-    rgba(52, 211, 153, 0.92) 52%,
-    rgba(56, 189, 248, 0.94) 78%,
-    rgba(192, 132, 252, 0.88) 100%
+    var(--motif-accent-a, #f9a8d4) 0%,
+    var(--motif-accent-c, #fde047) 28%,
+    var(--motif-accent-b, #34d399) 54%,
+    var(--motif-accent-b, #38bdf8) 78%,
+    var(--motif-accent-a, #c084fc) 100%
   );
 }
 
@@ -174,10 +174,10 @@ aside[aria-label*="Gia Sư AI"],
 main section[class*="rounded-3xl"],
 main section[class*="rounded-[2"] {
   box-sizing: border-box;
-  border-color: rgba(245, 211, 138, 0.44);
+  border-color: color-mix(in srgb, var(--motif-accent-a, #f5d38a) 58%, rgba(255, 255, 255, 0.22));
   box-shadow:
-    inset 0 0 0 1px rgba(125, 211, 252, 0.24),
-    0 8px 18px -12px rgba(4, 7, 22, 0.72);
+    inset 0 0 0 1px color-mix(in srgb, var(--motif-accent-b, #7dd3fc) 32%, transparent),
+    0 8px 20px -12px rgba(4, 7, 22, 0.68);
 }
 
 .uni-ornate-frame,
@@ -217,15 +217,15 @@ main section[class*="rounded-[2"]::before {
   inset: 0 !important;
   width: auto !important;
   height: auto !important;
-  border: 1px solid rgba(253, 224, 71, 0.28) !important;
+  border: 1px solid color-mix(in srgb, var(--motif-accent-a, #fde047) 42%, rgba(255, 255, 255, 0.16)) !important;
   border-radius: inherit !important;
   pointer-events: none;
   z-index: 2;
   background-image: var(--uni-celestial-rim-top);
-  background-size: 100% 2px;
+  background-size: 100% 2.5px;
   background-position: center top;
   background-repeat: no-repeat;
-  opacity: 0.92;
+  opacity: 0.95;
 }
 
 /* Ensure every page shell keeps safe gutters so outer borders never slice off */

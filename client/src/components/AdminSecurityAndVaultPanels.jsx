@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import { DeviceIcon } from './DeviceIcon.jsx';
+import { AccountCredentialCardStudio } from './AccountCredentialCardStudio.jsx';
 
 function fmtTime(iso) {
   if (!iso) return '—';
@@ -432,6 +433,7 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
   const [editingValue, setEditingValue] = useState('');
   const [newKey, setNewKey] = useState('');
   const [newValue, setNewValue] = useState('');
+  const [showVipCard, setShowVipCard] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!userId) return;
@@ -583,6 +585,14 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-inspector-open-vip-card="true"
+                  onClick={() => setShowVipCard(true)}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 hover:brightness-110 border border-pink-200/70 text-white font-black flex items-center gap-1.5 cursor-pointer shadow"
+                >
+                  🪪 Thẻ VIP &amp; Xuất Ảnh / Word / QR
+                </button>
                 <button type="button" onClick={() => onTriggerResetPassword?.(user)} className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 font-black flex items-center gap-1.5 cursor-pointer">
                   <KeyRound className="h-3.5 w-3.5" /> Cấp lại mật khẩu tạm (1 lần)
                 </button>
@@ -746,126 +756,38 @@ export function AdminUserInspectorModal({ userId, onClose, onRefreshSnapshot, on
           )}
         </div>
       </div>
+
+      {showVipCard && user && (
+        <AccountCredentialCardStudio
+          items={[{ user }]}
+          title={`Thẻ Tài Khoản VIP — ${user.displayName || user.username}`}
+          subtitle="Xuất Siêu Ảnh PNG HD (1440×2020) • Chép Ảnh Zalo • File Word (.doc) • In PDF A4 • Mã QR Quét Đăng Nhập"
+          oneTimeNotice={false}
+          onClose={() => setShowVipCard(false)}
+          addToast={addToast}
+        />
+      )}
     </div>
   );
 }
 
 /* ============================================================================
- * 3. ONE-TIME MASKED CREDENTIAL PROVISIONING MODAL (SHOWN ONCE ONLY)
+ * 3. ONE-TIME MASKED CREDENTIAL PROVISIONING MODAL (VIP CARD STUDIO V106)
  * ============================================================================ */
-export function AdminOneTimeCredentialModal({ items = [], title = 'Phiếu Cấp Tài Khoản (Hiển Thị 1 Lần)', onClose, addToast }) {
-  const [revealed, setRevealed] = useState({});
-  const [copiedId, setCopiedId] = useState('');
-
+export function AdminOneTimeCredentialModal({ items = [], title = 'Thẻ Cấp Tài Khoản VIP (Hiển Thị 1 Lần)', onClose, addToast }) {
   if (!items || items.length === 0) return null;
 
-  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/dang-nhap` : '';
-
-  const formatSlip = (item) => [
-    '=== THÔNG TIN TÀI KHOẢN KIDS ACADEMY PRO ===',
-    `Liên kết đăng nhập: ${loginUrl}`,
-    `Họ tên: ${item.user?.displayName || item.user?.username}`,
-    `Tên đăng nhập: ${item.user?.username}`,
-    `Email: ${item.user?.email}`,
-    `Mật khẩu tạm (chỉ dùng lần đầu): ${item.oneTimeTemporaryPassword}`,
-    `Giới hạn thiết bị: Tối đa ${item.user?.maxDevices ?? 5} thiết bị cùng lúc`,
-    item.user?.mustChangePassword ? 'Lưu ý: Hệ thống sẽ yêu cầu đổi mật khẩu mới ngay khi đăng nhập lần đầu.' : ''
-  ].filter(Boolean).join('\n');
-
-  const copyText = async (text, id) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(''), 1800);
-      addToast?.('📋 Đã sao chép phiếu thông tin tài khoản vào clipboard!', 'success');
-    } catch {
-      addToast?.('⚠️ Không thể tự sao chép, vui lòng copy thủ công.', 'warning');
-    }
-  };
+  const hasAnyTempPassword = items.some((it) => Boolean(it?.oneTimeTemporaryPassword));
 
   return (
-    <div className="fixed inset-0 z-[999950] flex items-center justify-center bg-slate-950/92 p-3 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-3xl border-2 border-amber-400/65 bg-slate-900 p-5 sm:p-6 text-white shadow-2xl space-y-4 my-auto">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-amber-500/20 border border-amber-400/50 text-amber-300">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-black text-amber-200">{title}</h3>
-              <p className="text-[11px] text-slate-300">Gửi riêng cho học viên/phụ huynh qua kênh bảo mật.</p>
-            </div>
-          </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-rose-950/60 border border-rose-400/45 text-[11px] text-rose-100 leading-relaxed font-bold">
-          ⚠️ Mật khẩu tạm dưới đây chỉ hiển thị <strong>1 lần duy nhất</strong> ngay tại thời điểm tạo/cấp lại. Hệ thống chỉ lưu mã băm mã hóa PBKDF2 — sau khi đóng cửa sổ này, kể cả Admin cũng không thể xem lại (chỉ có thể cấp lại mật khẩu tạm mới).
-        </div>
-
-        <div className="space-y-2.5 max-h-[50vh] overflow-y-auto custom-scrollbar text-xs">
-          {items.map((item, idx) => {
-            const key = item.user?.id || String(idx);
-            const isShown = Boolean(revealed[key]);
-            return (
-              <div key={key} className="p-3.5 rounded-2xl bg-slate-950 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-black text-white">{item.user?.displayName}</div>
-                    <div className="text-[10.5px] font-mono-code text-slate-400">@{item.user?.username} • {item.user?.email}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => copyText(formatSlip(item), key)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-black flex items-center gap-1 cursor-pointer shrink-0"
-                  >
-                    {copiedId === key ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedId === key ? 'Đã chép' : 'Copy phiếu'}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900 border border-amber-400/30">
-                  <div className="font-mono-code">
-                    <span className="text-slate-400 mr-2">Mật khẩu tạm:</span>
-                    <strong className="text-amber-200 tracking-wider select-text">
-                      {isShown ? item.oneTimeTemporaryPassword : '••••••••••'}
-                    </strong>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setRevealed((p) => ({ ...p, [key]: !p[key] }))}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-                    title={isShown ? 'Ẩn mật khẩu tạm' : 'Hiện mật khẩu tạm'}
-                  >
-                    {isShown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-white/10">
-          {items.length > 1 && (
-            <button
-              type="button"
-              onClick={() => copyText(items.map(formatSlip).join('\n\n'), 'ALL')}
-              className="px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
-            >
-              <Copy className="h-3.5 w-3.5" /> Copy toàn bộ ({items.length} phiếu)
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs cursor-pointer"
-          >
-            Tôi đã lưu &amp; Đóng cửa sổ
-          </button>
-        </div>
-      </div>
-    </div>
+    <AccountCredentialCardStudio
+      items={items}
+      title={title || 'Thẻ Cấp Tài Khoản VIP — Kids Academy Pro'}
+      subtitle="Thiết kế Lụa Mây Trong Suốt • QR Quét Đăng Nhập Thật • Xuất PNG HD / Chép Ảnh Zalo / Word / PDF"
+      oneTimeNotice={hasAnyTempPassword}
+      onClose={onClose}
+      addToast={addToast}
+    />
   );
 }
 

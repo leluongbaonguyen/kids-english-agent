@@ -40,6 +40,10 @@ import {
   installThemeBorderViewportGovernor,
   sanitizeBorderAnimConfig
 } from './services/themeBorderEngine.js';
+import {
+  sanitizeCloudGlassConfig,
+  syncSystemDefaultCloudGlass
+} from './services/cloudGlassStudioService.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -493,6 +497,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     return subscribeUiTheme((nextTheme) => syncMotifForTheme(nextTheme));
   }, [activeLayoutMotifId, adminPreviewMotifId]);
 
+  const activeCloudGlassJson = JSON.stringify(
+    sanitizeCloudGlassConfig(liveConfig?.systemConfig?.cloudGlassConfig)
+  );
+  useEffect(() => {
+    syncSystemDefaultCloudGlass(liveConfig?.systemConfig?.cloudGlassConfig);
+  }, [activeCloudGlassJson]);
+
   const activeBorderAnimJson = JSON.stringify(
     sanitizeBorderAnimConfig(adminPreviewBorderCfg || liveConfig?.systemConfig?.borderAnimConfig)
   );
@@ -625,6 +636,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         prev?.connected === snap?.connected &&
         prev?.systemConfig?.kawaiiBackdropId === snap?.systemConfig?.kawaiiBackdropId &&
         prev?.systemConfig?.layoutMotifId === snap?.systemConfig?.layoutMotifId &&
+        JSON.stringify(prev?.systemConfig?.cloudGlassConfig || {}) === JSON.stringify(snap?.systemConfig?.cloudGlassConfig || {}) &&
         JSON.stringify(prev?.systemConfig?.borderAnimConfig || {}) === JSON.stringify(snap?.systemConfig?.borderAnimConfig || {}) &&
         prev?.systemConfig?.performanceOptimizeSeq === snap?.systemConfig?.performanceOptimizeSeq
           ? prev

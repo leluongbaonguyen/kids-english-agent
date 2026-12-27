@@ -18,7 +18,19 @@ import {
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
-import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
+import {
+  LAYOUT_MOTIFS_CATALOG,
+  resolveLayoutMotif,
+  applyLayoutMotifToDocument
+} from '../constants/layoutMotifsCatalog.js';
+import {
+  GLASS_LEVEL_OPTIONS,
+  CLOUD_VEIN_OPTIONS,
+  THEME_BORDER_SYNC_OPTIONS,
+  getSavedCloudGlassConfig,
+  applyCloudGlassConfigToDocument,
+  subscribeCloudGlassConfig
+} from '../services/cloudGlassStudioService.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
@@ -176,6 +188,9 @@ export const Header = memo(function Header({
   const [activeFontPreset, setActiveFontPreset] = useState(() =>
     getActiveFontPreset(getLiveSystemSnapshot()?.systemConfig?.systemFontPreset)
   );
+  const [cloudGlassCfg, setCloudGlassCfg] = useState(() =>
+    getSavedCloudGlassConfig(getLiveSystemSnapshot()?.systemConfig?.cloudGlassConfig)
+  );
   const liveMotif = useActiveLayoutMotif();
 
   useEffect(() => {
@@ -184,11 +199,13 @@ export const Header = memo(function Header({
     const unsubTimer = subscribeStudyTimerUpdates((next) => setStudyTimerSnap(next));
     const unsubAuto = subscribeAutopilot((next) => setAutopilotCfg(next));
     const unsubFont = subscribeFontPreset((presetId) => setActiveFontPreset(presetId));
+    const unsubCloudGlass = subscribeCloudGlassConfig((cfg) => setCloudGlassCfg(cfg));
     return () => {
       unsubFold();
       unsubTimer();
       unsubAuto();
       unsubFont();
+      unsubCloudGlass();
     };
   }, []);
 
@@ -816,6 +833,146 @@ export const Header = memo(function Header({
                         </button>
                       </div>
                     )}
+
+                    {/* System-Wide Translucent Silk-Frost Glass • Luminous Cloud-Veins • Theme-Synced Borders (All Users) */}
+                    <div
+                      data-header-cloud-glass-studio="true"
+                      className="rounded-2xl bg-slate-950/85 border border-cyan-300/35 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-cyan-200">
+                          ☁️ Trong Suốt • Vân Mây • Viền Chủ Đề
+                        </span>
+                        <span className="text-[9.5px] text-emerald-300 font-bold">60 FPS</span>
+                      </div>
+
+                      {/* 1. Độ Trong Suốt Nền Lụa */}
+                      <div className="space-y-1">
+                        <div className="text-[9.5px] font-bold text-slate-300">Độ trong suốt nền lụa toàn hệ thống:</div>
+                        <div className="flex items-center gap-1">
+                          {GLASS_LEVEL_OPTIONS.map((opt) => {
+                            const active = cloudGlassCfg.glassLevel === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                title={opt.desc}
+                                onClick={() => {
+                                  const applied = applyCloudGlassConfigToDocument(
+                                    { ...cloudGlassCfg, glassLevel: opt.id },
+                                    { persistUser: true }
+                                  );
+                                  setCloudGlassCfg(applied);
+                                  addToast?.(`${opt.icon} Đã bật nền "${opt.fullLabel}" toàn hệ thống!`, 'success');
+                                }}
+                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                  active
+                                    ? 'bg-gradient-to-r from-cyan-500/35 to-pink-500/30 border-cyan-300 text-white'
+                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-cyan-300/45 hover:text-white'
+                                }`}
+                              >
+                                {opt.icon} {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 2. Họa Tiết Vân Mây Tường Vân */}
+                      <div className="space-y-1">
+                        <div className="text-[9.5px] font-bold text-slate-300">Vân mây tường vân trên mọi khung:</div>
+                        <div className="flex items-center gap-1">
+                          {CLOUD_VEIN_OPTIONS.map((opt) => {
+                            const active = cloudGlassCfg.cloudVeinLevel === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                title={opt.desc}
+                                onClick={() => {
+                                  const applied = applyCloudGlassConfigToDocument(
+                                    { ...cloudGlassCfg, cloudVeinLevel: opt.id },
+                                    { persistUser: true }
+                                  );
+                                  setCloudGlassCfg(applied);
+                                  addToast?.(`${opt.icon} Đã chuyển vân mây: "${opt.fullLabel}"!`, 'success');
+                                }}
+                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                  active
+                                    ? 'bg-gradient-to-r from-pink-500/35 to-purple-500/30 border-pink-300 text-white'
+                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
+                                }`}
+                              >
+                                {opt.icon} {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 3. Viền 4 Cạnh Theo Chủ Đề */}
+                      <div className="space-y-1">
+                        <div className="text-[9.5px] font-bold text-slate-300">Viền 4 cạnh theo chủ đề ({liveMotif?.name}):</div>
+                        <div className="flex items-center gap-1">
+                          {THEME_BORDER_SYNC_OPTIONS.map((opt) => {
+                            const active = cloudGlassCfg.themeBorderSync === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                title={opt.desc}
+                                onClick={() => {
+                                  const applied = applyCloudGlassConfigToDocument(
+                                    { ...cloudGlassCfg, themeBorderSync: opt.id },
+                                    { persistUser: true }
+                                  );
+                                  setCloudGlassCfg(applied);
+                                  addToast?.(`${opt.icon} Đã bật chế độ viền "${opt.fullLabel}"!`, 'success');
+                                }}
+                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                  active
+                                    ? 'bg-gradient-to-r from-amber-500/35 to-rose-500/30 border-amber-300 text-white'
+                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-amber-300/45 hover:text-white'
+                                }`}
+                              >
+                                {opt.icon} {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 4. Đổi nhanh 4 Chủ Đề Viền & Linh Vật (Strictly Even 2x2 Grid) */}
+                      <div className="space-y-1">
+                        <div className="text-[9.5px] font-bold text-slate-300">Thử nhanh màu viền chủ đề:</div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {LAYOUT_MOTIFS_CATALOG.slice(0, 4).map((m) => {
+                            const active = liveMotif?.id === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  applyLayoutMotifToDocument(m.id, true);
+                                  addToast?.(`${m.icon} Đã chuyển viền & linh vật sang "${m.name}"!`, 'success');
+                                }}
+                                className={`px-2 py-1 rounded-xl text-[9.5px] font-bold border text-left flex items-center gap-1.5 cursor-pointer truncate transition ${
+                                  active
+                                    ? 'bg-white/15 border-amber-300 text-white'
+                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-white/30 hover:text-white'
+                                }`}
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/50"
+                                  style={{ background: `linear-gradient(135deg, ${m.accentA}, ${m.accentB})` }}
+                                />
+                                <span className="truncate">{m.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
 
                     {/* Quick 6-Style Luxury Vietnamese Typography Switcher (All Users) */}
                     <div

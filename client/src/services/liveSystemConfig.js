@@ -30,6 +30,11 @@ import {
   resolveBannerFontId,
   resolveSystemFontPreset
 } from './typographyThemeService.js';
+import {
+  DEFAULT_CLOUD_GLASS_CONFIG,
+  sanitizeCloudGlassConfig,
+  syncSystemDefaultCloudGlass
+} from './cloudGlassStudioService.js';
 
 export const LIVE_CONFIG_EVENT = 'kids-live-config-updated';
 const STORAGE_CACHE_KEY = 'kids_live_bootstrap_cache_v9';
@@ -68,6 +73,7 @@ const DEFAULT_SNAPSHOT = {
     kawaiiBackdropId: DEFAULT_KAWAII_BACKDROP_ID,
     uiThemeMode: 'cosmic',
     layoutMotifId: DEFAULT_LAYOUT_MOTIF_ID,
+    cloudGlassConfig: DEFAULT_CLOUD_GLASS_CONFIG,
     cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
     updateWaitConfig: DEFAULT_UPDATE_WAIT_CONFIG,
     communityChatEnabled: true,
@@ -120,6 +126,7 @@ function sanitizeSystemConfig(rawCfg = {}) {
   const merged = { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
   merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
   merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
+  merged.cloudGlassConfig = sanitizeCloudGlassConfig(merged.cloudGlassConfig);
   merged.cuteCursorConfig = sanitizeCuteCursorConfig(merged.cuteCursorConfig);
   merged.updateWaitConfig = sanitizeUpdateWaitConfig(merged.updateWaitConfig);
   merged.announcementLockedNoDismiss = true;
@@ -161,6 +168,7 @@ function broadcastSnapshot() {
   if (typeof window === 'undefined') return;
   try {
     applyLayoutMotifToDocument(currentSnapshot?.systemConfig?.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID);
+    syncSystemDefaultCloudGlass(currentSnapshot?.systemConfig?.cloudGlassConfig || DEFAULT_CLOUD_GLASS_CONFIG);
     applyTypographyPresetToDocument(
       getActiveFontPreset(currentSnapshot?.systemConfig?.systemFontPreset || DEFAULT_SYSTEM_FONT_PRESET),
       { persistUser: false }

@@ -75,6 +75,11 @@ import {
   sanitizeBorderAnimConfig,
   applyBorderAnimConfigToDocument
 } from '../services/themeBorderEngine.js';
+import {
+  DEFAULT_CLOUD_GLASS_CONFIG,
+  sanitizeCloudGlassConfig,
+  applyCloudGlassConfigToDocument
+} from '../services/cloudGlassStudioService.js';
 import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
@@ -1824,6 +1829,21 @@ export default function AdminDashboardView({
                         </div>
                       </div>
 
+                      <button
+                        type="button"
+                        data-admin-user-vip-card-btn="true"
+                        onClick={() =>
+                          setCredentialSlip({
+                            title: `Thẻ Thông Tin Tài Khoản VIP — ${usr.displayName || usr.username}`,
+                            items: [{ user: usr }]
+                          })
+                        }
+                        className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-pink-500/30 via-purple-500/30 to-cyan-500/30 hover:brightness-115 border border-pink-300/55 text-white text-[11px] font-black cursor-pointer flex items-center justify-center gap-1.5 transition"
+                      >
+                        <span>🪪</span>
+                        <span>Thẻ VIP • Xuất Ảnh PNG HD / QR / Word / Zalo</span>
+                      </button>
+
                       <div className="grid grid-cols-3 gap-1.5 pt-1">
                         <button
                           type="button"
@@ -2971,6 +2991,19 @@ export default function AdminDashboardView({
                 borderAnimConfig={sysConfig.borderAnimConfig || DEFAULT_BORDER_ANIM_CONFIG}
                 previewBorderCfg={previewBorderCfg}
                 onPreviewBorderCfg={onPreviewBorderCfg}
+                cloudGlassConfig={sysConfig.cloudGlassConfig || DEFAULT_CLOUD_GLASS_CONFIG}
+                onPreviewCloudGlass={(nextCloudGlass) => {
+                  applyCloudGlassConfigToDocument(nextCloudGlass, { persistUser: false });
+                }}
+                onPublishCloudGlass={(nextCloudGlass) => {
+                  const clean = sanitizeCloudGlassConfig(nextCloudGlass);
+                  setSysConfig((prev) => ({ ...prev, cloudGlassConfig: clean }));
+                  applyCloudGlassConfigToDocument(clean, { persistUser: false });
+                  runLiveMutation(
+                    () => adminApi.updateConfig({ cloudGlassConfig: clean }),
+                    `☁️ Đã phát Live Layout Trong Suốt (${clean.glassLevel}) • Vân Mây (${clean.cloudVeinLevel}) • Viền (${clean.themeBorderSync}) toàn hệ thống!`
+                  );
+                }}
                 cursorConfig={sysConfig.cuteCursorConfig || DEFAULT_CUTE_CURSOR_CONFIG}
                 previewCursorId={previewCursorId}
                 onPreviewCursor={onPreviewCursor}

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
+import { AccountCredentialCardStudio } from './AccountCredentialCardStudio.jsx';
 import { extractApiErrorMessage, fetchWithTimeout, getStoredAuthToken } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -66,6 +67,7 @@ export default function UserProfileAuthModal({
   const [viewState, setViewState] = useState('profile');
   const [activeProfileTab, setActiveProfileTab] = useState('info'); // info | analytics | attendance | badges | family | security
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [showVipCardStudio, setShowVipCardStudio] = useState(false);
   const [reportTick, setReportTick] = useState(0);
 
   // Live Multi-Module Account Report (Re-computed whenever modal opens or user edits/checks in)
@@ -668,6 +670,17 @@ export default function UserProfileAuthModal({
                   </button>
                 </div>
               </div>
+
+              {/* 1-CLICK VIP ACCOUNT CREDENTIAL CARD STUDIO LAUNCHER */}
+              <button
+                type="button"
+                data-profile-open-vip-card="true"
+                onClick={() => setShowVipCardStudio(true)}
+                className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-pink-500/35 via-purple-500/35 to-cyan-500/35 hover:brightness-115 border border-pink-300/60 text-white font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 cursor-pointer transition"
+              >
+                <span>🪪</span>
+                <span>Mở Thẻ Học Viên VIP (Xuất Siêu Ảnh PNG HD • QR Quét Đăng Nhập • File Word • Zalo)</span>
+              </button>
 
               {/* XP LEVEL PROGRESS BAR */}
               <div className="space-y-1">
@@ -1761,6 +1774,34 @@ export default function UserProfileAuthModal({
           onConfirm={executeResyncVerifiedProfile}
           onCancel={() => setConfirmResetOpen(false)}
         />
+
+        {showVipCardStudio && (
+          <AccountCredentialCardStudio
+            items={[
+              {
+                user: {
+                  id: identity.accountId || currentUser?.id || identity.username,
+                  displayName: profileData.fullName || identity.displayName,
+                  username: identity.username,
+                  email: profileData.email || currentUser?.email || '',
+                  role: currentUser?.role || identity.role || 'student',
+                  level: selectedLevel || currentUser?.level || 'L1',
+                  className: currentUser?.className || profileData.targetLevel || 'Lớp Song Ngữ 3D Chuẩn Quốc Tế',
+                  maxDevices: sessionsData.maxDevices || currentUser?.maxDevices || 5,
+                  expiresAt: currentUser?.expiresAt || null,
+                  stars: Number(stars) || 0,
+                  streak: Number(attendance?.streak) || 0,
+                  mustChangePassword: false
+                }
+              }
+            ]}
+            title={`Thẻ Học Viên VIP — ${profileData.fullName || identity.displayName}`}
+            subtitle="Thẻ Cá Nhân Lụa Mây Trong Suốt • Quét QR Đăng Nhập Nhanh • Tải Siêu Ảnh PNG HD & File Word"
+            oneTimeNotice={false}
+            onClose={() => setShowVipCardStudio(false)}
+            addToast={addToast}
+          />
+        )}
       </div>
     </ViewportModalPortal>
   );

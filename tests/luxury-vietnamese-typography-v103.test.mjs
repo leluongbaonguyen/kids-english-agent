@@ -69,7 +69,7 @@ test('v103 Full-system Vietnamese typography eliminates Outfit/Plus Jakarta fall
   assert.ok(cfgSrc.includes('systemFontPreset'));
   assert.ok(workerSrc.includes('validSystemFonts') && workerSrc.includes('bricolage_luxe'));
 
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v105'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v106'"));
   assert.ok(swSrc.includes('https://fonts.gstatic.com') && swSrc.includes('https://fonts.googleapis.com'));
 
   assert.ok(!hwSrc.includes('phát âm âm /ð/'), 'HomeworkGradingStudioModal typo fixed');

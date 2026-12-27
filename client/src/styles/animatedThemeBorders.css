@@ -164,6 +164,47 @@ main section[class*="rounded-[2"]::after,
   animation-play-state: running;
 }
 
+/* Live 360° Aurora Border Sync Mode (chosen via Cloud-Glass Studio in Header or Admin) */
+html[data-theme-border-sync="aurora"]:not([data-perf-tier="lite"]):not([data-eco-mode="eco"]):not([data-antilag-boost="ultra_smooth"]):not([data-page-hidden="true"]):not([data-fast-scrolling="true"]) :is(
+  .uni-ornate-frame,
+  .studio-surface,
+  .arena-hero-flagship,
+  .kawaii-hero-card,
+  .viewport-modal-panel,
+  [data-fold-section],
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"],
+  .tb-animated-frame
+):not([data-tb-offscreen="true"])::after {
+  animation-play-state: running;
+  opacity: 0.96;
+}
+
+/* Crisp Static Battery-Saver Border Sync Mode (0% idle animation, 100% theme-colored rim) */
+html[data-theme-border-sync="crisp"] :is(
+  .uni-ornate-frame,
+  .studio-surface,
+  .arena-panel,
+  .arena-panel-accent,
+  .arena-hero-flagship,
+  .kawaii-hero-card,
+  .campaign-studio-surface,
+  .viewport-modal-panel,
+  [data-fold-section],
+  header.mobile-top-header,
+  .system-vsidebar,
+  .mobile-bottom-bar > div,
+  main section[class*="rounded-3xl"],
+  main section[class*="rounded-[2"],
+  .tb-animated-frame
+)::after {
+  animation-play-state: paused !important;
+  opacity: 0.84;
+}
+
 /* Eliminate double-overdraw when an animated frame is nested directly inside another animated frame:
    inner frame keeps its crisp luminous border at rest and ignites full spin on hover/focus! */
 :is(.studio-surface, .arena-panel, .arena-panel-accent, [data-fold-section], .viewport-modal-panel)

@@ -42,7 +42,7 @@ test('v96 LoadingSkeleton drives 60fps requestAnimationFrame scaleX glide & velv
   assert.ok(modalSrc.includes('silk-modal-card') && modalSrc.includes('silk-progress-fill'));
   assert.ok(appSrc.includes('window.setTimeout'), 'Heavier idle sweep must defer until after tab paint');
   assert.ok(htmlSrc.includes('kidsBootBreath'), '0ms HTML boot screen must include gentle mascot breathing');
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v105'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v106'"));
 
   // v105 celestial centerpiece & animated SVG milestone icons invariants
   const showcaseSrc = readText('client/src/components/UpdateCelestialShowcase.jsx');

@@ -26,6 +26,13 @@ import {
   BORDER_ANIM_THICKNESSES,
   sanitizeBorderAnimConfig
 } from '../services/themeBorderEngine.js';
+import {
+  DEFAULT_CLOUD_GLASS_CONFIG,
+  GLASS_LEVEL_OPTIONS,
+  CLOUD_VEIN_OPTIONS,
+  THEME_BORDER_SYNC_OPTIONS,
+  sanitizeCloudGlassConfig
+} from '../services/cloudGlassStudioService.js';
 import { normalizeSearchText } from '../services/liveSystemConfig.js';
 
 export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
@@ -43,6 +50,9 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   previewBorderCfg = null,
   onPreviewBorderCfg,
   onPublishBorderAnimConfig,
+  cloudGlassConfig = DEFAULT_CLOUD_GLASS_CONFIG,
+  onPreviewCloudGlass,
+  onPublishCloudGlass,
   cursorConfig = DEFAULT_CUTE_CURSOR_CONFIG,
   previewCursorId = '',
   onPreviewCursor,
@@ -54,7 +64,11 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [motifCategory, setMotifCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [draftCloudGlass, setDraftCloudGlass] = useState(() => sanitizeCloudGlassConfig(cloudGlassConfig));
   const { theme: activeUiTheme, isDark } = useUiTheme();
+
+  const liveCloudGlass = useMemo(() => sanitizeCloudGlassConfig(cloudGlassConfig), [cloudGlassConfig]);
+  const isCloudGlassDirty = JSON.stringify(draftCloudGlass) !== JSON.stringify(liveCloudGlass);
 
   const livePreset = useMemo(
     () => resolveKawaiiBackdrop(activeBackdropId, activeUiTheme),
@@ -117,6 +131,124 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
       className="space-y-4 text-left"
       aria-label="Studio 20 Siêu Linh Vật Huyền Bí & 20 Hình Nền Sáng Dịu Ngọc Trai"
     >
+      {/* GLOBAL TRANSLUCENT SILK-FROST • LUMINOUS CLOUD-VEINS • THEME-ADAPTIVE BORDERS STUDIO (V106) */}
+      <div
+        data-admin-cloud-glass-studio="true"
+        className="rounded-3xl border-2 border-cyan-300/45 bg-slate-950/70 p-4 space-y-3 shadow-xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <span>☁️✨</span>
+              <span>Layout Trong Suốt • Vân Mây Tường Vân • Viền Theo Chủ Đề (Toàn Hệ Thống)</span>
+            </h3>
+            <p className="text-[11px] text-slate-300">
+              Áp dụng mượt 60 FPS không lag lên Header, Sidebar, Mọi Khung Chức Năng, Thẻ &amp; Modal cho toàn bộ 2.000 học viên (không dùng backdrop-filter nặng GPU).
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => onPublishCloudGlass?.(draftCloudGlass)}
+            className={`px-4 py-2 rounded-xl text-xs font-black border flex items-center gap-1.5 cursor-pointer transition ${
+              isCloudGlassDirty
+                ? 'bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300 text-slate-950 border-white shadow-lg'
+                : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-100 border-cyan-300/50'
+            }`}
+          >
+            <UploadCloud className="h-3.5 w-3.5" />
+            <span>{isCloudGlassDirty ? 'Phát Live Toàn Hệ Thống' : 'Đồng Bộ Mặc Định Live'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+          {/* 1. Độ Trong Suốt Nền Lụa */}
+          <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/12 space-y-2">
+            <div className="font-black text-cyan-200">🫧 1. Độ trong suốt lớp Lụa Pha Lê:</div>
+            <div className="flex items-center gap-1.5">
+              {GLASS_LEVEL_OPTIONS.map((opt) => {
+                const active = draftCloudGlass.glassLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...draftCloudGlass, glassLevel: opt.id };
+                      setDraftCloudGlass(next);
+                      onPreviewCloudGlass?.(next);
+                    }}
+                    className={`flex-1 px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-cyan-500/35 to-pink-500/30 border-cyan-300 text-white'
+                        : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <div>{opt.icon} {opt.label}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. Mức Vân Mây & Viền Chủ Đề */}
+          <div className="p-3 rounded-2xl bg-slate-900/80 border border-white/12 space-y-2">
+            <div className="font-black text-pink-200">🌤️ 2. Họa tiết Vân Mây Tường Vân:</div>
+            <div className="flex items-center gap-1.5">
+              {CLOUD_VEIN_OPTIONS.map((opt) => {
+                const active = draftCloudGlass.cloudVeinLevel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...draftCloudGlass, cloudVeinLevel: opt.id };
+                      setDraftCloudGlass(next);
+                      onPreviewCloudGlass?.(next);
+                    }}
+                    className={`flex-1 px-2 py-2 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-pink-500/35 to-purple-500/30 border-pink-300 text-white'
+                        : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <div>{opt.icon} {opt.label}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Viền 4 Cạnh Theo Chủ Đề */}
+          <div className="lg:col-span-2 p-3 rounded-2xl bg-slate-900/80 border border-white/12 space-y-2">
+            <div className="font-black text-amber-200">🎨 3. Đồng bộ Viền 4 Cạnh Theo 20 Chủ Đề Linh Vật:</div>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+              {THEME_BORDER_SYNC_OPTIONS.map((opt) => {
+                const active = draftCloudGlass.themeBorderSync === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...draftCloudGlass, themeBorderSync: opt.id };
+                      setDraftCloudGlass(next);
+                      onPreviewCloudGlass?.(next);
+                    }}
+                    className={`flex-1 px-3 py-2 rounded-xl text-[11px] font-black border text-left transition cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-amber-500/35 to-rose-500/30 border-amber-300 text-white'
+                        : 'bg-slate-950/75 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <div>{opt.icon} {opt.fullLabel}</div>
+                    <div className="text-[10px] font-normal text-slate-300 truncate">{opt.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Even 3-Tab Visual Studio Switcher: 20 Motifs • 20 Backdrops • 30 Cute Cursors */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2 rounded-2xl bg-slate-900/92 border border-amber-300/35">
         <button
