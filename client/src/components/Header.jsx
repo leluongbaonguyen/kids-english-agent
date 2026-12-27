@@ -31,6 +31,12 @@ import {
   applyCloudGlassConfigToDocument,
   subscribeCloudGlassConfig
 } from '../services/cloudGlassStudioService.js';
+import {
+  UI_DENSITY_OPTIONS,
+  getSavedUiDensity,
+  applyUiDensityToDocument,
+  subscribeUiDensity
+} from '../services/uiDensityService.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import {
@@ -191,6 +197,7 @@ export const Header = memo(function Header({
   const [cloudGlassCfg, setCloudGlassCfg] = useState(() =>
     getSavedCloudGlassConfig(getLiveSystemSnapshot()?.systemConfig?.cloudGlassConfig)
   );
+  const [uiDensity, setUiDensity] = useState(() => getSavedUiDensity());
   const liveMotif = useActiveLayoutMotif();
 
   useEffect(() => {
@@ -200,12 +207,14 @@ export const Header = memo(function Header({
     const unsubAuto = subscribeAutopilot((next) => setAutopilotCfg(next));
     const unsubFont = subscribeFontPreset((presetId) => setActiveFontPreset(presetId));
     const unsubCloudGlass = subscribeCloudGlassConfig((cfg) => setCloudGlassCfg(cfg));
+    const unsubDensity = subscribeUiDensity((mode) => setUiDensity(mode));
     return () => {
       unsubFold();
       unsubTimer();
       unsubAuto();
       unsubFont();
       unsubCloudGlass();
+      unsubDensity();
     };
   }, []);
 
@@ -366,7 +375,7 @@ export const Header = memo(function Header({
                 </span>
               )}
 
-              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 group-hover:rotate-3 transition-all duration-300 shadow-[0_4px_14px_rgba(244,114,182,0.35)]`}>
+              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_10px_rgba(244,114,182,0.3)]`}>
                 <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
 
@@ -377,20 +386,21 @@ export const Header = memo(function Header({
                       data-mobile-route-title="true"
                       className="flex md:hidden items-center gap-1 min-w-0"
                     >
-                      <span className="text-sm sm:text-base shrink-0 leading-none">{currentRoute.icon}</span>
-                      <span className="text-[13px] sm:text-[14px] font-black text-white truncate font-heading">
+                      <span className="text-sm shrink-0 leading-none">{currentRoute.icon}</span>
+                      <span className="text-[12.5px] sm:text-[13.5px] font-black text-white truncate font-heading">
                         {currentRoute.path || currentRoute.title}
                       </span>
                     </span>
                   )}
-                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-[15px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-[14px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
                     Kids Academy <span className="hidden sm:inline">🇻🇳</span>
                   </span>
                   <span
+                    data-compact-hide="true"
                     className="hidden xl:inline-flex items-center gap-1 ml-1 pl-1 pr-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/40 text-[10px] font-black text-amber-100 whitespace-nowrap"
                     title={`${liveMotif.name} • Linh vật: ${liveMotif.mascotName} — ${liveMotif.mascotGreeting || ''}`}
                   >
-                    <ThemeMascotArt motifId={liveMotif.id} size={22} showGlow={false} />
+                    <ThemeMascotArt motifId={liveMotif.id} size={20} showGlow={false} />
                     <span>{liveMotif.mascotName}</span>
                   </span>
                 </div>
@@ -833,6 +843,43 @@ export const Header = memo(function Header({
                         </button>
                       </div>
                     )}
+
+                    {/* Eye-Friendly Compact vs Full Layout Density Switcher (All Users) */}
+                    <div
+                      data-header-density-toggle="true"
+                      className="rounded-2xl bg-slate-950/85 border border-emerald-300/35 p-2 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black text-emerald-200">
+                          🫧 Tỷ Lệ Giao Diện Toàn Hệ Thống
+                        </span>
+                        <span className="text-[9.5px] text-slate-300 font-bold">Vừa tầm mắt</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {UI_DENSITY_OPTIONS.map((opt) => {
+                          const active = uiDensity === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              title={opt.desc}
+                              onClick={() => {
+                                const applied = applyUiDensityToDocument(opt.id, { persistUser: true });
+                                setUiDensity(applied);
+                                addToast?.(`${opt.icon} Đã chuyển giao diện sang "${opt.fullLabel}"!`, 'success');
+                              }}
+                              className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-center transition cursor-pointer truncate ${
+                                active
+                                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/30 border-emerald-300 text-white'
+                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-emerald-300/45 hover:text-white'
+                              }`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     {/* System-Wide Translucent Silk-Frost Glass • Luminous Cloud-Veins • Theme-Synced Borders (All Users) */}
                     <div

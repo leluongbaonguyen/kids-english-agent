@@ -71,7 +71,7 @@ export function getInitialSidebarDesktopMode() {
       return saved;
     }
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      return 'expanded';
+      return 'collapsed';
     }
   } catch { }
   return 'hidden';
@@ -172,6 +172,8 @@ function SystemVerticalSidebarInner({
   addToast
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [showToolsSection, setShowToolsSection] = useState(false);
+  const [showSystemSection, setShowSystemSection] = useState(false);
   const learner = useLearnerIdentity(currentUser, currentActor);
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
@@ -654,8 +656,9 @@ function SystemVerticalSidebarInner({
             <ChevronRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           </button>
 
-          {/* Live Dynamic System Mascot Companion Strip (Compact on Mobile Drawer, full on Desktop) */}
+          {/* Live Dynamic System Mascot Companion Strip (Hidden in Compact mode to keep sidebar uncluttered) */}
           <div
+            data-compact-hide="true"
             data-sidebar-mascot-companion={activeMotif.id}
             className={`rounded-2xl border border-amber-300/30 bg-gradient-to-r from-amber-500/12 via-pink-500/10 to-indigo-500/12 flex items-center gap-2 ${
               isMobileDrawer ? 'px-2 py-1.5' : 'px-2.5 py-2 gap-2.5'
@@ -751,21 +754,21 @@ function SystemVerticalSidebarInner({
                             onSelectTab?.(item.id);
                           }}
                           title={`${item.label} — ${item.desc}${!enabledLive ? ' (Đang tạm tắt)' : ''}`}
-                          className={`system-vsidebar-rail-btn relative w-full h-11 rounded-2xl border flex items-center justify-center transition cursor-pointer ${
+                          className={`system-vsidebar-rail-btn relative w-full h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
                             !enabledLive
                               ? 'opacity-45 cursor-not-allowed bg-slate-950/30 border-white/5'
                               : active
-                                ? 'system-vsidebar-item-active bg-gradient-to-r from-pink-500/35 via-fuchsia-500/28 to-cyan-500/30 border-pink-300/75 shadow-[0_4px_14px_rgba(244,114,182,0.28)]'
+                                ? 'system-vsidebar-item-active bg-gradient-to-r from-pink-500/35 via-fuchsia-500/28 to-cyan-500/30 border-pink-300/75 shadow-[0_3px_10px_rgba(244,114,182,0.28)]'
                                 : 'system-vsidebar-item bg-white/[0.03] border-transparent hover:bg-white/[0.09] hover:border-pink-300/30'
                           }`}
                         >
                           {active && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-0.5 top-1/2 -translate-y-1/2 w-[3.5px] h-5 rounded-full bg-gradient-to-b from-pink-400 via-fuchsia-400 to-cyan-300"
+                              className="absolute left-0.5 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full bg-gradient-to-b from-pink-400 via-fuchsia-400 to-cyan-300"
                             />
                           )}
-                          <span className="text-[19px] leading-none">{item.icon}</span>
+                          <span className="text-[16px] leading-none">{item.icon}</span>
                           {item.id === 'co_study' && isCoStudyConnected && (
                             <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
                           )}
@@ -833,22 +836,22 @@ function SystemVerticalSidebarInner({
                               }
                               runAndCloseMobile(() => onSelectTab?.(item.id));
                             }}
-                            className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border text-left transition ${
+                            className={`relative w-full flex items-center gap-2 px-2 py-1.5 rounded-xl border text-left transition ${
                               !enabledLive
                                 ? 'opacity-50 cursor-not-allowed bg-slate-950/30 border-white/5'
                                 : active
-                                  ? 'system-vsidebar-item-active bg-gradient-to-r from-pink-500/32 via-fuchsia-500/22 to-cyan-500/24 border-pink-300/75 text-white shadow-[0_6px_18px_rgba(244,114,182,0.22)] cursor-pointer'
+                                  ? 'system-vsidebar-item-active bg-gradient-to-r from-pink-500/32 via-fuchsia-500/22 to-cyan-500/24 border-pink-300/75 text-white shadow-[0_4px_14px_rgba(244,114,182,0.2)] cursor-pointer'
                                   : 'system-vsidebar-item bg-transparent border-transparent hover:bg-white/[0.065] hover:border-pink-200/25 text-slate-200 cursor-pointer'
                             }`}
                           >
                             {active && (
                               <span
                                 aria-hidden="true"
-                                className="absolute left-0.5 top-1/2 -translate-y-1/2 w-[3.5px] h-6 rounded-full bg-gradient-to-b from-pink-400 via-fuchsia-400 to-cyan-300 shadow-[0_0_8px_rgba(244,114,182,0.85)]"
+                                className="absolute left-0.5 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-gradient-to-b from-pink-400 via-fuchsia-400 to-cyan-300 shadow-[0_0_8px_rgba(244,114,182,0.85)]"
                               />
                             )}
                             <span
-                              className={`system-vsidebar-icon-box h-8 w-8 rounded-xl border flex items-center justify-center text-[16px] leading-none shrink-0 ${
+                              className={`system-vsidebar-icon-box h-7 w-7 rounded-lg border flex items-center justify-center text-[14px] leading-none shrink-0 ${
                                 active
                                   ? 'bg-white/15 border-pink-200/60'
                                   : group.iconBgCls
@@ -858,12 +861,12 @@ function SystemVerticalSidebarInner({
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                                <span className="system-vsidebar-item-label text-[12.5px] font-extrabold leading-tight text-white truncate">
+                                <span className="system-vsidebar-item-label text-[11.5px] font-extrabold leading-tight text-white truncate">
                                   {item.label}
                                 </span>
                                 {renderBadge(liveBadge, badgeTone)}
                               </div>
-                              <div className="system-vsidebar-item-desc text-[10.5px] text-slate-300/85 leading-snug truncate mt-0.5">
+                              <div className="system-vsidebar-item-desc text-[10px] text-slate-300/85 leading-snug truncate mt-0.5">
                                 {item.desc}
                               </div>
                             </div>
@@ -875,34 +878,18 @@ function SystemVerticalSidebarInner({
               );
             })}
 
-            {/* Section: Super Tools & Learning Utilities */}
-            {filteredToolItems.length > 0 && (
-              isCompactRail ? (
-                <div className="pt-2 border-t border-white/10 space-y-1.5">
-                  {filteredToolItems.slice(0, 6).map((tool) => {
-                    const IconComp = tool.Icon;
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        onClick={() => tool.run?.()}
-                        title={`${tool.label} — ${tool.desc}`}
-                        className="system-vsidebar-rail-btn system-vsidebar-item relative w-full h-11 rounded-2xl border border-transparent bg-white/[0.03] hover:bg-white/[0.09] hover:border-cyan-300/35 flex items-center justify-center transition cursor-pointer"
-                      >
-                        <IconComp className={`h-[18px] w-[18px] ${tool.iconColor}`} />
-                        {tool.id === 'tool_ai_copilot' && aiReminderCount > 0 && (
-                          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-slate-950" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
+            {/* Section: Super Tools & Learning Utilities (Folded by default in expanded sidebar; hidden in compact icon rail!) */}
+            {filteredToolItems.length > 0 && !isCompactRail && (
                 <section
                   data-sidebar-group="tools"
                   className="rounded-2xl border border-amber-300/25 bg-white/[0.035] overflow-hidden"
                 >
-                  <div className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowToolsSection((v) => !v)}
+                    aria-expanded={Boolean(showToolsSection || normalizedQuery)}
+                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 cursor-pointer hover:bg-white/[0.04] transition"
+                  >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-6 w-6 rounded-lg border border-amber-400/35 bg-amber-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
                         ✨
@@ -911,12 +898,16 @@ function SystemVerticalSidebarInner({
                         Siêu Công Cụ &amp; Học Liệu
                       </span>
                     </span>
-                    <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300 shrink-0">
-                      {filteredToolItems.length}
+                    <span className="flex items-center gap-1 shrink-0">
+                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300">
+                        {filteredToolItems.length}
+                      </span>
+                      <ChevronRight className={`h-3.5 w-3.5 text-slate-300 transition-transform ${showToolsSection || normalizedQuery ? 'rotate-90' : ''}`} />
                     </span>
-                  </div>
+                  </button>
 
-                  <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                  {(showToolsSection || Boolean(normalizedQuery)) && (
+                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredToolItems.map((tool) => {
                         const IconComp = tool.Icon;
                         return (
@@ -924,19 +915,19 @@ function SystemVerticalSidebarInner({
                             key={tool.id}
                             type="button"
                             onClick={() => runAndCloseMobile(tool.run)}
-                            className="system-vsidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border border-transparent hover:bg-white/[0.065] hover:border-cyan-300/30 text-left transition cursor-pointer"
+                            className="system-vsidebar-item w-full flex items-center gap-2 px-2 py-1.5 rounded-xl border border-transparent hover:bg-white/[0.065] hover:border-cyan-300/30 text-left transition cursor-pointer"
                           >
-                            <span className="system-vsidebar-icon-box h-8 w-8 rounded-xl border border-white/12 bg-white/[0.06] flex items-center justify-center shrink-0">
-                              <IconComp className={`h-4 w-4 ${tool.iconColor}`} />
+                            <span className="system-vsidebar-icon-box h-7 w-7 rounded-lg border border-white/12 bg-white/[0.06] flex items-center justify-center shrink-0">
+                              <IconComp className={`h-3.5 w-3.5 ${tool.iconColor}`} />
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                                <span className="system-vsidebar-item-label text-[12.5px] font-extrabold leading-tight text-white truncate">
+                                <span className="system-vsidebar-item-label text-[11.5px] font-extrabold leading-tight text-white truncate">
                                   {tool.label}
                                 </span>
                                 {renderBadge(tool.badge, tool.badgeTone)}
                               </div>
-                              <div className="system-vsidebar-item-desc text-[10.5px] text-slate-300/85 leading-snug truncate mt-0.5">
+                              <div className="system-vsidebar-item-desc text-[10px] text-slate-300/85 leading-snug truncate mt-0.5">
                                 {tool.desc}
                               </div>
                             </div>
@@ -944,38 +935,22 @@ function SystemVerticalSidebarInner({
                         );
                       })}
                     </div>
+                  )}
                 </section>
-              )
             )}
 
-            {/* Section: System, Sync & Safety */}
-            {filteredSystemItems.length > 0 && (
-              isCompactRail ? (
-                <div className="pt-2 border-t border-white/10 space-y-1.5">
-                  {filteredSystemItems.slice(0, 4).map((sys) => {
-                    const IconComp = sys.Icon;
-                    return (
-                      <button
-                        key={sys.id}
-                        type="button"
-                        onClick={() => sys.run?.()}
-                        title={`${sys.label} — ${sys.desc}`}
-                        className="system-vsidebar-rail-btn system-vsidebar-item relative w-full h-11 rounded-2xl border border-transparent bg-white/[0.03] hover:bg-white/[0.09] hover:border-emerald-300/35 flex items-center justify-center transition cursor-pointer"
-                      >
-                        <IconComp className={`h-[18px] w-[18px] ${sys.iconColor}`} />
-                        {sys.id === 'sys_update' && updateState.hasUpdate && (
-                          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
+            {/* Section: System, Sync & Safety (Folded by default in expanded sidebar; hidden in compact icon rail!) */}
+            {filteredSystemItems.length > 0 && !isCompactRail && (
                 <section
                   data-sidebar-group="system"
                   className="rounded-2xl border border-emerald-300/25 bg-white/[0.035] overflow-hidden"
                 >
-                  <div className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSystemSection((v) => !v)}
+                    aria-expanded={Boolean(showSystemSection || normalizedQuery)}
+                    className="system-vsidebar-group-btn w-full flex items-center justify-between gap-2 px-2.5 py-2 cursor-pointer hover:bg-white/[0.04] transition"
+                  >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-6 w-6 rounded-lg border border-emerald-400/35 bg-emerald-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
                         🛡️
@@ -984,12 +959,16 @@ function SystemVerticalSidebarInner({
                         Hệ Thống &amp; Bảo Mật
                       </span>
                     </span>
-                    <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300 shrink-0">
-                      {filteredSystemItems.length}
+                    <span className="flex items-center gap-1 shrink-0">
+                      <span className="px-1.5 py-[1px] rounded-md bg-white/10 text-[9.5px] font-black text-slate-300">
+                        {filteredSystemItems.length}
+                      </span>
+                      <ChevronRight className={`h-3.5 w-3.5 text-slate-300 transition-transform ${showSystemSection || normalizedQuery ? 'rotate-90' : ''}`} />
                     </span>
-                  </div>
+                  </button>
 
-                  <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
+                  {(showSystemSection || Boolean(normalizedQuery)) && (
+                    <div className="px-1.5 pb-1.5 pt-0.5 space-y-1 border-t border-white/[0.06]">
                       {filteredSystemItems.map((sys) => {
                         const IconComp = sys.Icon;
                         return (
@@ -997,28 +976,28 @@ function SystemVerticalSidebarInner({
                             key={sys.id}
                             type="button"
                             onClick={() => runAndCloseMobile(sys.run)}
-                            className="system-vsidebar-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border border-transparent hover:bg-white/[0.065] hover:border-emerald-300/30 text-left transition cursor-pointer"
+                            className="system-vsidebar-item w-full flex items-center gap-2 px-2 py-1.5 rounded-xl border border-transparent hover:bg-white/[0.065] hover:border-emerald-300/30 text-left transition cursor-pointer"
                           >
-                            <span className="system-vsidebar-icon-box h-8 w-8 rounded-xl border border-white/12 bg-white/[0.06] flex items-center justify-center shrink-0">
-                              <IconComp className={`h-4 w-4 ${sys.iconColor}`} />
+                            <span className="system-vsidebar-icon-box h-7 w-7 rounded-lg border border-white/12 bg-white/[0.06] flex items-center justify-center shrink-0">
+                              <IconComp className={`h-3.5 w-3.5 ${sys.iconColor}`} />
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                                <span className="system-vsidebar-item-label text-[12.5px] font-extrabold leading-tight text-white truncate">
+                                <span className="system-vsidebar-item-label text-[11.5px] font-extrabold leading-tight text-white truncate">
                                   {sys.label}
                                 </span>
                                 {renderBadge(sys.badge, sys.badgeTone)}
                               </div>
-                            <div className="system-vsidebar-item-desc text-[10.5px] text-slate-300/85 leading-snug truncate mt-0.5">
-                              {sys.desc}
+                              <div className="system-vsidebar-item-desc text-[10px] text-slate-300/85 leading-snug truncate mt-0.5">
+                                {sys.desc}
+                              </div>
                             </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
-              )
             )}
           </>
         )}

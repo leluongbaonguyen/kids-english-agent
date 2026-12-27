@@ -44,9 +44,9 @@ export default function GlobalAiCopilotWidget({
   const [isHovered, setIsHovered] = useState(false);
   const [isOrbHidden, setIsOrbHidden] = useState(() => {
     try {
-      return localStorage.getItem(BUBBLE_HIDDEN_KEY) === '1';
+      return localStorage.getItem(BUBBLE_HIDDEN_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -55,8 +55,7 @@ export default function GlobalAiCopilotWidget({
     setIsOrbHidden(val);
     if (val) setActiveNudge(null);
     try {
-      if (val) localStorage.setItem(BUBBLE_HIDDEN_KEY, '1');
-      else localStorage.removeItem(BUBBLE_HIDDEN_KEY);
+      localStorage.setItem(BUBBLE_HIDDEN_KEY, val ? '1' : '0');
     } catch {}
     if (val) {
       addToast?.('✨ Đã ẩn nút Gia Sư AI nổi cho gọn màn hình — mở lại bất cứ lúc nào ở Menu → Gia Sư AI!', 'info');

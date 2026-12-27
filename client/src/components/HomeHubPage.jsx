@@ -172,6 +172,7 @@ export default function HomeHubPage({
   const [showAttendanceDays, setShowAttendanceDays] = useState(false);
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
   const [showDiscoveryPanel, setShowDiscoveryPanel] = useState(false);
+  const [showExtrasShelf, setShowExtrasShelf] = useState(false);
   const [activeMatryoshkaId, setActiveMatryoshkaId] = useState(''); // '' | 'english' | 'chinese' | 'arena' | 'studio' | 'all'
 
   // Obey global/page-wide "Gấp Gọn / Mở Đủ" broadcasts on Quests & Discovery panels too!
@@ -180,6 +181,7 @@ export default function HomeHubPage({
       const targetScope = ev?.detail?.scope || '*';
       if (targetScope === '*' || targetScope === 'home_hub') {
         const nextFolded = Boolean(ev?.detail?.folded);
+        setShowExtrasShelf(!nextFolded);
         setShowQuestsPanel(!nextFolded);
         setShowDiscoveryPanel(!nextFolded);
         if (nextFolded) setShowAttendanceDays(false);
@@ -562,168 +564,148 @@ export default function HomeHubPage({
   const activeCapsule = matryoshkaCapsules.find((c) => c.id === activeMatryoshkaId) || null;
 
   return (
-    <div className="cq-container w-full mx-auto py-0.5 sm:py-2 space-y-3 sm:space-y-4 animate-fadeIn font-sans">
-      {/* 1. STRICTLY SYMMETRIC 50/50 EVEN HERO (6+6 EQUAL HALVES — COMPACT NATIVE MOBILE HEADER!) */}
-      <section className="studio-surface kawaii-hero-card rounded-[20px] sm:rounded-[26px] p-3 sm:p-5 relative overflow-x-clip">
-        <div className="hidden sm:block absolute top-0 inset-x-0 h-[3px] rounded-t-[26px] bg-gradient-to-r from-amber-300 via-rose-400 to-cyan-400 opacity-90" />
-
-        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-5 items-stretch">
-          {/* Left Equal Half (50%): Dynamic System Mascot Medallion + Greeting + 4 EVEN 3D Buttons */}
-          <div className="space-y-2.5 sm:space-y-3 text-left flex flex-col justify-between items-stretch lg:items-start min-w-0">
-            <div className="flex flex-row items-center lg:items-start gap-3 sm:gap-3.5 w-full">
+    <div className="cq-container w-full mx-auto py-0.5 space-y-2.5 animate-fadeIn font-sans">
+      {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (FITS CLEANLY AT TOP — ZERO BLOAT!) */}
+      <section className="studio-surface kawaii-hero-card rounded-2xl p-2.5 sm:p-3.5 relative overflow-x-clip">
+        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3.5 items-center">
+          {/* Left Half: Slim Mascot + Compact Greeting + 4 Sleek Quick Actions */}
+          <div className="space-y-2 text-left min-w-0">
+            <div className="flex items-center gap-2.5 w-full">
               <div
                 data-home-theme-mascot={activeMotif.id}
-                className="relative shrink-0 w-[56px] h-[56px] sm:w-[76px] sm:h-[76px] rounded-[18px] sm:rounded-[22px] kawaii-mascot-badge flex items-center justify-center"
+                className="relative shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-xl kawaii-mascot-badge flex items-center justify-center"
                 title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
               >
-                <ThemeMascotArt motifId={activeMotif.id} size={48} className="sm:hidden" />
-                <ThemeMascotArt motifId={activeMotif.id} size={62} className="hidden sm:block" />
-                <span className="hidden sm:inline-block absolute -bottom-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-rose-400 text-slate-950 text-[8.5px] font-black shadow whitespace-nowrap">
-                  {activeMotif.icon} #{String(activeMotif.number).padStart(2, '0')}
-                </span>
+                <ThemeMascotArt motifId={activeMotif.id} size={40} />
               </div>
 
-              <div className="space-y-1.5 sm:space-y-2 min-w-0 flex-1 w-full flex flex-col items-start">
-                <div className="flex flex-wrap items-center justify-start gap-1.5">
-                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[10px] font-black text-amber-100 whitespace-nowrap">
-                    <span>🇻🇳</span>
-                    <span>{activeMotif.name} • {activeMotif.mascotName}</span>
-                  </div>
-                  <div className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full border text-[9.5px] sm:text-[10px] font-black whitespace-nowrap shadow-sm ${rankInfo.badgeCls}`}>
-                    <span>{rankInfo.icon}</span>
-                    <span>{rankInfo.title}</span>
-                    <span className="font-mono-code opacity-85">• {rankInfo.xp.toLocaleString('en-US')} XP</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1 w-full">
-                  <h2 className="text-[17px] sm:text-2xl lg:text-[26px] font-black font-heading tracking-tight text-white leading-tight text-balance">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2 className="text-[15px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
                     Xin chào,{' '}
                     {leadingActorWords && (
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
                         {leadingActorWords}{' '}
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
-                        {lastActorWord}
-                      </span>
-                      <span>👋</span>
-                    </span>
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
+                      {lastActorWord}
+                    </span>{' '}
+                    👋
                   </h2>
-                  <p className="hidden sm:block text-xs text-slate-200/90 leading-snug">
-                    {activeMotif.mascotGreeting || `${totalEn.toLocaleString('en-US')} Anh 3D • ${totalZh.toLocaleString('en-US')} HSK 3.0 • 300 Ải`}
-                  </p>
-
-                  {rankInfo.nextRank && (
-                    <div className="w-full max-w-sm pt-0.5 sm:pt-1 space-y-1">
-                      <div className="flex items-center justify-between text-[9.5px] sm:text-[10px] font-bold text-slate-300">
-                        <span>Thăng hạng</span>
-                        <span className="font-mono-code text-amber-300">Còn {rankInfo.xpToNext} XP → {rankInfo.nextRank.icon}</span>
-                      </div>
-                      <div className="h-1.5 sm:h-2 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden p-[1px]">
-                        <div
-                          className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
-                          style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
+                    <span>{rankInfo.icon}</span>
+                    <span>{rankInfo.title}</span>
+                  </span>
                 </div>
+
+                {rankInfo.nextRank && (
+                  <div className="flex items-center gap-2 max-w-xs">
+                    <div className="flex-1 h-1.5 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
+                        style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+                      />
+                    </div>
+                    <span className="text-[9.5px] font-mono-code font-bold text-amber-300 whitespace-nowrap">
+                      {rankInfo.xp.toLocaleString('en-US')} XP
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* 4 Symmetric Primary Learning Actions (Chunky 3D Kawaii Pressable Buttons — 2×2 Even!) */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-2.5 w-full pt-0.5">
+            {/* 4 Sleek Compact Primary Launch Buttons (2×2 Mobile / 4×1 Desktop) */}
+            <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
-                className="arena-tactile-btn arena-btn-3d min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500 border-2 border-cyan-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn h-8 sm:h-9 px-2 rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 border border-cyan-200/65 text-white font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer touch-manipulation whitespace-nowrap"
               >
-                <BookOpen className="h-4 w-4 shrink-0" />
-                <span>Anh Ngữ 3D</span>
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Anh 3D</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('chinese_dict')}
-                className="arena-tactile-btn arena-btn-3d min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 border-2 border-pink-200/70 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn h-8 sm:h-9 px-2 rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-400 border border-pink-200/65 text-white font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🀄</span>
-                <span>Tiếng Trung</span>
+                <span className="truncate">Tiếng Trung</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('super_arena')}
-                className="arena-tactile-btn arena-btn-3d min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 border-2 border-amber-200/75 text-white font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn h-8 sm:h-9 px-2 rounded-xl bg-gradient-to-r from-amber-400 via-fuchsia-500 to-violet-600 border border-amber-200/70 text-white font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">🧠</span>
-                <span>300 Ải &amp; Game</span>
+                <span className="truncate">Game 3D</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }))}
-                className="arena-tactile-btn min-h-[42px] sm:min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-500/45 via-teal-500/40 to-cyan-500/45 border-2 border-emerald-300/65 text-emerald-50 font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation whitespace-nowrap"
+                className="arena-tactile-btn h-8 sm:h-9 px-2 rounded-xl bg-gradient-to-r from-emerald-500/45 via-teal-500/40 to-cyan-500/45 border border-emerald-300/60 text-emerald-50 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer touch-manipulation whitespace-nowrap"
               >
                 <span className="shrink-0">💬</span>
-                <span>Chat Chung 🇻🇳</span>
+                <span className="truncate">Chat Chung</span>
               </button>
             </div>
           </div>
 
-          {/* Right Equal Half (50%): 4 Clean Symmetrical Luminous Candy-Plush KPI Cards (2×2 Even!) */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 items-stretch min-w-0 w-full">
-            <div className="kawaii-kpi-card p-2.5 sm:p-3.5 rounded-2xl bg-[#1a1545]/85 border-2 border-cyan-300/35 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[10.5px] font-black text-cyan-200">
-                <span className="truncate">🇬🇧 Anh 3D</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-cyan-400/20 font-mono-code text-[9.5px] sm:text-[10px]">{enPct}%</span>
+          {/* Right Half: 4 Slim Eye-Level KPI Chips (2×2 Mobile / 4×1 Desktop) */}
+          <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-stretch min-w-0 w-full">
+            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#1a1545]/80 border border-cyan-300/35 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[9.5px] font-black text-cyan-200">
+                <span className="truncate">🇬🇧 Anh</span>
+                <span className="font-mono-code">{enPct}%</span>
               </div>
-              <div className="text-base sm:text-xl font-black text-white font-mono-code leading-none">
-                {masteredEnCount} <span className="text-[10px] sm:text-[11px] text-slate-300 font-normal">/ {totalEn.toLocaleString('en-US')}</span>
+              <div className="text-sm font-black text-white font-mono-code leading-none">
+                {masteredEnCount}
               </div>
-              <div className="w-full h-1.5 sm:h-2 rounded-full bg-slate-950/80 overflow-hidden p-[1px]">
+              <div className="w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-cyan-300 to-sky-400 rounded-full" style={{ width: `${Math.max(6, enPct)}%` }} />
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2.5 sm:p-3.5 rounded-2xl bg-[#271544]/85 border-2 border-rose-300/35 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[10.5px] font-black text-rose-200">
-                <span className="truncate">🇨🇳 Trung HSK</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-400/20 font-mono-code text-[9.5px] sm:text-[10px]">{zhPct}%</span>
+            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#271544]/80 border border-rose-300/35 flex flex-col justify-between gap-1 min-w-0">
+              <div className="flex items-center justify-between gap-1 text-[9.5px] font-black text-rose-200">
+                <span className="truncate">🇨🇳 HSK</span>
+                <span className="font-mono-code">{zhPct}%</span>
               </div>
-              <div className="text-base sm:text-xl font-black text-white font-mono-code leading-none">
-                {masteredZhCount} <span className="text-[10px] sm:text-[11px] text-slate-300 font-normal">/ {totalZh.toLocaleString('en-US')}</span>
+              <div className="text-sm font-black text-white font-mono-code leading-none">
+                {masteredZhCount}
               </div>
-              <div className="w-full h-1.5 sm:h-2 rounded-full bg-slate-950/80 overflow-hidden p-[1px]">
+              <div className="w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-pink-400 to-amber-300 rounded-full" style={{ width: `${Math.max(6, zhPct)}%` }} />
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2.5 sm:p-3.5 rounded-2xl bg-[#271d3d]/85 border-2 border-amber-300/35 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center gap-1 text-[10px] sm:text-[10.5px] font-black text-amber-200">
-                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
-                <span className="truncate">Sao Thưởng</span>
+            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#271d3d]/80 border border-amber-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center gap-1 text-[9.5px] font-black text-amber-200">
+                <Star className="h-3 w-3 text-amber-300 fill-amber-300 shrink-0" />
+                <span className="truncate">Sao</span>
               </div>
-              <div className="text-base sm:text-xl font-black text-amber-100 font-mono-code leading-none">
+              <div className="text-sm font-black text-amber-100 font-mono-code leading-none">
                 {effectiveStars.toLocaleString('en-US')}
               </div>
-              <div className="text-[9.5px] sm:text-[10px] text-amber-200/80 font-semibold truncate">
-                {liveSnap.hskLessonsDone}/100 bài • {liveSnap.hskExamsPassed} đề
+              <div className="text-[9px] text-amber-200/80 font-semibold truncate">
+                {liveSnap.hskExamsPassed} đề đạt
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2.5 sm:p-3.5 rounded-2xl bg-[#152840]/85 border-2 border-emerald-300/35 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center gap-1 text-[10px] sm:text-[10.5px] font-black text-emerald-200">
-                <Flame className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                <span className="truncate">Chuỗi Ngày</span>
+            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#152840]/80 border border-emerald-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center gap-1 text-[9.5px] font-black text-emerald-200">
+                <Flame className="h-3 w-3 text-emerald-300 shrink-0" />
+                <span className="truncate">Chuỗi</span>
               </div>
-              <div className="text-base sm:text-xl font-black text-emerald-100 font-mono-code leading-none">
+              <div className="text-sm font-black text-emerald-100 font-mono-code leading-none">
                 {effectiveStreak} 🔥
               </div>
-              <div className="text-[9.5px] sm:text-[10px] text-emerald-200/80 font-semibold truncate">
-                Kỷ lục {attendanceInfo.longestStreak} ngày
+              <div className="text-[9px] text-emerald-200/80 font-semibold truncate">
+                Max {attendanceInfo.longestStreak}d
               </div>
             </div>
           </div>
@@ -733,34 +715,29 @@ export default function HomeHubPage({
         {autopilotOn && latestResume && latestResume.tab !== 'home' && (
           <div
             data-home-auto-resume="true"
-            className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5"
+            className="mt-2 pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="px-2 py-0.5 rounded-lg bg-emerald-400/20 border border-emerald-300/50 text-emerald-200 text-[10px] font-black shrink-0">
-                ⚡ TỰ ĐỘNG NHỚ BÀI
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="px-1.5 py-0.5 rounded-md bg-emerald-400/20 border border-emerald-300/50 text-emerald-200 text-[9.5px] font-black shrink-0">
+                ⚡ TIẾP TỤC
               </span>
-              <span className="text-xs font-black text-white truncate">
+              <span className="text-[11.5px] font-black text-white truncate">
                 {latestResume.icon} {latestResume.title}
               </span>
-              {latestResume.subtitle && (
-                <span className="hidden sm:inline text-[11px] text-slate-300 truncate">
-                  • {latestResume.subtitle}
-                </span>
-              )}
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab?.(latestResume.tab)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer shrink-0 shadow transition"
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0 transition"
             >
-              <span>Tiếp tục ngay</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Học tiếp</span>
+              <ArrowRight className="w-3 h-3" />
             </button>
           </div>
         )}
       </section>
 
-      {/* MANDATORY DAILY GARDEN WATERING ALERT (Cross-System Sync from 500-Plant 3D Garden) */}
+      {/* MANDATORY DAILY GARDEN WATERING ALERT (Slim 1-Line Bar) */}
       {gardenAlert?.isMandatoryAlert && (
         <button
           type="button"
@@ -769,58 +746,36 @@ export default function HomeHubPage({
             try { sessionStorage.setItem('kids_arena_auto_game', 'garden'); } catch {}
             onNavigateTab?.('super_arena');
           }}
-          className="w-full arena-tactile-btn text-left rounded-[18px] px-3.5 py-2.5 border-2 border-amber-400/70 bg-gradient-to-r from-rose-950/95 via-amber-950/90 to-emerald-950/90 hover:border-amber-300 transition flex items-center justify-between gap-2.5 cursor-pointer"
+          className="w-full arena-tactile-btn text-left rounded-xl px-3 py-1.5 border border-amber-400/65 bg-gradient-to-r from-rose-950/90 via-amber-950/85 to-emerald-950/85 hover:border-amber-300 transition flex items-center justify-between gap-2 cursor-pointer"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-amber-400/25 border border-amber-300/60 text-lg flex items-center justify-center shrink-0">
-              💧
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-amber-100 truncate">
-                🚨 BẮT BUỘC TƯỚI CÂY HẰNG NGÀY: {gardenAlert.needsWaterCount} luống thiếu ẩm{gardenAlert.wiltingCount > 0 ? ` (${gardenAlert.wiltingCount} sắp héo!)` : ''}
-              </div>
-              <div className="text-[10.5px] text-emerald-100/85 truncate">
-                Vườn 500 loài 3D • {gardenAlert.weedCount} ô mọc cỏ • Bấm để tưới nước &amp; nhổ cỏ ngay!
-              </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm shrink-0">💧</span>
+            <div className="text-[11px] font-black text-amber-100 truncate">
+              Tưới cây hằng ngày: {gardenAlert.needsWaterCount} luống thiếu ẩm{gardenAlert.wiltingCount > 0 ? ` (${gardenAlert.wiltingCount} sắp héo!)` : ''} • {gardenAlert.weedCount} ô có cỏ
             </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
+          <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
         </button>
       )}
 
-      {/* 1.5 INTERNATIONAL EXAM CENTER SPOTLIGHT (Strictly Even 2-Column Balanced Banner!) */}
+      {/* 2. SLEEK 4-CARD SINGLE-ROW EXAM & AI CLINIC STRIP (2×2 Mobile / 4×1 Desktop) */}
       <section
         data-exam-center-spotlight="true"
         data-even-grid="true"
-        className="grid grid-cols-1 md:grid-cols-2 gap-3"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-2"
       >
         <button
           type="button"
           onClick={() => onNavigateTab?.('english_exams')}
-          className="arena-tactile-btn text-left rounded-[18px] sm:rounded-[20px] p-3 sm:p-4 border-2 border-amber-300/50 bg-gradient-to-br from-[#14173a] via-[#1f143b] to-[#2c1528] hover:border-amber-300 transition flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/45 bg-gradient-to-br from-[#14173a]/90 via-[#1f143b]/90 to-[#2c1528]/90 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
         >
-          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
-            <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-lg sm:text-xl flex items-center justify-center shrink-0">
-              🏛️
-            </span>
-            <div className="min-w-0 space-y-0.5 sm:space-y-1">
-              <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
-                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/45 text-amber-200 text-[9.5px] font-black uppercase">
-                  1,500 Bộ Đề Quốc Tế
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[9.5px] font-black">
-                  Audio · Biểu đồ · AI Nói
-                </span>
-              </div>
-              <h3 className="text-[13px] sm:text-base font-black text-white leading-tight truncate">
-                IELTS (500) · TOEIC/Topic (500) · VSTEP (500)
-              </h3>
-              <p className="hidden sm:block text-[11px] text-slate-300 line-clamp-1">
-                Quy đổi Band 0–9, TOEIC 990 &amp; VSTEP B1–C1 chuẩn phòng thi CBT
-              </p>
-            </div>
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-base flex items-center justify-center shrink-0">
+            🏛️
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11.5px] font-black text-white leading-tight truncate">1,500 Đề Anh</div>
+            <div className="text-[9.5px] text-amber-200/85 truncate">IELTS · TOEIC · VSTEP</div>
           </div>
-          <ArrowRight className="h-5 w-5 text-amber-300 shrink-0" />
         </button>
 
         <button
@@ -829,102 +784,63 @@ export default function HomeHubPage({
             try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
             onNavigateTab?.('chinese_dict');
           }}
-          className="arena-tactile-btn text-left rounded-[18px] sm:rounded-[20px] p-3 sm:p-4 border-2 border-rose-300/50 bg-gradient-to-br from-[#23102f] via-[#1c1336] to-[#111d36] hover:border-rose-300 transition flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-rose-300/45 bg-gradient-to-br from-[#23102f]/90 via-[#1c1336]/90 to-[#111d36]/90 hover:border-rose-300 transition flex items-center gap-2 cursor-pointer"
         >
-          <div className="flex items-center sm:items-start gap-2.5 sm:gap-3 min-w-0">
-            <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-lg sm:text-xl flex items-center justify-center shrink-0">
-              🀄
-            </span>
-            <div className="min-w-0 space-y-0.5 sm:space-y-1">
-              <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
-                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/45 text-rose-200 text-[9.5px] font-black uppercase">
-                  CTI HSK 3.0 Mới Nhất
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[9.5px] font-black">
-                  Studio Audio · Ảnh · HSKK AI
-                </span>
-              </div>
-              <h3 className="text-[13px] sm:text-base font-black text-white leading-tight truncate">
-                Phòng Thi HSK 1–9 CBT &amp; 100 Đề HSK 2–3
-              </h3>
-              <p className="hidden sm:block text-[11px] text-slate-300 line-clamp-1">
-                Đa giọng Nam–Nữ Bắc Kinh, tự sửa lỗi phát âm &amp; đề thích ứng 10,896 từ
-              </p>
-            </div>
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-base flex items-center justify-center shrink-0">
+            🀄
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11.5px] font-black text-white leading-tight truncate">Thi HSK 1–9 CBT</div>
+            <div className="text-[9.5px] text-rose-200/85 truncate">CTI 3.0 · Audio · HSKK</div>
           </div>
-          <ArrowRight className="h-5 w-5 text-rose-300 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab?.('exam_guide')}
           data-exam-guide-banner="true"
-          className="arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-amber-300/45 bg-gradient-to-r from-[#241118] via-[#1c142a] to-[#112036] hover:border-amber-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/40 bg-gradient-to-r from-[#241118]/90 via-[#1c142a]/90 to-[#112036]/90 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/60 text-[#FFF8E7] text-lg flex items-center justify-center shrink-0">
-              📘
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-[#FFF8E7] truncate">
-                Cẩm Nang &amp; Bộ Quy Tắc Đề Thi
-              </div>
-              <div className="hidden sm:block text-[11px] text-amber-100/80 truncate">
-                HSK 1–9 · IELTS · TOEIC · VSTEP &amp; quy đổi điểm
-              </div>
-            </div>
+          <span className="w-8 h-8 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/55 text-[#FFF8E7] text-base flex items-center justify-center shrink-0">
+            📘
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11.5px] font-black text-[#FFF8E7] leading-tight truncate">Cẩm Nang Đề Thi</div>
+            <div className="text-[9.5px] text-amber-100/80 truncate">Luật thi &amp; quy đổi điểm</div>
           </div>
-          <ArrowRight className="h-4 w-4 text-[#F5D38A] shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })}
           data-error-clinic-banner="true"
-          className="arena-tactile-btn text-left rounded-[20px] px-4 py-3 border border-emerald-400/50 bg-gradient-to-r from-[#102624] via-[#131a34] to-[#261226] hover:border-emerald-300 transition flex items-center justify-between gap-3 cursor-pointer shadow"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-emerald-400/45 bg-gradient-to-r from-[#102624]/90 via-[#131a34]/90 to-[#261226]/90 hover:border-emerald-300 transition flex items-center gap-2 cursor-pointer"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-lg flex items-center justify-center shrink-0">
-              🩺
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-white truncate flex items-center gap-1.5">
-                <span className="truncate">Chữa Lỗi &amp; Phát Âm AI</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black shrink-0">
-                  MỚI
-                </span>
-              </div>
-              <div className="hidden sm:block text-[11px] text-emerald-100/85 truncate">
-                Phân tích đáp án 6 tầng, sửa khẩu hình EN/ZH &amp; thu âm chấm ngay
-              </div>
-            </div>
+          <span className="w-8 h-8 rounded-xl bg-emerald-500/25 border border-emerald-300/55 text-emerald-100 text-base flex items-center justify-center shrink-0">
+            🩺
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11.5px] font-black text-white leading-tight truncate">Chữa Lỗi &amp; Phát Âm</div>
+            <div className="text-[9.5px] text-emerald-200/85 truncate">Sửa khẩu hình AI 6 tầng</div>
           </div>
-          <ArrowRight className="h-4 w-4 text-emerald-300 shrink-0" />
         </button>
       </section>
 
-      {/* 2. NESTED 4-HUB DISCOVERY ARCHITECTURE (4 EVEN HUBS → CLICK DRILLS INTO 4 EVEN SUB-MODULES = 16 TOTAL!) */}
+      {/* 3. SLEEK EYE-LEVEL 4-HUB LEARNING GRID (2×2 Mobile / 4×1 Desktop — ZERO BLOAT!) */}
       <section
         data-matryoshka-hub="true"
-        className="studio-surface rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 space-y-3 sm:space-y-3.5"
+        className="studio-surface rounded-2xl p-2.5 sm:p-3.5 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg sm:text-xl shrink-0">{activeCapsule ? activeCapsule.icon : '✨'}</span>
-            <div className="min-w-0">
-              <h3 className="text-[13.5px] sm:text-base font-black text-white leading-tight truncate">
-                {activeCapsule
-                  ? `${activeCapsule.title} (4 Phân Hệ)`
-                  : activeMatryoshkaId === 'all'
-                    ? 'Tất Cả 16 Phân Hệ (Lưới Chẵn)'
-                    : '4 Khu Học Tập Chính'}
-              </h3>
-              <p className="hidden sm:block text-[11px] text-slate-300 truncate">
-                {activeCapsule
-                  ? 'Chọn 1 trong 4 phân hệ bên dưới để vào học ngay'
-                  : 'Mở từng lớp gọn gàng — 4 nhóm lớn × 4 chức năng con cân bằng chẵn'}
-              </p>
-            </div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-base shrink-0">{activeCapsule ? activeCapsule.icon : '✨'}</span>
+            <h3 className="text-xs sm:text-[13.5px] font-black text-white leading-tight truncate">
+              {activeCapsule
+                ? `${activeCapsule.title} (4 Phân Hệ)`
+                : activeMatryoshkaId === 'all'
+                  ? 'Tất Cả 16 Phân Hệ'
+                  : '4 Khu Học Tập Cốt Lõi'}
+            </h3>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -932,7 +848,7 @@ export default function HomeHubPage({
               <button
                 type="button"
                 onClick={() => setActiveMatryoshkaId('')}
-                className="arena-tactile-btn px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[11px] font-black cursor-pointer whitespace-nowrap"
+                className="arena-tactile-btn px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[10.5px] font-black cursor-pointer whitespace-nowrap"
               >
                 ← 4 Khu
               </button>
@@ -940,85 +856,79 @@ export default function HomeHubPage({
             <button
               type="button"
               onClick={() => setActiveMatryoshkaId((cur) => (cur === 'all' ? '' : 'all'))}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[11px] font-black cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[10.5px] font-black cursor-pointer whitespace-nowrap"
             >
-              {activeMatryoshkaId === 'all' ? 'Thu Gọn' : 'Xem 16 Mục'}
+              {activeMatryoshkaId === 'all' ? 'Thu Gọn' : 'Mở 16 Mục'}
             </button>
           </div>
         </div>
 
-        {/* LAYER 1: 4 EVEN MASTER HUBS (2×2 Mobile/Tablet / 4×1 Desktop — ZERO vertical bloat!) */}
+        {/* LAYER 1: 4 COMPACT MASTER HUBS (2×2 Mobile / 4×1 Desktop) */}
         {!activeMatryoshkaId && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
             {matryoshkaCapsules.map((cap) => (
               <button
                 key={cap.id}
                 type="button"
                 data-matryoshka-door={cap.id}
                 onClick={() => setActiveMatryoshkaId(cap.id)}
-                className={`arena-cute-card arena-tactile-btn h-full p-3 sm:p-4 rounded-2xl border-2 bg-gradient-to-br ${cap.gradient} text-left flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer`}
+                className={`arena-cute-card arena-tactile-btn h-full p-2.5 sm:p-3 rounded-xl border bg-gradient-to-br ${cap.gradient} text-left flex flex-col justify-between gap-1.5 cursor-pointer`}
               >
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl sm:rounded-2xl kawaii-mascot-badge flex items-center justify-center text-xl sm:text-2xl shrink-0">
-                      {cap.icon}
-                    </span>
-                    <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-950/75 border border-amber-300/35 text-[9px] sm:text-[9.5px] font-black text-amber-200 whitespace-nowrap">
-                      4 mục {cap.mascot}
-                    </span>
-                  </div>
-                  <div>
-                    <div className="text-[13px] sm:text-[15px] font-black text-white leading-snug line-clamp-2">{cap.title}</div>
-                    <div className="text-[9.5px] sm:text-[10.5px] font-bold text-pink-200/90 mt-0.5 truncate">{cap.regionTag}</div>
-                  </div>
-                  <p className="hidden sm:block text-[11px] text-slate-200/90 leading-relaxed line-clamp-2">{cap.desc}</p>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="h-8 w-8 rounded-lg kawaii-mascot-badge flex items-center justify-center text-lg shrink-0">
+                    {cap.icon}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-slate-950/70 border border-amber-300/35 text-[9px] font-black text-amber-200 whitespace-nowrap">
+                    4 mục {cap.mascot}
+                  </span>
                 </div>
-                <div className="w-full py-1.5 px-2 sm:px-3 rounded-xl bg-slate-950/65 border border-white/15 text-center text-[10.5px] sm:text-[11px] font-black text-cyan-200">
-                  Mở →
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-[13px] font-black text-white leading-snug truncate">{cap.title}</div>
+                  <div className="text-[9.5px] font-semibold text-pink-200/85 truncate">{cap.regionTag}</div>
                 </div>
               </button>
             ))}
           </div>
         )}
 
-        {/* LAYER 2: SELECTED FOLDER'S EXACT 4 EVEN CHILD MODULES (2×2 Mobile / 4×1 Desktop) */}
+        {/* LAYER 2: SELECTED FOLDER'S 4 COMPACT CHILD MODULES (2×2 Mobile / 4×1 Desktop) */}
         {activeCapsule && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 items-stretch animate-fadeIn">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 items-stretch animate-fadeIn">
             {activeCapsule.children.map((tool) => (
               <button
                 key={tool.id}
                 type="button"
                 onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-                className={`arena-cute-card arena-tactile-btn h-full min-h-[104px] sm:min-h-[116px] p-3 sm:p-3.5 rounded-2xl border-2 text-left flex flex-col justify-between gap-2 cursor-pointer ${tool.accent}`}
+                className={`arena-cute-card arena-tactile-btn h-full p-2.5 rounded-xl border text-left flex items-center gap-2 cursor-pointer ${tool.accent}`}
               >
-                <span className="text-xl sm:text-2xl w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0">
+                <span className="text-lg w-8 h-8 rounded-lg bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0">
                   {tool.icon}
                 </span>
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-white leading-snug">{tool.title}</div>
-                  <div className="text-[10px] sm:text-[10.5px] text-slate-200/85 leading-snug line-clamp-2">{tool.subtitle}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11.5px] font-black text-white leading-tight truncate">{tool.title}</div>
+                  <div className="text-[9.5px] text-slate-200/80 truncate mt-0.5">{tool.subtitle}</div>
                 </div>
               </button>
             ))}
           </div>
         )}
 
-        {/* EXPANDED ALL 16 VIEW (8×2 MOBILE / 4×4 DESKTOP — STRICTLY EVEN ZERO-ORPHAN GRID!) */}
+        {/* EXPANDED ALL 16 VIEW (COMPACT GRID: 2-COL MOBILE / 4-COL DESKTOP) */}
         {activeMatryoshkaId === 'all' && (
-          <div data-even-mobile="true" className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 items-stretch animate-fadeIn">
+          <div data-even-mobile="true" className="grid grid-cols-2 md:grid-cols-4 gap-2 items-stretch animate-fadeIn">
             {quickTools.map((tool) => (
               <button
                 key={tool.id}
                 type="button"
                 onClick={() => (tool.action ? tool.action() : onNavigateTab?.(tool.id))}
-                className={`arena-tactile-btn h-full min-h-[76px] sm:min-h-[84px] p-2.5 sm:p-3 rounded-2xl border text-left transition flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1.5 sm:gap-3 cursor-pointer ${tool.accent}`}
+                className={`arena-tactile-btn h-full p-2 rounded-xl border text-left transition flex items-center gap-2 cursor-pointer ${tool.accent}`}
               >
-                <span className="text-xl sm:text-2xl w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0">
+                <span className="text-base w-7 h-7 rounded-lg bg-slate-950/85 border border-white/10 flex items-center justify-center shrink-0">
                   {tool.icon}
                 </span>
-                <div className="space-y-0.5 min-w-0 text-center sm:text-left w-full">
-                  <div className="text-[11.5px] sm:text-[13px] font-black text-white leading-snug line-clamp-2 sm:line-clamp-1">{tool.title}</div>
-                  <div className="hidden sm:block text-[10.5px] text-slate-300 leading-snug line-clamp-1">{tool.subtitle}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-black text-white leading-tight truncate">{tool.title}</div>
+                  <div className="hidden sm:block text-[9.5px] text-slate-300 truncate">{tool.subtitle}</div>
                 </div>
               </button>
             ))}
@@ -1026,8 +936,28 @@ export default function HomeHubPage({
         )}
       </section>
 
-      {/* 3. EXACT 2 COMPACT UTILITY FOLDERS (CHECK-IN & QUESTS | BILINGUAL SPOTLIGHT — BOTH CLOSED BY DEFAULT!) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      {/* 4. COLLAPSED-BY-DEFAULT SECONDARY EXTRAS SHELF (Điểm Danh, Nhiệm Vụ & Thẻ Song Ngữ — Ẩn gọn cho vừa mắt!) */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          data-home-extras-toggle="true"
+          onClick={() => setShowExtrasShelf((v) => !v)}
+          className="w-full px-3 py-2 rounded-xl bg-slate-950/60 hover:bg-slate-900/80 border border-white/15 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm shrink-0">🎯</span>
+            <span className="text-[11.5px] font-black text-slate-100 truncate">
+              Mở rộng: Điểm Danh ({!attendanceInfo.todayBonusClaimed ? '+15⭐' : 'Đã xong'}) • Nhiệm Vụ ({completedQuestsCount}/{dailyQuests.length || 4}) • Thẻ Song Ngữ
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-cyan-200 shrink-0">
+            <span>{showExtrasShelf ? 'Thu gọn' : 'Mở thêm'}</span>
+            {showExtrasShelf ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </span>
+        </button>
+
+        {showExtrasShelf && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 animate-fadeIn">
         {/* Folder A: Unified Daily Check-in + AI Coach Tip + Daily Quests */}
         <section className="studio-surface rounded-2xl border border-amber-400/25 overflow-hidden">
           <button
@@ -1251,6 +1181,8 @@ export default function HomeHubPage({
             </div>
           )}
         </section>
+      </div>
+        )}
       </div>
     </div>
   );

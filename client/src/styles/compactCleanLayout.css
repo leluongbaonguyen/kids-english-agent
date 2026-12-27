@@ -1,0 +1,154 @@
+/* ============================================================================
+   COMPACT EYE-FRIENDLY & DECLUTTERED SYSTEM LAYOUT ENGINE (V107.0)
+   "Nhỏ Gọn Vừa Tầm Mắt • Ẩn Toàn Bộ Bố Cục Dư Thừa • Tập Trung Cốt Lõi"
+
+   Active by default via `html[data-ui-density="compact"]`.
+   - Zero backdrop-filter, zero infinite keyframes (60 FPS locked across all devices).
+   - Shrinks oversized cards, banners, headings, paddings & gaps across ALL modules
+     (Home, Flashcards, Chinese HSK, English Exams, Super Arena, Theory, Scenarios,
+     Video Academy, Daily Planner & Admin) to a refined, comfortable eye-level scale.
+   - Protects interactive Game Canvases (`[data-dino-stage]`, `[data-hanzi-ink-stage]`),
+     Exam papers (`[data-coviet-paper]`), and Locked System Live Ad Banner!
+   ============================================================================ */
+
+/* 1. Hide secondary decorative / rarely-used layout clutter cleanly in Compact mode */
+html[data-ui-density="compact"] [data-compact-hide="true"] {
+  display: none !important;
+}
+
+/* 2. Comfortable Centered Reading & Workspace Width (no giant stretched slabs on wide monitors) */
+html[data-ui-density="compact"] main.app-main-scroll-pad {
+  max-width: 1280px;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  html[data-ui-density="compact"] main.app-main-scroll-pad {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 58px) !important;
+  }
+}
+
+@media (max-width: 639px) {
+  html[data-ui-density="compact"] main.app-main-scroll-pad {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 54px) !important;
+  }
+}
+
+/* 3. Sleek Slim Top Header Chrome (comfortable ~44px height) */
+html[data-ui-density="compact"] header.mobile-top-header {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  border-radius: 16px !important;
+}
+
+html[data-ui-density="compact"] header.mobile-top-header .header-brand-wordmark {
+  font-size: 13.5px !important;
+}
+
+/* 4. Tighter Vertical Sidebar Width (sleek 64px collapsed rail, refined 228px expanded) */
+@media (min-width: 1024px) {
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="expanded"] .app-fixed-vsidebar {
+    width: 228px !important;
+  }
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="expanded"] .app-fixed-header {
+    left: 244px !important;
+  }
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="expanded"] .app-main-col {
+    padding-left: 232px !important;
+  }
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="collapsed"] .app-fixed-vsidebar {
+    width: 64px !important;
+  }
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="collapsed"] .app-fixed-header {
+    left: 80px !important;
+  }
+  html[data-ui-density="compact"] .app-root-shell[data-vsidebar-mode="collapsed"] .app-main-col {
+    padding-left: 72px !important;
+  }
+}
+
+html[data-ui-density="compact"] .system-vsidebar-item-desc {
+  display: none !important;
+}
+
+/* 5. Compact Proportional Card, Section & Panel Spacing Across ALL Feature Pages */
+html[data-ui-density="compact"] main :is(.studio-surface, .glass-panel, .arena-panel, .arena-panel-accent, .arena-hero-flagship, .kawaii-hero-card, .campaign-studio-surface, .cloud-frost-section) {
+  border-radius: 18px;
+}
+
+html[data-ui-density="compact"] main :is(.studio-surface, .glass-panel, .arena-hero-flagship, .kawaii-hero-card, .campaign-studio-surface):not([data-dino-stage="true"]):not([data-coviet-paper]) {
+  padding: 12px 14px;
+}
+
+@media (max-width: 639px) {
+  html[data-ui-density="compact"] main :is(.studio-surface, .glass-panel, .arena-hero-flagship, .kawaii-hero-card, .campaign-studio-surface):not([data-dino-stage="true"]):not([data-coviet-paper]) {
+    padding: 10px 11px;
+  }
+}
+
+/* Scale down overly large Tailwind padding & gap utilities inside main feature modules */
+html[data-ui-density="compact"] main .p-6:not([data-dino-stage="true"]):not([data-coviet-paper]),
+html[data-ui-density="compact"] main .sm\:p-6:not([data-dino-stage="true"]):not([data-coviet-paper]),
+html[data-ui-density="compact"] main .p-7:not([data-dino-stage="true"]):not([data-coviet-paper]),
+html[data-ui-density="compact"] main .p-8:not([data-dino-stage="true"]):not([data-coviet-paper]) {
+  padding: 12px 14px;
+}
+
+html[data-ui-density="compact"] main .p-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
+html[data-ui-density="compact"] main .sm\:p-5:not([data-dino-stage="true"]):not([data-coviet-paper]) {
+  padding: 10px 12px;
+}
+
+html[data-ui-density="compact"] main .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.75rem;
+}
+
+html[data-ui-density="compact"] main .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.625rem;
+}
+
+html[data-ui-density="compact"] main .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
+}
+
+html[data-ui-density="compact"] main .gap-5,
+html[data-ui-density="compact"] main .gap-6 {
+  gap: 0.625rem;
+}
+
+html[data-ui-density="compact"] main .gap-4 {
+  gap: 0.5rem;
+}
+
+/* 6. Refined Eye-Level Typography Hierarchy Inside Feature Workspaces (Zero Giant Oversized Headings!) */
+html[data-ui-density="compact"] main h1:not([data-preserve-size="true"]) {
+  font-size: clamp(1.08rem, 1.8vw, 1.32rem);
+  line-height: 1.25;
+}
+
+html[data-ui-density="compact"] main h2:not([data-preserve-size="true"]) {
+  font-size: clamp(0.98rem, 1.4vw, 1.15rem);
+  line-height: 1.28;
+}
+
+html[data-ui-density="compact"] main h3:not([data-preserve-size="true"]) {
+  font-size: clamp(0.86rem, 1.1vw, 0.96rem);
+  line-height: 1.3;
+}
+
+/* 7. Sleek Compact Interactive Cards & KPI Tiles */
+html[data-ui-density="compact"] main :is(.arena-cute-card, .kawaii-kpi-card, .studio-card, .glass-card) {
+  border-radius: 14px;
+}
+
+/* 8. Compact Modal Frames (fit cleanly inside viewport with zero bloat) */
+html[data-ui-density="compact"] .viewport-modal-panel {
+  border-radius: 20px;
+}
+
+/* 9. Ultra-Slim Contextual Breadcrumb Bar */
+html[data-ui-density="compact"] nav[aria-label="Đường dẫn trang hiện tại"] {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  border-radius: 12px !important;
+}

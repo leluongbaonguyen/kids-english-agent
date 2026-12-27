@@ -213,13 +213,13 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
       window.removeEventListener('kids-speaking-state-changed', onSpeechState);
     };
   }, []);
-  // Default collapsed to sleek low-profile Music Orb; user can drag freely OR hide completely!
+  // Default hidden for a super-clean decluttered workspace; opens on demand from Header/Menu or opt-in!
   const [showWidget, setShowWidget] = useState(false);
   const [isOrbHidden, setIsOrbHidden] = useState(() => {
     try {
-      return localStorage.getItem('kids_float_hidden_music_v1') === '1';
+      return localStorage.getItem('kids_float_hidden_music_v1') !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   const [showAdminModal, setShowAdminModal] = useState(false);
@@ -228,8 +228,7 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
     const val = typeof nextHidden === 'boolean' ? nextHidden : !isOrbHidden;
     setIsOrbHidden(val);
     try {
-      if (val) localStorage.setItem('kids_float_hidden_music_v1', '1');
-      else localStorage.removeItem('kids_float_hidden_music_v1');
+      localStorage.setItem('kids_float_hidden_music_v1', val ? '1' : '0');
     } catch {}
     if (val) {
       setShowWidget(false);

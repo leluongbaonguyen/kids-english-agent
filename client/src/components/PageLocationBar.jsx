@@ -62,12 +62,12 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
   const nextIds = (currentRoute.nextTabs || ['home', 'flashcards', 'chinese_dict', 'super_arena']).slice(0, 4);
 
   return (
-    <div className="w-full mx-auto mb-2 md:mb-2.5 space-y-2">
+    <div className="w-full mx-auto mb-1.5 space-y-1.5">
       <nav
         aria-label="Đường dẫn trang hiện tại"
-        className="flex w-full rounded-xl md:rounded-2xl px-2.5 md:px-4 py-1 md:py-1.5 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-xs"
+        className="flex w-full rounded-xl px-2.5 md:px-3 py-1 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-[11px]"
       >
-        {/* Ultra-Detailed Vietnamese Guided Trail (Slim contextual badge on mobile, full trail on md+) */}
+        {/* Ultra-Slim Guided Trail */}
         <div className="flex items-center gap-1.5 min-w-0">
           {setActiveTab && (
             <button
@@ -77,55 +77,56 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
                 setActiveTab('home');
                 scrollToTop(true);
               }}
-              className="hidden md:inline-flex pl-1.5 pr-2 py-0.5 rounded-xl bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[11px] font-black items-center gap-1.5 shrink-0 cursor-pointer transition whitespace-nowrap"
-              title={`Quay về Trung Tâm Học Viện Việt Nam • ${activeMotif.mascotName}`}
+              className="hidden md:inline-flex px-2 py-0.5 rounded-lg bg-white/[0.08] hover:bg-pink-500/25 border border-white/15 text-slate-100 text-[10.5px] font-black items-center gap-1 shrink-0 cursor-pointer transition whitespace-nowrap"
+              title="Quay về Trung Tâm Học Viện"
             >
-              <ThemeMascotArt motifId={activeMotif.id} size={20} showGlow={false} />
-              <span>Học Viện Việt Nam</span>
+              <Home className="h-3 w-3 text-amber-300 shrink-0" />
+              <span>Trung Tâm</span>
             </button>
           )}
-          <span className="inline-flex items-center gap-1.5 min-w-0">
-            <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-amber-300/70 shrink-0" />
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] text-[10.5px] font-bold text-pink-200 truncate">
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <ChevronRight className="hidden md:inline h-3 w-3 text-amber-300/70 shrink-0" />
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-pink-200 truncate">
               <span className="shrink-0">{currentRoute.groupIcon || '✨'}</span>
               <span className="truncate">{currentRoute.group || 'Học Viện'}</span>
             </span>
           </span>
-          <span className="md:hidden px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-black text-cyan-200 shrink-0 whitespace-nowrap">
+          <span className="md:hidden px-1.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[9.5px] font-black text-cyan-200 shrink-0 whitespace-nowrap">
             {currentRoute.badge}
           </span>
-          <ChevronRight className="hidden md:inline h-3.5 w-3.5 text-amber-300/70 shrink-0" />
-          <span className="hidden md:inline text-sm shrink-0">{currentRoute.icon}</span>
+          <ChevronRight className="hidden md:inline h-3 w-3 text-amber-300/70 shrink-0" />
+          <span className="hidden md:inline text-xs shrink-0">{currentRoute.icon}</span>
           <span className="hidden md:inline font-black text-white truncate">{currentRoute.path || currentRoute.title}</span>
         </div>
 
-        {/* Even Compact Actions: Guided Compass Toggle + Fold/Expand */}
+        {/* Even Compact Actions: Guided Compass Toggle (+ optional Fold/Expand hidden in compact mode) */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setGuideOpen((v) => !v)}
             aria-expanded={guideOpen}
-            className={`px-2.5 py-1 rounded-xl text-[10.5px] font-black border flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
+            className={`px-2 py-0.5 rounded-lg text-[10px] font-black border flex items-center gap-1 cursor-pointer transition whitespace-nowrap ${
               guideOpen
                 ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 border-amber-200'
                 : 'bg-indigo-500/25 hover:bg-indigo-500/40 border-indigo-300/45 text-indigo-100'
             }`}
-            title="Mở bản đồ định hướng từng bước (kiểu Búp Bê Nga)"
+            title="Mở bản đồ định hướng nhanh"
           >
-            <Compass className="h-3.5 w-3.5 shrink-0" />
+            <Compass className="h-3 w-3 shrink-0" />
             <span>Định Hướng</span>
-            <ChevronDown className={`h-3 w-3 transition-transform ${guideOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`h-2.5 w-2.5 transition-transform ${guideOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isCurrentUserSystemOpsAllowed() && (
             <>
               <button
                 type="button"
+                data-compact-hide="true"
                 onClick={() => {
                   setGlobalCompactFold(true);
                   broadcastBulkFold('*', true);
                 }}
-                className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                className="hidden sm:inline-flex px-2 py-0.5 rounded-lg bg-white/[0.07] hover:bg-amber-500/25 border border-white/15 text-slate-200 text-[10px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
                 title="Thu gọn toàn bộ các mục có thể gấp trên trang này"
               >
                 <ChevronsDownUp className="h-3 w-3 shrink-0" />
@@ -133,11 +134,12 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
               </button>
               <button
                 type="button"
+                data-compact-hide="true"
                 onClick={() => {
                   setGlobalCompactFold(false);
                   broadcastBulkFold('*', false);
                 }}
-                className="hidden sm:inline-flex px-2 py-1 rounded-xl bg-white/[0.07] hover:bg-cyan-500/25 border border-white/15 text-slate-200 text-[10.5px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
+                className="hidden sm:inline-flex px-2 py-0.5 rounded-lg bg-white/[0.07] hover:bg-cyan-500/25 border border-white/15 text-slate-200 text-[10px] font-black items-center gap-1 cursor-pointer transition whitespace-nowrap"
                 title="Mở rộng đầy đủ mọi mục trên trang này"
               >
                 <ChevronsUpDown className="h-3 w-3 shrink-0" />
