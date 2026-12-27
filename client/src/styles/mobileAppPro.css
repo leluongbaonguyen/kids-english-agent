@@ -10,20 +10,20 @@
    ============================================================================ */
 
 :root {
-  --mob-gutter: 8px;
-  --mob-header-h: 38px;
-  --mob-dock-h: 44px;
-  --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 48px);
-  --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 46px);
-  --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 58px);
-  --mob-radius-shell: 14px;
-  --mob-radius-card: 12px;
-  --mob-radius-btn: 10px;
-  --mob-card-pad: 8px;
-  --mob-section-gap: 6px;
-  --mob-grid-gap: 6px;
-  --mob-btn-h: 36px;
-  --mob-btn-sm-h: 30px;
+  --mob-gutter: 6px;
+  --mob-header-h: 34px;
+  --mob-dock-h: 40px;
+  --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 42px);
+  --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 40px);
+  --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 50px);
+  --mob-radius-shell: 12px;
+  --mob-radius-card: 10px;
+  --mob-radius-btn: 8px;
+  --mob-card-pad: 6px;
+  --mob-section-gap: 5px;
+  --mob-grid-gap: 5px;
+  --mob-btn-h: 32px;
+  --mob-btn-sm-h: 28px;
 }
 
 /* ============================================================================
@@ -80,7 +80,11 @@ select {
     display: none !important;
   }
 
-  /* Slimmer, eye-level mobile padding & gaps across ALL feature pages */
+  /* Slimmer, micro-scale mobile padding & gaps across ALL feature pages */
+  main {
+    font-size: 12px;
+  }
+
   main section[class*="rounded-3xl"],
   main section[class*="rounded-[2"],
   .studio-surface,
@@ -91,46 +95,48 @@ select {
   .arena-panel-accent,
   [data-fold-section],
   .cloud-frost-section {
-    padding: 8px !important;
+    padding: 6px !important;
     border-radius: var(--mob-radius-shell) !important;
     box-sizing: border-box !important;
   }
 
   /* Shrink oversized Tailwind utilities automatically on mobile across every subpage */
+  main .p-3:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .p-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .p-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .p-6:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .p-7:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .p-8:not([data-dino-stage="true"]):not([data-coviet-paper]) {
-    padding: 8px !important;
+    padding: 6px !important;
   }
 
   main .px-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .px-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .px-6:not([data-dino-stage="true"]):not([data-coviet-paper]) {
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
   }
 
+  main .py-3:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .py-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .py-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
   main .py-6:not([data-dino-stage="true"]):not([data-coviet-paper]) {
-    padding-top: 7px !important;
-    padding-bottom: 7px !important;
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
   }
 
   main .space-y-6 > :not([hidden]) ~ :not([hidden]),
   main .space-y-5 > :not([hidden]) ~ :not([hidden]),
   main .space-y-4 > :not([hidden]) ~ :not([hidden]),
   main .space-y-3 > :not([hidden]) ~ :not([hidden]) {
-    margin-top: 6px !important;
+    margin-top: 5px !important;
   }
 
   main .gap-4,
   main .gap-5,
   main .gap-6,
   main .gap-3 {
-    gap: 6px !important;
+    gap: 5px !important;
   }
 
   /* Ultra-slim Live Broadcast Ticker on phones */
@@ -176,12 +182,13 @@ select {
 
   html body header.mobile-top-header {
     min-height: var(--mob-header-h);
-    padding: 3px 7px !important;
+    padding: 2px 6px !important;
     border-radius: var(--mob-radius-shell) !important;
   }
 
   html body header.mobile-top-header button {
-    min-height: 30px;
+    min-height: 26px;
+    height: 28px;
   }
 
   .app-main-scroll-pad {
@@ -264,23 +271,28 @@ select {
      4. ULTRA-COMPACT EYE-LEVEL MOBILE TYPOGRAPHY, CARDS & MODALS
      ========================================================================== */
   main h1:not([data-preserve-size="true"]) {
-    font-size: clamp(0.92rem, 3.8vw, 1.08rem) !important;
-    line-height: 1.22 !important;
+    font-size: clamp(0.82rem, 3.4vw, 0.94rem) !important;
+    line-height: 1.2 !important;
   }
 
   main h2:not([data-preserve-size="true"]) {
-    font-size: clamp(0.84rem, 3.4vw, 0.96rem) !important;
-    line-height: 1.25 !important;
+    font-size: clamp(0.76rem, 3.1vw, 0.88rem) !important;
+    line-height: 1.22 !important;
   }
 
   main h3:not([data-preserve-size="true"]) {
-    font-size: clamp(0.78rem, 3.1vw, 0.88rem) !important;
-    line-height: 1.26 !important;
+    font-size: clamp(0.72rem, 2.9vw, 0.82rem) !important;
+    line-height: 1.24 !important;
   }
 
   main :is(.text-xl, .text-2xl, .text-3xl):not([data-preserve-size="true"]) {
-    font-size: 1rem !important;
-    line-height: 1.25 !important;
+    font-size: 0.9rem !important;
+    line-height: 1.22 !important;
+  }
+
+  /* Slimmer mobile flashcards */
+  .card-flip-item {
+    height: 248px !important;
   }
 
   /* Compact iOS-safe input ergonomics */

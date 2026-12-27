@@ -85,23 +85,23 @@ export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = 
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className="relative flex flex-col items-center justify-center min-h-[38px] py-0.5 px-0.5 rounded-xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
+              className="relative flex flex-col items-center justify-center min-h-[34px] py-0.5 px-0.5 rounded-xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
             >
               {/* Native Top Active Pill Indicator */}
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-5 h-[2px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_6px_rgba(244,114,182,0.8)]`}
+                  className={`absolute top-0 left-1/2 -translate-x-1/2 w-4 h-[2px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_6px_rgba(244,114,182,0.8)]`}
                 />
               )}
 
               <div
-                className={`relative flex items-center justify-center h-5 w-9 rounded-full transition-colors duration-150 ${
+                className={`relative flex items-center justify-center h-4 w-8 rounded-full transition-colors duration-150 ${
                   isActive ? `${tab.activeBg} ring-1 ring-white/20` : 'bg-transparent'
                 }`}
               >
                 <MainIcon
-                  className={`h-[15px] w-[15px] transition-colors ${
+                  className={`h-[14px] w-[14px] transition-colors ${
                     isActive ? tab.activeIcon : 'text-slate-300 mobile-dock-icon-idle'
                   }`}
                   strokeWidth={isActive ? 2.4 : 1.9}
@@ -122,7 +122,7 @@ export function MobileBottomBar({ activeTab, setActiveTab, canUseDailyPlanner = 
               </div>
 
               <span
-                className={`mt-0.5 text-[9px] leading-none tracking-tight truncate max-w-full transition-colors ${
+                className={`mt-0.5 text-[8.5px] leading-none tracking-tight truncate max-w-full transition-colors ${
                   isActive ? 'font-black text-white mobile-dock-label-active' : 'font-bold text-slate-300 mobile-dock-label-idle'
                 }`}
               >

@@ -416,6 +416,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   });
   const [vocab30TargetLevel, setVocab30TargetLevel] = useState(1);
   const [examTargetLevel, setExamTargetLevel] = useState('all');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
       const q = sessionStorage.getItem('kids_zh_search_query');
@@ -762,8 +763,49 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
 
   return (
     <div className="cq-container w-full mx-auto py-0.5 sm:py-2 space-y-3 sm:space-y-5 animate-fadeIn">
-      {/* TOP MODE SWITCHER: SYMMETRIC 2×4 / 4×2 CENTERED GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full p-2 sm:p-2.5 rounded-2xl sm:rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg">
+      {/* ULTRA-COMPACT MOBILE UNIFIED NAV BAR (Core 2 tabs + Hidden Drawer for remaining 6 tabs) */}
+      <div className="sm:hidden flex items-center gap-1 p-1 rounded-xl bg-slate-950/35 border border-white/15">
+        <button
+          type="button"
+          onClick={() => setActiveSection('dictionary')}
+          className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-black transition cursor-pointer truncate ${
+            activeSection === 'dictionary' || activeSection === 'hsk30_11k'
+              ? 'bg-gradient-to-r from-rose-600 to-amber-500 text-white'
+              : 'text-slate-200 bg-white/5'
+          }`}
+        >
+          🀄 Từ Điển
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setExamTargetLevel('all');
+            setActiveSection('exams');
+          }}
+          className={`flex-1 py-1.5 px-2 rounded-lg text-[10.5px] font-black transition cursor-pointer truncate ${
+            activeSection === 'exams'
+              ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+              : 'text-purple-200 bg-white/5'
+          }`}
+        >
+          📝 Thi HSK
+        </button>
+        <button
+          type="button"
+          data-mobile-zh-more-tabs="true"
+          onClick={() => setMobileNavOpen((v) => !v)}
+          className={`py-1.5 px-2.5 rounded-lg text-[10.5px] font-black border transition cursor-pointer whitespace-nowrap ${
+            mobileNavOpen
+              ? 'bg-amber-400 text-slate-950 border-amber-200'
+              : 'bg-white/10 text-amber-200 border-white/15'
+          }`}
+        >
+          {mobileNavOpen ? '▲ Ẩn' : '▾ Khác (6)'}
+        </button>
+      </div>
+
+      {/* FULL MODE SWITCHER (Desktop always visible; Mobile hidden inside collapsed tab until tapped!) */}
+      <div className={`${mobileNavOpen ? 'grid' : 'hidden sm:grid'} grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 w-full p-1.5 sm:p-2.5 rounded-2xl sm:rounded-3xl bg-slate-950/95 border border-white/[0.08] shadow-lg`}>
         <button
           type="button"
           onClick={() => setActiveSection('dictionary')}

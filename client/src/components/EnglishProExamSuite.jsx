@@ -1013,6 +1013,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [formatFilter, setFormatFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
+  const [mobileExamExtrasOpen, setMobileExamExtrasOpen] = useState(false);
 
   const [photoBuilderMode, setPhotoBuilderMode] = useState(() => {
     try {
@@ -2303,6 +2304,23 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
         }}
       />
 
+      {/* Mobile Ultra-Slim 1-Row Unified Exam Bar (Hides giant CoViet Hero, 4 KPIs, Difficulty & Photo Cards until tapped!) */}
+      <div className="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-[#C99B3B]/50 bg-slate-950/35">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-sm shrink-0">🏛️</span>
+          <span className="text-[11.5px] font-black text-white truncate">2,500 Đề IELTS·TOEIC·VSTEP</span>
+        </div>
+        <button
+          type="button"
+          data-mobile-exam-more-tabs="true"
+          onClick={() => setMobileExamExtrasOpen((v) => !v)}
+          className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/45 text-[10px] font-black text-amber-200 shrink-0 cursor-pointer whitespace-nowrap"
+        >
+          {mobileExamExtrasOpen ? '▲ Ẩn' : '▾ Mở rộng'}
+        </button>
+      </div>
+
+      <div className={`${mobileExamExtrasOpen ? 'space-y-2.5' : 'hidden sm:block sm:space-y-5'}`}>
       <div className="rounded-3xl overflow-hidden border-2 border-[#C99B3B]/65 bg-gradient-to-br from-[#0e1525] via-[#131b2e] to-[#231521] shadow-xl">
         <CoVietMeanderStrip tone="gold" />
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2409,6 +2427,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
           <div className="text-xs sm:text-sm font-black">🎯 Bài Tập Nhanh Gắn Ảnh Thực Tế (Tự Chấm Ngay)</div>
           <div className="text-[11px] opacity-85 mt-0.5">Luyện 12 / 20 / 32 / 48 câu theo ảnh · Audio bản ngữ, Từ vựng & Ngữ pháp</div>
         </button>
+      </div>
       </div>
 
       {photoBuilderMode && (

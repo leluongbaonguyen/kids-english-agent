@@ -452,6 +452,7 @@ export default function FullSystemVocabularyView({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedWordType, setSelectedWordType] = useState('all');
   const [masteryFilter, setMasteryFilter] = useState('all'); // 'all' | 'mastered' | 'unmastered'
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
       const q = sessionStorage.getItem('kids_en_search_query');
@@ -827,16 +828,16 @@ export default function FullSystemVocabularyView({
 
   return (
     <div className="cq-container w-full mx-auto space-y-3 sm:space-y-6 animate-fadeIn pb-6 sm:pb-12 select-none">
-      {/* 1. COMPACT COMMAND HEADER & SYMMETRIC 5×2 / 10×1 LEVEL GRID */}
-      <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-3 sm:p-5 shadow-lg overflow-hidden space-y-2.5 sm:space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
-          <div className="min-w-0 text-left">
-            <div className="flex flex-wrap items-center justify-between md:justify-start gap-2">
-              <h1 className="text-base sm:text-xl md:text-2xl font-black font-heading text-white tracking-tight">
-                Kho Từ Anh 3D ({(stats.total || vocabList.length).toLocaleString()})
+      {/* 1. COMPACT COMMAND HEADER & COLLAPSIBLE MOBILE LEVEL/TOOLS DRAWER */}
+      <div className="relative rounded-2xl sm:rounded-3xl border border-cyan-400/35 bg-gradient-to-r from-slate-950/95 via-indigo-950/90 to-slate-950/95 p-2 sm:p-5 shadow-lg overflow-hidden space-y-2 sm:space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 text-left flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-xs sm:text-xl md:text-2xl font-black font-heading text-white tracking-tight truncate">
+                Anh 3D ({(stats.total || vocabList.length).toLocaleString()})
               </h1>
-              <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] sm:text-[10.5px] font-black font-mono-code">
-                ⭐ {stats.mastered} ({stats.pct}%)
+              <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[9.5px] sm:text-[10.5px] font-black font-mono-code shrink-0">
+                ⭐ {stats.pct}%
               </span>
             </div>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 hidden sm:block">
@@ -844,8 +845,39 @@ export default function FullSystemVocabularyView({
             </p>
           </div>
 
-          {/* Compact Action Strip — Strictly Even 2×2 on mobile, inline flex on sm+ */}
-          <div data-even-mobile="true" className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-1.5 shrink-0 w-full sm:w-auto">
+          {/* Mobile Single-Row Core Trigger (Tự đọc + Collapsed Drawer for 10 Levels & Tools) */}
+          <div className="flex sm:hidden items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isAutoPlay;
+                setIsAutoPlay(next);
+                if (next && filteredList.length > 0) {
+                  const target = filteredList[0];
+                  setActiveSpotlight(target);
+                  playAudio(target.word);
+                }
+              }}
+              className={`px-2 py-1 rounded-lg font-black text-[10px] border cursor-pointer whitespace-nowrap ${
+                isAutoPlay ? 'bg-amber-400 text-slate-950 border-yellow-200' : 'bg-white/10 text-white border-white/15'
+              }`}
+            >
+              {isAutoPlay ? `⏸ ${autoPlayTimer}s` : '▶ Đọc'}
+            </button>
+            <button
+              type="button"
+              data-mobile-vocab-more-tabs="true"
+              onClick={() => setMobileNavOpen((v) => !v)}
+              className={`px-2 py-1 rounded-lg font-black text-[10px] border cursor-pointer whitespace-nowrap ${
+                mobileNavOpen ? 'bg-cyan-400 text-slate-950 border-cyan-200' : 'bg-white/10 text-cyan-200 border-white/15'
+              }`}
+            >
+              {mobileNavOpen ? '▲ Ẩn' : `▾ ${selectedLevel === 'all' ? 'Cấp độ' : selectedLevel}`}
+            </button>
+          </div>
+
+          {/* Desktop Action Strip (Hidden inside collapsed drawer on mobile!) */}
+          <div data-even-mobile="true" className={`${mobileNavOpen ? 'hidden' : 'hidden'} sm:flex sm:items-center sm:justify-end gap-1.5 shrink-0 w-auto`}>
             <button
               onClick={() => {
                 const next = !isAutoPlay;
@@ -919,8 +951,8 @@ export default function FullSystemVocabularyView({
           </div>
         </div>
 
-        {/* Exact 5×2 Symmetric Level Grid on Mobile/Tablet -> 10×1 on Desktop (Zero hidden scroll!) */}
-        <div className="grid grid-cols-5 lg:grid-cols-10 gap-1.5 pt-2.5 border-t border-white/[0.08]">
+        {/* Exact 5×2 Symmetric Level Grid (Collapsed by default on Mobile <sm; always visible on sm+!) */}
+        <div className={`${mobileNavOpen ? 'grid' : 'hidden sm:grid'} grid-cols-5 lg:grid-cols-10 gap-1 sm:gap-1.5 pt-2 border-t border-white/[0.08]`}>
           {COURSE_LEVELS.map((lvl) => {
             const theme = LEVEL_THEMES[lvl.id] || LEVEL_THEMES.L1;
             const count = stats.levelCounts[lvl.id] || 150;

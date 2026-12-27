@@ -66,5 +66,5 @@ test('App shell, Header, Sidebar, Breadcrumb, HomeHub & Floating Widgets are dec
   assert.ok(aiOrbJsx.includes("localStorage.getItem(BUBBLE_HIDDEN_KEY) !== '0'"));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v110';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v111';"));
 });

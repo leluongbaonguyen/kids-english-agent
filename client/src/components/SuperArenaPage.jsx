@@ -163,6 +163,7 @@ export default function SuperArenaPage() {
   const [openArenaFolder, setOpenArenaFolder] = useState(''); // '' | 'filters' | 'tools'
   const [showExerciseConfigFolder, setShowExerciseConfigFolder] = useState(false);
   const [showAcademic2000Folder, setShowAcademic2000Folder] = useState(false);
+  const [mobileHeroExpanded, setMobileHeroExpanded] = useState(false);
   const [showUniversal2000Folder, setShowUniversal2000Folder] = useState(false);
   const [showAiDirectorMatrix, setShowAiDirectorMatrix] = useState(false);
   const [universalRegFilter, setUniversalRegFilter] = useState('all'); // 'all' | 'daily_comm' | 'academic'
@@ -980,10 +981,26 @@ export default function SuperArenaPage() {
             )}
           </div>
         ) : (
-          <div className="relative arena-hero-flagship arena-reticle rounded-[26px] overflow-hidden">
-            <div className="arena-kawaii-topstripe" aria-hidden="true" />
+          <div className="relative arena-hero-flagship arena-reticle rounded-2xl sm:rounded-[26px] overflow-hidden">
+            <div className="arena-kawaii-topstripe hidden sm:block" aria-hidden="true" />
             <CelebrationBurst burstKey={arenaBurstKey} />
-            <div className="p-3 sm:p-5 space-y-2.5 sm:space-y-3">
+            {/* Mobile Ultra-Slim 1-Row Unified Arena Bar (Hides giant Pet/Badges/Gauges until tapped!) */}
+            <div className="sm:hidden px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-sm shrink-0">🧠</span>
+                <span className="text-[11.5px] font-black text-white truncate">Đấu Trường • {stagesClearedCount}/{TOTAL_STAGES} Ải</span>
+                <span className="text-[10px] font-black text-amber-300 shrink-0">⭐{campaignStarsCount}</span>
+              </div>
+              <button
+                type="button"
+                data-mobile-arena-more-tabs="true"
+                onClick={() => setMobileHeroExpanded((v) => !v)}
+                className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-[10px] font-black text-cyan-200 shrink-0 cursor-pointer"
+              >
+                {mobileHeroExpanded ? '▲ Ẩn' : '▾ Thống kê'}
+              </button>
+            </div>
+            <div className={`${mobileHeroExpanded ? 'block' : 'hidden sm:block'} p-2.5 sm:p-5 space-y-2.5 sm:space-y-3`}>
               {/* TOP 100% SYMMETRIC EVEN COMMAND HEADER (6+6 EQUAL HALVES — COMPACT HORIZONTAL ON MOBILE!) */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-4 items-stretch">
                 {/* Left Equal Half (6/12): Mascot Medallion & Identity */}

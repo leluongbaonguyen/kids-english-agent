@@ -468,6 +468,7 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [selectedHsk, setSelectedHsk] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
+  const [mobileScenariosMoreOpen, setMobileScenariosMoreOpen] = useState(false);
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [listData, setListData] = useState({ total: 0, totalPages: 1, items: [] });
@@ -2905,9 +2906,31 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   // =========================================================================
   return (
     <div data-daily-scenarios-lobby="true" className="w-full mx-auto space-y-4 animate-fadeIn">
-      {/* Hero Banner with 4 EVEN KPIs */}
-      <section className="rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#14193a] via-[#1a133d] to-[#0f172a] p-4 sm:p-5 shadow-2xl space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Mobile Ultra-Slim 1-Row Scenarios Strip (Core AI Mic + Hidden Drawer for KPIs & extra buttons) */}
+      <div className="sm:hidden flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border border-amber-400/35 bg-slate-950/35">
+        <span className="text-[11.5px] font-black text-white truncate">🎭 1,000 Tình Huống</span>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleOpenLiveDialogue(selectedTheme !== 'all' ? selectedTheme : 'cafe_boba', 'themes')}
+            className="px-2 py-0.5 rounded-lg bg-emerald-400 text-slate-950 text-[10px] font-black cursor-pointer whitespace-nowrap"
+          >
+            🎙️ Nói AI
+          </button>
+          <button
+            type="button"
+            data-mobile-scenarios-more-tabs="true"
+            onClick={() => setMobileScenariosMoreOpen((v) => !v)}
+            className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-[10px] font-black text-amber-200 cursor-pointer whitespace-nowrap"
+          >
+            {mobileScenariosMoreOpen ? '▲ Ẩn' : '▾ Thêm'}
+          </button>
+        </div>
+      </div>
+
+      {/* Hero Banner with 4 EVEN KPIs (Desktop full; Mobile hides Hero+KPIs inside collapsed tab, keeping Search visible!) */}
+      <section className="rounded-2xl sm:rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#14193a] via-[#1a133d] to-[#0f172a] p-2 sm:p-5 shadow-2xl space-y-2 sm:space-y-4">
+        <div className={`${mobileScenariosMoreOpen ? 'flex' : 'hidden sm:flex'} flex-col lg:flex-row lg:items-center justify-between gap-3`}>
           <div className="space-y-1 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[11px] font-black">
               <Database className="w-3.5 h-3.5" />
@@ -3000,8 +3023,8 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
           </div>
         )}
 
-        {/* Strictly EVEN 4-Card KPI Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* Strictly EVEN 4-Card KPI Grid (Hidden on Mobile unless expanded!) */}
+        <div className={`${mobileScenariosMoreOpen ? 'grid' : 'hidden sm:grid'} grid-cols-2 lg:grid-cols-4 gap-2.5`}>
           {[
             { label: 'Tổng bài trong CSDL SQLite', val: `${themesMeta.totalScenarios.toLocaleString('vi-VN')} bài`, tone: 'text-amber-300 border-amber-400/35' },
             { label: 'Tổng số trang hội thoại', val: `${(themesMeta.totalScenarios * 20).toLocaleString('vi-VN')} trang`, tone: 'text-cyan-300 border-cyan-400/35' },

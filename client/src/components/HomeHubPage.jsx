@@ -173,6 +173,7 @@ export default function HomeHubPage({
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
   const [showDiscoveryPanel, setShowDiscoveryPanel] = useState(false);
   const [showExtrasShelf, setShowExtrasShelf] = useState(false);
+  const [mobileExamDrawerOpen, setMobileExamDrawerOpen] = useState(false);
   const [activeMatryoshkaId, setActiveMatryoshkaId] = useState(''); // '' | 'english' | 'chinese' | 'arena' | 'studio' | 'all'
 
   // Obey global/page-wide "Gấp Gọn / Mở Đủ" broadcasts on Quests & Discovery panels too!
@@ -565,24 +566,24 @@ export default function HomeHubPage({
 
   return (
     <div className="cq-container w-full mx-auto py-0.5 space-y-2.5 animate-fadeIn font-sans">
-      {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (ULTRA-SLIM ON PHONES!) */}
-      <section className="studio-surface kawaii-hero-card rounded-2xl p-2 sm:p-3.5 relative overflow-x-clip">
-        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-3.5 items-center">
-          {/* Left Half: Slim Mascot + Compact Greeting + Desktop-Only Quick Actions (Phones already have Bottom Dock!) */}
+      {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (SINGLE MICRO-LINE ON PHONES!) */}
+      <section className="studio-surface kawaii-hero-card rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 relative overflow-x-clip">
+        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-1.5 sm:gap-3.5 items-center">
+          {/* Left Half: Tiny Mascot + Compact Greeting (+ inline micro stats on mobile!) */}
           <div className="space-y-1.5 sm:space-y-2 text-left min-w-0">
             <div className="flex items-center gap-2 w-full">
               <div
                 data-home-theme-mascot={activeMotif.id}
-                className="relative shrink-0 w-9 h-9 sm:w-12 sm:h-12 rounded-xl kawaii-mascot-badge flex items-center justify-center"
+                className="relative shrink-0 w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl kawaii-mascot-badge flex items-center justify-center"
                 title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
               >
-                <ThemeMascotArt motifId={activeMotif.id} size={32} className="sm:hidden" />
+                <ThemeMascotArt motifId={activeMotif.id} size={24} className="sm:hidden" />
                 <ThemeMascotArt motifId={activeMotif.id} size={40} className="hidden sm:block" />
               </div>
 
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center justify-between sm:justify-start gap-1.5">
-                  <h2 className="text-[13px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
+                  <h2 className="text-[12px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
                     Xin chào,{' '}
                     {leadingActorWords && (
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
@@ -594,6 +595,11 @@ export default function HomeHubPage({
                     </span>{' '}
                     👋
                   </h2>
+                  {/* Mobile Inline Micro Stats (Replaces 4 bulky KPI cards on phones!) */}
+                  <span className="sm:hidden inline-flex items-center gap-1.5 text-[10px] font-black font-mono-code shrink-0">
+                    <span className="text-amber-300">⭐{effectiveStars}</span>
+                    <span className="text-emerald-300">🔥{effectiveStreak}d</span>
+                  </span>
                   <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
                     <span>{rankInfo.icon}</span>
                     <span>{rankInfo.title}</span>
@@ -656,8 +662,8 @@ export default function HomeHubPage({
             </div>
           </div>
 
-          {/* Right Half: 4 Ultra-Slim Micro KPI Chips (4×1 Single Horizontal Row on BOTH Phones & Desktop!) */}
-          <div data-even-mobile="true" className="grid grid-cols-4 gap-1 sm:gap-1.5 items-stretch min-w-0 w-full">
+          {/* Right Half: 4 KPI Chips (Desktop/Tablet visible; Hidden on <sm phones because inline ⭐/🔥 stats are in the welcome row!) */}
+          <div data-even-mobile="true" className="hidden sm:grid grid-cols-4 gap-1 sm:gap-1.5 items-stretch min-w-0 w-full">
             <div className="kawaii-kpi-card p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#1a1545]/80 border border-cyan-300/35 flex flex-col justify-between gap-0.5 min-w-0">
               <div className="flex items-center justify-between gap-0.5 text-[8.5px] sm:text-[9.5px] font-black text-cyan-200">
                 <span className="truncate">🇬🇧 Anh</span>
@@ -759,11 +765,11 @@ export default function HomeHubPage({
         </button>
       )}
 
-      {/* 2. SLEEK 4-CARD SINGLE-ROW EXAM & AI CLINIC STRIP (ULTRA-TINY 2×2 ON PHONES!) */}
+      {/* 2. SLEEK 4-CARD EXAM & AI CLINIC STRIP (Desktop always visible; Mobile hidden inside compact collapsed tab!) */}
       <section
         data-exam-center-spotlight="true"
         data-even-grid="true"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2"
+        className={`${mobileExamDrawerOpen ? 'grid' : 'hidden sm:grid'} grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2`}
       >
         <button
           type="button"
@@ -937,23 +943,30 @@ export default function HomeHubPage({
         )}
       </section>
 
-      {/* 4. COLLAPSED-BY-DEFAULT SECONDARY EXTRAS SHELF (Điểm Danh, Nhiệm Vụ & Thẻ Song Ngữ — Ẩn gọn cho vừa mắt!) */}
-      <div className="space-y-2">
+      {/* 4. COLLAPSED-BY-DEFAULT SECONDARY EXTRAS SHELF (Merges Exams/Clinic + Check-in + Quests + Spotlight on Mobile!) */}
+      <div className="space-y-1.5">
         <button
           type="button"
           data-home-extras-toggle="true"
-          onClick={() => setShowExtrasShelf((v) => !v)}
-          className="w-full px-3 py-2 rounded-xl bg-slate-950/25 hover:bg-slate-900/40 border border-white/20 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+          onClick={() => {
+            setShowExtrasShelf((v) => {
+              const next = !v;
+              setMobileExamDrawerOpen(next);
+              return next;
+            });
+          }}
+          className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950/25 hover:bg-slate-900/40 border border-white/20 flex items-center justify-between gap-2 text-left cursor-pointer transition"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-sm shrink-0">🎯</span>
-            <span className="text-[11.5px] font-black text-slate-100 truncate">
-              Mở rộng: Điểm Danh ({!attendanceInfo.todayBonusClaimed ? '+15⭐' : 'Đã xong'}) • Nhiệm Vụ ({completedQuestsCount}/{dailyQuests.length || 4}) • Thẻ Song Ngữ
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs shrink-0">🎯</span>
+            <span className="text-[10.5px] sm:text-[11.5px] font-black text-slate-100 truncate">
+              <span className="sm:hidden">Tab ẩn: Đề Thi · Chữa Lỗi · Nhiệm Vụ ({completedQuestsCount}/{dailyQuests.length || 4})</span>
+              <span className="hidden sm:inline">Mở rộng: Điểm Danh ({!attendanceInfo.todayBonusClaimed ? '+15⭐' : 'Đã xong'}) • Nhiệm Vụ ({completedQuestsCount}/{dailyQuests.length || 4}) • Thẻ Song Ngữ</span>
             </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-cyan-200 shrink-0">
-            <span>{showExtrasShelf ? 'Thu gọn' : 'Mở thêm'}</span>
-            {showExtrasShelf ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-cyan-200 shrink-0">
+            <span>{showExtrasShelf ? 'Ẩn' : 'Mở'}</span>
+            {showExtrasShelf ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </span>
         </button>
 

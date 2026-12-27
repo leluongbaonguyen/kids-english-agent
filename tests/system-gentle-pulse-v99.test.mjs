@@ -47,5 +47,5 @@ test('v99 System-wide gentle pulse ref-counting & CSS cover entire app with zero
   assert.ok(skelSrc.includes('acquireSystemLoadingPulse'));
   assert.ok(appSrc.includes('data-just-updated-chip="true"'));
   assert.ok(htmlSrc.includes('kidsBootSoftPulse'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v110'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v111'"));
 });
