@@ -31,6 +31,13 @@ import {
   LOGICAL_VOCAB_TOPICS,
   getLogicalTopicForItem
 } from '../constants/courseCurriculum.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  evaluateEnglishCourseAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import CopyVocabButton from './CopyVocabButton.jsx';
 import SuperDetailedAudioBar from './SuperDetailedAudioBar.jsx';
@@ -979,17 +986,47 @@ export default function FullSystemVocabularyView({
           </div>
         </div>
 
-        {/* Exact 5×2 Symmetric Level Grid (Collapsed by default on Mobile <sm; always visible on sm+!) */}
+        {/* Exact 5×2 Symmetric Level Grid (Strict Level-1 Lock + 3-Tier Plan Gates!) */}
         <div className={`${mobileNavOpen ? 'grid' : 'hidden sm:grid'} grid-cols-5 lg:grid-cols-10 gap-1 sm:gap-1.5 pt-2 border-t border-white/[0.08]`}>
           {COURSE_LEVELS.map((lvl) => {
             const theme = LEVEL_THEMES[lvl.id] || LEVEL_THEMES.L1;
             const count = stats.levelCounts[lvl.id] || 150;
             const isSelected = selectedLevel === lvl.id;
+            const subSnap = getLocalSubscriptionState();
+            let curUser = null;
+            try { curUser = JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch {}
+            const isAdmin = curUser?.role === 'admin' && !subSnap?.previewTierOverride;
+            const effTier = getEffectiveUserTier(curUser);
+            const lvlMetrics = {};
+            for (const lvId of ['L1', 'L2', 'L3', 'L4', 'L5', 'L6']) {
+              const totalInLv = stats.levelCounts?.[lvId] || 1;
+              const masteredInLv = vocabList.filter((w) => w.level === lvId && masteredSet.has(w.id)).length;
+              const pct = Math.round((masteredInLv / totalInLv) * 100);
+              lvlMetrics[lvId] = { pct, isCompleted: pct >= (subSnap?.billingConfig?.enAutoUnlockThresholdPct || 80) };
+            }
+            const access = evaluateEnglishCourseAccess({
+              trackId: lvl.id,
+              userTier: effTier,
+              isAdmin,
+              strictSequentialLock: subSnap?.billingConfig?.strictSequentialLock !== false,
+              thresholdPct: subSnap?.billingConfig?.enAutoUnlockThresholdPct || 80,
+              unlockedLevels: curUser?.unlockedLevels || { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false },
+              trackMetrics: lvlMetrics
+            });
+            const isLockedLevel = !access.allowed;
 
             return (
               <button
                 key={lvl.id}
                 onClick={() => {
+                  if (isLockedLevel) {
+                    if (access.reason === 'need_tier') {
+                      openSubscriptionUpgradeModal({ tier: access.requiredTier, reason: access.summaryText });
+                    } else {
+                      addToast?.(`🔒 ${access.summaryText}`, 'info');
+                    }
+                    return;
+                  }
                   if (isChildLocked && selectedLevel !== lvl.id) {
                     requestUnlock(() => {
                       setSelectedLevel(isSelected ? 'all' : lvl.id);
@@ -1000,16 +1037,19 @@ export default function FullSystemVocabularyView({
                   setSelectedLevel(isSelected ? 'all' : lvl.id);
                   setSelectedCategory('all');
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer min-w-0 ${isSelected
-                  ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
-                  : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-900'
+                className={`flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 sm:p-2 rounded-xl border transition text-center cursor-pointer min-w-0 ${isLockedLevel
+                  ? 'bg-slate-950/60 border-pink-400/25 text-slate-400 opacity-75 hover:opacity-100'
+                  : isSelected
+                    ? `bg-gradient-to-r ${theme.gradient} text-slate-950 font-black shadow-md border-white`
+                    : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:border-pink-400/60 hover:bg-slate-900'
                   }`}
+                title={isLockedLevel ? access.summaryText : lvl.name}
               >
-                <span className="text-sm sm:text-base shrink-0 leading-none">{lvl.icon}</span>
+                <span className="text-sm sm:text-base shrink-0 leading-none">{isLockedLevel ? '🔒' : lvl.icon}</span>
                 <div className="min-w-0 leading-tight">
                   <div className="text-[10px] sm:text-[11px] font-black whitespace-nowrap">{lvl.id}</div>
-                  <div className={`text-[9px] sm:text-[9.5px] font-mono-code ${isSelected ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
-                    {count}
+                  <div className={`text-[9px] sm:text-[9.5px] font-mono-code ${isSelected && !isLockedLevel ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                    {isLockedLevel ? access.tierMeta.icon : count}
                   </div>
                 </div>
               </button>

@@ -63,8 +63,8 @@ test('App shell, Header, Sidebar, Breadcrumb, HomeHub & Floating Widgets are dec
   assert.ok(bgMusicJsx.includes("localStorage.getItem('kids_float_hidden_music_v1') !== '0'"));
 
   const aiOrbJsx = readUtf8('client/src/components/GlobalAiCopilotWidget.jsx');
-  assert.ok(aiOrbJsx.includes("localStorage.getItem(BUBBLE_HIDDEN_KEY) !== '0'"));
+  assert.ok(aiOrbJsx.includes('data-ai-cute-pinned="true"'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v114';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v115';"));
 });

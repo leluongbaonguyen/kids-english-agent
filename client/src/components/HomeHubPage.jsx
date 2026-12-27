@@ -596,54 +596,59 @@ export default function HomeHubPage({
         <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-1.5 sm:gap-3.5 items-center">
           {/* Left Half: Tiny Mascot + Compact Greeting (+ inline micro stats on mobile!) */}
           <div className="space-y-1.5 sm:space-y-2 text-left min-w-0">
-            <div className="flex items-center gap-2 w-full">
+            <div
+              data-luminous-greeting="true"
+              className="kids-luminous-greeting flex items-center gap-3 w-full"
+            >
               <div
                 data-home-theme-mascot={activeMotif.id}
-                className="relative shrink-0 w-7 h-7 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl kawaii-mascot-badge flex items-center justify-center"
+                className="kids-mascot-luminous-frame relative shrink-0 w-10 h-10 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center"
                 title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
               >
-                <ThemeMascotArt motifId={activeMotif.id} size={24} className="sm:hidden" />
-                <ThemeMascotArt motifId={activeMotif.id} size={40} className="hidden sm:block" />
+                <ThemeMascotArt motifId={activeMotif.id} size={30} className="sm:hidden" />
+                <ThemeMascotArt motifId={activeMotif.id} size={46} className="hidden sm:block" />
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-[9px] text-white flex items-center justify-center shadow ring-2 ring-[#120d29]"
+                >
+                  ✨
+                </span>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center justify-between sm:justify-start gap-1.5">
-                  <h2 className="text-[12px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
-                    Xin chào,{' '}
-                    {leadingActorWords && (
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
-                        {leadingActorWords}{' '}
-                      </span>
-                    )}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-300 to-amber-200">
-                      {lastActorWord}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
+                  <h2
+                    data-preserve-size="true"
+                    className="text-[14px] sm:text-xl font-black font-heading tracking-tight text-white leading-tight truncate"
+                  >
+                    <span className="text-white/95">Xin chào, </span>
+                    <span className="kids-luminous-name">
+                      {leadingActorWords ? `${leadingActorWords} ${lastActorWord}` : lastActorWord}
                     </span>{' '}
-                    👋
+                    <span className="inline-block">👋</span>
                   </h2>
                   {/* Mobile Inline Micro Stats (Replaces 4 bulky KPI cards on phones!) */}
                   <span className="sm:hidden inline-flex items-center gap-1.5 text-[10px] font-black font-mono-code shrink-0">
-                    <span className="text-amber-300">⭐{effectiveStars}</span>
-                    <span className="text-emerald-300">🔥{effectiveStreak}d</span>
+                    <span className="text-pink-300">⭐{effectiveStars}</span>
+                    <span className="text-rose-300">🔥{effectiveStreak}d</span>
                   </span>
-                  <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
+                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap kids-rank-pill-rose">
                     <span>{rankInfo.icon}</span>
                     <span>{rankInfo.title}</span>
                   </span>
                 </div>
 
-                {rankInfo.nextRank && (
-                  <div className="hidden sm:flex items-center gap-2 max-w-xs">
-                    <div className="flex-1 h-1.5 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
-                        style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
-                      />
-                    </div>
-                    <span className="text-[9.5px] font-mono-code font-bold text-amber-300 whitespace-nowrap">
-                      {rankInfo.xp.toLocaleString('en-US')} XP
-                    </span>
+                <div className="hidden sm:flex items-center gap-2.5 max-w-md">
+                  <div className="flex-1 h-2 rounded-full bg-slate-950/75 border border-pink-300/35 overflow-hidden">
+                    <div
+                      className="h-full rounded-full kids-xp-bar-fill transition-all duration-500"
+                      style={{ width: `${Math.max(10, rankInfo.progressPct || 100)}%` }}
+                    />
                   </div>
-                )}
+                  <span className="text-[11px] font-mono-code font-black text-pink-200 whitespace-nowrap">
+                    {rankInfo.xp.toLocaleString('en-US')} XP
+                  </span>
+                </div>
               </div>
             </div>
 

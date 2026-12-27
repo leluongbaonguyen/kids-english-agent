@@ -1,0 +1,736 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Crown,
+  CreditCard,
+  KeyRound,
+  Trash2,
+  ShieldCheck,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Sparkles,
+  Lock,
+  Database,
+  Save,
+  Copy,
+  Plus,
+  Users
+} from 'lucide-react';
+import { adminApi } from '../services/adminApi.js';
+import {
+  SUBSCRIPTION_TIERS,
+  formatVnd,
+  setAdminPreviewTier,
+  getLocalSubscriptionState
+} from '../services/subscriptionTierEngine.js';
+import { runClientEphemeral24hPurge } from '../services/ephemeralDataPurgeService.js';
+
+const EPHEMERAL_LABELS = {
+  community_chat_messages: '💬 Tin nhắn Chat chung (>24h, giữ tin ghim)',
+  login_history: '🔑 Lịch sử truy cập / đăng nhập (>24h)',
+  audit_logs: '📜 Nhật ký thao tác cũ (>24h)',
+  telemetry_errors: '🩺 Log lỗi tạm (>24h)',
+  user_sessions: '📱 Phiên đăng nhập hết hạn / đã thu hồi (>24h)',
+  expired_user_sessions: '📱 Phiên hết hạn / thu hồi',
+  trash_items: '🗑️ Mục trong thùng rác (>24h)',
+  push_sent_log: '🔔 Log thông báo Push đã gửi (>24h)',
+  sync_idempotency: '🔄 Khóa chống trùng đồng bộ (>24h)'
+};
+
+const PROTECTED_LABELS = {
+  users: '👤 Tài khoản & Bảo mật',
+  user_vault_state: '☁️ Kho tiến độ học tập Vault',
+  user_roadmap_state: '🗺️ Lộ trình học song ngữ',
+  srs_word_states: '📚 Từ vựng đã thuộc SRS',
+  hanzi_writing_mastery: '✍️ Tiến độ viết Hán tự',
+  lessons: '📖 Giáo trình & Bài giảng',
+  daily_scenarios: '🎭 1.000 Tình huống SQLite',
+  topup_orders: '💳 Đơn nạp gói & Lịch sử giao dịch'
+};
+
+export default function SuperAdminCommandPanel({
+  usersList = [],
+  onRefreshParent,
+  addToast
+}) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [purging, setPurging] = useState(false);
+  const [overview, setOverview] = useState(null);
+  const [configForm, setConfigForm] = useState(null);
+  const [voucherForm, setVoucherForm] = useState({
+    code: '',
+    targetTier: 'vip_pro',
+    durationDays: 365,
+    maxUses: 1
+  });
+  const [assignForm, setAssignForm] = useState({
+    userId: '',
+    tier: 'vip_pro',
+    durationDays: 365,
+    walletBalance: ''
+  });
+  const [previewTier, setPreviewTier] = useState(() => getLocalSubscriptionState().previewTierOverride || '');
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await adminApi.getSuperOverview();
+      setOverview(res);
+      setConfigForm(res?.billingConfig || null);
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể tải dữ liệu Siêu Admin.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [addToast]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  const handleSaveConfig = async (e) => {
+    e?.preventDefault?.();
+    if (!configForm) return;
+    setSaving(true);
+    try {
+      await adminApi.updateBillingConfig(configForm);
+      addToast?.('✅ Đã lưu cấu hình Siêu Admin (3 Gói học, Khóa Cấp 1 & Dọn Rác 24h)!', 'success');
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Lưu cấu hình thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLockAllExceptLevel1 = async () => {
+    setSaving(true);
+    try {
+      await adminApi.updateLearnerLevels(
+        'global',
+        { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false },
+        false
+      );
+      await adminApi.updateBillingConfig({
+        ...(configForm || {}),
+        strictSequentialLock: true
+      });
+      addToast?.('🔒 Đã khóa toàn bộ cấp L2–L6 trên toàn hệ thống — chỉ mở Cấp 1 (L1 & HSK 1), tự mở khi hoàn thành!', 'success');
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể cập nhật khóa cấp độ.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApproveOrder = async (ord) => {
+    setSaving(true);
+    try {
+      await adminApi.approveTopUpOrder(ord.id);
+      addToast?.(`✅ Đã duyệt đơn ${ord.orderCode} & tự động mở khóa gói ${ord.targetTier} cho @${ord.username}!`, 'success');
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Duyệt đơn thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRejectOrder = async (ord) => {
+    setSaving(true);
+    try {
+      await adminApi.rejectTopUpOrder(ord.id, 'Chưa nhận được chuyển khoản hợp lệ');
+      addToast?.(`Đã từ chối đơn ${ord.orderCode}.`, 'info');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Từ chối đơn thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateVoucher = async (e) => {
+    e?.preventDefault?.();
+    setSaving(true);
+    try {
+      const res = await adminApi.createVoucherCode(voucherForm);
+      const createdCode = res?.voucher?.code || '';
+      setVoucherForm((p) => ({ ...p, code: '' }));
+      if (createdCode) {
+        try { navigator.clipboard?.writeText(createdCode); } catch {}
+      }
+      addToast?.(`🎟️ Đã tạo mã kích hoạt ${createdCode} (đã sao chép)!`, 'success');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Tạo mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteVoucher = async (code) => {
+    setSaving(true);
+    try {
+      await adminApi.deleteVoucherCode(code);
+      addToast?.(`🗑️ Đã xóa mã ${code}.`, 'info');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Xóa mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAssignUserTier = async (e) => {
+    e?.preventDefault?.();
+    if (!assignForm.userId) return;
+    setSaving(true);
+    try {
+      const payload = {
+        tier: assignForm.tier,
+        durationDays: Number(assignForm.durationDays) || 365
+      };
+      if (assignForm.walletBalance !== '') {
+        payload.walletBalance = Number(assignForm.walletBalance) || 0;
+      }
+      await adminApi.setUserSubscription(assignForm.userId, payload);
+      addToast?.('✅ Đã cập nhật gói học & số dư ví cho học viên!', 'success');
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Cập nhật gói học viên thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePurgeNow = async () => {
+    setPurging(true);
+    try {
+      const clientSum = runClientEphemeral24hPurge();
+      const res = await adminApi.runRetentionPurgeNow(Number(configForm?.purgeMaxAgeHours) || 24);
+      addToast?.(
+        `🧹 Đã xóa vĩnh viễn ${res?.deletedTotal || 0} bản ghi rác SQLite (>24h) + ${clientSum.totalRemoved} mục tạm cục bộ! Dữ liệu cốt lõi an toàn 100%.`,
+        'success'
+      );
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể chạy dọn dữ liệu >24h.', 'error');
+    } finally {
+      setPurging(false);
+    }
+  };
+
+  if (loading && !overview) {
+    return (
+      <div className="p-8 rounded-3xl border border-pink-400/35 bg-slate-950/75 text-center text-sm font-bold text-pink-200">
+        👑 Đang tải Trung Tâm Điều Hành Siêu Admin (Vĩ Mô &amp; Vi Mô)...
+      </div>
+    );
+  }
+
+  const tierCounts = overview?.tierCounts || { basic: 0, advanced: 0, vip_pro: 0 };
+  const orders = overview?.orders || [];
+  const vouchers = overview?.vouchers || [];
+  const ephCounts = overview?.ephemeralCounts || {};
+  const coreCounts = overview?.protectedCoreCounts || {};
+  const purgeHistory = overview?.purgeHistory || [];
+
+  return (
+    <div data-super-admin-command-panel="true" className="space-y-5 animate-fadeIn">
+      {/* 1. SUPER ADMIN MACRO HEADER + KPI OVERVIEW */}
+      <section className="rounded-3xl border border-pink-400/45 bg-slate-950/80 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-400 to-rose-500 text-white flex items-center justify-center shadow">
+              <Crown className="w-6 h-6" />
+            </span>
+            <div>
+              <h2 className="text-base sm:text-xl font-black text-white font-heading">
+                TRUNG TÂM SIÊU ADMIN — QUẢN TRỊ TỪ VĨ MÔ ĐẾN VI MÔ
+              </h2>
+              <p className="text-xs text-pink-200/85">
+                Điều phối 3 Gói học · Duyệt nạp tiền mở khóa tức thì · Khóa tuần tự từ Cấp 1 · Tự xóa vĩnh viễn dữ liệu không quan trọng sau 24h
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={previewTier}
+              onChange={(e) => {
+                const v = e.target.value;
+                setPreviewTier(v);
+                setAdminPreviewTier(v);
+                addToast?.(v ? `👁️ Đang thử quyền xem như gói "${v}"` : '👑 Đã trở lại toàn quyền Siêu Admin', 'info');
+              }}
+              className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/40 text-xs font-bold text-pink-100 cursor-pointer"
+              title="Kiểm thử trải nghiệm từng gói học"
+            >
+              <option value="">👑 Toàn quyền Siêu Admin</option>
+              <option value="basic">👁️ Thử gói Cơ Bản</option>
+              <option value="advanced">👁️ Thử gói Nâng Cao</option>
+              <option value="vip_pro">👁️ Thử gói VIP Pro</option>
+            </select>
+            <button
+              type="button"
+              onClick={loadOverview}
+              className="px-3 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-pink-100 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Even Macro KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-pink-300/30">
+            <div className="text-[10.5px] font-bold text-pink-200">🌸 CƠ BẢN / 💎 NÂNG CAO / 👑 VIP</div>
+            <div className="text-lg font-black text-white font-mono-code mt-1">
+              {tierCounts.basic} / {tierCounts.advanced} / {tierCounts.vip_pro}
+            </div>
+            <div className="text-[10px] text-slate-400">Phân bổ tài khoản 3 cấp gói</div>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-pink-300/30">
+            <div className="text-[10.5px] font-bold text-emerald-300">💰 DOANH THU ĐÃ DUYỆT</div>
+            <div className="text-lg font-black text-emerald-200 font-mono-code mt-1">
+              {formatVnd(overview?.approvedRevenueVnd || 0)}
+            </div>
+            <div className="text-[10px] text-amber-200">
+              {overview?.pendingOrdersCount || 0} đơn nạp đang chờ duyệt
+            </div>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-pink-300/30">
+            <div className="text-[10.5px] font-bold text-rose-300">🔒 KHÓA TUẦN TỰ CẤP 1</div>
+            <div className="text-lg font-black text-white mt-1">
+              {configForm?.strictSequentialLock !== false ? 'ĐANG BẬT' : 'TẠM TẮT'}
+            </div>
+            <div className="text-[10px] text-slate-300">
+              Mở tiếp khi đạt ≥ {configForm?.enAutoUnlockThresholdPct || 80}% Anh / {configForm?.hskAutoUnlockThresholdPct || 75}% HSK
+            </div>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-slate-900/75 border border-pink-300/30">
+            <div className="text-[10.5px] font-bold text-cyan-300">🧹 TỰ XÓA DỮ LIỆU RÁC 24H</div>
+            <div className="text-lg font-black text-white mt-1">
+              {configForm?.autoPurge24hEnabled !== false ? `AUTO ${configForm?.purgeMaxAgeHours || 24}H` : 'TẮT'}
+            </div>
+            <div className="text-[10px] text-slate-300">
+              {Object.values(ephCounts).reduce((a, b) => a + b, 0)} bản ghi tạm đang theo dõi
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. TOP-UP ORDERS APPROVAL + INSTANT VOUCHERS + USER TIER ASSIGNMENT */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {/* Pending & Recent Top-Up Orders */}
+        <section className="rounded-3xl border border-pink-400/35 bg-slate-950/80 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-pink-300" />
+              <span>Đơn Nạp Tiền Mở Khóa Gói ({orders.length})</span>
+            </h3>
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-300/45 text-amber-200 text-[10px] font-black">
+              {overview?.pendingOrdersCount || 0} chờ duyệt
+            </span>
+          </div>
+
+          {orders.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-slate-900/60 border border-white/10 text-center text-xs text-slate-400">
+              Chưa có đơn nạp tiền nào từ học viên.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1">
+              {orders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="p-3 rounded-2xl bg-slate-900/80 border border-pink-300/25 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono-code font-black text-xs text-pink-200">{ord.orderCode}</span>
+                      <span className="text-xs font-black text-white">@{ord.username || ord.userId}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-100 text-[10px] font-black">
+                        {ord.targetTier === 'vip_pro' ? '👑 VIP Pro' : '💎 Nâng Cao'} • {formatVnd(ord.amountVnd)}
+                      </span>
+                    </div>
+                    {ord.transferNote && (
+                      <div className="text-[10.5px] text-slate-300 truncate max-w-md">{ord.transferNote}</div>
+                    )}
+                    <div className="text-[10px] text-slate-400 font-mono-code">
+                      {new Date(ord.createdAt).toLocaleString('vi-VN')}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {ord.status === 'pending' ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleApproveOrder(ord)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Duyệt &amp; Mở Khóa</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleRejectOrder(ord)}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 font-black text-[11px] flex items-center gap-1 cursor-pointer"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>Từ chối</span>
+                        </button>
+                      </>
+                    ) : (
+                      <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black ${
+                        ord.status === 'approved'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                          : 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
+                      }`}>
+                        {ord.status === 'approved' ? '✓ Đã duyệt' : '✕ Đã từ chối'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Direct User Subscription Assignment + Voucher Generator */}
+        <section className="rounded-3xl border border-pink-400/35 bg-slate-950/80 p-4 sm:p-5 space-y-4">
+          <form onSubmit={handleAssignUserTier} className="space-y-2.5">
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <Users className="w-4 h-4 text-pink-300" />
+              <span>Cấp / Đổi Gói Học Trực Tiếp Cho Tài Khoản</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                required
+                value={assignForm.userId}
+                onChange={(e) => setAssignForm((p) => ({ ...p, userId: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white font-bold"
+              >
+                <option value="">-- Chọn tài khoản học viên --</option>
+                {usersList.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    @{u.username} • {u.displayName || u.name} ({u.subscriptionTier || 'basic'})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={assignForm.tier}
+                onChange={(e) => setAssignForm((p) => ({ ...p, tier: e.target.value }))}
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white font-bold"
+              >
+                {SUBSCRIPTION_TIERS.map((t) => (
+                  <option key={t.id} value={t.id}>{t.icon} Gói {t.name}</option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={0}
+                value={assignForm.durationDays}
+                onChange={(e) => setAssignForm((p) => ({ ...p, durationDays: e.target.value }))}
+                placeholder="Số ngày hiệu lực (VD: 365)"
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white font-mono-code"
+              />
+              <button
+                type="submit"
+                disabled={saving || !assignForm.userId}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-400 to-rose-400 text-slate-950 font-black text-xs cursor-pointer disabled:opacity-50"
+              >
+                Cập Nhật Gói Ngay
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={handleCreateVoucher} className="space-y-2.5 pt-3 border-t border-pink-300/20">
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-pink-300" />
+              <span>Phát Hành Mã Kích Hoạt Tức Thì ({vouchers.length})</span>
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input
+                type="text"
+                value={voucherForm.code}
+                onChange={(e) => setVoucherForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+                placeholder="Để trống tự sinh"
+                className="px-2.5 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs font-mono-code text-white uppercase"
+              />
+              <select
+                value={voucherForm.targetTier}
+                onChange={(e) => setVoucherForm((p) => ({ ...p, targetTier: e.target.value }))}
+                className="px-2.5 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white font-bold"
+              >
+                <option value="advanced">💎 Nâng Cao</option>
+                <option value="vip_pro">👑 VIP Pro</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={voucherForm.maxUses}
+                onChange={(e) => setVoucherForm((p) => ({ ...p, maxUses: e.target.value }))}
+                placeholder="Lượt dùng"
+                className="px-2.5 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-xs font-mono-code text-white"
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-3 py-2 rounded-xl bg-pink-500 hover:bg-pink-400 text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tạo Mã</span>
+              </button>
+            </div>
+
+            {vouchers.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto custom-scrollbar">
+                {vouchers.map((v) => (
+                  <div
+                    key={v.code}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-pink-300/20 text-[10.5px]"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono-code font-black text-pink-200">{v.code}</span>
+                      <span className="text-slate-300 ml-1.5">
+                        {v.targetTier === 'vip_pro' ? 'VIP' : 'NC'} • {v.usedCount}/{v.maxUses}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { navigator.clipboard?.writeText(v.code); } catch {}
+                          addToast?.(`📋 Đã sao chép mã ${v.code}`, 'success');
+                        }}
+                        className="p-1 rounded-lg bg-white/10 hover:bg-pink-500/30 text-pink-200 cursor-pointer"
+                        title="Sao chép mã"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVoucher(v.code)}
+                        className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer"
+                        title="Xóa mã"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </form>
+        </section>
+      </div>
+
+      {/* 3. AUTOMATIC 24-HOUR PERMANENT EPHEMERAL DATA PURGE ENGINE */}
+      <section
+        data-super-admin-retention-24h="true"
+        className="rounded-3xl border border-pink-400/45 bg-slate-950/80 p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-rose-400" />
+              <span>Hệ Thống Tự Động Xóa Vĩnh Viễn Dữ Liệu Không Quan Trọng Sau 1 Ngày (24 Giờ)</span>
+            </h3>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Durable Object Alarm tự chạy mỗi 1 giờ để quét &amp; xóa vĩnh viễn dữ liệu tạm quá 24h. <strong className="text-emerald-300">Tuyệt đối bảo vệ 100% dữ liệu cốt lõi</strong> (tài khoản, tiến độ học, từ đã thuộc, gói VIP, giáo trình).
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={purging}
+            onClick={handlePurgeNow}
+            className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-110 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{purging ? 'Đang quét & xóa...' : '🧹 Quét & Xóa Vĩnh Viễn Dữ Liệu > 24h Ngay'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {/* Ephemeral tables (auto-purged >24h) */}
+          <div className="rounded-2xl p-3.5 bg-rose-950/20 border border-rose-400/35 space-y-2">
+            <div className="text-xs font-black text-rose-200 flex items-center justify-between">
+              <span>🗑️ 8 Bảng Dữ Liệu Tạm (Tự xóa vĩnh viễn sau 24h)</span>
+              <span className="font-mono-code">{Object.values(ephCounts).reduce((a, b) => a + b, 0)} dòng</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              {Object.entries(ephCounts).map(([k, cnt]) => (
+                <div key={k} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-slate-200 truncate">{EPHEMERAL_LABELS[k] || k}</span>
+                  <span className="font-mono-code font-black text-rose-300 shrink-0">{cnt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Protected core tables (NEVER purged) */}
+          <div className="rounded-2xl p-3.5 bg-emerald-950/20 border border-emerald-400/35 space-y-2">
+            <div className="text-xs font-black text-emerald-200 flex items-center justify-between">
+              <span>🛡️ 8 Bảng Dữ Liệu Cốt Lõi (Bảo vệ vĩnh viễn — KHÔNG BAO GIỜ XÓA)</span>
+              <Database className="w-3.5 h-3.5 text-emerald-300" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+              {Object.entries(coreCounts).map(([k, cnt]) => (
+                <div key={k} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <span className="text-slate-200 truncate">{PROTECTED_LABELS[k] || k}</span>
+                  <span className="font-mono-code font-black text-emerald-300 shrink-0">{cnt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {purgeHistory.length > 0 && (
+          <div className="text-[11px] text-slate-300 bg-slate-900/70 border border-white/10 rounded-2xl p-3 space-y-1">
+            <div className="font-black text-pink-200">Lịch sử tự động dọn rác gần nhất:</div>
+            {purgeHistory.slice(0, 4).map((run) => (
+              <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 font-mono-code text-[10.5px]">
+                <span>{new Date(run.ranAt).toLocaleString('vi-VN')} ({run.triggeredBy})</span>
+                <span className="text-rose-300 font-black">Đã xóa vĩnh viễn {run.deletedTotal} dòng (&gt;{run.cutoffHours}h)</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 4. GLOBAL BILLING, STRICT LEVEL-1 PROGRESSION LOCK & VIETQR CONFIG */}
+      {configForm && (
+        <form
+          onSubmit={handleSaveConfig}
+          className="rounded-3xl border border-pink-400/35 bg-slate-950/80 p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-pink-300" />
+              <span>Cấu Hình Giá 3 Gói · Ngân Hàng VietQR · Luật Khóa Cấp 1 &amp; Tự Dọn 24h</span>
+            </h3>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleLockAllExceptLevel1}
+              className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-100 text-[11px] font-black flex items-center gap-1.5 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Áp Dụng Khóa Toàn Hệ Thống (Chỉ Mở Cấp 1)</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Giá Gói Nâng Cao (VNĐ)</span>
+              <input
+                type="number"
+                value={configForm.pricesVnd?.advanced ?? 199000}
+                onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, advanced: Number(e.target.value) || 0 } }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Giá Gói VIP Pro (VNĐ)</span>
+              <input
+                type="number"
+                value={configForm.pricesVnd?.vip_pro ?? 499000}
+                onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, vip_pro: Number(e.target.value) || 0 } }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Ngưỡng % Tự Mở Cấp Anh</span>
+              <input
+                type="number"
+                min={40}
+                max={100}
+                value={configForm.enAutoUnlockThresholdPct ?? 80}
+                onChange={(e) => setConfigForm((p) => ({ ...p, enAutoUnlockThresholdPct: Number(e.target.value) || 80 }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Ngưỡng % Tự Mở HSK</span>
+              <input
+                type="number"
+                min={40}
+                max={100}
+                value={configForm.hskAutoUnlockThresholdPct ?? 75}
+                onChange={(e) => setConfigForm((p) => ({ ...p, hskAutoUnlockThresholdPct: Number(e.target.value) || 75 }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+              />
+            </label>
+
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Tên Ngân Hàng VietQR</span>
+              <input
+                type="text"
+                value={configForm.bankName || ''}
+                onChange={(e) => setConfigForm((p) => ({ ...p, bankName: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Số Tài Khoản Nhận Nạp</span>
+              <input
+                type="text"
+                value={configForm.bankAccountNumber || ''}
+                onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountNumber: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-slate-300 font-bold">Chủ Tài Khoản</span>
+              <input
+                type="text"
+                value={configForm.bankAccountName || ''}
+                onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountName: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white"
+              />
+            </label>
+            <div className="flex flex-col justify-center gap-1.5 pt-2">
+              <label className="flex items-center gap-2 cursor-pointer text-pink-100 font-bold">
+                <input
+                  type="checkbox"
+                  checked={configForm.strictSequentialLock !== false}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, strictSequentialLock: e.target.checked }))}
+                />
+                <span>Khóa tuần tự từ Cấp 1</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-emerald-200 font-bold">
+                <input
+                  type="checkbox"
+                  checked={configForm.autoPurge24hEnabled !== false}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, autoPurge24hEnabled: e.target.checked }))}
+                />
+                <span>Tự xóa rác sau 24 giờ</span>
+              </label>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-fuchsia-400 text-slate-950 font-black text-xs flex items-center gap-2 cursor-pointer shadow"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Đang lưu...' : 'Lưu Toàn Bộ Cấu Hình Siêu Admin'}</span>
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}

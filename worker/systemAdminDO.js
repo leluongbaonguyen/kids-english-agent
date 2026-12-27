@@ -883,10 +883,60 @@ export class SystemAdminDO extends DurableObject {
       );
 
       CREATE INDEX IF NOT EXISTS idx_zoom_teacher_notes_room ON zoom_teacher_notes(room_code, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS user_subscriptions (
+        user_id TEXT PRIMARY KEY,
+        tier TEXT NOT NULL DEFAULT 'basic',
+        expires_at TEXT DEFAULT NULL,
+        wallet_balance INTEGER NOT NULL DEFAULT 0,
+        auto_unlocked_levels_json TEXT DEFAULT '{"L1":true}',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS topup_orders (
+        id TEXT PRIMARY KEY,
+        order_code TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL,
+        username TEXT DEFAULT '',
+        display_name TEXT DEFAULT '',
+        target_tier TEXT NOT NULL,
+        amount_vnd INTEGER NOT NULL DEFAULT 0,
+        payment_method TEXT NOT NULL DEFAULT 'vietqr',
+        transfer_note TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        reviewed_by TEXT DEFAULT '',
+        reviewed_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_topup_orders_user ON topup_orders(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_topup_orders_status ON topup_orders(status, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS voucher_codes (
+        code TEXT PRIMARY KEY,
+        target_tier TEXT NOT NULL DEFAULT 'advanced',
+        duration_days INTEGER NOT NULL DEFAULT 90,
+        max_uses INTEGER NOT NULL DEFAULT 1,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT DEFAULT 'admin',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS retention_purge_runs (
+        id TEXT PRIMARY KEY,
+        ran_at TEXT NOT NULL,
+        cutoff_hours INTEGER NOT NULL DEFAULT 24,
+        deleted_total INTEGER NOT NULL DEFAULT 0,
+        breakdown_json TEXT NOT NULL DEFAULT '{}',
+        triggered_by TEXT NOT NULL DEFAULT 'auto_alarm'
+      );
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
     };
+    safeAlter("ALTER TABLE users ADD COLUMN subscription_tier TEXT DEFAULT 'basic'");
+    safeAlter('ALTER TABLE users ADD COLUMN wallet_balance INTEGER NOT NULL DEFAULT 0');
     safeAlter('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
     safeAlter('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
     safeAlter("ALTER TABLE users ADD COLUMN progress_json TEXT DEFAULT '{}'");
@@ -1535,7 +1585,9 @@ export class SystemAdminDO extends DurableObject {
       expiresAt: row.expires_at || null,
       isExpired,
       isLocked,
-      unlockedLevels: safeJsonParse(row.unlocked_levels_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      unlockedLevels: safeJsonParse(row.unlocked_levels_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false }),
+      subscriptionTier: row.role === 'admin' ? 'vip_pro' : (row.subscription_tier || 'basic'),
+      walletBalance: Number(row.wallet_balance) || 0,
       masteredWords: Array.isArray(extraProgress.masteredWords) ? extraProgress.masteredWords : [],
       completedTopics: Array.isArray(extraProgress.completedTopics) ? extraProgress.completedTopics : [],
       lastActiveAt: row.last_active_at,
@@ -2624,7 +2676,7 @@ export class SystemAdminDO extends DurableObject {
       serverTime: new Date().toISOString(),
       storageEngine: 'Cloudflare Durable Object SQLite (Live Production)',
       systemConfig: config,
-      globalLevelLocks: safeJsonParse(globalLockRow?.value_json, { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }),
+      globalLevelLocks: safeJsonParse(globalLockRow?.value_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false }),
       arenaConfig: this.getArenaAdminConfig(),
       modules,
       users,
@@ -3927,6 +3979,8 @@ export class SystemAdminDO extends DurableObject {
     if (nextTimerEnd) candidates.push(Math.max(now + 1000, nextTimerEnd));
     if (nextTimerFive && nextTimerFive > now - 30000) candidates.push(Math.max(now + 1000, nextTimerFive));
     if (earliestMs) candidates.push(Math.max(now + 1000, Number(earliestMs)));
+    // Always guarantee at least 1 hourly wakeup for automatic 24h permanent ephemeral data purge
+    candidates.push(now + 60 * 60 * 1000);
 
     if (candidates.length === 0) return;
 
@@ -4424,9 +4478,18 @@ export class SystemAdminDO extends DurableObject {
         }
       }
 
-      // 3. Prune old sent logs (> 48h) so SQLite stays tiny
-      const cutoffIso = new Date(nowMs - 48 * 3600 * 1000).toISOString();
-      sql.exec('DELETE FROM push_sent_log WHERE sent_at < ?', cutoffIso);
+      // 3. Automatic 24-Hour Permanent Ephemeral Data Purge (runs every 1h to erase >24h non-critical logs/chat/sessions)
+      const billingCfg = this.getBillingConfig();
+      if (billingCfg.autoPurge24hEnabled !== false) {
+        const lastPurgeRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'last_ephemeral_purge_ms'").toArray()[0];
+        const lastPurgeMs = Number(lastPurgeRow?.value_json) || 0;
+        if (nowMs - lastPurgeMs >= 55 * 60 * 1000) {
+          this.runEphemeral24hPurge({
+            maxAgeHours: Number(billingCfg.purgeMaxAgeHours) || 24,
+            triggeredBy: 'auto_alarm'
+          });
+        }
+      }
     } finally {
       // 4. ALWAYS reschedule next alarm tick cleanly even if an unexpected error occurs
       await this._ensurePushAlarmScheduled();
@@ -7271,6 +7334,553 @@ export class SystemAdminDO extends DurableObject {
     return {
       ok: true,
       history: rows.map((r) => this._formatZoomTeacherNoteRow(r))
+    };
+  }
+
+  // ============================================================================
+  // SUPER ADMIN: 3-TIER SUBSCRIPTIONS, TOP-UP ORDERS, VOUCHERS & 24H AUTO-PURGE
+  // ============================================================================
+
+  _getDefaultBillingConfig() {
+    return {
+      strictSequentialLock: true,
+      enAutoUnlockThresholdPct: 80,
+      hskAutoUnlockThresholdPct: 75,
+      autoPurge24hEnabled: true,
+      purgeMaxAgeHours: 24,
+      bankName: 'MB Bank (Ngân Hàng Quân Đội)',
+      bankCode: 'MB',
+      bankAccountNumber: '0999888666',
+      bankAccountName: 'KIDS ACADEMY PRO EDUCATION',
+      supportZalo: '0999.888.666',
+      pricesVnd: { basic: 0, advanced: 199000, vip_pro: 499000 },
+      durationDays: { basic: 0, advanced: 90, vip_pro: 365 }
+    };
+  }
+
+  getBillingConfig() {
+    const sql = this.ctx.storage.sql;
+    const def = this._getDefaultBillingConfig();
+    const row = sql.exec("SELECT value_json FROM system_config WHERE key = 'billing_config'").toArray()[0];
+    const saved = safeJsonParse(row?.value_json, {});
+    return {
+      ...def,
+      ...(saved && typeof saved === 'object' ? saved : {}),
+      pricesVnd: { ...def.pricesVnd, ...(saved?.pricesVnd || {}) },
+      durationDays: { ...def.durationDays, ...(saved?.durationDays || {}) }
+    };
+  }
+
+  updateBillingConfig(updates = {}, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const current = this.getBillingConfig();
+    const next = {
+      ...current,
+      strictSequentialLock: updates.strictSequentialLock !== undefined ? Boolean(updates.strictSequentialLock) : current.strictSequentialLock,
+      enAutoUnlockThresholdPct: updates.enAutoUnlockThresholdPct !== undefined
+        ? Math.max(40, Math.min(100, Number(updates.enAutoUnlockThresholdPct) || 80))
+        : current.enAutoUnlockThresholdPct,
+      hskAutoUnlockThresholdPct: updates.hskAutoUnlockThresholdPct !== undefined
+        ? Math.max(40, Math.min(100, Number(updates.hskAutoUnlockThresholdPct) || 75))
+        : current.hskAutoUnlockThresholdPct,
+      autoPurge24hEnabled: updates.autoPurge24hEnabled !== undefined ? Boolean(updates.autoPurge24hEnabled) : current.autoPurge24hEnabled,
+      purgeMaxAgeHours: updates.purgeMaxAgeHours !== undefined
+        ? Math.max(24, Math.min(168, Number(updates.purgeMaxAgeHours) || 24))
+        : current.purgeMaxAgeHours,
+      bankName: updates.bankName !== undefined ? String(updates.bankName).trim().slice(0, 100) : current.bankName,
+      bankCode: updates.bankCode !== undefined ? String(updates.bankCode).trim().toUpperCase().slice(0, 20) : current.bankCode,
+      bankAccountNumber: updates.bankAccountNumber !== undefined ? String(updates.bankAccountNumber).trim().slice(0, 40) : current.bankAccountNumber,
+      bankAccountName: updates.bankAccountName !== undefined ? String(updates.bankAccountName).trim().slice(0, 100) : current.bankAccountName,
+      supportZalo: updates.supportZalo !== undefined ? String(updates.supportZalo).trim().slice(0, 40) : current.supportZalo,
+      pricesVnd: {
+        basic: Math.max(0, Number(updates?.pricesVnd?.basic ?? current.pricesVnd.basic) || 0),
+        advanced: Math.max(0, Number(updates?.pricesVnd?.advanced ?? current.pricesVnd.advanced) || 199000),
+        vip_pro: Math.max(0, Number(updates?.pricesVnd?.vip_pro ?? current.pricesVnd.vip_pro) || 499000)
+      },
+      durationDays: {
+        basic: 0,
+        advanced: Math.max(7, Number(updates?.durationDays?.advanced ?? current.durationDays.advanced) || 90),
+        vip_pro: Math.max(30, Number(updates?.durationDays?.vip_pro ?? current.durationDays.vip_pro) || 365)
+      }
+    };
+    const now = new Date().toISOString();
+    sql.exec(
+      "INSERT OR REPLACE INTO system_config (key, value_json, updated_at) VALUES ('billing_config', ?, ?)",
+      JSON.stringify(next),
+      now
+    );
+    const rev = this._bumpRevision(actor);
+    this._recordAudit('BILLING.CONFIG_UPDATE', 'BILLING', 'config', 'Cập nhật cấu hình 3 gói học, khóa tiến độ & lịch dọn 24h', actor);
+    return { ok: true, billingConfig: next, revision: rev };
+  }
+
+  _sanitizeTier(tier) {
+    const clean = String(tier || '').trim().toLowerCase();
+    if (clean === 'vip_pro' || clean === 'vip') return 'vip_pro';
+    if (clean === 'advanced') return 'advanced';
+    return 'basic';
+  }
+
+  _getUserSubscriptionRow(userId, role = 'student') {
+    if (role === 'admin') {
+      return { user_id: userId, tier: 'vip_pro', expires_at: null, wallet_balance: 0 };
+    }
+    const sql = this.ctx.storage.sql;
+    const sub = sql.exec('SELECT * FROM user_subscriptions WHERE user_id = ? LIMIT 1', String(userId)).toArray()[0];
+    if (sub) {
+      if (sub.expires_at && Date.parse(sub.expires_at) < Date.now() && sub.tier !== 'basic') {
+        const now = new Date().toISOString();
+        sql.exec("UPDATE user_subscriptions SET tier = 'basic', updated_at = ? WHERE user_id = ?", now, String(userId));
+        try { sql.exec("UPDATE users SET subscription_tier = 'basic' WHERE id = ?", String(userId)); } catch {}
+        return { ...sub, tier: 'basic' };
+      }
+      return sub;
+    }
+    const uRow = sql.exec('SELECT subscription_tier, wallet_balance FROM users WHERE id = ? LIMIT 1', String(userId)).toArray()[0];
+    return {
+      user_id: String(userId),
+      tier: this._sanitizeTier(uRow?.subscription_tier || 'basic'),
+      expires_at: null,
+      wallet_balance: Number(uRow?.wallet_balance) || 0
+    };
+  }
+
+  getUserBillingOverview(user) {
+    const sql = this.ctx.storage.sql;
+    const sub = this._getUserSubscriptionRow(user.id, user.role);
+    const orders = sql
+      .exec('SELECT * FROM topup_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20', String(user.id))
+      .toArray()
+      .map((o) => ({
+        id: o.id,
+        orderCode: o.order_code,
+        targetTier: o.target_tier,
+        amountVnd: Number(o.amount_vnd) || 0,
+        paymentMethod: o.payment_method,
+        transferNote: o.transfer_note || '',
+        status: o.status,
+        reviewedBy: o.reviewed_by || '',
+        reviewedAt: o.reviewed_at || null,
+        createdAt: o.created_at
+      }));
+    return {
+      ok: true,
+      tier: this._sanitizeTier(sub.tier),
+      expiresAt: sub.expires_at || null,
+      walletBalance: Number(sub.wallet_balance) || 0,
+      orders,
+      billingConfig: this.getBillingConfig()
+    };
+  }
+
+  createTopUpOrder(user, payload = {}) {
+    const sql = this.ctx.storage.sql;
+    const targetTier = this._sanitizeTier(payload.targetTier);
+    if (targetTier === 'basic') {
+      return { ok: false, status: 400, error: 'Gói Cơ Bản đã miễn phí sẵn.' };
+    }
+    const cfg = this.getBillingConfig();
+    const amountVnd = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    const now = new Date().toISOString();
+    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const orderCode = `KA-${targetTier === 'vip_pro' ? 'VIP' : 'ADV'}-${rand}`;
+    const id = `ord_${Date.now()}_${rand}`;
+    const paymentMethod = String(payload.paymentMethod || 'vietqr').slice(0, 32);
+    const transferNote = String(payload.transferNote || '').trim().slice(0, 220);
+
+    sql.exec(
+      `INSERT INTO topup_orders (id, order_code, user_id, username, display_name, target_tier, amount_vnd, payment_method, transfer_note, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      id,
+      orderCode,
+      String(user.id),
+      String(user.username || ''),
+      String(user.displayName || user.name || user.username || ''),
+      targetTier,
+      amountVnd,
+      paymentMethod,
+      transferNote,
+      now
+    );
+    this._recordAudit('BILLING.ORDER_CREATED', 'BILLING', id, `Tạo đơn nạp ${orderCode} (${targetTier}, ${amountVnd}đ)`, user.username || user.id);
+    return {
+      ok: true,
+      order: {
+        id,
+        orderCode,
+        targetTier,
+        amountVnd,
+        paymentMethod,
+        transferNote,
+        status: 'pending',
+        createdAt: now
+      },
+      billingConfig: cfg
+    };
+  }
+
+  setUserSubscription(userId, payload = {}, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const targetId = String(userId || '').trim();
+    if (!targetId) return { ok: false, status: 400, error: 'Thiếu userId.' };
+    const uRow = sql.exec('SELECT id, username, display_name FROM users WHERE id = ? LIMIT 1', targetId).toArray()[0];
+    if (!uRow) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản.' };
+
+    const tier = this._sanitizeTier(payload.tier);
+    const cfg = this.getBillingConfig();
+    const days = payload.durationDays !== undefined
+      ? Number(payload.durationDays)
+      : Number(cfg.durationDays?.[tier] || 0);
+    const expiresAt = tier === 'basic' || !days || days <= 0
+      ? null
+      : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const currentSub = this._getUserSubscriptionRow(targetId);
+    const walletBalance = payload.walletBalance !== undefined
+      ? Math.max(0, Number(payload.walletBalance) || 0)
+      : Math.max(0, (Number(currentSub.wallet_balance) || 0) + (Number(payload.creditVnd) || 0));
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `INSERT INTO user_subscriptions (user_id, tier, expires_at, wallet_balance, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, expires_at = excluded.expires_at, wallet_balance = excluded.wallet_balance, updated_at = excluded.updated_at`,
+      targetId,
+      tier,
+      expiresAt,
+      walletBalance,
+      now
+    );
+    try {
+      sql.exec('UPDATE users SET subscription_tier = ?, wallet_balance = ?, updated_at = ? WHERE id = ?', tier, walletBalance, now, targetId);
+    } catch {}
+    const rev = this._bumpRevision(actor);
+    this._recordAudit('BILLING.USER_TIER_SET', 'USER', targetId, `Cập nhật gói ${tier} (${days || '∞'} ngày, ví ${walletBalance}đ) cho ${uRow.username}`, actor);
+    return { ok: true, userId: targetId, tier, expiresAt, walletBalance, revision: rev };
+  }
+
+  approveTopUpOrder(orderId, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const ord = sql.exec('SELECT * FROM topup_orders WHERE id = ? LIMIT 1', String(orderId)).toArray()[0];
+    if (!ord) return { ok: false, status: 404, error: 'Không tìm thấy đơn nạp tiền.' };
+    if (ord.status === 'approved') return { ok: true, alreadyApproved: true, orderId };
+
+    const now = new Date().toISOString();
+    sql.exec(
+      "UPDATE topup_orders SET status = 'approved', reviewed_by = ?, reviewed_at = ? WHERE id = ?",
+      String(actor),
+      now,
+      ord.id
+    );
+    const subRes = this.setUserSubscription(
+      ord.user_id,
+      { tier: ord.target_tier, creditVnd: Number(ord.amount_vnd) || 0 },
+      actor
+    );
+    this._recordAudit('BILLING.ORDER_APPROVED', 'BILLING', ord.id, `Duyệt đơn ${ord.order_code} -> mở gói ${ord.target_tier}`, actor);
+    return { ok: true, orderId: ord.id, orderCode: ord.order_code, subscription: subRes };
+  }
+
+  rejectTopUpOrder(orderId, reason = '', actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const ord = sql.exec('SELECT * FROM topup_orders WHERE id = ? LIMIT 1', String(orderId)).toArray()[0];
+    if (!ord) return { ok: false, status: 404, error: 'Không tìm thấy đơn nạp.' };
+    const now = new Date().toISOString();
+    sql.exec(
+      "UPDATE topup_orders SET status = 'rejected', transfer_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
+      String(reason || ord.transfer_note || 'Từ chối bởi Admin').slice(0, 220),
+      String(actor),
+      now,
+      ord.id
+    );
+    this._recordAudit('BILLING.ORDER_REJECTED', 'BILLING', ord.id, `Từ chối đơn ${ord.order_code}`, actor);
+    return { ok: true, orderId: ord.id };
+  }
+
+  createVoucherCode(payload = {}, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const targetTier = this._sanitizeTier(payload.targetTier || 'advanced');
+    const durationDays = Math.max(7, Math.min(3650, Number(payload.durationDays) || (targetTier === 'vip_pro' ? 365 : 90)));
+    const maxUses = Math.max(1, Math.min(500, Number(payload.maxUses) || 1));
+    const prefix = targetTier === 'vip_pro' ? 'VIPPRO' : 'NANGCAO';
+    const rawCode = String(payload.code || `${prefix}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`)
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 32);
+    if (rawCode.length < 4) return { ok: false, status: 400, error: 'Mã kích hoạt phải từ 4 ký tự.' };
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT OR REPLACE INTO voucher_codes (code, target_tier, duration_days, max_uses, used_count, active, created_by, created_at)
+       VALUES (?, ?, ?, ?, 0, 1, ?, ?)`,
+      rawCode,
+      targetTier,
+      durationDays,
+      maxUses,
+      String(actor),
+      now
+    );
+    this._recordAudit('BILLING.VOUCHER_CREATED', 'BILLING', rawCode, `Tạo mã kích hoạt ${rawCode} (${targetTier}, ${durationDays} ngày, ${maxUses} lượt)`, actor);
+    return {
+      ok: true,
+      voucher: { code: rawCode, targetTier, durationDays, maxUses, usedCount: 0, active: true, createdAt: now }
+    };
+  }
+
+  deleteVoucherCode(code, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const clean = String(code || '').trim().toUpperCase();
+    sql.exec('DELETE FROM voucher_codes WHERE code = ?', clean);
+    this._recordAudit('BILLING.VOUCHER_DELETED', 'BILLING', clean, `Xóa mã kích hoạt ${clean}`, actor);
+    return { ok: true, code: clean };
+  }
+
+  redeemVoucherCode(user, rawCode) {
+    const sql = this.ctx.storage.sql;
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { ok: false, status: 400, error: 'Vui lòng nhập mã kích hoạt gói.' };
+    const v = sql.exec('SELECT * FROM voucher_codes WHERE code = ? AND active = 1 LIMIT 1', code).toArray()[0];
+    if (!v) return { ok: false, status: 404, error: 'Mã kích hoạt không tồn tại hoặc đã bị thu hồi.' };
+    if (Number(v.used_count) >= Number(v.max_uses)) {
+      return { ok: false, status: 409, error: 'Mã kích hoạt này đã hết lượt sử dụng.' };
+    }
+    sql.exec('UPDATE voucher_codes SET used_count = used_count + 1 WHERE code = ?', code);
+    const subRes = this.setUserSubscription(
+      user.id,
+      { tier: v.target_tier, durationDays: Number(v.duration_days) || 90 },
+      `Voucher:${code}`
+    );
+    return {
+      ok: true,
+      code,
+      tier: subRes.tier,
+      expiresAt: subRes.expiresAt,
+      message: `Kích hoạt thành công gói ${v.target_tier === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'}!`
+    };
+  }
+
+  autoUnlockProgressionLevel(user, payload = {}) {
+    const sql = this.ctx.storage.sql;
+    const levelId = String(payload.levelId || '').trim().toUpperCase();
+    const masteryPct = Number(payload.masteryPct) || 0;
+    const valid = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
+    const idx = valid.indexOf(levelId);
+    if (idx <= 0) return { ok: true, levelId: 'L1', unlockedLevels: { L1: true } };
+
+    const cfg = this.getBillingConfig();
+    if (masteryPct < (Number(cfg.enAutoUnlockThresholdPct) || 80) && user.role !== 'admin') {
+      return { ok: false, status: 403, error: `Cần hoàn thành ≥ ${cfg.enAutoUnlockThresholdPct}% cấp trước để mở ${levelId}.` };
+    }
+
+    const row = sql.exec('SELECT unlocked_levels_json FROM users WHERE id = ? LIMIT 1', String(user.id)).toArray()[0];
+    const currentLocks = safeJsonParse(row?.unlocked_levels_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
+    const nextLocks = { ...currentLocks, L1: true, [levelId]: true };
+    const now = new Date().toISOString();
+    sql.exec('UPDATE users SET unlocked_levels_json = ?, updated_at = ? WHERE id = ?', JSON.stringify(nextLocks), now, String(user.id));
+    this._recordAudit('PROGRESSION.AUTO_UNLOCK', 'USER', String(user.id), `Tự động mở khóa ${levelId} (đạt ${masteryPct}%)`, user.username || user.id);
+    return { ok: true, levelId, unlockedLevels: nextLocks };
+  }
+
+  /**
+   * Automatic 24-Hour Permanent Ephemeral Data Purge:
+   * Permanently deletes ONLY non-critical ephemeral records older than `maxAgeHours` (default 24h).
+   * STRICTLY PROTECTS all critical tables (users, progress, vault, roadmap, subscriptions, orders, lessons, scenarios).
+   */
+  runEphemeral24hPurge({ maxAgeHours = 24, triggeredBy = 'auto_alarm' } = {}) {
+    const sql = this.ctx.storage.sql;
+    const safeHours = Math.max(24, Math.min(168, Number(maxAgeHours) || 24));
+    const nowMs = Date.now();
+    const cutoffIso = new Date(nowMs - safeHours * 3600 * 1000).toISOString();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const safeDeleteCount = (countSql, delSql, ...params) => {
+      try {
+        const cnt = Number(sql.exec(countSql, ...params).toArray()[0]?.cnt) || 0;
+        if (cnt > 0) sql.exec(delSql, ...params);
+        return cnt;
+      } catch {
+        return 0;
+      }
+    };
+
+    const breakdown = {
+      community_chat_messages: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM community_chat_messages WHERE COALESCE(is_pinned, 0) = 0 AND created_at < ?',
+        'DELETE FROM community_chat_messages WHERE COALESCE(is_pinned, 0) = 0 AND created_at < ?',
+        cutoffIso
+      ),
+      login_history: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM login_history WHERE created_at < ?',
+        'DELETE FROM login_history WHERE created_at < ?',
+        cutoffIso
+      ),
+      audit_logs: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM audit_logs WHERE created_at < ?',
+        'DELETE FROM audit_logs WHERE created_at < ?',
+        cutoffIso
+      ),
+      telemetry_errors: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM telemetry_errors WHERE last_seen_at < ?',
+        'DELETE FROM telemetry_errors WHERE last_seen_at < ?',
+        cutoffIso
+      ),
+      expired_user_sessions: safeDeleteCount(
+        "SELECT COUNT(*) AS cnt FROM user_sessions WHERE (status != 'active' OR expires_at < ?) AND updated_at < ?",
+        "DELETE FROM user_sessions WHERE (status != 'active' OR expires_at < ?) AND updated_at < ?",
+        nowIso,
+        cutoffIso
+      ),
+      trash_items: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM trash_items WHERE deleted_at < ?',
+        'DELETE FROM trash_items WHERE deleted_at < ?',
+        cutoffIso
+      ),
+      push_sent_log: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM push_sent_log WHERE sent_at < ?',
+        'DELETE FROM push_sent_log WHERE sent_at < ?',
+        cutoffIso
+      ),
+      sync_idempotency: safeDeleteCount(
+        'SELECT COUNT(*) AS cnt FROM sync_idempotency WHERE created_at < ?',
+        'DELETE FROM sync_idempotency WHERE created_at < ?',
+        cutoffIso
+      )
+    };
+
+    const deletedTotal = Object.values(breakdown).reduce((a, b) => a + b, 0);
+    const runId = `purge_${nowMs}`;
+    try {
+      sql.exec(
+        'INSERT INTO retention_purge_runs (id, ran_at, cutoff_hours, deleted_total, breakdown_json, triggered_by) VALUES (?, ?, ?, ?, ?, ?)',
+        runId,
+        nowIso,
+        safeHours,
+        deletedTotal,
+        JSON.stringify(breakdown),
+        String(triggeredBy || 'auto_alarm')
+      );
+      // Keep only the latest 30 purge summary receipts
+      sql.exec('DELETE FROM retention_purge_runs WHERE id NOT IN (SELECT id FROM retention_purge_runs ORDER BY ran_at DESC LIMIT 30)');
+      sql.exec(
+        "INSERT OR REPLACE INTO system_config (key, value_json, updated_at) VALUES ('last_ephemeral_purge_ms', ?, ?)",
+        String(nowMs),
+        nowIso
+      );
+    } catch {}
+
+    return {
+      ok: true,
+      id: runId,
+      ranAt: nowIso,
+      cutoffHours: safeHours,
+      deletedTotal,
+      breakdown,
+      triggeredBy
+    };
+  }
+
+  getSuperAdminOverview() {
+    const sql = this.ctx.storage.sql;
+    const billingConfig = this.getBillingConfig();
+    const safeCount = (table, where = '') => {
+      try {
+        return Number(sql.exec(`SELECT COUNT(*) AS cnt FROM ${table} ${where}`).toArray()[0]?.cnt) || 0;
+      } catch {
+        return 0;
+      }
+    };
+
+    const tierCounts = { basic: 0, advanced: 0, vip_pro: 0 };
+    try {
+      const users = sql.exec('SELECT id, role, subscription_tier FROM users').toArray();
+      for (const u of users) {
+        const sub = this._getUserSubscriptionRow(u.id, u.role);
+        const t = this._sanitizeTier(sub.tier);
+        tierCounts[t] = (tierCounts[t] || 0) + 1;
+      }
+    } catch {}
+
+    const orders = sql
+      .exec('SELECT * FROM topup_orders ORDER BY created_at DESC LIMIT 60')
+      .toArray()
+      .map((o) => ({
+        id: o.id,
+        orderCode: o.order_code,
+        userId: o.user_id,
+        username: o.username,
+        displayName: o.display_name,
+        targetTier: o.target_tier,
+        amountVnd: Number(o.amount_vnd) || 0,
+        paymentMethod: o.payment_method,
+        transferNote: o.transfer_note || '',
+        status: o.status,
+        reviewedBy: o.reviewed_by || '',
+        reviewedAt: o.reviewed_at || null,
+        createdAt: o.created_at
+      }));
+
+    const vouchers = sql
+      .exec('SELECT * FROM voucher_codes ORDER BY created_at DESC LIMIT 50')
+      .toArray()
+      .map((v) => ({
+        code: v.code,
+        targetTier: v.target_tier,
+        durationDays: Number(v.duration_days) || 90,
+        maxUses: Number(v.max_uses) || 1,
+        usedCount: Number(v.used_count) || 0,
+        active: Boolean(v.active),
+        createdBy: v.created_by,
+        createdAt: v.created_at
+      }));
+
+    const purgeHistory = sql
+      .exec('SELECT * FROM retention_purge_runs ORDER BY ran_at DESC LIMIT 12')
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        ranAt: r.ran_at,
+        cutoffHours: Number(r.cutoff_hours) || 24,
+        deletedTotal: Number(r.deleted_total) || 0,
+        breakdown: safeJsonParse(r.breakdown_json, {}),
+        triggeredBy: r.triggered_by
+      }));
+
+    const ephemeralCounts = {
+      community_chat_messages: safeCount('community_chat_messages'),
+      login_history: safeCount('login_history'),
+      audit_logs: safeCount('audit_logs'),
+      telemetry_errors: safeCount('telemetry_errors'),
+      user_sessions: safeCount('user_sessions'),
+      trash_items: safeCount('trash_items'),
+      push_sent_log: safeCount('push_sent_log'),
+      sync_idempotency: safeCount('sync_idempotency')
+    };
+
+    const protectedCoreCounts = {
+      users: safeCount('users'),
+      user_vault_state: safeCount('user_vault_state'),
+      user_roadmap_state: safeCount('user_roadmap_state'),
+      srs_word_states: safeCount('srs_word_states'),
+      hanzi_writing_mastery: safeCount('hanzi_writing_mastery'),
+      lessons: safeCount('lessons'),
+      daily_scenarios: safeCount('daily_scenarios'),
+      topup_orders: safeCount('topup_orders')
+    };
+
+    const approvedRevenueVnd = orders
+      .filter((o) => o.status === 'approved')
+      .reduce((acc, o) => acc + o.amountVnd, 0);
+
+    return {
+      ok: true,
+      billingConfig,
+      tierCounts,
+      approvedRevenueVnd,
+      pendingOrdersCount: orders.filter((o) => o.status === 'pending').length,
+      orders,
+      vouchers,
+      ephemeralCounts,
+      protectedCoreCounts,
+      purgeHistory
     };
   }
 

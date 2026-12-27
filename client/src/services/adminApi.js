@@ -213,6 +213,32 @@ export const adminApi = {
   broadcastChatAnnouncement: (payload) =>
     adminRequest('/community-chat/broadcast', { method: 'POST', body: JSON.stringify(payload) }),
 
+  // Super Admin Control Plane: 3-Tier Billing, Top-Up Approval, Vouchers & 24h Permanent Auto-Purge
+  getSuperOverview: () => adminRequest('/super/overview', { method: 'GET' }),
+  updateBillingConfig: (payload) =>
+    adminRequest('/billing/config', { method: 'PUT', body: JSON.stringify(payload) }),
+  approveTopUpOrder: (orderId) =>
+    adminRequest(`/billing/orders/${encodeURIComponent(orderId)}/approve`, { method: 'POST' }),
+  rejectTopUpOrder: (orderId, reason = '') =>
+    adminRequest(`/billing/orders/${encodeURIComponent(orderId)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    }),
+  createVoucherCode: (payload) =>
+    adminRequest('/billing/vouchers', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteVoucherCode: (code) =>
+    adminRequest(`/billing/vouchers/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  setUserSubscription: (userId, payload) =>
+    adminRequest(`/billing/users/${encodeURIComponent(userId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+  runRetentionPurgeNow: (maxAgeHours = 24) =>
+    adminRequest('/retention/purge-now', {
+      method: 'POST',
+      body: JSON.stringify({ maxAgeHours })
+    }),
+
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {
     const profile = getDeviceProfile();

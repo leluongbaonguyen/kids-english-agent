@@ -16,9 +16,9 @@
  */
 
 export const DEFAULT_BORDER_ANIM_CONFIG = Object.freeze({
-  mode: 'aurora_flow',
+  mode: 'static_eco',
   speed: 'balanced',
-  thickness: 'medium',
+  thickness: 'thin',
   mascotStyle: 'realistic_3d' // 'realistic_3d' | 'crystal_halo'
 });
 

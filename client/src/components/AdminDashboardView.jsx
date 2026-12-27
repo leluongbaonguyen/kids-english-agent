@@ -83,6 +83,7 @@ import AdminCommunityChatPanel from './AdminCommunityChatPanel.jsx';
 import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
 import AdminUpdateWaitPanel from './AdminUpdateWaitPanel.jsx';
+import SuperAdminCommandPanel from './SuperAdminCommandPanel.jsx';
 import { SystemLiveAdBanner } from './SystemLiveAdBanner.jsx';
 import { EXCLUSIVE_BROADCAST_ICONS, ExclusiveBroadcastIcon } from './ExclusiveBroadcastIcons.jsx';
 import { DEFAULT_UPDATE_WAIT_CONFIG, sanitizeUpdateWaitConfig } from '../constants/updateWaitCatalog.js';
@@ -113,9 +114,10 @@ function extractYouTubeId(input) {
 
 const NAV_GROUPS = [
   {
-    groupIcon: '⚡',
-    groupTitle: '1. ĐIỀU HÀNH LIVE (4)',
+    groupIcon: '👑',
+    groupTitle: '1. SIÊU ADMIN & LIVE (5)',
     items: [
+      { key: 'super_command', label: '👑 Siêu Admin · Gói · 24h', icon: ShieldCheck },
       { key: 'overview', label: 'Tổng Quan & Health', icon: Activity },
       { key: 'switchboard', label: 'Phân Hệ & Thông Báo', icon: Radio },
       { key: 'community_chat', label: 'Chat Chung & Logic', icon: Megaphone },
@@ -260,7 +262,7 @@ export default function AdminDashboardView({
   });
   const [modulesList, setModulesList] = useState([]);
   const [usersList, setUsersList] = useState([]);
-  const [globalLevelLocks, setGlobalLevelLocks] = useState({ L1: true, L2: true, L3: true, L4: true, L5: true, L6: true });
+  const [globalLevelLocks, setGlobalLevelLocks] = useState({ L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
   const [vocabOverrides, setVocabOverrides] = useState([]);
   const [chineseOverrides, setChineseOverrides] = useState([]);
   const [videoOverrides, setVideoOverrides] = useState([]);
@@ -1005,6 +1007,15 @@ export default function AdminDashboardView({
                 </button>
               </div>
             )}
+            {/* ══════════════════ TAB 0: SUPER ADMIN COMMAND CENTER ══════════════════ */}
+            {activeTab === 'super_command' && (
+              <SuperAdminCommandPanel
+                usersList={usersList}
+                onRefreshParent={() => loadFullSync(true)}
+                addToast={addToast}
+              />
+            )}
+
             {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}
             {activeTab === 'overview' && (
               <div className="space-y-5">

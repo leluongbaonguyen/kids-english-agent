@@ -47,6 +47,12 @@ import {
   subscribeMobileAppRuntime,
   triggerNativePwaInstall
 } from '../services/mobileZoomLockEngine.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  openSubscriptionUpgradeModal,
+  getTierMeta
+} from '../services/subscriptionTierEngine.js';
 
 /**
  * MobileNativeHomeApp — Purpose-Built Standalone Mobile Learning App Home (<768px)
@@ -89,9 +95,12 @@ export default function MobileNativeHomeApp({
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [installDismissed, setInstallDismissed] = useState(false);
   const [pwaState, setPwaState] = useState(() => getMobileAppRuntimeState());
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   const [roadmap] = useState(() => loadLocalRoadmapState());
 
   useEffect(() => subscribeMobileAppRuntime(setPwaState), []);
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const tierMeta = getTierMeta(subState?.tier || 'basic');
 
   const masteredEnSet = useMemo(() => {
     if (masteredCards instanceof Set && masteredCards.size > 0) return masteredCards;
@@ -242,13 +251,20 @@ export default function MobileNativeHomeApp({
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <h2
                 data-preserve-size="true"
                 className="text-[15px] font-black font-heading text-white leading-tight truncate"
               >
-                Chào {learnerShortName} 🌸
+                Chào <span className="kids-luminous-name">{learnerShortName}</span> 🌸
               </h2>
+              <button
+                type="button"
+                onClick={() => openSubscriptionUpgradeModal({ tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro' })}
+                className="px-2 py-0.5 rounded-full text-[9.5px] font-black border border-pink-300/60 bg-pink-500/20 text-pink-100 cursor-pointer shrink-0"
+              >
+                {tierMeta.icon} {tierMeta.name}
+              </button>
             </div>
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
               <span className="mob-chip-soft inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black text-cyan-200 border border-cyan-300/35 bg-cyan-500/15">

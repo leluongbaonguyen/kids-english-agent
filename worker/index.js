@@ -2538,6 +2538,63 @@ export default {
           return replyAdmin(result, result.ok ? 200 : (result.status || 400));
         }
 
+        // Super Admin: 3-Tier Plans, Billing Orders, Vouchers & 24h Auto-Purge
+        if (subPath === 'super/overview' && method === 'GET') {
+          return replyAdmin(await adminStub.getSuperAdminOverview(), 200);
+        }
+
+        if (subPath === 'billing/config' && method === 'PUT') {
+          const body = await safeReadBody(request, 16384);
+          const result = await adminStub.updateBillingConfig(body || {}, actorName);
+          return replyAdmin(result, result.ok ? 200 : 400);
+        }
+
+        if (subPath.startsWith('billing/orders/') && method === 'POST') {
+          const parts = subPath.slice('billing/orders/'.length).split('/');
+          const orderId = safeDecodeUriComponent(parts[0] || '');
+          const action = parts[1] || '';
+          if (!orderId.ok || !orderId.value) return replyAdmin({ ok: false, error: 'Invalid order id' }, 400);
+          if (action === 'approve') {
+            const result = await adminStub.approveTopUpOrder(orderId.value, actorName);
+            return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+          }
+          if (action === 'reject') {
+            const body = await safeReadBody(request, 4096);
+            const result = await adminStub.rejectTopUpOrder(orderId.value, body?.reason || '', actorName);
+            return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+          }
+        }
+
+        if (subPath === 'billing/vouchers' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.createVoucherCode(body || {}, actorName);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+
+        if (subPath.startsWith('billing/vouchers/') && method === 'DELETE') {
+          const code = safeDecodeUriComponent(subPath.slice('billing/vouchers/'.length));
+          if (!code.ok || !code.value) return replyAdmin({ ok: false, error: 'Invalid voucher code' }, 400);
+          return replyAdmin(await adminStub.deleteVoucherCode(code.value, actorName), 200);
+        }
+
+        if (subPath.startsWith('billing/users/') && method === 'PUT') {
+          const targetUid = safeDecodeUriComponent(subPath.slice('billing/users/'.length));
+          if (!targetUid.ok || !targetUid.value) return replyAdmin({ ok: false, error: 'Invalid user id' }, 400);
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.setUserSubscription(targetUid.value, body || {}, actorName);
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+
+        if (subPath === 'retention/purge-now' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.runEphemeral24hPurge({
+            maxAgeHours: Number(body?.maxAgeHours) || 24,
+            triggeredBy: `admin:${actorName}`
+          });
+          invalidateWorkerEdgeCaches({ communityChat: true });
+          return replyAdmin(result, 200);
+        }
+
         if (subPath === 'community-chat/mutes' && method === 'GET') {
           return replyAdmin(await adminStub.listCommunityChatMutes(), 200);
         }
@@ -4483,6 +4540,46 @@ export default {
       const res = await getAdminStub().deleteCommunityChatMessage(user, msgId.value);
       if (res?.ok) invalidateWorkerEdgeCaches({ communityChat: true });
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
+    }
+
+    // 6.45 Authenticated Learner 3-Tier Subscription, Top-Up & Sequential Auto-Unlock API
+    if (url.pathname === '/api/v1/billing/me' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
+      const res = await getAdminStub().getUserBillingOverview(user);
+      return jsonResponse({ ok: true, data: res }, 200, reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/billing/orders' && method === 'POST') {
+      const rl = checkRateLimit(request, 'billing_order_create', 15, 60_000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thao tác quá nhanh, vui lòng chờ.' }, 429, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
+      const body = await safeReadBody(request, 4096);
+      const res = await getAdminStub().createTopUpOrder(user, body || {});
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/billing/redeem' && method === 'POST') {
+      const rl = checkRateLimit(request, 'billing_redeem', 12, 60_000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thử mã quá nhiều lần, vui lòng chờ.' }, 429, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
+      const body = await safeReadBody(request, 2048);
+      const res = await getAdminStub().redeemVoucherCode(user, body?.code || '');
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/progression/auto-unlock' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const body = await safeReadBody(request, 2048);
+      const res = await getAdminStub().autoUnlockProgressionLevel(user, body || {});
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
     // (Note: /api/v1/admin/community-chat/* and /api/v1/admin/logic-audit are handled inside Section 5 above!)

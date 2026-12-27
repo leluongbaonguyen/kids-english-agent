@@ -76,7 +76,7 @@ test('v95 Admin-managed Update Wait presets (10s, 1m, 2m, 10m, 1h, 2h) sanitize 
   assert.ok(workerSrc.includes('updateWaitConfig'));
   assert.ok(liveCfgSrc.includes('sanitizeUpdateWaitConfig'));
   assert.ok(pillSrc.includes('data-update-countdown-pill="true"'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v114'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v115'"));
 });
 
 test('v95 Instant 0ms Sleep puts inactive routes & data to sleep immediately on navigation', () => {

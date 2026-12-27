@@ -21,7 +21,7 @@ import {
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
 
 const BUBBLE_STORAGE_KEY = 'kids_float_pos_ai_v1';
-const BUBBLE_HIDDEN_KEY = 'kids_float_hidden_ai_v1';
+const BUBBLE_HIDDEN_KEY = 'kids_float_pinned_ai_v115';
 
 export default function GlobalAiCopilotWidget({
   activeTab = 'home',
@@ -44,9 +44,9 @@ export default function GlobalAiCopilotWidget({
   const [isHovered, setIsHovered] = useState(false);
   const [isOrbHidden, setIsOrbHidden] = useState(() => {
     try {
-      return localStorage.getItem(BUBBLE_HIDDEN_KEY) !== '0';
+      return localStorage.getItem(BUBBLE_HIDDEN_KEY) === '1';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -239,8 +239,10 @@ export default function GlobalAiCopilotWidget({
               ? { ...aiFloat.floatingStyle, zIndex: 47 }
               : { touchAction: 'none' }
           }
-          className={`group/aifab no-print select-none touch-none hidden md:block ${
-            aiFloat.hasCustomPos ? '' : 'fixed md:bottom-4 md:right-4 z-[47]'
+          className={`group/aifab no-print select-none touch-none ${
+            aiFloat.hasCustomPos
+              ? ''
+              : 'fixed bottom-[calc(env(safe-area-inset-bottom,0px)+64px)] right-3 md:bottom-5 md:right-5 z-[47]'
           }`}
         >
           {/* Proactive Smart Reminder Nudge Bubble (auto-flips quadrant cleanly, never clips!) */}
@@ -305,76 +307,74 @@ export default function GlobalAiCopilotWidget({
             </div>
           )}
 
-          {/* Sleek Compact Unobtrusive Floating AI Copilot Trigger */}
-          <div className="relative inline-flex items-center justify-center">
+          {/* Super-Cute Pinned Rose-Pink Kawaii AI Chatbox Trigger */}
+          <div
+            data-ai-cute-pinned="true"
+            className="relative inline-flex items-center justify-center"
+          >
             <button
               type="button"
               onClick={handleOpenClick}
-              className={`group relative flex items-center justify-center w-9 h-9 rounded-full p-[1.5px] border transition-opacity duration-200 ${
-                aiFloat.isDragging
-                  ? 'border-amber-300 scale-105 cursor-grabbing opacity-100 shadow-[0_6px_18px_rgba(168,85,247,0.45)]'
-                  : activeNudge
-                    ? 'border-fuchsia-300/70 opacity-95 hover:opacity-100 cursor-grab shadow-lg'
-                    : 'border-white/25 opacity-45 hover:opacity-100 hover:border-cyan-300/70 cursor-grab shadow-md'
+              className={`kids-cute-ai-pill group relative flex items-center gap-2 h-11 sm:h-12 pl-1.5 pr-2.5 sm:pr-4 rounded-full cursor-pointer ${
+                aiFloat.isDragging ? 'scale-105 cursor-grabbing' : ''
               }`}
-              style={{
-                background: 'linear-gradient(135deg, rgba(236,72,153,0.72) 0%, rgba(139,92,246,0.78) 50%, rgba(6,182,212,0.72) 100%)'
-              }}
               title={
                 urgentCount > 0
-                  ? `Gia Sư AI — ${urgentCount} nhắc nhở (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)`
-                  : 'Gia Sư AI (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)'
+                  ? `Gia Sư AI Siêu Cute — ${urgentCount} nhắc nhở (Chạm để trò chuyện • Kéo di chuyển tự do)`
+                  : 'Gia Sư AI Siêu Cute (Ghim cố định • Chạm mở hộp chat • Kéo di chuyển tự do)'
               }
-              aria-label="Mở Gia Sư AI Toàn Diện"
+              aria-label="Mở Chatbox Gia Sư AI Siêu Cute"
             >
-              <div className="relative w-full h-full rounded-full bg-slate-950/92 flex flex-col items-center justify-center overflow-hidden">
-                <div className="flex items-center gap-1 mt-0.5 transition-all duration-150">
+              {/* Cute Kawaii Mascot Face with Blinking Sparkling Eyes & Rosy Cheeks */}
+              <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#1a1033] border border-pink-200/80 flex flex-col items-center justify-center overflow-hidden shrink-0 shadow-inner">
+                {/* Tiny Cute Cat Ears Accent */}
+                <span aria-hidden="true" className="absolute -top-0.5 left-1.5 w-2 h-2 bg-pink-300/80 rotate-45 rounded-[2px]" />
+                <span aria-hidden="true" className="absolute -top-0.5 right-1.5 w-2 h-2 bg-pink-300/80 rotate-45 rounded-[2px]" />
+                <div className="relative z-10 flex items-center gap-1.5 mt-1">
                   {isHovered ? (
                     <>
-                      <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
-                      <span className="text-[9px] font-black text-cyan-300 leading-none">^</span>
+                      <span className="text-[10px] font-black text-pink-200 leading-none">◠</span>
+                      <span className="text-[10px] font-black text-pink-200 leading-none">◠</span>
                     </>
                   ) : (
                     <>
-                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400 ai-orb-eye-blink">
-                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
+                      <div className="relative w-2 h-2 rounded-full bg-pink-300 ai-orb-eye-blink">
+                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                       </div>
-                      <div className="relative w-1.5 h-1.5 rounded-full bg-cyan-400 ai-orb-eye-blink">
-                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0 left-0" />
+                      <div className="relative w-2 h-2 rounded-full bg-pink-300 ai-orb-eye-blink">
+                        <div className="w-0.5 h-0.5 rounded-full bg-white absolute top-0.5 left-0.5" />
                       </div>
                     </>
                   )}
                 </div>
-                <div className="flex items-center justify-between w-5 px-0.5 mt-0.5">
-                  <div className="w-0.5 h-0.5 rounded-full bg-pink-400/75" />
-                  <div className="w-1.5 h-0.5 border-b border-white/80 rounded-full" />
-                  <div className="w-0.5 h-0.5 rounded-full bg-pink-400/75" />
+                <div className="relative z-10 flex items-center justify-between w-6 px-0.5 mt-0.5">
+                  <div className="w-1.5 h-1 rounded-full bg-rose-400/90" />
+                  <div className="w-2 h-1 border-b-[1.5px] border-pink-100 rounded-full" />
+                  <div className="w-1.5 h-1 rounded-full bg-rose-400/90" />
                 </div>
               </div>
 
+              {/* Crisp Cute Label */}
+              <div className="hidden sm:flex flex-col items-start leading-tight text-left pr-0.5">
+                <span className="text-[11.5px] font-black text-white tracking-tight whitespace-nowrap">
+                  Gia Sư AI ✨
+                </span>
+                <span className="text-[9px] font-bold text-pink-100/90 whitespace-nowrap">
+                  Hỏi tớ ngay nhé 🌸
+                </span>
+              </div>
+
+              <span className="sm:hidden text-[10.5px] font-black text-white whitespace-nowrap">
+                AI ✨
+              </span>
+
               {urgentCount > 0 ? (
-                <span className="absolute -bottom-0.5 -left-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500/95 text-white font-black text-[8px] leading-[15px] text-center shadow border border-slate-950">
+                <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white font-black text-[9px] leading-[18px] text-center shadow border border-white">
                   {urgentCount > 9 ? '9+' : urgentCount}
                 </span>
-              ) : hasLiveContext ? (
-                <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950" />
-              ) : null}
-            </button>
-
-            {/* Discreet hover-only 1-click Hide button so user can clear screen completely */}
-            <button
-              type="button"
-              data-no-drag="true"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleFloatingOrb(true);
-              }}
-              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-slate-900/95 border border-white/30 text-slate-300 hover:bg-rose-500 hover:text-white hover:border-rose-300 flex items-center justify-center opacity-0 group-hover/aifab:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow"
-              title="Ẩn nút Gia Sư AI nổi cho gọn màn hình"
-              aria-label="Ẩn nút Gia Sư AI nổi"
-            >
-              <X className="w-2.5 h-2.5" />
+              ) : (
+                <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow" />
+              )}
             </button>
           </div>
         </div>

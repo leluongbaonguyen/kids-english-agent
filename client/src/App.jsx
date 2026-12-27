@@ -44,6 +44,14 @@ import {
   sanitizeCloudGlassConfig,
   syncSystemDefaultCloudGlass
 } from './services/cloudGlassStudioService.js';
+import {
+  getSavedUserVisualConfig,
+  subscribeVisualStudio
+} from './services/visualEffectsStudioService.js';
+import {
+  OPEN_SUBSCRIPTION_MODAL_EVENT,
+  fetchMySubscriptionFromServer
+} from './services/subscriptionTierEngine.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
 import { CoStudyRoomProvider } from './contexts/CoStudyRoomContext.jsx';
@@ -135,6 +143,7 @@ const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPa
 const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3DStudio.jsx'));
 const CommunityChatModal = lazyWithRetry(() => import('./components/CommunityChatModal.jsx'));
 const GlobalZoomClassroomStudio = lazyWithRetry(() => import('./components/GlobalZoomClassroomStudio.jsx'));
+const SubscriptionUpgradeModal = lazyWithRetry(() => import('./components/SubscriptionUpgradeModal.jsx'));
 
 function LazyZoomClassroomHost({ addToast }) {
   const zoom = useZoomClassroom();
@@ -319,6 +328,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [cursorPickerOpen, setCursorPickerOpen] = useState(false);
   const [globalMistakeNotebook, setGlobalMistakeNotebook] = useState({ open: false, tab: 'questions', source: 'all' });
   const [communityChatState, setCommunityChatState] = useState({ open: false, channel: 'general', roomInviteCode: '' });
+  const [subscriptionModalState, setSubscriptionModalState] = useState({ open: false, initialTier: 'advanced', reasonText: '' });
+  const [userVisualCfg, setUserVisualCfg] = useState(() => getSavedUserVisualConfig());
   const [longmanTrigger, setLongmanTrigger] = useState(0);
   const [userProfileTrigger, setUserProfileTrigger] = useState(0);
   const [cmsTrigger, setCmsTrigger] = useState(0);
@@ -474,8 +485,29 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     }
   }, [adminDefaultUiTheme]);
 
-  // Keep browser address bar theme-color & active 20 Mystical Layout Motif synced live in BOTH Daylight & Cosmic modes
-  const activeKawaiiBackdropId = resolveKawaiiBackdrop(liveConfig?.systemConfig?.kawaiiBackdropId).id;
+  // Keep browser address bar theme-color & active 20 Kawaii Backdrops synced live (user personal choice + Admin global fallback!)
+  useEffect(() => subscribeVisualStudio(setUserVisualCfg), []);
+  useEffect(() => {
+    const onOpenSub = (ev) => {
+      const d = ev?.detail || {};
+      setSubscriptionModalState({
+        open: true,
+        initialTier: d.tier || d.initialTier || 'advanced',
+        reasonText: d.reason || d.reasonText || ''
+      });
+    };
+    window.addEventListener(OPEN_SUBSCRIPTION_MODAL_EVENT, onOpenSub);
+    return () => window.removeEventListener(OPEN_SUBSCRIPTION_MODAL_EVENT, onOpenSub);
+  }, []);
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchMySubscriptionFromServer().catch(() => {});
+    }
+  }, [isAuthenticated, currentAccountId]);
+
+  const activeKawaiiBackdropId = resolveKawaiiBackdrop(
+    userVisualCfg?.userBackdropId || liveConfig?.systemConfig?.kawaiiBackdropId
+  ).id;
   const activeLayoutMotifId = resolveLayoutMotif(liveConfig?.systemConfig?.layoutMotifId).id;
   useEffect(() => {
     const syncThemeColor = (themeMode) => {
@@ -1533,8 +1565,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
       {/* Admin Student Preview Mode Alert Banner (rendered below fixed header inside main flow) */}
 
-      {/* Global Interactive 3D Tilt/Sparkle Engine (Static Clean Backdrop) */}
-      <Global3DMotionEngine enabled={!isChildLocked && liveSysCfg.motion3dMode !== 'eco'} />
+      {/* Global Interactive 3D Tilt/Sparkle Engine (Respects User Visual Studio FX Mode!) */}
+      <Global3DMotionEngine enabled={!isChildLocked && userVisualCfg?.fxMode !== 'calm' && liveSysCfg.motion3dMode !== 'eco'} />
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -1849,6 +1881,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </SectionErrorBoundary>
           )}
         </>
+      )}
+
+      {subscriptionModalState.open && (
+        <SectionErrorBoundary sectionName="SubscriptionUpgrade" silentFallback>
+          <Suspense fallback={null}>
+            <SubscriptionUpgradeModal
+              isOpen={subscriptionModalState.open}
+              initialTier={subscriptionModalState.initialTier}
+              reasonText={subscriptionModalState.reasonText}
+              currentUser={currentUser}
+              onClose={() => setSubscriptionModalState((prev) => ({ ...prev, open: false }))}
+              addToast={addToast}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
 
       {communityChatState.open && isAuthenticated && (

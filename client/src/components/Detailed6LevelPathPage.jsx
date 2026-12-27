@@ -61,6 +61,16 @@ import {
 } from '../services/liveSystemConfig.js';
 import { openGlobalMistakeNotebook, getMistakeNotebookActiveTotal } from '../services/mistakeNotebookService.js';
 import { normalizeViText } from '../utils/commonHelpers.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  evaluateEnglishCourseAccess,
+  evaluateHskLevelAccess,
+  openSubscriptionUpgradeModal,
+  notifyServerAutoUnlockLevel,
+  getTierMeta
+} from '../services/subscriptionTierEngine.js';
 
 const ZH_DICT_TARGET_TOTAL = 2329;
 
@@ -99,11 +109,25 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   const [liveLessons, setLiveLessons] = useState(() => getLiveSystemSnapshot()?.lessons || []);
   const [ageGroups, setAgeGroups] = useState(() => getLiveSystemSnapshot()?.ageGroups || []);
   const [levelOverrides, setLevelOverrides] = useState(
-    () => getLiveSystemSnapshot()?.levelOverrides || { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }
+    () => getLiveSystemSnapshot()?.levelOverrides || { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false }
   );
   const [unlockedLevels, setUnlockedLevels] = useState(
-    () => getLiveSystemSnapshot()?.levelOverrides || { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true }
+    () => getLiveSystemSnapshot()?.levelOverrides || { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false }
   );
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  const currentUserObj = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('v5_user_info') || 'null');
+    } catch {
+      return null;
+    }
+  }, []);
+  const isAdminUser = currentUserObj?.role === 'admin' && !subState?.previewTierOverride;
+  const effectiveTier = getEffectiveUserTier(currentUserObj);
+  const effectiveTierMeta = getTierMeta(effectiveTier);
+  const strictLockEnabled = subState?.billingConfig?.strictSequentialLock !== false;
+  const enUnlockThreshold = Number(subState?.billingConfig?.enAutoUnlockThresholdPct) || 80;
+  const hskUnlockThreshold = Number(subState?.billingConfig?.hskAutoUnlockThresholdPct) || 75;
   const [cloudSynced, setCloudSynced] = useState(false);
   const [isLoadingCloud, setIsLoadingCloud] = useState(true);
   const [savingGoal, setSavingGoal] = useState(false);
@@ -156,6 +180,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   useEffect(() => {
     refreshBackendRoadmap();
     const unsubProg = subscribeLearningProgress((snap) => setProgressSnap(snap));
+    const unsubSub = subscribeSubscriptionState((s) => setSubState(s));
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       if (Array.isArray(snap?.lessons)) setLiveLessons(snap.lessons);
       if (Array.isArray(snap?.ageGroups)) setAgeGroups(snap.ageGroups);
@@ -163,6 +188,7 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
     });
     return () => {
       unsubProg();
+      unsubSub();
       unsubLive();
     };
   }, [refreshBackendRoadmap]);
@@ -236,6 +262,33 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
   const { trackMetrics, topicMetrics, totalEnMastered, enPct } = enEval;
   const zhPct = Math.min(100, Math.round((hskEval.totalDictMastered / ZH_DICT_TARGET_TOTAL) * 100));
   const forecast = placement.forecast;
+
+  // Automatic progression unlock when learner completes prior English level >= thresholdPct (default 80%)
+  useEffect(() => {
+    if (isAdminUser || !strictLockEnabled) return;
+    const normalizedMap = {};
+    for (const [k, v] of Object.entries(trackMetrics || {})) {
+      normalizedMap[k] = { pct: v.percent, isCompleted: v.status === 'completed' || v.percent >= enUnlockThreshold };
+    }
+    for (const lv of ['L2', 'L3', 'L4', 'L5', 'L6']) {
+      if (unlockedLevels?.[lv]) continue;
+      const ev = evaluateEnglishCourseAccess({
+        trackId: lv,
+        userTier: effectiveTier,
+        isAdmin: false,
+        strictSequentialLock: true,
+        thresholdPct: enUnlockThreshold,
+        unlockedLevels,
+        trackMetrics: normalizedMap
+      });
+      if (ev.allowed && ev.autoUnlockedNow) {
+        setUnlockedLevels((prev) => ({ ...prev, [lv]: true }));
+        notifyServerAutoUnlockLevel(lv, ev.prevProgressPct);
+        addToast?.(`🎉 Xuất sắc! Hoàn thành ${ev.prevProgressPct}% cấp ${ev.prevLevelId} — Tự động mở khóa cấp ${lv}!`, 'success');
+        break;
+      }
+    }
+  }, [trackMetrics, unlockedLevels, effectiveTier, isAdminUser, strictLockEnabled, enUnlockThreshold, addToast]);
 
   const handleToggleUnit = useCallback(async (unitKey, label = '') => {
     const nextCompleted = !completedSet.has(unitKey);
@@ -391,6 +444,15 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
                 <Award className="h-3 w-3 shrink-0" />
                 Hiện tại: {placement.currentCefr} · {placement.currentHskLabel}
               </span>
+              <button
+                type="button"
+                data-roadmap-tier-pill="true"
+                onClick={() => openSubscriptionUpgradeModal({ tier: effectiveTier === 'basic' ? 'advanced' : 'vip_pro' })}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/60 text-pink-100 text-[10px] font-black cursor-pointer hover:bg-pink-500/35 transition"
+              >
+                <span>{effectiveTierMeta.icon} Gói {effectiveTierMeta.name}</span>
+                {effectiveTier !== 'vip_pro' && <span className="text-rose-200 underline ml-0.5">Nâng cấp</span>}
+              </button>
             </div>
 
             <h2 className="fluid-heading-2 font-black text-white font-heading leading-tight">
@@ -619,41 +681,55 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
             const isExpanded = effectiveExpandedId === track.id || Boolean(normQuery);
             const phase = COURSE_PHASES.find((p) => p.id === track.phaseId);
             const statusMeta = TRACK_STATUS_META[metrics.status] || TRACK_STATUS_META.available;
+            const normalizedTrackMap = Object.fromEntries(
+              Object.entries(trackMetrics || {}).map(([k, v]) => [
+                k,
+                { pct: v.percent, isCompleted: v.status === 'completed' || v.percent >= enUnlockThreshold }
+              ])
+            );
+            const courseAccess = evaluateEnglishCourseAccess({
+              trackId: track.id,
+              userTier: effectiveTier,
+              isAdmin: isAdminUser,
+              strictSequentialLock: strictLockEnabled,
+              thresholdPct: enUnlockThreshold,
+              unlockedLevels,
+              trackMetrics: normalizedTrackMap
+            });
+            const effectiveLocked = metrics.isLevelLocked || !courseAccess.allowed;
 
             return (
               <div
                 key={track.id}
                 data-roadmap-track={track.id}
-                data-roadmap-track-status={metrics.status}
+                data-roadmap-track-status={effectiveLocked ? 'locked' : metrics.status}
+                data-roadmap-required-tier={courseAccess.requiredTier}
                 className={`studio-surface rounded-3xl border p-4 sm:p-5 shadow-xl space-y-3.5 ${
-                  metrics.status === 'current'
-                    ? 'border-cyan-300/80 ring-1 ring-cyan-400/35'
-                    : metrics.isLevelLocked
-                      ? 'border-rose-500/40 opacity-85'
+                  effectiveLocked
+                    ? 'border-pink-400/35 opacity-92'
+                    : metrics.status === 'current'
+                      ? 'border-pink-300/80 ring-1 ring-pink-400/35'
                       : track.border
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className={`h-13 w-13 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br ${track.gradient} flex items-center justify-center text-2xl sm:text-3xl shadow-lg shrink-0 border border-white/40`}>
-                      {metrics.isLevelLocked ? '🔒' : track.icon}
+                      {effectiveLocked ? '🔒' : track.icon}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${track.badgeClass}`}>{track.cefr}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${courseAccess.tierMeta.pillCls}`}>
+                          {courseAccess.tierMeta.icon} Gói {courseAccess.tierMeta.name}
+                        </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-slate-200 border border-white/15">
                           {track.trackType === 'enrichment' ? '🌟 Bổ trợ chuyên đề' : `${phase?.shortName} • Cốt lõi`}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border inline-flex items-center gap-1 ${statusMeta.cls}`}>
-                          {metrics.isLevelLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                          {statusMeta.label}
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border inline-flex items-center gap-1 ${effectiveLocked ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : statusMeta.cls}`}>
+                          {effectiveLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                          {effectiveLocked ? (courseAccess.reason === 'need_tier' ? `Cần ${courseAccess.tierMeta.name}` : 'Chưa mở khóa') : statusMeta.label}
                         </span>
-                        {!metrics.prereqMet && metrics.prereqNames.length > 0 && !metrics.isLevelLocked && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-400/40 text-amber-200 inline-flex items-center gap-1">
-                            <AlertTriangle className="h-3 w-3" />
-                            Khuyên xong ≥{track.minPrereqPct || 60}% {metrics.prereqNames.join(', ')} trước
-                          </span>
-                        )}
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono-code font-bold bg-slate-950/70 text-cyan-300 border border-white/10">
                           ✓ {metrics.checkedCount}/{metrics.units.length} bài
                         </span>
@@ -661,43 +737,80 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
 
                       <h3
                         onClick={() => speakVietnamese(track.title)}
-                        className="text-sm sm:text-lg font-black text-white font-heading cursor-pointer hover:text-cyan-300 transition flex items-center gap-2"
+                        className="text-sm sm:text-lg font-black text-white font-heading cursor-pointer hover:text-pink-300 transition flex items-center gap-2"
                         title="Nghe đọc tiếng Việt"
                       >
                         <span>{track.title}</span>
-                        <Volume2 className="h-4 w-4 text-cyan-400 shrink-0" />
+                        <Volume2 className="h-4 w-4 text-pink-300 shrink-0" />
                       </h3>
                       <p className="text-xs text-slate-300 leading-relaxed">{track.subtitle}</p>
+                      {effectiveLocked && (
+                        <div className="mt-1.5 px-3 py-2 rounded-xl bg-pink-500/12 border border-pink-400/40 text-[11px] font-bold text-pink-100 flex flex-wrap items-center justify-between gap-2">
+                          <span>🔒 {courseAccess.summaryText}</span>
+                          {courseAccess.reason === 'need_tier' ? (
+                            <button
+                              type="button"
+                              onClick={() => openSubscriptionUpgradeModal({ tier: courseAccess.requiredTier, reason: courseAccess.summaryText })}
+                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-400 to-rose-400 text-slate-950 text-[10.5px] font-black cursor-pointer shrink-0"
+                            >
+                              {courseAccess.tierMeta.icon} Mở khóa Gói {courseAccess.tierMeta.name} →
+                            </button>
+                          ) : courseAccess.prevLevelId ? (
+                            <button
+                              type="button"
+                              onClick={() => jumpToEnglishRoadmapTarget({ level: courseAccess.prevLevelId }, onNavigateTab)}
+                              className="px-2.5 py-1 rounded-lg bg-pink-500/25 border border-pink-300/50 text-white text-[10.5px] font-black cursor-pointer shrink-0"
+                            >
+                              Học tiếp {courseAccess.prevLevelId} ({courseAccess.prevProgressPct}%/{enUnlockThreshold}%) →
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
                     <div className="flex items-center gap-1.5 text-[11px] font-mono-code text-slate-300">
-                      <Clock className="h-3.5 w-3.5 text-amber-300" />
+                      <Clock className="h-3.5 w-3.5 text-pink-300" />
                       <span>{track.estimatedHours} • {track.weeklyCadence}</span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
                         onClick={() => setExpandedTrackId(isExpanded ? '' : track.id)}
-                        className="px-3 py-2 rounded-xl bg-slate-950/75 hover:bg-slate-800 border border-white/15 text-cyan-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-2 rounded-xl bg-slate-950/75 hover:bg-slate-800 border border-white/15 text-pink-200 text-xs font-black flex items-center gap-1.5 cursor-pointer"
                       >
                         <span>{isExpanded ? 'Thu gọn' : `Xem ${metrics.units.length} bài`}</span>
                         {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                       </button>
                       <button
                         type="button"
-                        disabled={metrics.isLevelLocked}
-                        onClick={() =>
+                        onClick={() => {
+                          if (effectiveLocked) {
+                            if (courseAccess.reason === 'need_tier') {
+                              openSubscriptionUpgradeModal({ tier: courseAccess.requiredTier, reason: courseAccess.summaryText });
+                            } else {
+                              addToast?.(`🔒 ${courseAccess.summaryText}`, 'info');
+                            }
+                            return;
+                          }
                           jumpToEnglishRoadmapTarget(
                             { level: track.id, unitId: metrics.nextUnit?.id || 'all' },
                             onNavigateTab
-                          )
-                        }
-                        className={`px-3.5 py-2 rounded-xl bg-gradient-to-r ${track.gradient} text-white text-xs font-black flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed`}
+                          );
+                        }}
+                        className={`px-3.5 py-2 rounded-xl text-white text-xs font-black flex items-center gap-1.5 shadow cursor-pointer ${
+                          effectiveLocked
+                            ? 'bg-pink-500/25 border border-pink-300/50 text-pink-100'
+                            : `bg-gradient-to-r ${track.gradient}`
+                        }`}
                       >
-                        <BookOpen className="h-3.5 w-3.5" />
-                        <span>{metrics.nextUnit ? 'Học Bài Kế Tiếp' : 'Ôn Khóa Này'}</span>
+                        {effectiveLocked ? <Lock className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+                        <span>
+                          {effectiveLocked
+                            ? (courseAccess.reason === 'need_tier' ? `Nâng Cấp ${courseAccess.tierMeta.name}` : 'Chưa Mở Khóa')
+                            : (metrics.nextUnit ? 'Học Bài Kế Tiếp' : 'Ôn Khóa Này')}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -830,29 +943,60 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
           {HSK_ROADMAP_TRACKS.map((h) => {
             const hm = hskEval.levels[h.id] || {};
             const stMeta = TRACK_STATUS_META[hm.status] || TRACK_STATUS_META.available;
+            const hskAccess = evaluateHskLevelAccess({
+              hskLevel: h.level,
+              userTier: effectiveTier,
+              isAdmin: isAdminUser,
+              strictSequentialLock: strictLockEnabled,
+              thresholdPct: hskUnlockThreshold,
+              hskLevelsMap: hskEval.levels
+            });
+            const hskLocked = !hskAccess.allowed;
             return (
               <div
                 key={h.id}
                 data-roadmap-hsk={h.id}
+                data-roadmap-hsk-locked={hskLocked ? 'true' : 'false'}
                 className={`studio-surface rounded-3xl border p-4 sm:p-5 space-y-3 shadow-xl ${
-                  hm.status === 'current'
-                    ? 'border-pink-300/75 ring-1 ring-pink-400/35'
-                    : hm.isCompleted
-                      ? 'border-emerald-400/55'
-                      : 'border-white/15'
+                  hskLocked
+                    ? 'border-pink-400/35 opacity-92'
+                    : hm.status === 'current'
+                      ? 'border-pink-300/75 ring-1 ring-pink-400/35'
+                      : hm.isCompleted
+                        ? 'border-emerald-400/55'
+                        : 'border-white/15'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${h.badgeCls}`}>{h.tierLabel} • {h.cefr}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${stMeta.cls}`}>{stMeta.label}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${hskAccess.tierMeta.pillCls}`}>
+                        {hskAccess.tierMeta.icon} Gói {hskAccess.tierMeta.name}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${hskLocked ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : stMeta.cls}`}>
+                        {hskLocked ? (hskAccess.reason === 'need_tier' ? `🔒 Cần ${hskAccess.tierMeta.name}` : '🔒 Hoàn thành cấp trước') : stMeta.label}
+                      </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-950/70 text-slate-300 border border-white/10">
                         {h.estimatedWeeks}
                       </span>
                     </div>
-                    <h3 className="text-base font-black text-white">{h.name}</h3>
+                    <h3 className="text-base font-black text-white">{hskLocked ? '🔒 ' : ''}{h.name}</h3>
                     <p className="text-xs text-slate-300">{h.subtitle}</p>
+                    {hskLocked && (
+                      <div className="mt-1 px-2.5 py-1.5 rounded-xl bg-pink-500/12 border border-pink-400/40 text-[10.5px] font-bold text-pink-100 flex items-center justify-between gap-2 flex-wrap">
+                        <span>🔒 {hskAccess.summaryText}</span>
+                        {hskAccess.reason === 'need_tier' && (
+                          <button
+                            type="button"
+                            onClick={() => openSubscriptionUpgradeModal({ tier: hskAccess.requiredTier, reason: hskAccess.summaryText })}
+                            className="px-2 py-0.5 rounded-lg bg-pink-400 text-slate-950 text-[10px] font-black cursor-pointer"
+                          >
+                            Mở khóa ngay →
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

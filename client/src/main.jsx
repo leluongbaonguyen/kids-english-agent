@@ -11,6 +11,8 @@ import { applyTypographyPresetToDocument, getActiveFontPreset } from './services
 import { applyCloudGlassConfigToDocument, getSavedCloudGlassConfig } from './services/cloudGlassStudioService.js';
 import { applyUiDensityToDocument, getSavedUiDensity } from './services/uiDensityService.js';
 import { installMobileZoomLock } from './services/mobileZoomLockEngine.js';
+import { applyVisualStudioToDocument, getSavedUserVisualConfig } from './services/visualEffectsStudioService.js';
+import { installClientEphemeral24hPurge } from './services/ephemeralDataPurgeService.js';
 
 /* global __APP_BUILD_ID__ */
 installVitePreloadErrorGuard();
@@ -19,9 +21,11 @@ initSystemPulseOnBoot(typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__
 applyUiTheme(getSavedUiTheme(), false);
 applyUiDensityToDocument(getSavedUiDensity(), { persistUser: false, emit: false });
 applyCloudGlassConfigToDocument(getSavedCloudGlassConfig(), { persistUser: false, emit: false });
+applyVisualStudioToDocument(getSavedUserVisualConfig(), { persistUser: false, emit: false });
 applyTypographyPresetToDocument(getActiveFontPreset(), { persistUser: false });
 applyDocumentAttributes();
 initAppUpdateMonitor();
+installClientEphemeral24hPurge();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

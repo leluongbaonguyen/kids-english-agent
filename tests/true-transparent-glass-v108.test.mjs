@@ -43,5 +43,5 @@ test('v108 cloudFrostTheme.css loads LAST in index.css, eliminates double-alpha 
   assert.ok(cloudCss.includes('html[data-theme="daylight"]'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v114';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v115';"));
 });

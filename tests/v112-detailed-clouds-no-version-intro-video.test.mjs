@@ -99,7 +99,7 @@ test('v112 First marketing intro video is web-optimized (<25 MiB), auto-plays on
   assert.ok(landingSrc.includes('data-intro-video-showcase-card="true"'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v114';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v115';"));
   assert.ok(swJs.includes("url.pathname.startsWith('/media/')"), 'Service Worker must bypass /media/ for HTTP 206 video streaming');
 
   const wranglerToml = readUtf8('wrangler.toml');
