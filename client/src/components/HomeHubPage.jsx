@@ -767,14 +767,14 @@ export default function HomeHubPage({
         <button
           type="button"
           onClick={() => onNavigateTab?.('english_exams')}
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/45 bg-gradient-to-br from-[#14173a]/90 via-[#1f143b]/90 to-[#2c1528]/90 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/45 bg-gradient-to-br from-[#14173a]/35 via-[#1f143b]/30 to-[#2c1528]/35 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
         >
           <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-base flex items-center justify-center shrink-0">
             🏛️
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[11.5px] font-black text-white leading-tight truncate">1,500 Đề Anh</div>
-            <div className="text-[9.5px] text-amber-200/85 truncate">IELTS · TOEIC · VSTEP</div>
+            <div className="text-[9.5px] text-amber-200/90 truncate">IELTS · TOEIC · VSTEP</div>
           </div>
         </button>
 
@@ -784,14 +784,14 @@ export default function HomeHubPage({
             try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
             onNavigateTab?.('chinese_dict');
           }}
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-rose-300/45 bg-gradient-to-br from-[#23102f]/90 via-[#1c1336]/90 to-[#111d36]/90 hover:border-rose-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-rose-300/45 bg-gradient-to-br from-[#23102f]/35 via-[#1c1336]/30 to-[#111d36]/35 hover:border-rose-300 transition flex items-center gap-2 cursor-pointer"
         >
           <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-base flex items-center justify-center shrink-0">
             🀄
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[11.5px] font-black text-white leading-tight truncate">Thi HSK 1–9 CBT</div>
-            <div className="text-[9.5px] text-rose-200/85 truncate">CTI 3.0 · Audio · HSKK</div>
+            <div className="text-[9.5px] text-rose-200/90 truncate">CTI 3.0 · Audio · HSKK</div>
           </div>
         </button>
 
@@ -799,14 +799,14 @@ export default function HomeHubPage({
           type="button"
           onClick={() => onNavigateTab?.('exam_guide')}
           data-exam-guide-banner="true"
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/40 bg-gradient-to-r from-[#241118]/90 via-[#1c142a]/90 to-[#112036]/90 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/40 bg-gradient-to-r from-[#241118]/35 via-[#1c142a]/30 to-[#112036]/35 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
         >
           <span className="w-8 h-8 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/55 text-[#FFF8E7] text-base flex items-center justify-center shrink-0">
             📘
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[11.5px] font-black text-[#FFF8E7] leading-tight truncate">Cẩm Nang Đề Thi</div>
-            <div className="text-[9.5px] text-amber-100/80 truncate">Luật thi &amp; quy đổi điểm</div>
+            <div className="text-[9.5px] text-amber-100/85 truncate">Luật thi &amp; quy đổi điểm</div>
           </div>
         </button>
 
@@ -814,7 +814,7 @@ export default function HomeHubPage({
           type="button"
           onClick={() => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })}
           data-error-clinic-banner="true"
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-emerald-400/45 bg-gradient-to-r from-[#102624]/90 via-[#131a34]/90 to-[#261226]/90 hover:border-emerald-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-emerald-400/45 bg-gradient-to-r from-[#102624]/35 via-[#131a34]/30 to-[#261226]/35 hover:border-emerald-300 transition flex items-center gap-2 cursor-pointer"
         >
           <span className="w-8 h-8 rounded-xl bg-emerald-500/25 border border-emerald-300/55 text-emerald-100 text-base flex items-center justify-center shrink-0">
             🩺
@@ -942,7 +942,7 @@ export default function HomeHubPage({
           type="button"
           data-home-extras-toggle="true"
           onClick={() => setShowExtrasShelf((v) => !v)}
-          className="w-full px-3 py-2 rounded-xl bg-slate-950/60 hover:bg-slate-900/80 border border-white/15 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+          className="w-full px-3 py-2 rounded-xl bg-slate-950/25 hover:bg-slate-900/40 border border-white/20 flex items-center justify-between gap-2 text-left cursor-pointer transition"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-sm shrink-0">🎯</span>

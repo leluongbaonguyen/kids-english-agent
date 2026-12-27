@@ -1,7 +1,6 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
-@import "./styles/cloudFrostTheme.css";
 @import "./styles/gameFullscreen.css";
 @import "./styles/dinoFeedbackFx.css";
 @import "./styles/universalBorderSystem.css";
@@ -18,6 +17,7 @@
 @import "./styles/softDaylightLayout.css";
 @import "./styles/hellModeSystem.css";
 @import "./styles/compactCleanLayout.css";
+@import "./styles/cloudFrostTheme.css";
 
 html,
 body {
