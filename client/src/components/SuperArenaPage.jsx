@@ -2213,7 +2213,7 @@ export default function SuperArenaPage() {
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="px-2 py-0.5 rounded-md bg-gradient-to-r from-emerald-400 to-amber-300 text-slate-950 text-[9.5px] font-black uppercase">
-                          MỚI • FLAGSHIP V86
+                          MỚI • FLAGSHIP
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-black/60 border border-emerald-300/40 text-[9.5px] font-black text-emerald-200">
                           36 LOÀI CÂY • 12 ZOMBIE • 5×9 CANVAS 60FPS

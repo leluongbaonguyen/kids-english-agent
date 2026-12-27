@@ -1082,7 +1082,7 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         }
       />
 
-      {/* Layer 2B: Ultra-Subtle Minimal Atmospheric Cloud Accent (Calm & Uncluttered) */}
+      {/* Layer 2B: Sparse Ultra-Detailed Ruyi Auspicious Cloud Veil (Only 2 delicate celestial scrolls!) */}
       <svg
         className="kawaii-backdrop-svg kawaii-cloud-vein-veil"
         viewBox="0 0 1440 900"
@@ -1091,17 +1091,43 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         xmlns="http://www.w3.org/2000/svg"
       >
         <g strokeLinecap="round" strokeLinejoin="round">
+          {/* Upper-Left Detailed Ruyi Silk Cloud Scroll */}
           <path
-            d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182"
-            stroke={preset.palette?.accentA || (isDark ? '#f472b6' : '#8b5cf6')}
-            strokeOpacity={isDark ? '0.07' : '0.06'}
-            strokeWidth="1.4"
+            d="M-30 164 C28 96, 128 84, 184 128 C222 94, 294 94, 336 136 C378 118, 434 134, 448 168 C460 198, 430 222, 396 212 C372 204, 366 178, 388 166 C404 158, 418 168, 412 182"
+            stroke={preset.palette?.accentA || (isDark ? '#f472b6' : '#7c3aed')}
+            strokeOpacity={isDark ? '0.13' : '0.10'}
+            strokeWidth="1.6"
           />
           <path
-            d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372"
-            stroke={preset.palette?.accentB || (isDark ? '#38bdf8' : '#0ea5e9')}
-            strokeOpacity={isDark ? '0.06' : '0.05'}
-            strokeWidth="1.2"
+            d="M12 168 C58 114, 134 108, 178 142 C214 114, 274 114, 310 148 C340 134, 382 144, 392 168"
+            stroke={preset.palette?.accentC || (isDark ? '#fde68a' : '#d97706')}
+            strokeOpacity={isDark ? '0.10' : '0.08'}
+            strokeWidth="1.1"
+          />
+          <path
+            d="M-20 202 C82 184, 186 210, 292 192 C384 176, 476 202, 578 178"
+            stroke={preset.palette?.accentB || (isDark ? '#38bdf8' : '#0284c7')}
+            strokeOpacity={isDark ? '0.10' : '0.08'}
+            strokeWidth="1.15"
+          />
+          {/* Mid-Right Mirrored Detailed Ruyi Silk Cloud Scroll */}
+          <path
+            d="M1470 364 C1414 298, 1316 286, 1262 328 C1224 296, 1154 298, 1112 338 C1070 322, 1018 338, 1006 370 C996 398, 1024 420, 1056 410 C1078 402, 1084 378, 1062 368 C1048 360, 1034 370, 1040 382"
+            stroke={preset.palette?.accentB || (isDark ? '#38bdf8' : '#0284c7')}
+            strokeOpacity={isDark ? '0.12' : '0.09'}
+            strokeWidth="1.5"
+          />
+          <path
+            d="M1432 368 C1386 318, 1314 312, 1268 344 C1232 318, 1174 318, 1140 350"
+            stroke={preset.palette?.accentA || (isDark ? '#f472b6' : '#7c3aed')}
+            strokeOpacity={isDark ? '0.09' : '0.07'}
+            strokeWidth="1.05"
+          />
+          <path
+            d="M1462 402 C1364 386, 1264 410, 1162 392 C1074 378, 984 402, 888 380"
+            stroke={preset.palette?.accentC || (isDark ? '#fde68a' : '#d97706')}
+            strokeOpacity={isDark ? '0.09' : '0.07'}
+            strokeWidth="1.1"
           />
         </g>
       </svg>

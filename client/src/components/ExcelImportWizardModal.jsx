@@ -51,7 +51,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
   // Handle Download Official V6 Excel Template
   const handleDownloadTemplate = () => {
     window.open('/api/v1/admin/import-templates/kids-english', '_blank');
-    if (addToast) addToast('📥 Đã khởi tạo tải xuống Template Excel V6.0 chuẩn (9 Sheets)!', 'success');
+    if (addToast) addToast('📥 Đã khởi tạo tải xuống Template Excel chuẩn (9 Sheets)!', 'success');
   };
 
   // Handle Local File Select
@@ -245,10 +245,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
             </div>
             <div>
               <h3 className="text-lg md:text-xl font-black font-heading text-white flex items-center gap-2">
-                <span>IMPORT DỮ LIỆU EXCEL V6.0</span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-950 border border-cyan-400 text-cyan-300 font-mono-code">
-                  KIDS_ENGLISH_IMPORT_V1
-                </span>
+                <span>IMPORT DỮ LIỆU EXCEL</span>
               </h3>
               <p className="text-xs text-slate-300">
                 Check-First • Skip Duplicates • Re-Check • Manual Commit • Rollback (6 Level / 90 Topic / 900 Vocab / 2250 Exercise)
@@ -303,7 +300,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
           <div className="space-y-6 animate-fadeIn">
             <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-between flex-wrap gap-3">
               <div>
-                <h4 className="text-sm font-black text-cyan-200">📥 TẢI TEMPLATE EXCEL V6.0 CHUẨN ĐÃ CÓ MẪU DỮ LIỆU</h4>
+                <h4 className="text-sm font-black text-cyan-200">📥 TẢI TEMPLATE EXCEL CHUẨN ĐÃ CÓ MẪU DỮ LIỆU</h4>
                 <p className="text-xs text-slate-300 mt-0.5">
                   Bao gồm 9 sheet chuẩn (`00_HUONG_DAN`, `01_IMPORT_CONFIG`, `02_LEVELS`, `03_TOPICS`, `04_VOCABULARY`, `05_EXERCISES`, v.v.)
                 </p>
@@ -312,7 +309,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
                 onClick={handleDownloadTemplate}
                 className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 transition flex items-center gap-2"
               >
-                <Download className="h-4 w-4" /> Tải Template V6.0 (.xlsx)
+                <Download className="h-4 w-4" /> Tải Template Chuẩn (.xlsx)
               </button>
             </div>
 
@@ -627,7 +624,7 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
                 HOÀN TẤT IMPORT DỮ LIỆU THÀNH CÔNG!
               </h4>
               <p className="text-xs text-slate-300 max-w-lg mx-auto">
-                Hệ thống đã ghi thành công dữ liệu chuẩn V6.0 vào CSDL. Toàn bộ tiến độ học & lịch sử hệ thống đã được cập nhật đồng bộ!
+                Hệ thống đã ghi thành công dữ liệu chuẩn vào CSDL. Toàn bộ tiến độ học & lịch sử hệ thống đã được cập nhật đồng bộ!
               </p>
             </div>
 

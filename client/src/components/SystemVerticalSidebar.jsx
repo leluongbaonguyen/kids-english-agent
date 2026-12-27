@@ -33,7 +33,6 @@ import {
 } from 'lucide-react';
 import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import {
@@ -85,7 +84,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     dotCls: 'bg-pink-400',
     iconBgCls: 'bg-pink-500/15 border-pink-400/30',
     items: [
-      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
+      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ học tập' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch & Lịch Học', desc: 'Lịch trình, dinh dưỡng & chuông nhắc', minhAnhOnly: true },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' }
     ]
@@ -432,8 +431,8 @@ function SystemVerticalSidebarInner({
         id: 'sys_update',
         Icon: DownloadCloud,
         iconColor: updateState.hasUpdate ? 'text-emerald-300' : 'text-cyan-300',
-        label: updateState.hasUpdate ? 'Cập Nhật Phiên Bản Mới' : 'Kiểm Tra Cập Nhật App',
-        desc: updateState.hasUpdate ? 'Đã có bản mới sẵn sàng cài đặt' : `Phiên bản hiện tại ${APP_VERSION}`,
+        label: updateState.hasUpdate ? 'Cập Nhật Dữ Liệu Mới' : 'Kiểm Tra Cập Nhật App',
+        desc: updateState.hasUpdate ? 'Đã có gói mới sẵn sàng cài đặt' : 'Đồng bộ gói giao diện mới nhất',
         badge: updateState.hasUpdate ? 'Mới!' : null,
         badgeTone: 'emerald',
         systemOpsOnly: true,
@@ -593,7 +592,7 @@ function SystemVerticalSidebarInner({
                 Menu Hệ Thống
               </div>
               <div className="text-[9.5px] font-bold text-pink-200/85 leading-tight mt-0.5 whitespace-nowrap system-vsidebar-subtitle">
-                {APP_VERSION} • {totalVisibleFunctions} chức năng
+                {totalVisibleFunctions} chức năng
               </div>
             </div>
           )}

@@ -46,8 +46,8 @@ const DEFAULT_SNAPSHOT = {
   connected: false,
   systemConfig: {
     appName: 'KIDS ACADEMY PRO',
-    heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
-    versionLabel: 'V20.0 FLAGSHIP',
+    heroBadge: 'Học Viện Song Ngữ • 3D Studio',
+    versionLabel: '',
     announcementEnabled: false,
     announcementText: '',
     announcementType: 'promo',
@@ -124,6 +124,10 @@ const DEFAULT_SNAPSHOT = {
 function sanitizeSystemConfig(rawCfg = {}) {
   const { theme3D: _t, bgOpacity: _b, motionIntensity: _m, ...clean } = rawCfg || {};
   const merged = { ...DEFAULT_SNAPSHOT.systemConfig, ...clean };
+  if (typeof merged.heroBadge === 'string') {
+    merged.heroBadge = merged.heroBadge.replace(/\s*\bV\d+(?:\.\d+)?\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  }
+  merged.versionLabel = '';
   merged.kawaiiBackdropId = resolveKawaiiBackdrop(merged.kawaiiBackdropId).id;
   merged.layoutMotifId = resolveLayoutMotif(merged.layoutMotifId).id;
   merged.cloudGlassConfig = sanitizeCloudGlassConfig(merged.cloudGlassConfig);

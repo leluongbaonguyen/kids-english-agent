@@ -57,7 +57,7 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-black font-heading text-white truncate">
-                🛠️ ADMIN SUPER LIVE STUDIO V9.0
+                🛠️ ADMIN SUPER LIVE STUDIO
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
                 Kết nối trực tiếp Cloudflare SQLite Durable Object • Rev #{snap?.revision || '—'}
@@ -157,7 +157,7 @@ export default function AdminSuperCrudStudioModal({ isOpen, onClose, addToast })
         <div className="px-5 py-3 border-t border-white/10 bg-slate-950/75 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <span className="flex items-center gap-1.5 font-mono-code text-slate-400">
             <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            Live SQLite Studio V9.0
+            Live SQLite Studio
           </span>
           <button
             type="button"

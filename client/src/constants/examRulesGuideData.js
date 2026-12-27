@@ -60,7 +60,7 @@ export const BEGINNER_WALKTHROUGH_STEPS = [
     step: 4,
     icon: '🀄',
     title: 'Đọc phương án đúng ngôn ngữ đích',
-    summary: 'Chuẩn thi thật v70: 100% phương án A–D của đề HSK là chữ Hán (汉字), đề Tiếng Anh là tiếng Anh (EN). Nghĩa tiếng Việt & giải thích chi tiết chỉ hiện SAU KHI chọn/nộp bài!',
+    summary: 'Chuẩn thi thật quốc tế: 100% phương án A–D của đề HSK là chữ Hán (汉字), đề Tiếng Anh là tiếng Anh (EN). Nghĩa tiếng Việt & giải thích chi tiết chỉ hiện SAU KHI chọn/nộp bài!',
     actionLabel: 'Xem 16 dạng câu',
     targetTab: 'formats'
   },
@@ -497,7 +497,7 @@ export const SYSTEM_RULES_REFERENCE = [
   },
   {
     icon: '🀄',
-    title: 'Chuẩn Ngôn Ngữ Đích 100% (v70)',
+    title: 'Chuẩn Ngôn Ngữ Đích 100%',
     rule: 'Toàn bộ phương án A–D của mọi đề HSK (14 CTI, 1,200 Siêu, 100 cũ, Tự tạo, Xưởng ảnh) là 100% Chữ Hán (汉字); đề Tiếng Anh là 100% Tiếng Anh (EN). Nghĩa tiếng Việt và giải thích chi tiết chỉ mở SAU KHI chọn đáp án (chế độ Luyện) hoặc Nộp bài (chế độ Thi Thật).'
   },
   {
@@ -576,7 +576,7 @@ export const RULE_SELF_CHECK_QUIZ = [
       'Phải tải file Word mới thấy đáp án'
     ],
     correctIndex: 1,
-    explain: 'Chuẩn v70 giữ 100% phương án đúng ngôn ngữ thi để rèn phản xạ thật; nghĩa tiếng Việt & giải thích hiện ngay sau khi chọn/nộp bài.'
+    explain: 'Chuẩn thi thật giữ 100% phương án đúng ngôn ngữ thi để rèn phản xạ thật; nghĩa tiếng Việt & giải thích hiện ngay sau khi chọn/nộp bài.'
   },
   {
     q: 'Chế độ nghe mặc định "Theo Phần (Dừng)" giúp ích gì nhất?',
@@ -602,7 +602,7 @@ export const EXAM_GUIDE_FAQS = [
   },
   {
     q: 'Tại sao toàn bộ đáp án A–D đều là Chữ Hán (HSK) hoặc Tiếng Anh (IELTS/TOEIC/VSTEP)?',
-    a: 'Để mô phỏng đúng 100% đề thi thật! Kể từ bản v70, mọi bộ đề (14 CTI, 1,200 Siêu Đề, 100 đề cũ, đề tự tạo, Xưởng 1,031 ảnh & 2,500 đề Anh) đều dùng 100% ngôn ngữ đích cho phương án chọn. Nghĩa tiếng Việt và giải thích chi tiết chỉ mở sau khi chọn/nộp bài.'
+    a: 'Để mô phỏng đúng 100% đề thi thật! Mọi bộ đề (14 CTI, 1,200 Siêu Đề, 100 đề cũ, đề tự tạo, Xưởng 1,031 ảnh & 2,500 đề Anh) đều dùng 100% ngôn ngữ đích cho phương án chọn. Nghĩa tiếng Việt và giải thích chi tiết chỉ mở sau khi chọn/nộp bài.'
   },
   {
     q: 'Chuỗi 10 Đề × 100 Câu = 1,000 Ảnh nằm ở đâu?',
@@ -617,8 +617,8 @@ export const EXAM_GUIDE_FAQS = [
     a: 'IELTS cộng trung bình 4 kỹ năng rồi làm tròn về mốc 0.5 gần nhất: đuôi .25 làm tròn lên .5 (vd 6.25 → 6.5), đuôi .75 làm tròn lên số nguyên (vd 6.75 → 7.0). VSTEP cộng trung bình 4 kỹ năng (thang 10) rồi làm tròn về 0.5: 4.0–5.5 đạt B1, 6.0–8.0 đạt B2, 8.5–10.0 đạt C1.'
   },
   {
-    q: 'Nếu máy tôi vẫn còn lưu giao diện hoặc đáp án cũ trước v70 thì sao?',
-    a: 'Hãy tắt hẳn cửa sổ app và mở lại (hoặc nhấn Ctrl + Shift + R trên trình duyệt) để Service Worker v71 nạp dữ liệu mới nhất. Dữ liệu đề chuẩn `cbt-exams.json` hiện đã bật `no-store` và gắn mã build `?v=...` để luôn tươi mới.'
+    q: 'Nếu máy tôi vẫn còn lưu giao diện hoặc bộ đề cũ trong bộ nhớ đệm thì sao?',
+    a: 'Hãy tắt hẳn cửa sổ app và mở lại (hoặc nhấn Ctrl + Shift + R trên trình duyệt) để Service Worker tự nạp dữ liệu mới nhất. Dữ liệu đề chuẩn `cbt-exams.json` luôn tự động cập nhật tươi mới.'
   },
   {
     q: 'Bấm "Làm Lại Chỉ Câu Sai" có làm mất điểm cao nhất của đề gốc không?',

@@ -267,13 +267,14 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
 
         {/* FOOTER */}
         {onGoToIntro && (
-          <div className="flex justify-center border-t border-slate-800 pt-3">
+          <div className="flex justify-center border-t border-white/10 pt-3">
             <button
               type="button"
               onClick={onGoToIntro}
-              className="text-xs text-pink-300 font-bold hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-cyan-500/20 hover:from-pink-500/35 hover:to-cyan-500/35 border border-pink-300/45 text-xs text-pink-100 font-black transition cursor-pointer shadow"
             >
-              ◀ Xem Trang Giới Thiệu
+              <span>🎬</span>
+              <span>Xem Video &amp; Trang Giới Thiệu</span>
             </button>
           </div>
         )}

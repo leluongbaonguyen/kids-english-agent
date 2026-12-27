@@ -425,7 +425,7 @@ export default function ExamRulesGuidePage({ onNavigateTab }) {
               <div className="flex flex-wrap items-center gap-2">
                 <CoVietRedSeal text="CẨM NANG KHẢO THÍ" sub="HSK · IELTS · TOEIC · VSTEP" size="lg" />
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10.5px] font-black">
-                  Bản Siêu Chi Tiết v71 · Liên Kết Toàn Hệ Thống
+                  Cẩm Nang Siêu Chi Tiết · Liên Kết Toàn Hệ Thống
                 </span>
               </div>
               <h1

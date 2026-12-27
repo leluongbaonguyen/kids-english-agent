@@ -151,7 +151,7 @@ export default function UserVaultStatusModal({
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-black">
               <ShieldCheck className="w-3 h-3" />
-              V14.0 PER-ACCOUNT VAULT &amp; ĐIỂM DANH RIÊNG BIỆT
+              PER-ACCOUNT VAULT &amp; ĐIỂM DANH RIÊNG BIỆT
             </div>
             <h2 className="text-sm sm:text-lg font-black text-white truncate">
               💾 Kho Lưu Trữ &amp; Sổ Điểm Danh: {accountInfo.avatar} {accountInfo.displayName}

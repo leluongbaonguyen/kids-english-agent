@@ -1,16 +1,15 @@
 import { memo, useState } from 'react';
 import { Home, ChevronRight, ChevronsDownUp, ChevronsUpDown, Compass, ChevronDown, Sparkles } from 'lucide-react';
 import { scrollToTop } from '../utils/scrollHelper.js';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { broadcastBulkFold, setGlobalCompactFold } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { isCurrentUserSystemOpsAllowed } from '../services/accountSessionEngine.js';
 
 export const ROUTE_MAP = {
-  'intro': { slug: 'gioi-thieu', group: 'Học Viện Việt Nam', groupIcon: '🇻🇳', title: `Giới Thiệu Hệ Thống Song Ngữ ${APP_VERSION} 3D`, icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
+  'intro': { slug: 'gioi-thieu', group: 'Học Viện Việt Nam', groupIcon: '🇻🇳', title: 'Giới Thiệu Hệ Thống Song Ngữ 3D', icon: '✨', path: 'Giới thiệu', badge: '3,810+ Từ', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
   'auth': { slug: 'dang-nhap', group: 'Cổng Tài Khoản', groupIcon: '🔐', title: 'Đăng Nhập Hệ Thống', icon: '🔐', path: 'Đăng nhập', badge: 'Bảo Mật', nextTabs: ['home'] },
   'admin_login': { slug: 'ops-baonguyen-9x7k', group: 'Điều Hành', groupIcon: '🛡️', title: 'Cổng Quản Trị Nội Bộ', icon: '🛡️', path: 'Admin Portal', badge: 'Private', nextTabs: ['home'] },
-  'home': { slug: 'trung-tam-hoc-tap', group: 'Trung Tâm Việt Nam', groupIcon: '🇻🇳', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: `${APP_VERSION} 3D`, nextTabs: ['flashcards', 'chinese_dict', 'super_arena', 'co_study'] },
+  'home': { slug: 'trung-tam-hoc-tap', group: 'Trung Tâm Việt Nam', groupIcon: '🇻🇳', title: 'Trung Tâm Học Tập Song Ngữ 3D', icon: '🏠', path: 'Trung tâm', badge: 'Song Ngữ 3D', nextTabs: ['flashcards', 'chinese_dict', 'super_arena', 'co_study'] },
   'daily_planner': { slug: 'ke-hoach-ngay', group: 'Quản Lý Học Tập', groupIcon: '📅', title: 'Kế Hoạch Hằng Ngày • Việc Làm • Học Tập • Ăn Uống', icon: '📅', path: 'Kế Hoạch Ngày', badge: 'Smart Bell', nextTabs: ['home', 'flashcards', 'chinese_dict', 'super_arena'] },
   'flashcards': { slug: 'tu-vung-toan-he-thong', group: 'Lâu Đài Anh Ngữ 3D', groupIcon: '🇬🇧', title: 'Kho Từ Vựng Tiếng Anh 3D', icon: '🌟', path: 'Tiếng Anh 3D', badge: '1,500 Từ', nextTabs: ['detailed_path', 'poster', 'english_theory', 'super_arena'] },
   'chinese_dict': { slug: 'tu-dien-tieng-trung', group: 'Học Viện Hoa Ngữ HSK', groupIcon: '🏮', title: 'Từ Điển Tiếng Trung • Kho 11,000 Từ & Thi CBT HSK 1–9', icon: '🀄', path: 'Tiếng Trung', badge: '11k Từ • HSK 1–9', nextTabs: ['chinese_writing', 'chinese_theory', 'phonetics', 'super_arena'] },

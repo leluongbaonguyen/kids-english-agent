@@ -155,8 +155,8 @@ function sanitizeCuteCursorConfigServer(raw = {}) {
 
 const DEFAULT_SYSTEM_CONFIG = {
   appName: 'KIDS ACADEMY PRO',
-  heroBadge: 'Học Viện Song Ngữ V20.0 • 3D Studio',
-  versionLabel: 'V20.0 FLAGSHIP',
+  heroBadge: 'Học Viện Song Ngữ • 3D Studio',
+  versionLabel: '',
   announcementEnabled: false,
   announcementText: '',
   announcementType: 'promo', // 'info' | 'success' | 'warning' | 'promo' | 'crimson'
@@ -234,7 +234,7 @@ const DEFAULT_SYSTEM_CONFIG = {
 };
 
 const DEFAULT_MODULES = [
-  { module_key: 'home', label: 'Trung Tâm Học Tập', group_name: 'core', enabled: 1, badge: 'V9.0', min_role: 'student', sort_order: 1 },
+  { module_key: 'home', label: 'Trung Tâm Học Tập', group_name: 'core', enabled: 1, badge: '3D', min_role: 'student', sort_order: 1 },
   { module_key: 'flashcards', label: 'Kho Từ Vựng Anh 3D', group_name: 'english', enabled: 1, badge: '1,500+ Từ', min_role: 'student', sort_order: 2 },
   { module_key: 'detailed_path', label: 'Lộ Trình 6 Cấp Độ', group_name: 'english', enabled: 1, badge: 'L1–L6', min_role: 'student', sort_order: 3 },
   { module_key: 'poster', label: 'Khóa Học & 18 Poster', group_name: 'english', enabled: 1, badge: 'SGK', min_role: 'student', sort_order: 4 },
@@ -246,7 +246,7 @@ const DEFAULT_MODULES = [
   { module_key: 'chinese_theory', label: 'Lý Thuyết Trung HSK 1–9', group_name: 'theory', enabled: 1, badge: 'Ngữ Pháp', min_role: 'student', sort_order: 10 },
   { module_key: 'memory_game', label: 'Đấu Trường Trí Nhớ 3D', group_name: 'play', enabled: 1, badge: '10 Màn', min_role: 'student', sort_order: 11 },
   { module_key: 'co_study', label: 'Học & Chơi 2 Máy P2P', group_name: 'play', enabled: 1, badge: 'Realtime', min_role: 'student', sort_order: 12 },
-  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni V12', min_role: 'student', sort_order: 13 },
+  { module_key: 'ai_copilot', label: 'Siêu Gia Sư AI Song Ngữ', group_name: 'ai', enabled: 1, badge: 'Omni AI', min_role: 'student', sort_order: 13 },
   { module_key: 'daily_planner', label: 'Kế Hoạch Hằng Ngày & Báo Thức', group_name: 'core', enabled: 1, badge: 'iPhone Bell', min_role: 'student', sort_order: 14 },
   { module_key: 'daily_scenarios', label: '1,000 Tình Huống Đời Sống', group_name: 'chinese', enabled: 1, badge: '1,000 Bài SQL', min_role: 'student', sort_order: 15 }
 ];

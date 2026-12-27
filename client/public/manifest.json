@@ -1,6 +1,6 @@
 {
   "short_name": "Kids Academy",
-  "name": "Kids Academy Pro V20.0 — Học Viện Song Ngữ 3D & Siêu AI",
+  "name": "Kids Academy Pro — Học Viện Song Ngữ 3D & Siêu AI",
   "id": "/",
   "icons": [
     {
@@ -57,5 +57,5 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
-  "description": "Học Viện Song Ngữ 3D, Siêu AI Omni-Governor V20.0 & Lịch Trình Hằng Ngày Thông Báo Chuẩn App."
+  "description": "Học Viện Song Ngữ 3D, Siêu AI Omni-Governor & Lịch Trình Hằng Ngày Thông Báo Chuẩn App."
 }

@@ -17,7 +17,8 @@ import {
   Shuffle,
   Cpu,
   GraduationCap,
-  Crown
+  Crown,
+  Film
 } from 'lucide-react';
 import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { getVocabIconUrl } from '../constants/vocabIcons.js';
@@ -33,11 +34,11 @@ import {
   ACCOUNT_SWITCHED_EVENT
 } from '../services/accountSessionEngine.js';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { trigger3DSparkleBurst } from './Global3DMotionEngine.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
+import IntroMarketingVideoModal, { INTRO_VIDEO_POSTER } from './IntroMarketingVideoModal.jsx';
 
 const HERO_3D_SHOWCASE_WORDS = [
   {
@@ -320,6 +321,7 @@ export default function LandingIntroHero({
 }) {
   const learner = useLearnerIdentity(null, currentActor);
   const activeMotif = useActiveLayoutMotif();
+  const [introVideoOpen, setIntroVideoOpen] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showcaseIdx, setShowcaseIdx] = useState(0);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -372,7 +374,7 @@ export default function LandingIntroHero({
     if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.origin);
       setCopiedLink(true);
-      addToast?.(`🔗 Đã sao chép đường dẫn Học Viện Song Ngữ 3D ${APP_VERSION}!`, 'success');
+      addToast?.('🔗 Đã sao chép đường dẫn Học Viện Song Ngữ 3D!', 'success');
       setTimeout(() => setCopiedLink(false), 2500);
     }
   };
@@ -389,10 +391,28 @@ export default function LandingIntroHero({
     setIsCardFlipped((prev) => !prev);
   };
 
+  const handleEnterAcademy = () => {
+    if (!isAuthenticated && onQuickLogin) {
+      onQuickLogin('minh_anh');
+    } else if (onEnterApp) {
+      onEnterApp();
+    } else {
+      handleNav('home');
+    }
+  };
+
   return (
     <div className="relative z-10 w-full min-h-screen min-h-[100dvh] bg-transparent text-white font-sans overflow-x-clip selection:bg-pink-500 selection:text-white pb-24 sm:pb-16">
+      {/* AUTO-PLAYING COMMERCIAL INTRO VIDEO OVERLAY (WITH INSTANT SKIP) */}
+      <IntroMarketingVideoModal
+        isOpen={introVideoOpen}
+        onSkip={() => setIntroVideoOpen(false)}
+        onEnterApp={handleEnterAcademy}
+        appName={liveSys.appName || 'KIDS ACADEMY PRO'}
+      />
+
       {/* ===================================================================== */}
-      {/* 1. STICKY V10.0 3D KAWAII GLASS NAVIGATION HEADER                     */}
+      {/* 1. STICKY 3D KAWAII GLASS NAVIGATION HEADER                           */}
       {/* ===================================================================== */}
       <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#0b071e]/92 border-b border-pink-300/25 shadow-sm pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
         <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
@@ -412,7 +432,7 @@ export default function LandingIntroHero({
                     {liveSys.appName || 'KIDS ACADEMY PRO'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-pink-500/30 via-purple-500/30 to-cyan-500/30 border border-pink-300/60 text-pink-100 text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 shadow">
-                    ✨ {APP_VERSION} 3D Studio
+                    ✨ 3D Studio
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden md:block truncate max-w-md">
@@ -422,6 +442,16 @@ export default function LandingIntroHero({
             </button>
 
             <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                data-intro-replay-video-btn="true"
+                onClick={() => setIntroVideoOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 hover:from-pink-500/40 hover:to-cyan-500/40 text-amber-100 border border-amber-300/50 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn shadow"
+                title="Mở xem Video Giới Thiệu Chính Thức"
+              >
+                <Film className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Xem Video</span>
+              </button>
               <ThemeModeToggle variant="segmented" size="sm" />
               {!isAuthenticated ? (
                 <button
@@ -638,7 +668,7 @@ export default function LandingIntroHero({
                   className="btn-3d-kawaii sm:col-span-7 w-full px-6 py-3.5 sm:py-4 rounded-2xl text-sm sm:text-[15px] font-black text-slate-950 bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 border-2 border-white/85 flex items-center justify-center gap-2 cursor-pointer group touch-anchor-btn"
                 >
                   <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-slate-950 text-slate-950 shrink-0" />
-                  <span className="whitespace-nowrap">MỞ TRUNG TÂM HỌC TẬP {APP_VERSION}</span>
+                  <span className="whitespace-nowrap">MỞ TRUNG TÂM HỌC TẬP 3D</span>
                   <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 transition-transform shrink-0" />
                 </button>
 
@@ -878,6 +908,65 @@ export default function LandingIntroHero({
           </div>
         </div>
 
+        {/* Official Commercial Intro Video Showcase Strip (Replay Anytime!) */}
+        <div
+          data-intro-video-showcase-card="true"
+          className="studio-surface mt-8 sm:mt-10 rounded-3xl p-4 sm:p-5 border border-pink-300/45 flex flex-col md:flex-row items-center gap-4 sm:gap-6"
+        >
+          <button
+            type="button"
+            onClick={() => setIntroVideoOpen(true)}
+            className="relative w-full md:w-80 lg:w-96 aspect-video rounded-2xl overflow-hidden border border-white/25 bg-black shrink-0 group cursor-pointer shadow-xl"
+            aria-label="Phát lại phim giới thiệu Học Viện Song Ngữ 3D"
+          >
+            <img
+              src={INTRO_VIDEO_POSTER}
+              alt="Phim giới thiệu Kids Academy Pro"
+              loading="lazy"
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex items-center justify-center">
+              <span className="w-14 h-14 rounded-full bg-gradient-to-tr from-pink-500 via-purple-500 to-cyan-400 border-2 border-white/90 text-white flex items-center justify-center shadow-[0_0_30px_rgba(244,114,182,0.75)] group-hover:scale-110 transition-transform">
+                <Play className="w-6 h-6 fill-white ml-0.5" />
+              </span>
+            </div>
+            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/20 text-[10px] font-mono-code font-black text-white">
+              HD • 05:26
+            </span>
+          </button>
+
+          <div className="flex-1 min-w-0 text-center md:text-left space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-300/45 text-pink-100 text-[10.5px] font-black uppercase">
+              <Film className="w-3.5 h-3.5 text-amber-300" />
+              <span>Phim Giới Thiệu Chính Thức • 12 Phân Đoạn</span>
+            </div>
+            <h2 className="text-lg sm:text-2xl font-black font-heading text-white leading-snug">
+              Khám Phá Toàn Cảnh Học Viện Song Ngữ Anh – Trung 3D
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Xem trọn hành trình từ 3.829+ từ vựng 3D, 97 quy tắc Nối &amp; Bỏ từ bản xứ, 3.700+ đề thi chuẩn quốc tế đến Vườn 600 loài &amp; Lớp học Zoom trực tuyến có thuyết minh và phụ đề tiếng Việt.
+            </p>
+            <div className="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIntroVideoOpen(true)}
+                className="btn-3d-kawaii px-5 py-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-pink-300 to-amber-300 text-slate-950 font-black text-xs border border-white/80 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-slate-950" />
+                <span>Xem Video Giới Thiệu HD</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleEnterAcademy}
+                className="px-4 py-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <span>Vào Học Ngay</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Symmetric 4-Module Quick Launch Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 w-full mt-9 sm:mt-11">
           {[
@@ -910,7 +999,7 @@ export default function LandingIntroHero({
         <div className="text-center space-y-2 mb-8">
           <div className="clay-3d-pill inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-amber-200 text-xs font-black uppercase">
             <Trophy className="w-3.5 h-3.5 text-amber-300" />
-            <span>QUY MÔ HỆ THỐNG SONG NGỮ {APP_VERSION} 3D</span>
+            <span>QUY MÔ HỆ THỐNG SONG NGỮ 3D</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
             Hệ Sinh Thái Tri Thức Song Ngữ Thực Chiến
@@ -1071,7 +1160,7 @@ export default function LandingIntroHero({
             <span>KIẾN TRÚC CÔNG NGHỆ 3D &amp; SƯ PHẠM ĐỈNH CAO</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-white font-heading">
-            6 Trụ Cột Đột Phá Của Kids Academy Pro {APP_VERSION}
+            6 Trụ Cột Đột Phá Của Kids Academy Pro
           </h2>
         </div>
 
@@ -1255,7 +1344,7 @@ export default function LandingIntroHero({
           </h2>
 
           <p className="text-xs sm:text-base text-slate-200 max-w-2xl font-medium">
-            Chỉ 15 phút mỗi ngày cùng <strong className="text-pink-300">Kids Academy Pro {APP_VERSION} 3D Studio</strong> giúp bé tự tin phát âm Tiếng Anh 3D &amp; chinh phục Tiếng Trung HSK 1–6 thật nhẹ nhàng và vui nhộn!
+            Chỉ 15 phút mỗi ngày cùng <strong className="text-pink-300">Kids Academy Pro 3D Studio</strong> giúp bé tự tin phát âm Tiếng Anh 3D &amp; chinh phục Tiếng Trung HSK 1–6 thật nhẹ nhàng và vui nhộn!
           </p>
 
           <button
@@ -1275,7 +1364,7 @@ export default function LandingIntroHero({
           </button>
 
           <div className="pt-4 border-t border-white/10 w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400 font-semibold">
-            <span>✨ Kids Academy Pro {APP_VERSION} • 3D Ultra Bilingual Studio</span>
+            <span>✨ Kids Academy Pro • 3D Ultra Bilingual Studio</span>
             <span>☁️ Powered by Cloudflare Workers + SQLite Durable Objects</span>
           </div>
         </div>

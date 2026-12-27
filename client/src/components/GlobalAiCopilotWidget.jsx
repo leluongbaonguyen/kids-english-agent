@@ -322,8 +322,8 @@ export default function GlobalAiCopilotWidget({
               }}
               title={
                 urgentCount > 0
-                  ? `Gia Sư AI V21.0 — ${urgentCount} nhắc nhở (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)`
-                  : 'Gia Sư AI V21.0 (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)'
+                  ? `Gia Sư AI — ${urgentCount} nhắc nhở (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)`
+                  : 'Gia Sư AI (Giữ & kéo di chuyển tự do • Bấm mở • Nhấp đúp về góc mặc định)'
               }
               aria-label="Mở Gia Sư AI Toàn Diện"
             >
@@ -385,7 +385,7 @@ export default function GlobalAiCopilotWidget({
           fallback={
             <div className="no-print fixed bottom-24 right-4 z-[99995] px-4 py-3 rounded-2xl bg-slate-950 border border-fuchsia-400/50 text-xs text-white font-black flex items-center gap-2 shadow-2xl">
               <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-              Đang mở Gia Sư AI V21.0...
+              Đang mở Gia Sư AI...
             </div>
           }
         >

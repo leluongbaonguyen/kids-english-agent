@@ -111,7 +111,7 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-white font-heading truncate">
-                Cập Nhật Phiên Bản Mới Nhất
+                Cập Nhật &amp; Đồng Bộ Hệ Thống
               </h2>
               <p className="text-[11px] text-cyan-200 font-bold truncate">
                 {state.platform} • Nghỉ êm 10s tải dữ liệu siêu mượt
@@ -184,19 +184,21 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
                 : 'bg-white/10 text-cyan-200'
             }`}
           >
-            {state.hasUpdate ? 'BẢN MỚI' : state.appVersion}
+            {state.hasUpdate ? 'CÓ BẢN MỚI' : 'ĐÃ MỚI NHẤT'}
           </span>
         </div>
 
-        {/* Side-by-Side Version Comparison */}
+        {/* Side-by-Side Sync Status Comparison (Clean — no raw version/build numbers) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <div className="rounded-2xl bg-slate-950/85 border border-white/10 p-3 space-y-1.5">
             <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
               Đang chạy trên máy này
             </div>
-            <div className="font-mono-code text-sm font-black text-white">{state.currentBuildId}</div>
-            <div className="text-[11px] text-slate-400">Build: {formatBuildTime(state.currentBuiltAt)}</div>
+            <div className="text-sm font-black text-white">
+              {state.hasUpdate ? 'Cần làm mới dữ liệu' : 'Đã đồng bộ mới nhất'}
+            </div>
+            <div className="text-[11px] text-slate-400">Cập nhật: {formatBuildTime(state.currentBuiltAt)}</div>
             <div className="flex items-center gap-2 pt-1 text-[10px] text-slate-300 flex-wrap">
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/5 border border-white/10">
                 <HardDrive className="w-3 h-3 text-amber-300" />
@@ -213,11 +215,11 @@ export default function AppUpdateModal({ isOpen, onClose, addToast }) {
               <Cloud className="w-3.5 h-3.5 text-cyan-400" />
               Mới nhất trên Cloudflare
             </div>
-            <div className="font-mono-code text-sm font-black text-emerald-300">
-              {state.latestBuildId || state.currentBuildId}
+            <div className="text-sm font-black text-emerald-300">
+              {state.hasUpdate ? 'Sẵn sàng cài đặt ngay' : 'Trùng khớp 100%'}
             </div>
             <div className="text-[11px] text-slate-400">
-              Phát hành: {formatBuildTime(state.latestBuiltAt || state.currentBuiltAt)}
+              Đồng bộ: {formatBuildTime(state.latestBuiltAt || state.currentBuiltAt)}
             </div>
             <div className="flex items-center gap-2 pt-1 text-[10px] text-slate-300 flex-wrap">
               <span

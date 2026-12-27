@@ -39,7 +39,6 @@ import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
 import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { adminApi } from '../services/adminApi.js';
 import { getStoredAuthToken } from '../services/apiClient.js';
 import {
@@ -209,8 +208,8 @@ export default function AdminDashboardView({
   // Authoritative Server Tables
   const [sysConfig, setSysConfig] = useState({
     appName: 'KIDS ACADEMY PRO',
-    heroBadge: `Học Viện Song Ngữ ${APP_VERSION} • 3D Flagship Studio`,
-    versionLabel: `${APP_VERSION} LIVE`,
+    heroBadge: 'Học Viện Song Ngữ • 3D Flagship Studio',
+    versionLabel: '',
     announcementEnabled: false,
     announcementText: '',
     announcementType: 'promo',
@@ -718,7 +717,7 @@ export default function AdminDashboardView({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <h1 className="text-xs sm:text-sm md:text-base font-black text-white font-heading truncate">
-                  {sysConfig.appName || 'KIDS ACADEMY PRO'} • Super Admin {APP_VERSION}
+                  {sysConfig.appName || 'KIDS ACADEMY PRO'} • Super Admin
                 </h1>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 text-[9.5px] font-black uppercase flex items-center gap-1 shrink-0">
                   <span className={`w-1.5 h-1.5 rounded-full ${needsReAuth ? 'bg-amber-400' : 'bg-emerald-400'}`} />
@@ -3422,7 +3421,7 @@ export default function AdminDashboardView({
 
       {/* CENTERED FOOTER */}
       <footer className="bg-slate-950/90 border-t border-white/10 px-4 py-2.5 text-center text-[10px] font-mono-code text-slate-400">
-        KIDS ACADEMY PRODUCTION ADMIN {APP_VERSION} • CLOUDFLARE SQLITE DURABLE OBJECT • REVISION #{liveMeta.revision}
+        KIDS ACADEMY PRODUCTION ADMIN • CLOUDFLARE SQLITE DURABLE OBJECT
       </footer>
     </div>
   );

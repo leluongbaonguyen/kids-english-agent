@@ -320,7 +320,7 @@ export default function ParentDashboardModal({
     try {
       const dataPayload = {
         meta: {
-          system: 'Kids English Agent V5.0',
+          system: 'Kids Academy Pro',
           parent: effectiveGuardian,
           child: effectiveChildName,
           exportDate: new Date().toISOString(),
@@ -1006,7 +1006,7 @@ export default function ParentDashboardModal({
         {/* FOOTER */}
         <div className="flex justify-between items-center border-t border-slate-800 pt-3 flex-wrap gap-2">
           <div className="text-[11px] text-slate-400 font-mono-code">
-            ⚡ Master Diploma 4K Engine • NFC Vietnamese Font Certified • Kids English Agent V5.0
+            ⚡ Master Diploma 4K Engine • NFC Vietnamese Font Certified • Kids Academy Pro
           </div>
           <button
             onClick={onClose}

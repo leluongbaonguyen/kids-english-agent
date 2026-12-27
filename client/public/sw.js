@@ -6,7 +6,7 @@
  * - Real iOS 16.4+ / Android / Desktop Web Push & deep-link click routing
  */
 
-const CACHE_VERSION = 'v111';
+const CACHE_VERSION = 'v112';
 const STATIC_CACHE = `kids-academy-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kids-academy-runtime-${CACHE_VERSION}`;
 const FONT_CACHE = `kids-academy-fonts-${CACHE_VERSION}`;
@@ -85,6 +85,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/ws/') ||
+    url.pathname.startsWith('/media/') ||
     url.pathname === '/sw.js' ||
     url.pathname === '/build-meta.json' ||
     url.pathname === '/manifest.json'

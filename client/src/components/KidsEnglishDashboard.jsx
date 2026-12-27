@@ -631,8 +631,8 @@ export function KidsEnglishDashboard({
       setVocabDatabase(VOCABULARY_DATABASE);
       setPosterPages(ILLUSTRATED_POSTER_PAGES);
       setAdminLevelOverrides(fullOverrides);
-      if (addToast) addToast(`⚡ Đã nạp thành công TOÀN BỘ ${VOCABULARY_DATABASE.length} Từ Vựng V6.1 Siêu Chi Tiết!`, 'success');
-      playWordAudio('Đã nạp thành công toàn bộ kho từ vựng siêu chi tiết phiên bản mới nhất!');
+      if (addToast) addToast(`⚡ Đã nạp thành công TOÀN BỘ ${VOCABULARY_DATABASE.length} Từ Vựng Siêu Chi Tiết!`, 'success');
+      playWordAudio('Đã nạp thành công toàn bộ kho từ vựng siêu chi tiết mới nhất!');
     } catch (e) {
       console.error('Lỗi khi nạp từ vựng:', e);
       if (addToast) addToast('❌ Lỗi khi nạp lại dữ liệu từ vựng', 'error');
@@ -3345,7 +3345,7 @@ export function KidsEnglishDashboard({
                     <span>BẢNG TỪ VỰNG MINH HỌA TRỰC QUAN ({posterPages.length} TRANG CHO BÉ)</span>
                   </h2>
                   <p className="text-xs text-slate-300 mt-1">
-                    Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng V6.1 siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI &amp; lưu trữ vào Database!
+                    Mô phỏng chính xác {posterPages.length} trang tranh minh họa (Toàn bộ từ vựng siêu chi tiết • 6 Cấp độ), tự động chuyển đổi ảnh tranh AI &amp; lưu trữ vào Database!
                   </p>
                 </div>
 
@@ -3353,7 +3353,7 @@ export function KidsEnglishDashboard({
                   <button
                     onClick={handleReloadMasterVocabDatabase}
                     className="child-lock-hide flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-black shadow-lg hover:scale-105 transition cursor-pointer border border-amber-300 active:scale-95 whitespace-nowrap touch-anchor-btn"
-                    title="Nạp lại chuẩn từ vựng hệ thống V6.1"
+                    title="Nạp lại chuẩn từ vựng hệ thống"
                   >
                     <RefreshCw className="h-4 w-4 text-slate-950 animate-spin-slow shrink-0" />
                     <span>⚡ Nạp CSDL Chuẩn</span>
@@ -7087,7 +7087,7 @@ export function KidsEnglishDashboard({
             currentActor={currentActor}
             addToast={addToast}
             onImportSuccess={() => {
-              if (addToast) addToast('🎉 Đã đồng bộ thành công dữ liệu V6.0 vào CSDL!', 'success');
+              if (addToast) addToast('🎉 Đã đồng bộ thành công dữ liệu vào CSDL!', 'success');
             }}
           />
         )}

@@ -107,7 +107,7 @@ export function buildBroadcastFeedItems(config = {}, updateState = null, bridgeS
       const note = Array.isArray(updateState.latestNotes) && updateState.latestNotes[0]
         ? ` — ${String(updateState.latestNotes[0]).slice(0, 72)}`
         : '';
-      pushUnique('update', `Có bản cập nhật mới (${updateState.latestBuildId || 'mới'})${note}`);
+      pushUnique('update', `Có bản cập nhật mới${note}`);
     }
   }
 

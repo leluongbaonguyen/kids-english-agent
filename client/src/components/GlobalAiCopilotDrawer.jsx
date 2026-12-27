@@ -230,7 +230,7 @@ export default function GlobalAiCopilotDrawer({
   const [engineStatus, setEngineStatus] = useState({
     workersAiReady: false,
     hasGeminiKey: false,
-    activeLabel: '⚡ Gia Sư AI V21.0'
+    activeLabel: '⚡ Gia Sư AI'
   });
 
   const [messages, setMessages] = useState(() => {
@@ -241,9 +241,9 @@ export default function GlobalAiCopilotDrawer({
       {
         id: 'welcome_ai_v21',
         role: 'assistant',
-        providerLabel: '⚡ Siêu Gia Sư & Cố Vấn AI Toàn Diện V21.0',
+        providerLabel: '⚡ Siêu Gia Sư & Cố Vấn AI Toàn Diện',
         content:
-          `Xin chào${greetName}! Mình là **Siêu Gia Sư AI V21.0** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n` +
+          `Xin chào${greetName}! Mình là **Siêu Gia Sư AI** — đồng hành xuyên suốt mọi hoạt động trên **Kids Academy Pro**.\n\n` +
           '• **📊 Phân tích:** Xem điểm sẵn sàng 5 trục, tiến độ Anh 3D / HSK 1–9 (11,000 từ), 300 ải Arena (10 Đại Cõi), 8 siêu game & Sổ lỗi sai.\n' +
           '• **🎯 Giải bài & Ải:** Gợi ý từng bước (chưa lộ đáp án) cho câu đang làm + chiến thuật thắng **Cờ Tỉ Phú 3D** & 7 siêu game.\n' +
           (canUseDailyPlanner
@@ -728,9 +728,6 @@ export default function GlobalAiCopilotDrawer({
             <div className="min-w-0">
               <div className="text-[13px] sm:text-sm font-black text-white truncate flex items-center gap-1.5">
                 <span>Gia Sư AI Toàn Diện</span>
-                <span className="px-1.5 py-[1px] rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[8.5px] font-black uppercase">
-                  V21.0
-                </span>
               </div>
               <div className="text-[10px] font-bold text-cyan-300 truncate">
                 {engineStatus.activeLabel} • Sẵn sàng {snapshot.readinessScore}/100
@@ -1187,7 +1184,7 @@ export default function GlobalAiCopilotDrawer({
                 <div className="text-[10px] text-slate-400 mt-0.5">SRS đến hạn: <strong className="text-amber-300">{snapshot.hsk30DueCount}</strong></div>
               </div>
               <div className="rounded-2xl bg-slate-900 border border-white/10 p-3">
-                <div className="text-[10px] text-slate-400">🗺️ Siêu Arena V6.0</div>
+                <div className="text-[10px] text-slate-400">🗺️ Siêu Arena</div>
                 <div className="text-sm font-black text-fuchsia-300 mt-0.5">
                   {snapshot.arena.stagesCleared}/300 ải • {snapshot.arena.accuracyPct}% đúng
                 </div>

@@ -1,15 +1,17 @@
 /* ============================================================================
    TRUE SEE-THROUGH CRYSTAL GLASS, DREAMY BLURRED BACKDROP ("NỀN MỜ")
-   & ULTRA-MINIMAL CLOUD-VEIN ACCENT SYSTEM (V110.0 — LOADED LAST!)
+   & ULTRA-DETAILED SPARSE ORNAMENTAL RUYI CLOUD-VEIN SYSTEM (LOADED LAST!)
 
-   - Ultra-clean, minimal cloud accents: ZERO repeating cloud grids behind text,
-     ZERO noisy cloud lines on inner cards, KPI tiles, buttons or mobile dock!
-   - Keeps ONLY a subtle, airy single corner silk-cloud whisper on outer frames
-     (default: 'gentle' minimal accent; user can toggle 'vivid' or 'off' anytime).
+   - Sparse, Museum-Grade Detail: ZERO repeating cloud grids behind text!
+     Each layout frame carries ONLY 2 crisp, multi-layered traditional Ruyi
+     auspicious silk cloud motifs (Top-Left + Bottom-Right corners) with fine
+     concentric spiral curls, inner luminous filaments, trailing mist ribbons
+     and micro stardust sparkles; each card carries 1 delicate corner scroll.
+   - Dedicated bespoke palettes for BOTH Cosmic Dark & Soft Daylight Pearl!
    - ZERO double-alpha compositing (`background-color: transparent !important`
-     + single clean translucent `linear-gradient` layer = crystal-clear 18%-26% glass).
-   - Dreamy Soft-Focus Blurred Backdrop ("Nền Mờ"): rasterized ONCE on the single
-     fixed static `.kawaii-static-backdrop` layer — ZERO frosted blur readbacks (60 FPS).
+     + single clean translucent `linear-gradient` layer = crystal-clear glass).
+   - Dreamy Soft-Focus Blurred Backdrop ("Nền Mờ"): rasterized ONCE on the
+     static `.kawaii-static-backdrop` layer — ZERO frosted blur readbacks (60 FPS).
    ============================================================================ */
 
 :root {
@@ -27,47 +29,66 @@
   --cf-theme-border-strong: color-mix(in srgb, var(--motif-accent-a, #fde047) 68%, rgba(255, 255, 255, 0.30));
   --cf-theme-border-cyan: color-mix(in srgb, var(--motif-accent-b, #7dd3fc) 50%, rgba(255, 255, 255, 0.22));
 
-  /* 1. Ultra-Minimal Whisper-Thin Inline Vector SVG Cloud Accents (0 KB network, zero clutter!) */
-  --cloud-vein-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240' fill='none'%3E%3Cpath d='M32 64 C52 48, 86 48, 102 62 C114 55, 132 57, 138 66' stroke='%23e2e8f0' stroke-opacity='0.06' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* Preserved clean SVG cloud token (never tiled behind text — corner motifs only!) */
+  --cloud-vein-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240' viewBox='0 0 360 240' fill='none'%3E%3Cpath d='M32 64 C52 48, 86 48, 102 62 C114 55, 132 57, 138 66' stroke='%23fde68a' stroke-opacity='0.06' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
   --cloud-vein-tile-vivid: var(--cloud-vein-tile);
   --cloud-vein-tile-gentle: linear-gradient(transparent, transparent);
 
-  /* Single delicate silk cloud arc — Top-Left corner whisper */
-  --cloud-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90' viewBox='0 0 220 90' fill='none'%3E%3Cpath d='M-4 32 C18 12, 52 12, 70 28 C86 18, 112 20, 124 33 C134 28, 150 30, 154 39' stroke='%23f9a8d4' stroke-opacity='0.14' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M12 40 C36 34, 66 38, 94 36' stroke='%237dd3fc' stroke-opacity='0.10' stroke-width='0.9' stroke-linecap='round'/%3E%3C/svg%3E");
-  --cloud-corner-tl-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90' viewBox='0 0 220 90' fill='none'%3E%3Cpath d='M-4 32 C18 12, 52 12, 70 28 C86 18, 112 20, 124 33 C134 28, 150 30, 154 39' stroke='%23f9a8d4' stroke-opacity='0.24' stroke-width='1.2' stroke-linecap='round'/%3E%3Cpath d='M12 40 C36 34, 66 38, 94 36' stroke='%237dd3fc' stroke-opacity='0.18' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* 1. ULTRA-DETAILED ORNAMENTAL RUYI SILK CLOUD — TOP-LEFT CORNER (Cosmic Dark)
+        Multi-layered auspicious scroll: outer crest + concentric inner spiral filament
+        + secondary trailing mist curl + silk ribbon tail + micro celestial sparkles */
+  --cloud-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-6 44 C10 14, 46 8, 66 24 C78 12, 104 11, 118 26 C132 19, 152 24, 158 37 C163 48, 152 58, 140 54 C131 51, 128 42, 136 37 C142 34, 147 38, 145 43' stroke='%23f9a8d4' stroke-opacity='0.27' stroke-width='1.35'/%3E%3Cpath d='M4 46 C18 22, 46 18, 63 31 C75 21, 97 21, 109 33 C120 28, 134 31, 138 40 C140 46, 134 50, 128 47' stroke='%23fde68a' stroke-opacity='0.22' stroke-width='0.95'/%3E%3Cpath d='M22 44 C29 33, 45 32, 52 40 C56 45, 51 52, 44 50 C39 48, 39 42, 44 41' stroke='%237dd3fc' stroke-opacity='0.25' stroke-width='1.05'/%3E%3Cpath d='M78 39 C85 31, 98 31, 103 38 C106 42, 102 47, 97 45' stroke='%23f9a8d4' stroke-opacity='0.20' stroke-width='0.9'/%3E%3Cpath d='M-4 60 C26 52, 62 63, 98 56 C128 50, 158 60, 192 50 C208 45, 224 44, 238 48' stroke='%237dd3fc' stroke-opacity='0.22' stroke-width='1.1'/%3E%3Cpath d='M8 68 C40 62, 76 70, 114 64 C142 60, 168 65, 198 58' stroke='%23fde68a' stroke-opacity='0.14' stroke-width='0.8'/%3E%3Cpath d='M166 28 C176 16, 196 15, 206 24 C214 19, 228 21, 232 29 C235 35, 229 40, 222 38 C218 36, 218 31, 222 30' stroke='%237dd3fc' stroke-opacity='0.22' stroke-width='1.05'/%3E%3Cpath d='M174 30 C182 22, 196 22, 204 28 C210 25, 219 26, 222 31' stroke='%23f9a8d4' stroke-opacity='0.16' stroke-width='0.8'/%3E%3Cpath d='M24 82 C36 74, 54 74, 62 82 C67 86, 63 93, 56 91 C52 89, 52 84, 56 83' stroke='%23f9a8d4' stroke-opacity='0.18' stroke-width='0.95'/%3E%3Cpath d='M148 14 L150 18.5 L154.5 20.5 L150 22.5 L148 27 L146 22.5 L141.5 20.5 L146 18.5 Z' fill='%23fde68a' fill-opacity='0.34'/%3E%3Ccircle cx='244' cy='38' r='1.6' fill='%237dd3fc' fill-opacity='0.32'/%3E%3Ccircle cx='76' cy='78' r='1.4' fill='%23f9a8d4' fill-opacity='0.28'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-corner-tl-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-6 44 C10 14, 46 8, 66 24 C78 12, 104 11, 118 26 C132 19, 152 24, 158 37 C163 48, 152 58, 140 54 C131 51, 128 42, 136 37 C142 34, 147 38, 145 43' stroke='%23f9a8d4' stroke-opacity='0.40' stroke-width='1.45'/%3E%3Cpath d='M4 46 C18 22, 46 18, 63 31 C75 21, 97 21, 109 33 C120 28, 134 31, 138 40 C140 46, 134 50, 128 47' stroke='%23fde68a' stroke-opacity='0.34' stroke-width='1.05'/%3E%3Cpath d='M22 44 C29 33, 45 32, 52 40 C56 45, 51 52, 44 50 C39 48, 39 42, 44 41' stroke='%237dd3fc' stroke-opacity='0.38' stroke-width='1.15'/%3E%3Cpath d='M78 39 C85 31, 98 31, 103 38 C106 42, 102 47, 97 45' stroke='%23f9a8d4' stroke-opacity='0.30' stroke-width='1'/%3E%3Cpath d='M-4 60 C26 52, 62 63, 98 56 C128 50, 158 60, 192 50 C208 45, 224 44, 238 48' stroke='%237dd3fc' stroke-opacity='0.32' stroke-width='1.2'/%3E%3Cpath d='M8 68 C40 62, 76 70, 114 64 C142 60, 168 65, 198 58' stroke='%23fde68a' stroke-opacity='0.22' stroke-width='0.9'/%3E%3Cpath d='M166 28 C176 16, 196 15, 206 24 C214 19, 228 21, 232 29 C235 35, 229 40, 222 38 C218 36, 218 31, 222 30' stroke='%237dd3fc' stroke-opacity='0.34' stroke-width='1.15'/%3E%3Cpath d='M174 30 C182 22, 196 22, 204 28 C210 25, 219 26, 222 31' stroke='%23f9a8d4' stroke-opacity='0.26' stroke-width='0.9'/%3E%3Cpath d='M24 82 C36 74, 54 74, 62 82 C67 86, 63 93, 56 91 C52 89, 52 84, 56 83' stroke='%23f9a8d4' stroke-opacity='0.28' stroke-width='1.05'/%3E%3Cpath d='M148 14 L150 18.5 L154.5 20.5 L150 22.5 L148 27 L146 22.5 L141.5 20.5 L146 18.5 Z' fill='%23fde68a' fill-opacity='0.52'/%3E%3Ccircle cx='244' cy='38' r='1.8' fill='%237dd3fc' fill-opacity='0.48'/%3E%3Ccircle cx='76' cy='78' r='1.6' fill='%23f9a8d4' fill-opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
   --cloud-corner-tl-gentle: var(--cloud-corner-tl);
 
-  /* Single delicate silk cloud arc — Bottom-Right corner whisper */
-  --cloud-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90' viewBox='0 0 220 90' fill='none'%3E%3Cpath d='M224 58 C202 78, 168 78, 150 62 C134 72, 108 70, 96 57' stroke='%237dd3fc' stroke-opacity='0.13' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
-  --cloud-corner-br-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='90' viewBox='0 0 220 90' fill='none'%3E%3Cpath d='M224 58 C202 78, 168 78, 150 62 C134 72, 108 70, 96 57' stroke='%237dd3fc' stroke-opacity='0.22' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* 2. ULTRA-DETAILED ORNAMENTAL RUYI SILK CLOUD — BOTTOM-RIGHT CORNER (Cosmic Dark) */
+  --cloud-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M266 64 C250 94, 214 100, 194 84 C182 96, 156 97, 142 82 C128 89, 108 84, 102 71 C97 60, 108 50, 120 54 C129 57, 132 66, 124 71 C118 74, 113 70, 115 65' stroke='%237dd3fc' stroke-opacity='0.26' stroke-width='1.35'/%3E%3Cpath d='M256 62 C242 86, 214 90, 197 77 C185 87, 163 87, 151 75 C140 80, 126 77, 122 68 C120 62, 126 58, 132 61' stroke='%23fde68a' stroke-opacity='0.21' stroke-width='0.95'/%3E%3Cpath d='M238 64 C231 75, 215 76, 208 68 C204 63, 209 56, 216 58 C221 60, 221 66, 216 67' stroke='%23f9a8d4' stroke-opacity='0.25' stroke-width='1.05'/%3E%3Cpath d='M182 69 C175 77, 162 77, 157 70 C154 66, 158 61, 163 63' stroke='%237dd3fc' stroke-opacity='0.20' stroke-width='0.9'/%3E%3Cpath d='M264 48 C234 56, 198 45, 162 52 C132 58, 102 48, 68 58 C52 63, 36 64, 22 60' stroke='%23f9a8d4' stroke-opacity='0.21' stroke-width='1.1'/%3E%3Cpath d='M252 40 C220 46, 184 38, 146 44 C118 48, 92 43, 62 50' stroke='%23fde68a' stroke-opacity='0.14' stroke-width='0.8'/%3E%3Cpath d='M94 80 C84 92, 64 93, 54 84 C46 89, 32 87, 28 79 C25 73, 31 68, 38 70 C42 72, 42 77, 38 78' stroke='%23f9a8d4' stroke-opacity='0.21' stroke-width='1.05'/%3E%3Cpath d='M236 26 C224 34, 206 34, 198 26 C193 22, 197 15, 204 17 C208 19, 208 24, 204 25' stroke='%237dd3fc' stroke-opacity='0.18' stroke-width='0.95'/%3E%3Cpath d='M112 81 L114 85.5 L118.5 87.5 L114 89.5 L112 94 L110 89.5 L105.5 87.5 L110 85.5 Z' fill='%23fde68a' fill-opacity='0.34'/%3E%3Ccircle cx='16' cy='70' r='1.6' fill='%23f9a8d4' fill-opacity='0.30'/%3E%3Ccircle cx='184' cy='30' r='1.4' fill='%237dd3fc' fill-opacity='0.28'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-corner-br-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M266 64 C250 94, 214 100, 194 84 C182 96, 156 97, 142 82 C128 89, 108 84, 102 71 C97 60, 108 50, 120 54 C129 57, 132 66, 124 71 C118 74, 113 70, 115 65' stroke='%237dd3fc' stroke-opacity='0.38' stroke-width='1.45'/%3E%3Cpath d='M256 62 C242 86, 214 90, 197 77 C185 87, 163 87, 151 75 C140 80, 126 77, 122 68 C120 62, 126 58, 132 61' stroke='%23fde68a' stroke-opacity='0.32' stroke-width='1.05'/%3E%3Cpath d='M238 64 C231 75, 215 76, 208 68 C204 63, 209 56, 216 58 C221 60, 221 66, 216 67' stroke='%23f9a8d4' stroke-opacity='0.36' stroke-width='1.15'/%3E%3Cpath d='M182 69 C175 77, 162 77, 157 70 C154 66, 158 61, 163 63' stroke='%237dd3fc' stroke-opacity='0.28' stroke-width='1'/%3E%3Cpath d='M264 48 C234 56, 198 45, 162 52 C132 58, 102 48, 68 58 C52 63, 36 64, 22 60' stroke='%23f9a8d4' stroke-opacity='0.32' stroke-width='1.2'/%3E%3Cpath d='M252 40 C220 46, 184 38, 146 44 C118 48, 92 43, 62 50' stroke='%23fde68a' stroke-opacity='0.22' stroke-width='0.9'/%3E%3Cpath d='M94 80 C84 92, 64 93, 54 84 C46 89, 32 87, 28 79 C25 73, 31 68, 38 70 C42 72, 42 77, 38 78' stroke='%23f9a8d4' stroke-opacity='0.32' stroke-width='1.15'/%3E%3Cpath d='M236 26 C224 34, 206 34, 198 26 C193 22, 197 15, 204 17 C208 19, 208 24, 204 25' stroke='%237dd3fc' stroke-opacity='0.28' stroke-width='1.05'/%3E%3Cpath d='M112 81 L114 85.5 L118.5 87.5 L114 89.5 L112 94 L110 89.5 L105.5 87.5 L110 85.5 Z' fill='%23fde68a' fill-opacity='0.50'/%3E%3Ccircle cx='16' cy='70' r='1.8' fill='%23f9a8d4' fill-opacity='0.44'/%3E%3Ccircle cx='184' cy='30' r='1.6' fill='%237dd3fc' fill-opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
   --cloud-corner-br-gentle: var(--cloud-corner-br);
 
-  /* Minimal card ribbon definition (not applied to dense inner cards to keep UI ultra-clean!) */
-  --cloud-card-vein: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='64' viewBox='0 0 160 64' fill='none'%3E%3Cpath d='M92 48 C104 38, 124 38, 136 47' stroke='%23e2e8f0' stroke-opacity='0.08' stroke-width='0.9' stroke-linecap='round'/%3E%3C/svg%3E");
-  --cloud-card-vein-vivid: var(--cloud-card-vein);
-  --cloud-card-vein-gentle: linear-gradient(transparent, transparent);
+  /* 3. SINGLE MINIATURE DETAILED RUYI CORNER SCROLL FOR FEATURE CARDS (Bottom-Right Only) */
+  --cloud-card-vein: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='68' viewBox='0 0 168 68' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M172 44 C160 60, 138 63, 126 53 C117 60, 100 59, 92 50 C84 54, 72 50, 70 43 C68 37, 75 33, 81 36 C85 38, 85 43, 80 45' stroke='%23fde68a' stroke-opacity='0.20' stroke-width='1.15'/%3E%3Cpath d='M164 44 C154 55, 138 56, 128 48 C120 53, 107 52, 101 46' stroke='%23f9a8d4' stroke-opacity='0.18' stroke-width='0.85'/%3E%3Cpath d='M154 45 C148 51, 139 51, 135 46 C133 43, 136 39, 140 41' stroke='%237dd3fc' stroke-opacity='0.20' stroke-width='0.9'/%3E%3Cpath d='M170 33 C148 39, 124 31, 100 37 C84 41, 68 38, 52 42' stroke='%237dd3fc' stroke-opacity='0.15' stroke-width='0.9'/%3E%3Cpath d='M62 50 L63.5 53 L66.5 54.5 L63.5 56 L62 59 L60.5 56 L57.5 54.5 L60.5 53 Z' fill='%23fde68a' fill-opacity='0.28'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-card-vein-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='68' viewBox='0 0 168 68' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M172 44 C160 60, 138 63, 126 53 C117 60, 100 59, 92 50 C84 54, 72 50, 70 43 C68 37, 75 33, 81 36 C85 38, 85 43, 80 45' stroke='%23fde68a' stroke-opacity='0.32' stroke-width='1.25'/%3E%3Cpath d='M164 44 C154 55, 138 56, 128 48 C120 53, 107 52, 101 46' stroke='%23f9a8d4' stroke-opacity='0.28' stroke-width='0.95'/%3E%3Cpath d='M154 45 C148 51, 139 51, 135 46 C133 43, 136 39, 140 41' stroke='%237dd3fc' stroke-opacity='0.30' stroke-width='1'/%3E%3Cpath d='M170 33 C148 39, 124 31, 100 37 C84 41, 68 38, 52 42' stroke='%237dd3fc' stroke-opacity='0.24' stroke-width='1'/%3E%3Cpath d='M62 50 L63.5 53 L66.5 54.5 L63.5 56 L62 59 L60.5 56 L57.5 54.5 L60.5 53 Z' fill='%23fde68a' fill-opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-card-vein-gentle: var(--cloud-card-vein);
 
-  /* Active slots default to Gentle Minimal Whisper */
+  /* Active slots default to Gentle Ultra-Detailed Corner Flourishes (only 2 corners per layout!) */
   --cf-active-corner-tl: var(--cloud-corner-tl-gentle);
   --cf-active-corner-br: var(--cloud-corner-br-gentle);
+  --cf-active-card-vein: var(--cloud-card-vein-gentle);
 
   --frost-blur-shell: none;
   --frost-blur-modal: none;
 }
 
+/* Dedicated Jewel-Tinted Ultra-Detailed Ruyi Cloud SVGs for Soft Daylight Pearl Theme */
+html[data-theme="daylight"] {
+  --cloud-corner-tl-gentle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-6 44 C10 14, 46 8, 66 24 C78 12, 104 11, 118 26 C132 19, 152 24, 158 37 C163 48, 152 58, 140 54 C131 51, 128 42, 136 37 C142 34, 147 38, 145 43' stroke='%237c3aed' stroke-opacity='0.22' stroke-width='1.35'/%3E%3Cpath d='M4 46 C18 22, 46 18, 63 31 C75 21, 97 21, 109 33 C120 28, 134 31, 138 40 C140 46, 134 50, 128 47' stroke='%23d97706' stroke-opacity='0.20' stroke-width='0.95'/%3E%3Cpath d='M22 44 C29 33, 45 32, 52 40 C56 45, 51 52, 44 50 C39 48, 39 42, 44 41' stroke='%230284c7' stroke-opacity='0.22' stroke-width='1.05'/%3E%3Cpath d='M-4 60 C26 52, 62 63, 98 56 C128 50, 158 60, 192 50 C208 45, 224 44, 238 48' stroke='%230284c7' stroke-opacity='0.18' stroke-width='1.1'/%3E%3Cpath d='M166 28 C176 16, 196 15, 206 24 C214 19, 228 21, 232 29 C235 35, 229 40, 222 38' stroke='%23db2777' stroke-opacity='0.18' stroke-width='1.05'/%3E%3Cpath d='M148 14 L150 18.5 L154.5 20.5 L150 22.5 L148 27 L146 22.5 L141.5 20.5 L146 18.5 Z' fill='%23d97706' fill-opacity='0.30'/%3E%3Ccircle cx='244' cy='38' r='1.6' fill='%237c3aed' fill-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-corner-tl-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M-6 44 C10 14, 46 8, 66 24 C78 12, 104 11, 118 26 C132 19, 152 24, 158 37 C163 48, 152 58, 140 54 C131 51, 128 42, 136 37 C142 34, 147 38, 145 43' stroke='%237c3aed' stroke-opacity='0.34' stroke-width='1.45'/%3E%3Cpath d='M4 46 C18 22, 46 18, 63 31 C75 21, 97 21, 109 33 C120 28, 134 31, 138 40 C140 46, 134 50, 128 47' stroke='%23d97706' stroke-opacity='0.30' stroke-width='1.05'/%3E%3Cpath d='M22 44 C29 33, 45 32, 52 40 C56 45, 51 52, 44 50 C39 48, 39 42, 44 41' stroke='%230284c7' stroke-opacity='0.32' stroke-width='1.15'/%3E%3Cpath d='M-4 60 C26 52, 62 63, 98 56 C128 50, 158 60, 192 50 C208 45, 224 44, 238 48' stroke='%230284c7' stroke-opacity='0.28' stroke-width='1.2'/%3E%3Cpath d='M166 28 C176 16, 196 15, 206 24 C214 19, 228 21, 232 29 C235 35, 229 40, 222 38' stroke='%23db2777' stroke-opacity='0.28' stroke-width='1.15'/%3E%3Cpath d='M148 14 L150 18.5 L154.5 20.5 L150 22.5 L148 27 L146 22.5 L141.5 20.5 L146 18.5 Z' fill='%23d97706' fill-opacity='0.44'/%3E%3Ccircle cx='244' cy='38' r='1.8' fill='%237c3aed' fill-opacity='0.38'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-corner-br-gentle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M266 64 C250 94, 214 100, 194 84 C182 96, 156 97, 142 82 C128 89, 108 84, 102 71 C97 60, 108 50, 120 54 C129 57, 132 66, 124 71 C118 74, 113 70, 115 65' stroke='%230284c7' stroke-opacity='0.22' stroke-width='1.35'/%3E%3Cpath d='M256 62 C242 86, 214 90, 197 77 C185 87, 163 87, 151 75 C140 80, 126 77, 122 68 C120 62, 126 58, 132 61' stroke='%23d97706' stroke-opacity='0.20' stroke-width='0.95'/%3E%3Cpath d='M238 64 C231 75, 215 76, 208 68 C204 63, 209 56, 216 58 C221 60, 221 66, 216 67' stroke='%237c3aed' stroke-opacity='0.22' stroke-width='1.05'/%3E%3Cpath d='M264 48 C234 56, 198 45, 162 52 C132 58, 102 48, 68 58 C52 63, 36 64, 22 60' stroke='%23db2777' stroke-opacity='0.18' stroke-width='1.1'/%3E%3Cpath d='M94 80 C84 92, 64 93, 54 84 C46 89, 32 87, 28 79 C25 73, 31 68, 38 70' stroke='%237c3aed' stroke-opacity='0.18' stroke-width='1.05'/%3E%3Cpath d='M112 81 L114 85.5 L118.5 87.5 L114 89.5 L112 94 L110 89.5 L105.5 87.5 L110 85.5 Z' fill='%23d97706' fill-opacity='0.30'/%3E%3Ccircle cx='16' cy='70' r='1.6' fill='%23db2777' fill-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-corner-br-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='108' viewBox='0 0 260 108' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M266 64 C250 94, 214 100, 194 84 C182 96, 156 97, 142 82 C128 89, 108 84, 102 71 C97 60, 108 50, 120 54 C129 57, 132 66, 124 71 C118 74, 113 70, 115 65' stroke='%230284c7' stroke-opacity='0.34' stroke-width='1.45'/%3E%3Cpath d='M256 62 C242 86, 214 90, 197 77 C185 87, 163 87, 151 75 C140 80, 126 77, 122 68 C120 62, 126 58, 132 61' stroke='%23d97706' stroke-opacity='0.30' stroke-width='1.05'/%3E%3Cpath d='M238 64 C231 75, 215 76, 208 68 C204 63, 209 56, 216 58 C221 60, 221 66, 216 67' stroke='%237c3aed' stroke-opacity='0.32' stroke-width='1.15'/%3E%3Cpath d='M264 48 C234 56, 198 45, 162 52 C132 58, 102 48, 68 58 C52 63, 36 64, 22 60' stroke='%23db2777' stroke-opacity='0.28' stroke-width='1.2'/%3E%3Cpath d='M94 80 C84 92, 64 93, 54 84 C46 89, 32 87, 28 79 C25 73, 31 68, 38 70' stroke='%237c3aed' stroke-opacity='0.28' stroke-width='1.15'/%3E%3Cpath d='M112 81 L114 85.5 L118.5 87.5 L114 89.5 L112 94 L110 89.5 L105.5 87.5 L110 85.5 Z' fill='%23d97706' fill-opacity='0.44'/%3E%3Ccircle cx='16' cy='70' r='1.8' fill='%23db2777' fill-opacity='0.36'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-card-vein-gentle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='68' viewBox='0 0 168 68' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M172 44 C160 60, 138 63, 126 53 C117 60, 100 59, 92 50 C84 54, 72 50, 70 43 C68 37, 75 33, 81 36' stroke='%237c3aed' stroke-opacity='0.17' stroke-width='1.15'/%3E%3Cpath d='M164 44 C154 55, 138 56, 128 48 C120 53, 107 52, 101 46' stroke='%23d97706' stroke-opacity='0.16' stroke-width='0.85'/%3E%3Cpath d='M170 33 C148 39, 124 31, 100 37 C84 41, 68 38, 52 42' stroke='%230284c7' stroke-opacity='0.14' stroke-width='0.9'/%3E%3Cpath d='M62 50 L63.5 53 L66.5 54.5 L63.5 56 L62 59 L60.5 56 L57.5 54.5 L60.5 53 Z' fill='%23d97706' fill-opacity='0.26'/%3E%3C/g%3E%3C/svg%3E");
+  --cloud-card-vein-vivid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='68' viewBox='0 0 168 68' fill='none'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M172 44 C160 60, 138 63, 126 53 C117 60, 100 59, 92 50 C84 54, 72 50, 70 43 C68 37, 75 33, 81 36' stroke='%237c3aed' stroke-opacity='0.28' stroke-width='1.25'/%3E%3Cpath d='M164 44 C154 55, 138 56, 128 48 C120 53, 107 52, 101 46' stroke='%23d97706' stroke-opacity='0.26' stroke-width='0.95'/%3E%3Cpath d='M170 33 C148 39, 124 31, 100 37 C84 41, 68 38, 52 42' stroke='%230284c7' stroke-opacity='0.22' stroke-width='1'/%3E%3Cpath d='M62 50 L63.5 53 L66.5 54.5 L63.5 56 L62 59 L60.5 56 L57.5 54.5 L60.5 53 Z' fill='%23d97706' fill-opacity='0.40'/%3E%3C/g%3E%3C/svg%3E");
+  --cf-active-corner-tl: var(--cloud-corner-tl-gentle);
+  --cf-active-corner-br: var(--cloud-corner-br-gentle);
+  --cf-active-card-vein: var(--cloud-card-vein-gentle);
+}
+
 html[data-cloud-vein="vivid"] {
   --cf-active-corner-tl: var(--cloud-corner-tl-vivid);
   --cf-active-corner-br: var(--cloud-corner-br-vivid);
+  --cf-active-card-vein: var(--cloud-card-vein-vivid);
 }
 
 html[data-cloud-vein="gentle"] {
   --cf-active-corner-tl: var(--cloud-corner-tl-gentle);
   --cf-active-corner-br: var(--cloud-corner-br-gentle);
+  --cf-active-card-vein: var(--cloud-card-vein-gentle);
 }
 
 html[data-cloud-vein="off"] {
   --cf-active-corner-tl: linear-gradient(transparent, transparent);
   --cf-active-corner-br: linear-gradient(transparent, transparent);
+  --cf-active-card-vein: linear-gradient(transparent, transparent);
   --cloud-vein-tile: linear-gradient(transparent, transparent);
   --cloud-corner-tl: linear-gradient(transparent, transparent);
   --cloud-corner-br: linear-gradient(transparent, transparent);
@@ -93,21 +114,22 @@ html:not([data-perf-tier="lite"]) .kawaii-static-backdrop .kawaii-backdrop-svg {
 
 /* ============================================================================
    1. PINNED APP SHELL: HEADER, VERTICAL SIDEBAR, BREADCRUMB & MOBILE DOCK
-   Pure Crystal Glass — Only 1 subtle corner whisper on Header & Sidebar!
+   Pure Crystal Glass + Strictly 2 Ultra-Detailed Corner Ruyi Clouds (No Tiling!)
    ============================================================================ */
 html body header.mobile-top-header {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       96deg,
       rgba(26, 18, 60, var(--cf-shell-alpha, 0.26)) 0%,
       rgba(16, 16, 46, var(--cf-shell-alpha, 0.26)) 52%,
       rgba(14, 26, 58, var(--cf-shell-alpha, 0.26)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 160px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 168px auto, 168px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border-strong) !important;
@@ -117,15 +139,16 @@ html body header.mobile-top-header {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       172deg,
       rgba(24, 16, 56, calc(var(--cf-shell-alpha, 0.26) + 0.06)) 0%,
       rgba(14, 15, 42, calc(var(--cf-shell-alpha, 0.26) + 0.04)) 54%,
       rgba(12, 22, 50, calc(var(--cf-shell-alpha, 0.26) + 0.06)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 170px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 185px auto, 185px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border) !important;
@@ -134,14 +157,15 @@ html body header.mobile-top-header {
 nav[aria-label="Đường dẫn trang hiện tại"] {
   background-color: transparent !important;
   background-image:
+    var(--cf-active-card-vein),
     linear-gradient(
       90deg,
       rgba(24, 18, 54, var(--cf-panel-alpha, 0.20)) 0%,
       rgba(16, 24, 54, var(--cf-panel-alpha, 0.20)) 100%
     ) !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  background-size: cover !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 130px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border) !important;
@@ -150,22 +174,23 @@ nav[aria-label="Đường dẫn trang hiện tại"] {
 html body .mobile-bottom-bar > div {
   background-color: transparent !important;
   background-image:
+    var(--cf-active-card-vein),
     linear-gradient(
       90deg,
       rgba(22, 16, 52, calc(var(--cf-shell-alpha, 0.26) + 0.14)) 0%,
       rgba(14, 22, 48, calc(var(--cf-shell-alpha, 0.26) + 0.14)) 100%
     ) !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  background-size: cover !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 120px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border-strong) !important;
 }
 
 /* ============================================================================
-   2. PRIMARY FEATURE PANELS & WORKSPACE FRAMES
-   Crystal Glass + ONLY 1 subtle whisper cloud at top-left corner (NO tiled grid!)
+   2. PRIMARY FEATURE PANELS & WORKSPACE FRAMES (ALL SYSTEM LAYOUTS)
+   Crystal Glass + Strictly 2 Ultra-Detailed Opposite Corner Ruyi Cloud Motifs
    ============================================================================ */
 .studio-surface,
 .glass-panel,
@@ -181,15 +206,16 @@ main > div > section[class*="rounded-"],
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       150deg,
       rgba(26, 18, 58, var(--cf-panel-alpha, 0.20)) 0%,
       rgba(14, 18, 44, calc(var(--cf-panel-alpha, 0.20) * 0.90)) 52%,
       rgba(16, 26, 56, var(--cf-panel-alpha, 0.20)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 180px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 210px auto, 210px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border) !important;
@@ -213,7 +239,7 @@ main > div > section[class*="rounded-"],
 }
 
 /* ============================================================================
-   3. FEATURE CARDS, KPI TILES & INNER BOXES — 100% PURE CRYSTAL GLASS (ZERO CLOUD NOISE!)
+   3. FEATURE CARDS & KPI TILES — PURE CRYSTAL GLASS + 1 FINE CORNER CLOUD SCROLL
    ============================================================================ */
 .studio-card,
 .glass-card,
@@ -222,14 +248,15 @@ main > div > section[class*="rounded-"],
 .kawaii-kpi-card {
   background-color: transparent !important;
   background-image:
+    var(--cf-active-card-vein),
     linear-gradient(
       148deg,
       rgba(28, 20, 62, var(--cf-card-alpha, 0.18)) 0%,
       rgba(14, 20, 46, calc(var(--cf-card-alpha, 0.18) * 0.92)) 100%
     ) !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  background-size: cover !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 118px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border) !important;
@@ -254,7 +281,7 @@ main :is(div, section, article, aside, header, nav, footer):is(
   .bg-slate-950\/85,
   .bg-slate-950\/80,
   .bg-slate-950\/75
-):not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-dino-canvas-box="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br) {
+):not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-dino-canvas-box="true"]):not([data-intro-video-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br) {
   background-color: rgba(14, 16, 40, var(--cf-card-alpha, 0.18)) !important;
 }
 
@@ -265,10 +292,10 @@ main :is(div, section, article, aside, header, nav, footer):is(
   background-color: rgba(14, 16, 42, var(--cf-shell-alpha, 0.26)) !important;
 }
 
-/* Pure clean transparent inner bordered containers (no SVG clouds inside small tiles!) */
-main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
-main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
-main div.rounded-xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
+/* Pure clean transparent inner bordered containers (keeps inner grids crisp & readable) */
+main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
+main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
+main div.rounded-xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not([data-intro-video-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
   background-color: rgba(14, 18, 44, var(--cf-card-alpha, 0.18));
   background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 18, 44, var(--cf-card-alpha, 0.18)) 100%);
   border-color: color-mix(in srgb, var(--motif-accent-a, #f9a8d4) 36%, rgba(255, 255, 255, 0.16));
@@ -313,7 +340,7 @@ main button.rounded-3xl.border:not(:disabled):hover,
 
 /* ============================================================================
    4. ALL MODALS, DROPDOWNS, 3D STUDY CLOCK & AI COPILOT DRAWER
-   Clean translucent smoky glass + subtle corner whisper (zero busy tiled clouds)
+   Translucent Glass + 2 Ultra-Detailed Corner Ruyi Cloud Motifs
    ============================================================================ */
 .viewport-modal-backdrop {
   background-color: rgba(6, 9, 24, 0.56) !important;
@@ -337,7 +364,7 @@ div[role="dialog"] > div[class*="rounded-"] {
     ) !important;
   background-position: left top, right bottom, center !important;
   background-repeat: no-repeat, no-repeat, no-repeat !important;
-  background-size: 180px auto, 180px auto, cover !important;
+  background-size: 205px auto, 205px auto, cover !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-color: var(--cf-theme-border-strong) !important;
@@ -368,22 +395,23 @@ div[role="dialog"] > div[class*="rounded-"] {
 }
 
 /* ============================================================================
-   5. SOFT DAYLIGHT PEARL TRUE CRYSTAL-GLASS (Ultra-Clean Minimal Cloud Whisper)
+   5. SOFT DAYLIGHT PEARL TRUE CRYSTAL-GLASS + JEWEL-TINTED CORNER RUYI CLOUDS
    ============================================================================ */
 html[data-theme="daylight"] body header.mobile-top-header,
 html[data-theme="daylight"] .landing-intro-header {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       96deg,
       rgba(255, 253, 255, var(--cf-day-shell-alpha, 0.36)) 0%,
       rgba(248, 245, 254, var(--cf-day-shell-alpha, 0.36)) 52%,
       rgba(241, 245, 254, var(--cf-day-shell-alpha, 0.36)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 160px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 168px auto, 168px auto, cover !important;
   border-color: color-mix(in srgb, var(--motif-accent-a, #8b5cf6) 44%, rgba(255, 255, 255, 0.5)) !important;
 }
 
@@ -391,26 +419,31 @@ html[data-theme="daylight"] .system-vsidebar {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       172deg,
       rgba(255, 253, 255, calc(var(--cf-day-shell-alpha, 0.36) + 0.08)) 0%,
       rgba(248, 245, 254, calc(var(--cf-day-shell-alpha, 0.36) + 0.06)) 54%,
       rgba(241, 245, 254, calc(var(--cf-day-shell-alpha, 0.36) + 0.08)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 160px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 185px auto, 185px auto, cover !important;
 }
 
 html[data-theme="daylight"] nav[aria-label="Đường dẫn trang hiện tại"],
 html[data-theme="daylight"] body .mobile-bottom-bar > div {
   background-color: transparent !important;
   background-image:
+    var(--cf-active-card-vein),
     linear-gradient(
       96deg,
       rgba(255, 254, 252, calc(var(--cf-day-shell-alpha, 0.36) + 0.10)) 0%,
       rgba(246, 244, 253, calc(var(--cf-day-shell-alpha, 0.36) + 0.10)) 100%
     ) !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 120px auto, cover !important;
 }
 
 html[data-theme="daylight"] .studio-surface,
@@ -427,15 +460,16 @@ html[data-theme="daylight"] main section[class*="rounded-[2"] {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       152deg,
       rgba(255, 253, 255, var(--cf-day-panel-alpha, 0.28)) 0%,
       rgba(248, 245, 254, var(--cf-day-panel-alpha, 0.28)) 52%,
       rgba(241, 245, 254, var(--cf-day-panel-alpha, 0.28)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 170px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 205px auto, 205px auto, cover !important;
 }
 
 html[data-theme="daylight"] .studio-card,
@@ -445,11 +479,15 @@ html[data-theme="daylight"] .arena-cute-card,
 html[data-theme="daylight"] .kawaii-kpi-card {
   background-color: transparent !important;
   background-image:
+    var(--cf-active-card-vein),
     linear-gradient(
       150deg,
       rgba(255, 254, 253, var(--cf-day-card-alpha, 0.24)) 0%,
       rgba(246, 245, 252, var(--cf-day-card-alpha, 0.24)) 100%
     ) !important;
+  background-position: right bottom, center !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-size: 118px auto, cover !important;
 }
 
 html[data-theme="daylight"] .viewport-modal-panel,
@@ -458,18 +496,46 @@ html[data-theme="daylight"] div[role="dialog"] > div[class*="rounded-"] {
   background-color: transparent !important;
   background-image:
     var(--cf-active-corner-tl),
+    var(--cf-active-corner-br),
     linear-gradient(
       152deg,
       rgba(255, 253, 255, calc(var(--cf-day-panel-alpha, 0.28) + 0.36)) 0%,
       rgba(245, 243, 254, calc(var(--cf-day-panel-alpha, 0.28) + 0.36)) 100%
     ) !important;
-  background-position: left top, center !important;
-  background-repeat: no-repeat, no-repeat !important;
-  background-size: 170px auto, cover !important;
+  background-position: left top, right bottom, center !important;
+  background-repeat: no-repeat, no-repeat, no-repeat !important;
+  background-size: 205px auto, 205px auto, cover !important;
 }
 
 /* ============================================================================
-   6. SMART PERFORMANCE-TIER PROTECTION (60 FPS ON EVERY DEVICE)
+   6. MOBILE COMPACT CLOUD SCALING (Delicate proportion on narrow screens)
+   ============================================================================ */
+@media (max-width: 639px) {
+  .studio-surface,
+  .glass-panel,
+  .kawaii-hero-card,
+  .arena-hero-flagship,
+  .arena-panel,
+  .arena-panel-accent,
+  .campaign-studio-surface,
+  [data-fold-section],
+  main section[class*="rounded-"],
+  .cloud-frost-section,
+  .viewport-modal-panel {
+    background-size: 136px auto, 136px auto, cover !important;
+  }
+
+  .studio-card,
+  .glass-card,
+  .card-3d-tilt,
+  .arena-cute-card,
+  .kawaii-kpi-card {
+    background-size: 86px auto, cover !important;
+  }
+}
+
+/* ============================================================================
+   7. SMART PERFORMANCE-TIER PROTECTION (60 FPS ON EVERY DEVICE)
    ============================================================================ */
 [data-perf-tier="balanced"],
 [data-perf-tier="lite"],

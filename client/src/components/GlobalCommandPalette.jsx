@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { Search, ArrowRight, Volume2, X } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ROUTE_MAP } from './PageLocationBar.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { speakWord, speakChineseWord } from '../services/nativeSpeechEngine.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import {
@@ -382,7 +381,7 @@ export default function GlobalCommandPalette({
             <span><kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200">Enter</kbd> Mở ngay</span>
             <span><kbd className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200">Esc</kbd> Đóng</span>
           </div>
-          <span className="text-cyan-300/90 font-black">✨ Command Center {APP_VERSION}</span>
+          <span className="text-cyan-300/90 font-black">✨ Command Center</span>
         </div>
       </div>
     </ViewportModalPortal>

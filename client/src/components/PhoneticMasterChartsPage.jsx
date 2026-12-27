@@ -377,7 +377,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           <div className="space-y-2 max-w-3xl mx-auto">
             <div className="inline-flex items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[11px] font-black uppercase tracking-wider">
               <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-              <span>HỆ THỐNG NGỮ ÂM CHUẨN QUỐC TẾ SONG NGỮ V9.0</span>
+              <span>HỆ THỐNG NGỮ ÂM CHUẨN QUỐC TẾ SONG NGỮ</span>
             </div>
             <h1 className="fluid-heading-1 font-black font-heading text-white tracking-tight leading-tight text-balance">
               2 BẢNG PHIÊN ÂM{' '}

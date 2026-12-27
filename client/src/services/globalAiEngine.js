@@ -752,7 +752,7 @@ function buildLocalFallbackAnswer({ query, mode, rag }) {
       `• Hạng: **${snapshot.rankInfo.icon} ${snapshot.rankInfo.title}** • **${prog.stars} ⭐** • Chuỗi: **${prog.streakDays} ngày**\n` +
       `• 5 Trục năng lực: ${snapshot.radarAxes.map((a) => `**${a.label}** ${a.value}%`).join(' • ')}\n` +
       `• Từ vựng: Anh 3D **${snapshot.enMastered}/${EN_VOCAB_TOTAL.toLocaleString()}** • Trung dict **${snapshot.zhMastered}/${ZH_DICT_TOTAL.toLocaleString()}** • HSK 3.0 **${snapshot.hsk30MasteredTotal.toLocaleString()}/11,000** (${snapshot.hsk30DueCount} ôn SRS)\n` +
-      `• Siêu Trí Tuệ V6.0: **${arena.stagesCleared}/300 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
+      `• Siêu Trí Tuệ: **${arena.stagesCleared}/300 ải** (${arena.accuracyPct}% đúng) • Sổ sai: **${arena.wrongBookCount}** • Cờ Tỉ Phú 3D: **${arena.games.monopolyWins} thắng** (${arena.games.monopolySeen}/3,000 bài)\n` +
       `• Viết & Video: **${writingCount} chữ Hán** • **${snapshot.watchedVideosCount}/${VIDEO_TOTAL} video HD**` +
       (planner?.enabled
         ? `\n• Kế hoạch hôm nay: **${planner.doneToday}/${planner.totalToday}** (${planner.planPct}%) • Nước: **${planner.waterMl}/${planner.waterGoalMl}ml**${planner.bmi ? ` • BMI: **${planner.bmi.bmi}**` : ''}`
@@ -885,17 +885,17 @@ export async function askGlobalAiTutor({
 
   const allowPlannerPrompt = Boolean(snapshot?.planner?.enabled ?? isCurrentUserMinhAnhPlanner());
   let promptIntro = [
-    'Bạn là Siêu Gia Sư & Cố Vấn Toàn Hệ Thống AI V21.0 (Anh – Trung – Việt) của KIDS ACADEMY PRO.',
+    'Bạn là Siêu Gia Sư & Cố Vấn Toàn Hệ Thống AI (Anh – Trung – Việt) của KIDS ACADEMY PRO.',
     allowPlannerPrompt
-      ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ V6.0 (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.'
-      : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ V6.0 (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.',
+      ? 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Kế Hoạch Ngày + BMI + Chuông 6 giai điệu, Siêu Trí Tuệ (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.'
+      : 'Hệ thống gồm: Anh 3D (1,500 từ), Trung dict (2,330 từ) + HSK 3.0 (11,000 từ & 14 đề CBT), 214 bộ thủ, Lý thuyết A0–C2 & HSK 1–9, 100 Video HD + Soạn thảo Video, Siêu Trí Tuệ (300 ải khóa gồm 10 đại cõi × 30 ải, 6 bài tập × 3,000 câu, 8 siêu game gồm Cờ Tỉ Phú 3D 3,000 bài, Khủng Long 3D, Tháp, Mê Cung, Kho Báu, Thú Cưng, Khu Vườn, Gameshow 5 vòng), Lật Thẻ 3D và Học 2 Máy P2P.',
     allowPlannerPrompt
       ? 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, ôn sổ sai, nhận thưởng, thu hoạch vườn, uống nước, thêm lịch, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, PLANNER_ADD_WATER, PLANNER_TOGGLE_DONE, PLANNER_UPSERT_ITEM, PLANNER_BATCH_GENERATE, OPEN_HANZI_STUDIO, TEST_CUTE_BELL.'
       : 'Khi gợi ý hành động cụ thể cho người học (mở ải, mở game, tra từ điển song ngữ, mở đồng hồ học tập 3D & hẹn giờ Pomodoro, ôn sổ sai, nhận thưởng, thu hoạch vườn, tập viết), hãy xuất kèm khối :::system_action JSON chuẩn với type thuộc: NAVIGATE_TO_TAB, DICT_LOOKUP, OPEN_STUDY_CLOCK, ARENA_OPEN, ARENA_CLAIM_ALL_MISSIONS, ARENA_CLAIM_CHEST, ARENA_HARVEST_ALL, ARENA_PLANT_ALL, ARENA_PET_INTERACT, HUB_CLAIM_ALL_QUESTS, OPEN_HANZI_STUDIO.'
   ].join('\n');
   if (mode === 'admin_ops') {
     promptIntro = [
-      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI V21.0 (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & TỪ ĐIỂN SONG NGỮ).',
+      'BẠN LÀ SIÊU TRÍ TUỆ OMNI-GOVERNOR AI (QUẢN TRỊ TOÀN BỘ HỆ THỐNG & TỪ ĐIỂN SONG NGỮ).',
       'Khi trả lời yêu cầu quản trị, hãy phân tích tiếng Việt siêu chi tiết VÀ XUẤT KÈM KHỐI HÀNH ĐỘNG chuẩn:',
       ':::system_action',
       '{',

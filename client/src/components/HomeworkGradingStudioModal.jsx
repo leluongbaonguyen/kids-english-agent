@@ -39,7 +39,7 @@ const INITIAL_SUBMISSIONS = [
     studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 01: Phát Âm AI & Từ Vựng Chủ Đề Animals 🐘',
-    courseName: 'Kids English V5.0',
+    courseName: 'Kids Academy Pro',
     topic: 'Động vật (Animals)',
     level: 'L1',
     attemptVersion: 1,
@@ -155,7 +155,7 @@ const INITIAL_SUBMISSIONS = [
     studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 02: Ghép Chữ Chính Tả & Viết Mẫu Câu Colors 🎨',
-    courseName: 'Kids English V5.0',
+    courseName: 'Kids Academy Pro',
     topic: 'Màu sắc (Colors)',
     level: 'L1',
     attemptVersion: 1,
@@ -235,7 +235,7 @@ const INITIAL_SUBMISSIONS = [
     studentName: '{{STUDENT_NAME}}',
     studentLevelAtSubmission: 'L1',
     assignmentTitle: 'Bài Tập 03: Thách Thức Từ Vựng Gia Đình (Family) 👨‍👩‍👧',
-    courseName: 'Kids English V5.0',
+    courseName: 'Kids Academy Pro',
     topic: 'Gia đình (Family)',
     level: 'L1',
     attemptVersion: 1,
@@ -591,7 +591,7 @@ export default function HomeworkGradingStudioModal({
       studentName: activeStudent.name,
       studentLevelAtSubmission: activeStudent.level,
       assignmentTitle: newHwTitle.trim() || 'Bài Tập Tự Luyện',
-      courseName: 'Kids English V5.0',
+      courseName: 'Kids Academy Pro',
       topic: newHwTopic.trim() || 'Tổng Hợp',
       level: activeStudent.level,
       attemptVersion: 1,
@@ -1416,7 +1416,7 @@ export default function HomeworkGradingStudioModal({
         {/* FOOTER AREA (BR-142) */}
         <div className="flex justify-between items-center border-t border-slate-800 pt-3 flex-wrap gap-2">
           <div className="text-[11px] text-slate-400 font-mono-code">
-            ⚡ Ultra-Detailed Homework Grading Engine • Kids English Agent V5.0
+            ⚡ Ultra-Detailed Homework Grading Engine • Kids Academy Pro
           </div>
           <button
             onClick={onClose}

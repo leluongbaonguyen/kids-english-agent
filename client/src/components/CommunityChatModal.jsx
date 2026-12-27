@@ -444,7 +444,7 @@ export default function CommunityChatModal({
             {appUpdateInfo?.hasUpdate && (
               <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-emerald-200 bg-emerald-500/15 border border-emerald-400/35 rounded-xl px-2.5 py-1">
                 <span className="truncate">
-                  🆕 Đã có bản cập nhật mới ({appUpdateInfo.latestBuildId || 'mới'})
+                  🆕 Đã có bản cập nhật mới sẵn sàng đồng bộ
                 </span>
                 <button
                   type="button"

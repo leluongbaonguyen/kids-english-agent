@@ -755,7 +755,7 @@ export function downloadIphoneCalendarIcs(items = []) {
     const descParts = [it.detail || ''];
     if (it.calories) descParts.push(`🔥 Dinh dưỡng: ${it.calories} kcal`);
     if (it.waterMl) descParts.push(`💧 Uống nước: ${it.waterMl} ml`);
-    descParts.push('📱 Đồng bộ từ Kids Academy Pro V12 — Kế Hoạch Hằng Ngày');
+    descParts.push('📱 Đồng bộ từ Kids Academy Pro — Kế Hoạch Hằng Ngày');
 
     const remindMin = Math.max(0, Number(it.remindBefore) || 0);
     const alarms = [];

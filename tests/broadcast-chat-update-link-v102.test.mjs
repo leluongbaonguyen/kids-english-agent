@@ -26,7 +26,8 @@ test('v102 Broadcast Hub Bridge merges ad, new app updates & live chat messages 
   assert.equal(items.length, 4);
   assert.equal(items[0].kind, 'ad');
   assert.equal(items[1].kind, 'update');
-  assert.ok(items[1].text.includes('b_v102'));
+  assert.ok(items[1].text.includes('Có bản cập nhật mới'));
+  assert.ok(items[1].text.includes('Cập nhật siêu mượt'));
   assert.equal(items[2].kind, 'chat_pin');
   assert.equal(items[3].kind, 'chat_live');
   assert.ok(items[3].text.includes('Minh Anh'));
@@ -61,5 +62,5 @@ test('v102 2-way linking connects SystemLiveAdBanner, CommunityChatModal, Header
   assert.ok(headerSrc.includes('kids-open-app-update'));
   assert.ok(adminSrc.includes('announcementLinkChat') && adminSrc.includes('announcementSyncChatPin') && adminSrc.includes('announcementIncludeUpdates'));
   assert.ok(workerSrc.includes('merged.announcementSyncChatPin') && workerSrc.includes('merged.communityChatAnnouncement = String(merged.announcementText)'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v111'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v112'"));
 });

@@ -14,7 +14,6 @@ import {
   DownloadCloud
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
-import { APP_VERSION } from '../constants/appMeta.js';
 import { openGlobalMistakeNotebook } from '../services/mistakeNotebookService.js';
 import { reclaimInactiveRouteCachesNow } from '../services/resourceLifecycleManager.js';
 import {
@@ -70,7 +69,7 @@ const FEATURE_GROUPS = [
     accent: 'border-pink-400/30 bg-pink-950/25',
     gridCls: 'grid-cols-2 sm:grid-cols-4',
     items: [
-      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: `Tổng quan tiến độ ${APP_VERSION}` },
+      { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ học tập' },
       { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Bài Tập, 8 Game 3D & BXH', badge: 'HOT' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
@@ -166,9 +165,6 @@ export function AppLauncherDrawer({
             </span>
             <h2 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 truncate">
               <span>Menu Chức Năng</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-pink-500/25 text-pink-100 border border-pink-300/50 text-[9px]">
-                ✨ {APP_VERSION}
-              </span>
             </h2>
           </div>
 
