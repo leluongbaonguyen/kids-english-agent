@@ -43,4 +43,15 @@ test('v96 LoadingSkeleton drives 60fps requestAnimationFrame scaleX glide & velv
   assert.ok(appSrc.includes('window.setTimeout'), 'Heavier idle sweep must defer until after tab paint');
   assert.ok(htmlSrc.includes('kidsBootBreath'), '0ms HTML boot screen must include gentle mascot breathing');
   assert.ok(swSrc.includes("CACHE_VERSION = 'v104'"));
+
+  // v105 celestial centerpiece & animated SVG milestone icons invariants
+  const showcaseSrc = readText('client/src/components/UpdateCelestialShowcase.jsx');
+  const showcaseNoComments = showcaseSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!showcaseNoComments.includes('backdrop-filter'), 'UpdateCelestialShowcase must never use backdrop-filter');
+  assert.ok(!showcaseNoComments.includes('animate-pulse'), 'UpdateCelestialShowcase must never use animate-pulse');
+  assert.ok(!skelSrc.includes('w-30 h-30') && !skelSrc.includes('w-21 h-21'), 'Nonexistent Tailwind v3 w-30/w-21 classes must remain removed');
+  assert.ok(skelSrc.includes('UpdateCelestialCenterpiece') && skelSrc.includes('StageMilestoneAnimatedIcon') && skelSrc.includes('AmbientCelestialBackdrop'));
+  assert.ok(skelSrc.includes('data-wait-milestones="true"') && showcaseSrc.includes('data-celestial-centerpiece="true"'));
+  assert.ok(showcaseSrc.includes('w-[208px] h-[208px]') && showcaseSrc.includes('w-[108px] h-[108px]'));
+  assert.ok(showcaseSrc.includes('satARef') && showcaseSrc.includes('satBRef'));
 });

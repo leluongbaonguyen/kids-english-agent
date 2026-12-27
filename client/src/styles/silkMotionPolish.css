@@ -253,8 +253,209 @@
   .silk-float-soft,
   .silk-float-soft-alt,
   .silk-mascot-halo,
+  .silk-mascot-live,
+  .silk-spin-slow,
+  .silk-spin-ccw,
+  .silk-spin-medium,
+  .silk-spin-ccw-fast,
+  .silk-sakura-spin,
+  .silk-cloud-drift-a,
+  .silk-cloud-drift-b,
+  .silk-moon-sway,
+  .silk-shooting-star,
+  .silk-shooting-star-delayed,
+  .silk-twinkle-fast,
+  .silk-twinkle-slow,
+  .silk-sheen-sweep,
+  .silk-icon-drop,
+  .silk-bubble-a,
+  .silk-bubble-b,
+  .silk-wand-sway,
+  .silk-scan-beam,
+  .silk-ray-pulse,
+  .silk-door-left,
+  .silk-door-right,
+  .silk-arrow-nudge,
   .silk-progress-fill::after,
+  .silk-progress-fill::before,
   .silk-skeleton-tile::after {
     animation: none !important;
   }
+}
+
+/* ============================================================================
+   CELESTIAL UPDATE SHOWCASE ANIMATIONS (v105)
+   100% GPU transform/opacity only • Zero backdrop-filter • Zero box-shadow anims
+   ============================================================================ */
+
+@keyframes silkOrbitCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes silkOrbitCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes silkMascotLive {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(-1.2deg);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.032) rotate(1.4deg);
+  }
+}
+
+@keyframes silkTwinkle {
+  0%, 100% { opacity: 0.42; transform: scale(0.76) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.18) rotate(18deg); }
+}
+
+@keyframes silkTwinkleSlow {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 0.96; transform: scale(1.14); }
+}
+
+@keyframes silkSakuraSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes silkCloudDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-16px, -6px, 0); }
+}
+
+@keyframes silkCloudDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(12px, -9px, 0); }
+}
+
+@keyframes silkMoonSway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(6deg); }
+}
+
+@keyframes silkShootingStar {
+  0%, 72% {
+    opacity: 0;
+    transform: translate3d(-40px, -18px, 0) rotate(22deg) scaleX(0.4);
+  }
+  80% {
+    opacity: 0.92;
+  }
+  94% {
+    opacity: 0;
+    transform: translate3d(260px, 108px, 0) rotate(22deg) scaleX(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(260px, 108px, 0) rotate(22deg) scaleX(0.4);
+  }
+}
+
+@keyframes silkSheenSweep {
+  0%, 58% { transform: translate3d(-135%, 0, 0) skewX(-18deg); opacity: 0; }
+  66% { opacity: 0.8; }
+  90%, 100% { transform: translate3d(155%, 0, 0) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes silkIconDrop {
+  0%, 100% { transform: translate3d(0, -1px, 0); opacity: 0.95; }
+  60% { transform: translate3d(0, 4.5px, 0); opacity: 0.35; }
+  72% { transform: translate3d(0, -3px, 0); opacity: 0; }
+}
+
+@keyframes silkBubbleUp {
+  0%, 100% { transform: translate3d(0, 2px, 0) scale(0.88); opacity: 0.55; }
+  50% { transform: translate3d(0, -5px, 0) scale(1.12); opacity: 1; }
+}
+
+@keyframes silkWandSway {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(9deg); }
+}
+
+@keyframes silkScanBeam {
+  0% { transform: translate3d(0, -4px, 0); opacity: 0.15; }
+  45% { opacity: 0.85; }
+  100% { transform: translate3d(0, 20px, 0); opacity: 0.15; }
+}
+
+@keyframes silkRayPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes silkDoorLeft {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleX(1); }
+  50% { transform: translate3d(-1.6px, 0, 0) scaleX(0.82); }
+}
+
+@keyframes silkDoorRight {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleX(1); }
+  50% { transform: translate3d(1.6px, 0, 0) scaleX(0.82); }
+}
+
+@keyframes silkArrowNudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(4px, 0, 0); }
+}
+
+@keyframes silkStripeSlide {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(28px, 0, 0); }
+}
+
+.silk-spin-slow { animation: silkOrbitCW 30s linear infinite; will-change: transform; }
+.silk-spin-ccw { animation: silkOrbitCCW 22s linear infinite; will-change: transform; }
+.silk-spin-medium { animation: silkOrbitCW 10s linear infinite; will-change: transform; }
+.silk-spin-ccw-fast { animation: silkOrbitCCW 8s linear infinite; will-change: transform; }
+.silk-mascot-live { animation: silkMascotLive 3.8s ease-in-out infinite; will-change: transform; }
+.silk-twinkle-fast { animation: silkTwinkle 2.4s ease-in-out infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-twinkle-slow { animation: silkTwinkleSlow 3.8s ease-in-out infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-sakura-spin { animation: silkSakuraSpin 14s linear infinite; will-change: transform; }
+.silk-cloud-drift-a { animation: silkCloudDriftA 13s ease-in-out infinite; will-change: transform; }
+.silk-cloud-drift-b { animation: silkCloudDriftB 10s ease-in-out infinite; will-change: transform; }
+.silk-moon-sway { animation: silkMoonSway 6.2s ease-in-out infinite; will-change: transform; }
+.silk-shooting-star { animation: silkShootingStar 7.6s ease-in-out infinite; will-change: transform, opacity; }
+.silk-shooting-star-delayed { animation: silkShootingStar 9.4s ease-in-out 3.2s infinite; will-change: transform, opacity; }
+.silk-icon-drop { animation: silkIconDrop 1.8s ease-in-out infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-bubble-a { animation: silkBubbleUp 2.6s ease-in-out infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-bubble-b { animation: silkBubbleUp 3.1s ease-in-out 0.6s infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-wand-sway { animation: silkWandSway 2.1s ease-in-out infinite; will-change: transform; transform-box: fill-box; transform-origin: 20% 80%; }
+.silk-scan-beam { animation: silkScanBeam 1.9s ease-in-out infinite; will-change: transform, opacity; }
+.silk-ray-pulse { animation: silkRayPulse 2.3s ease-in-out infinite; will-change: transform, opacity; transform-box: fill-box; transform-origin: center; }
+.silk-door-left { animation: silkDoorLeft 2.4s ease-in-out infinite; will-change: transform; transform-box: fill-box; transform-origin: left center; }
+.silk-door-right { animation: silkDoorRight 2.4s ease-in-out infinite; will-change: transform; transform-box: fill-box; transform-origin: right center; }
+.silk-arrow-nudge { animation: silkArrowNudge 1.3s ease-in-out infinite; will-change: transform; }
+
+.silk-sheen-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 30%,
+    rgba(255, 255, 255, 0.52) 50%,
+    rgba(255, 255, 255, 0.08) 70%,
+    transparent 100%
+  );
+  animation: silkSheenSweep 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.silk-progress-fill::before {
+  content: '';
+  position: absolute;
+  inset: -4px -28px -4px -28px;
+  opacity: 0.22;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0px,
+    transparent 8px,
+    rgba(255, 255, 255, 0.9) 8px,
+    rgba(255, 255, 255, 0.9) 14px
+  );
+  animation: silkStripeSlide 1.4s linear infinite;
+  will-change: transform;
 }
