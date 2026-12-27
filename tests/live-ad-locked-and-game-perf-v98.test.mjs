@@ -44,7 +44,7 @@ test('v98 Exclusive System-Locked Live Ad Banner has 8 SVG icons, marquee blink,
   const noCommentsCss = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!noCommentsCss.includes('backdrop-filter'), 'liveBroadcastBanner.css must never use backdrop-filter');
   assert.ok(cssSrc.includes('lbMarqueeScroll') && cssSrc.includes('lbBeaconBlink'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v108'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v109'"));
 });
 
 test('v98 Zero-quality-loss game lag optimizations (dirty HUD, memo SVGs, off-cursor pause, arena containment)', () => {

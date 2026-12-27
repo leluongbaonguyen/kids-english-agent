@@ -62,7 +62,7 @@ export const PageLocationBar = memo(function PageLocationBar({ activeTab, setAct
   const nextIds = (currentRoute.nextTabs || ['home', 'flashcards', 'chinese_dict', 'super_arena']).slice(0, 4);
 
   return (
-    <div className="w-full mx-auto mb-1.5 space-y-1.5">
+    <div className="hidden md:block w-full mx-auto mb-1.5 space-y-1.5">
       <nav
         aria-label="Đường dẫn trang hiện tại"
         className="flex w-full rounded-xl px-2.5 md:px-3 py-1 border border-amber-300/30 bg-[#18113a]/90 shadow-sm items-center justify-between gap-2 text-[11px]"

@@ -565,23 +565,24 @@ export default function HomeHubPage({
 
   return (
     <div className="cq-container w-full mx-auto py-0.5 space-y-2.5 animate-fadeIn font-sans">
-      {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (FITS CLEANLY AT TOP — ZERO BLOAT!) */}
-      <section className="studio-surface kawaii-hero-card rounded-2xl p-2.5 sm:p-3.5 relative overflow-x-clip">
-        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-3.5 items-center">
-          {/* Left Half: Slim Mascot + Compact Greeting + 4 Sleek Quick Actions */}
-          <div className="space-y-2 text-left min-w-0">
-            <div className="flex items-center gap-2.5 w-full">
+      {/* 1. COMPACT EYE-LEVEL WELCOME & QUICK LAUNCH BAR (ULTRA-SLIM ON PHONES!) */}
+      <section className="studio-surface kawaii-hero-card rounded-2xl p-2 sm:p-3.5 relative overflow-x-clip">
+        <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-2 sm:gap-3.5 items-center">
+          {/* Left Half: Slim Mascot + Compact Greeting + Desktop-Only Quick Actions (Phones already have Bottom Dock!) */}
+          <div className="space-y-1.5 sm:space-y-2 text-left min-w-0">
+            <div className="flex items-center gap-2 w-full">
               <div
                 data-home-theme-mascot={activeMotif.id}
-                className="relative shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-xl kawaii-mascot-badge flex items-center justify-center"
+                className="relative shrink-0 w-9 h-9 sm:w-12 sm:h-12 rounded-xl kawaii-mascot-badge flex items-center justify-center"
                 title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
               >
-                <ThemeMascotArt motifId={activeMotif.id} size={40} />
+                <ThemeMascotArt motifId={activeMotif.id} size={32} className="sm:hidden" />
+                <ThemeMascotArt motifId={activeMotif.id} size={40} className="hidden sm:block" />
               </div>
 
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 className="text-[15px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
+                <div className="flex items-center justify-between sm:justify-start gap-1.5">
+                  <h2 className="text-[13px] sm:text-base font-black font-heading tracking-tight text-white leading-tight truncate">
                     Xin chào,{' '}
                     {leadingActorWords && (
                       <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200">
@@ -593,14 +594,14 @@ export default function HomeHubPage({
                     </span>{' '}
                     👋
                   </h2>
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
+                  <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-black whitespace-nowrap ${rankInfo.badgeCls}`}>
                     <span>{rankInfo.icon}</span>
                     <span>{rankInfo.title}</span>
                   </span>
                 </div>
 
                 {rankInfo.nextRank && (
-                  <div className="flex items-center gap-2 max-w-xs">
+                  <div className="hidden sm:flex items-center gap-2 max-w-xs">
                     <div className="flex-1 h-1.5 rounded-full bg-slate-950/85 border border-pink-200/15 overflow-hidden">
                       <div
                         className={`h-full rounded-full bg-gradient-to-r ${rankInfo.gradient} transition-all duration-500`}
@@ -615,8 +616,8 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            {/* 4 Sleek Compact Primary Launch Buttons (2×2 Mobile / 4×1 Desktop) */}
-            <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
+            {/* 4 Sleek Compact Primary Launch Buttons (Hidden on <sm phones to remove duplication with Mobile Bottom Dock!) */}
+            <div data-even-mobile="true" className="hidden sm:grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
               <button
                 type="button"
                 onClick={() => onNavigateTab?.('flashcards')}
@@ -655,56 +656,56 @@ export default function HomeHubPage({
             </div>
           </div>
 
-          {/* Right Half: 4 Slim Eye-Level KPI Chips (2×2 Mobile / 4×1 Desktop) */}
-          <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 items-stretch min-w-0 w-full">
-            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#1a1545]/80 border border-cyan-300/35 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[9.5px] font-black text-cyan-200">
+          {/* Right Half: 4 Ultra-Slim Micro KPI Chips (4×1 Single Horizontal Row on BOTH Phones & Desktop!) */}
+          <div data-even-mobile="true" className="grid grid-cols-4 gap-1 sm:gap-1.5 items-stretch min-w-0 w-full">
+            <div className="kawaii-kpi-card p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#1a1545]/80 border border-cyan-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center justify-between gap-0.5 text-[8.5px] sm:text-[9.5px] font-black text-cyan-200">
                 <span className="truncate">🇬🇧 Anh</span>
-                <span className="font-mono-code">{enPct}%</span>
+                <span className="hidden sm:inline font-mono-code">{enPct}%</span>
               </div>
-              <div className="text-sm font-black text-white font-mono-code leading-none">
+              <div className="text-xs sm:text-sm font-black text-white font-mono-code leading-none">
                 {masteredEnCount}
               </div>
-              <div className="w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
+              <div className="hidden sm:block w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-cyan-300 to-sky-400 rounded-full" style={{ width: `${Math.max(6, enPct)}%` }} />
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#271544]/80 border border-rose-300/35 flex flex-col justify-between gap-1 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[9.5px] font-black text-rose-200">
+            <div className="kawaii-kpi-card p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#271544]/80 border border-rose-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center justify-between gap-0.5 text-[8.5px] sm:text-[9.5px] font-black text-rose-200">
                 <span className="truncate">🇨🇳 HSK</span>
-                <span className="font-mono-code">{zhPct}%</span>
+                <span className="hidden sm:inline font-mono-code">{zhPct}%</span>
               </div>
-              <div className="text-sm font-black text-white font-mono-code leading-none">
+              <div className="text-xs sm:text-sm font-black text-white font-mono-code leading-none">
                 {masteredZhCount}
               </div>
-              <div className="w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
+              <div className="hidden sm:block w-full h-1 rounded-full bg-slate-950/80 overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-pink-400 to-amber-300 rounded-full" style={{ width: `${Math.max(6, zhPct)}%` }} />
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#271d3d]/80 border border-amber-300/35 flex flex-col justify-between gap-0.5 min-w-0">
-              <div className="flex items-center gap-1 text-[9.5px] font-black text-amber-200">
-                <Star className="h-3 w-3 text-amber-300 fill-amber-300 shrink-0" />
+            <div className="kawaii-kpi-card p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#271d3d]/80 border border-amber-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center gap-0.5 text-[8.5px] sm:text-[9.5px] font-black text-amber-200">
+                <Star className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="truncate">Sao</span>
               </div>
-              <div className="text-sm font-black text-amber-100 font-mono-code leading-none">
+              <div className="text-xs sm:text-sm font-black text-amber-100 font-mono-code leading-none truncate">
                 {effectiveStars.toLocaleString('en-US')}
               </div>
-              <div className="text-[9px] text-amber-200/80 font-semibold truncate">
+              <div className="hidden sm:block text-[9px] text-amber-200/80 font-semibold truncate">
                 {liveSnap.hskExamsPassed} đề đạt
               </div>
             </div>
 
-            <div className="kawaii-kpi-card p-2 rounded-xl bg-[#152840]/80 border border-emerald-300/35 flex flex-col justify-between gap-0.5 min-w-0">
-              <div className="flex items-center gap-1 text-[9.5px] font-black text-emerald-200">
-                <Flame className="h-3 w-3 text-emerald-300 shrink-0" />
+            <div className="kawaii-kpi-card p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#152840]/80 border border-emerald-300/35 flex flex-col justify-between gap-0.5 min-w-0">
+              <div className="flex items-center gap-0.5 text-[8.5px] sm:text-[9.5px] font-black text-emerald-200">
+                <Flame className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-emerald-300 shrink-0" />
                 <span className="truncate">Chuỗi</span>
               </div>
-              <div className="text-sm font-black text-emerald-100 font-mono-code leading-none">
+              <div className="text-xs sm:text-sm font-black text-emerald-100 font-mono-code leading-none">
                 {effectiveStreak} 🔥
               </div>
-              <div className="text-[9px] text-emerald-200/80 font-semibold truncate">
+              <div className="hidden sm:block text-[9px] text-emerald-200/80 font-semibold truncate">
                 Max {attendanceInfo.longestStreak}d
               </div>
             </div>
@@ -758,23 +759,23 @@ export default function HomeHubPage({
         </button>
       )}
 
-      {/* 2. SLEEK 4-CARD SINGLE-ROW EXAM & AI CLINIC STRIP (2×2 Mobile / 4×1 Desktop) */}
+      {/* 2. SLEEK 4-CARD SINGLE-ROW EXAM & AI CLINIC STRIP (ULTRA-TINY 2×2 ON PHONES!) */}
       <section
         data-exam-center-spotlight="true"
         data-even-grid="true"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-2"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2"
       >
         <button
           type="button"
           onClick={() => onNavigateTab?.('english_exams')}
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/45 bg-gradient-to-br from-[#14173a]/35 via-[#1f143b]/30 to-[#2c1528]/35 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border border-amber-300/45 bg-gradient-to-br from-[#14173a]/35 via-[#1f143b]/30 to-[#2c1528]/35 hover:border-amber-300 transition flex items-center gap-1.5 sm:gap-2 cursor-pointer"
         >
-          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-base flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 text-xs sm:text-base flex items-center justify-center shrink-0">
             🏛️
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-black text-white leading-tight truncate">1,500 Đề Anh</div>
-            <div className="text-[9.5px] text-amber-200/90 truncate">IELTS · TOEIC · VSTEP</div>
+            <div className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-tight truncate">1,500 Đề Anh</div>
+            <div className="hidden sm:block text-[9.5px] text-amber-200/90 truncate">IELTS · TOEIC · VSTEP</div>
           </div>
         </button>
 
@@ -784,14 +785,14 @@ export default function HomeHubPage({
             try { sessionStorage.setItem('kids_zh_target_section', 'exams'); } catch {}
             onNavigateTab?.('chinese_dict');
           }}
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-rose-300/45 bg-gradient-to-br from-[#23102f]/35 via-[#1c1336]/30 to-[#111d36]/35 hover:border-rose-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border border-rose-300/45 bg-gradient-to-br from-[#23102f]/35 via-[#1c1336]/30 to-[#111d36]/35 hover:border-rose-300 transition flex items-center gap-1.5 sm:gap-2 cursor-pointer"
         >
-          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-base flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gradient-to-br from-rose-500 to-amber-400 text-white text-xs sm:text-base flex items-center justify-center shrink-0">
             🀄
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-black text-white leading-tight truncate">Thi HSK 1–9 CBT</div>
-            <div className="text-[9.5px] text-rose-200/90 truncate">CTI 3.0 · Audio · HSKK</div>
+            <div className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-tight truncate">Thi HSK 1–9</div>
+            <div className="hidden sm:block text-[9.5px] text-rose-200/90 truncate">CTI 3.0 · Audio · HSKK</div>
           </div>
         </button>
 
@@ -799,14 +800,14 @@ export default function HomeHubPage({
           type="button"
           onClick={() => onNavigateTab?.('exam_guide')}
           data-exam-guide-banner="true"
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-amber-300/40 bg-gradient-to-r from-[#241118]/35 via-[#1c142a]/30 to-[#112036]/35 hover:border-amber-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border border-amber-300/40 bg-gradient-to-r from-[#241118]/35 via-[#1c142a]/30 to-[#112036]/35 hover:border-amber-300 transition flex items-center gap-1.5 sm:gap-2 cursor-pointer"
         >
-          <span className="w-8 h-8 rounded-xl bg-[#8B1E24] border border-[#F5D38A]/55 text-[#FFF8E7] text-base flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#8B1E24] border border-[#F5D38A]/55 text-[#FFF8E7] text-xs sm:text-base flex items-center justify-center shrink-0">
             📘
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-black text-[#FFF8E7] leading-tight truncate">Cẩm Nang Đề Thi</div>
-            <div className="text-[9.5px] text-amber-100/85 truncate">Luật thi &amp; quy đổi điểm</div>
+            <div className="text-[10.5px] sm:text-[11.5px] font-black text-[#FFF8E7] leading-tight truncate">Cẩm Nang Thi</div>
+            <div className="hidden sm:block text-[9.5px] text-amber-100/85 truncate">Luật thi &amp; quy đổi điểm</div>
           </div>
         </button>
 
@@ -814,41 +815,41 @@ export default function HomeHubPage({
           type="button"
           onClick={() => openGlobalMistakeNotebook({ tab: 'overview', source: 'all' })}
           data-error-clinic-banner="true"
-          className="arena-tactile-btn text-left rounded-2xl p-2.5 border border-emerald-400/45 bg-gradient-to-r from-[#102624]/35 via-[#131a34]/30 to-[#261226]/35 hover:border-emerald-300 transition flex items-center gap-2 cursor-pointer"
+          className="arena-tactile-btn text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border border-emerald-400/45 bg-gradient-to-r from-[#102624]/35 via-[#131a34]/30 to-[#261226]/35 hover:border-emerald-300 transition flex items-center gap-1.5 sm:gap-2 cursor-pointer"
         >
-          <span className="w-8 h-8 rounded-xl bg-emerald-500/25 border border-emerald-300/55 text-emerald-100 text-base flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500/25 border border-emerald-300/55 text-emerald-100 text-xs sm:text-base flex items-center justify-center shrink-0">
             🩺
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[11.5px] font-black text-white leading-tight truncate">Chữa Lỗi &amp; Phát Âm</div>
-            <div className="text-[9.5px] text-emerald-200/85 truncate">Sửa khẩu hình AI 6 tầng</div>
+            <div className="text-[10.5px] sm:text-[11.5px] font-black text-white leading-tight truncate">Chữa Lỗi AI</div>
+            <div className="hidden sm:block text-[9.5px] text-emerald-200/85 truncate">Sửa khẩu hình AI 6 tầng</div>
           </div>
         </button>
       </section>
 
-      {/* 3. SLEEK EYE-LEVEL 4-HUB LEARNING GRID (2×2 Mobile / 4×1 Desktop — ZERO BLOAT!) */}
+      {/* 3. SLEEK EYE-LEVEL 4-HUB LEARNING GRID (ULTRA-COMPACT 2×2 ON PHONES / 4×1 DESKTOP!) */}
       <section
         data-matryoshka-hub="true"
-        className="studio-surface rounded-2xl p-2.5 sm:p-3.5 space-y-2.5"
+        className="studio-surface rounded-2xl p-2 sm:p-3.5 space-y-2"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-base shrink-0">{activeCapsule ? activeCapsule.icon : '✨'}</span>
-            <h3 className="text-xs sm:text-[13.5px] font-black text-white leading-tight truncate">
+            <span className="text-sm sm:text-base shrink-0">{activeCapsule ? activeCapsule.icon : '✨'}</span>
+            <h3 className="text-[11.5px] sm:text-[13.5px] font-black text-white leading-tight truncate">
               {activeCapsule
-                ? `${activeCapsule.title} (4 Phân Hệ)`
+                ? `${activeCapsule.title} (4 Mục)`
                 : activeMatryoshkaId === 'all'
                   ? 'Tất Cả 16 Phân Hệ'
-                  : '4 Khu Học Tập Cốt Lõi'}
+                  : '4 Khu Học Tập'}
             </h3>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {activeMatryoshkaId && (
               <button
                 type="button"
                 onClick={() => setActiveMatryoshkaId('')}
-                className="arena-tactile-btn px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[10.5px] font-black cursor-pointer whitespace-nowrap"
+                className="arena-tactile-btn px-2 py-0.5 sm:py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 text-[10px] font-black cursor-pointer whitespace-nowrap"
               >
                 ← 4 Khu
               </button>
@@ -856,35 +857,35 @@ export default function HomeHubPage({
             <button
               type="button"
               onClick={() => setActiveMatryoshkaId((cur) => (cur === 'all' ? '' : 'all'))}
-              className="px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[10.5px] font-black cursor-pointer whitespace-nowrap"
+              className="px-2 py-0.5 sm:py-1 rounded-lg bg-white/[0.08] hover:bg-white/15 border border-white/15 text-slate-200 text-[10px] font-black cursor-pointer whitespace-nowrap"
             >
-              {activeMatryoshkaId === 'all' ? 'Thu Gọn' : 'Mở 16 Mục'}
+              {activeMatryoshkaId === 'all' ? 'Thu Gọn' : '16 Mục'}
             </button>
           </div>
         </div>
 
-        {/* LAYER 1: 4 COMPACT MASTER HUBS (2×2 Mobile / 4×1 Desktop) */}
+        {/* LAYER 1: 4 ULTRA-COMPACT MASTER HUBS (2×2 Mobile / 4×1 Desktop) */}
         {!activeMatryoshkaId && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 items-stretch">
             {matryoshkaCapsules.map((cap) => (
               <button
                 key={cap.id}
                 type="button"
                 data-matryoshka-door={cap.id}
                 onClick={() => setActiveMatryoshkaId(cap.id)}
-                className={`arena-cute-card arena-tactile-btn h-full p-2.5 sm:p-3 rounded-xl border bg-gradient-to-br ${cap.gradient} text-left flex flex-col justify-between gap-1.5 cursor-pointer`}
+                className={`arena-cute-card arena-tactile-btn h-full p-2 sm:p-3 rounded-xl border bg-gradient-to-br ${cap.gradient} text-left flex sm:flex-col items-center sm:items-stretch justify-start sm:justify-between gap-2 sm:gap-1.5 cursor-pointer`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="h-8 w-8 rounded-lg kawaii-mascot-badge flex items-center justify-center text-lg shrink-0">
+                <div className="flex items-center justify-between gap-1.5 shrink-0 sm:w-full">
+                  <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg kawaii-mascot-badge flex items-center justify-center text-sm sm:text-lg shrink-0">
                     {cap.icon}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-slate-950/70 border border-amber-300/35 text-[9px] font-black text-amber-200 whitespace-nowrap">
+                  <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-amber-300/35 text-[9px] font-black text-amber-200 whitespace-nowrap">
                     4 mục {cap.mascot}
                   </span>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-[13px] font-black text-white leading-snug truncate">{cap.title}</div>
-                  <div className="text-[9.5px] font-semibold text-pink-200/85 truncate">{cap.regionTag}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] sm:text-[13px] font-black text-white leading-tight truncate">{cap.title}</div>
+                  <div className="hidden sm:block text-[9.5px] font-semibold text-pink-200/85 truncate">{cap.regionTag}</div>
                 </div>
               </button>
             ))}

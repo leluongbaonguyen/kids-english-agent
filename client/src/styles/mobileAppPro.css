@@ -1,35 +1,33 @@
 /* ============================================================================
-   MOBILE APP PRO DESIGN SYSTEM (V30.0)
-   True Native iOS/Android Mobile App Precision for Kids Academy Pro
-   - Strict Even 4px/8px Spatial Rhythm (10px/12px unified edge alignment)
-   - Universal Zero-Orphan Even Grid System (`[data-even-mobile="true"]`)
-   - Clean Mobile Chrome: trims bulky desktop ornaments, mouse cursors & kbd hints
-   - Zero backdrop-filter overhead & zero infinite CSS animations (locked 60 FPS)
+   MOBILE APP PRO ULTRA-SLIM DESIGN SYSTEM (V109.0)
+   Ultra-Compact, Airy, Crystal-Transparent Native Mobile App Experience
+   - Tight 6px/8px mobile spatial rhythm — fits max real learning content on 360px–430px phones!
+   - Ultra-slim 38px Top Header + 44px Floating Bottom Dock (reclaims +46px vertical viewport!)
+   - Strictly Even Zero-Orphan Grids (`[data-even-mobile="true"]`)
+   - Crystal-transparent glass inherits directly from cloudFrostTheme.css (no opaque 0.97 slabs!)
+   - Zero active blur filters & zero infinite CSS loops (locked 60 FPS on old phones)
    - Full safe-area coverage (Dynamic Island, Notch, Home Indicator, Landscape)
    ============================================================================ */
 
 :root {
-  --mob-gutter: 12px;
-  --mob-header-h: 52px;
-  --mob-dock-h: 60px;
-  --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 64px);
-  --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 60px);
-  --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 84px);
-  --mob-radius-shell: 20px;
-  --mob-radius-card: 16px;
-  --mob-radius-btn: 12px;
-  --mob-card-pad: 12px;
-  --mob-section-gap: 12px;
-  --mob-grid-gap: 8px;
-  --mob-btn-h: 44px;
-  --mob-btn-sm-h: 38px;
+  --mob-gutter: 8px;
+  --mob-header-h: 38px;
+  --mob-dock-h: 44px;
+  --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 48px);
+  --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 46px);
+  --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 58px);
+  --mob-radius-shell: 14px;
+  --mob-radius-card: 12px;
+  --mob-radius-btn: 10px;
+  --mob-card-pad: 8px;
+  --mob-section-gap: 6px;
+  --mob-grid-gap: 6px;
+  --mob-btn-h: 36px;
+  --mob-btn-sm-h: 30px;
 }
 
 /* ============================================================================
    0. GLOBAL ALL-DEVICE SAFETY (320px Tiny Phone -> Tablet -> Laptop -> 4K)
-   - overflow-x: clip eliminates accidental horizontal wobble WITHOUT breaking
-     position: sticky anywhere in the app!
-   - Native touch responsiveness removes iOS/Android tap delay & gray highlight
    ============================================================================ */
 html,
 body,
@@ -46,7 +44,6 @@ select {
   touch-action: manipulation;
 }
 
-/* Touch-momentum horizontal chip/tab rail with clean hidden scrollbar */
 .mobile-chip-rail {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -59,86 +56,132 @@ select {
 
 @media (max-width: 360px) {
   :root {
-    --mob-gutter: 10px;
-    --mob-header-h: 50px;
-    --mob-dock-h: 58px;
-    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 60px);
-    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 80px);
-    --mob-radius-shell: 18px;
-    --mob-radius-card: 14px;
-    --mob-grid-gap: 8px;
+    --mob-gutter: 6px;
+    --mob-header-h: 36px;
+    --mob-dock-h: 42px;
+    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 46px);
+    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 54px);
+    --mob-radius-shell: 12px;
+    --mob-radius-card: 10px;
+    --mob-grid-gap: 5px;
   }
 }
 
 /* ============================================================================
-   1. UNIVERSAL MOBILE-ONLY / DESKTOP-ONLY VISIBILITY & ZERO-ORPHAN EVEN GRIDS
+   1. ULTRA-SLIM MOBILE VISIBILITY, MICRO-SPACING & ZERO-ORPHAN EVEN GRIDS (<768px)
    ============================================================================ */
 @media (max-width: 767px) {
   /* Hide desktop-only decorative/keyboard/cursor helpers & noisy secondary chrome on mobile */
   .mobile-hide-decor,
   .mobile-core-hide,
+  [data-mobile-hide="true"],
   .arena-kbd,
   .kawaii-backdrop-dots {
     display: none !important;
   }
 
-  /* Compact Core-Only Mobile Layout Rhythm (cleaner, zero clutter, unclipped 4-sided borders) */
+  /* Slimmer, eye-level mobile padding & gaps across ALL feature pages */
   main section[class*="rounded-3xl"],
   main section[class*="rounded-[2"],
   .studio-surface,
+  .glass-panel,
   .kawaii-hero-card,
-  [data-fold-section] {
-    padding: 12px !important;
+  .arena-hero-flagship,
+  .arena-panel,
+  .arena-panel-accent,
+  [data-fold-section],
+  .cloud-frost-section {
+    padding: 8px !important;
+    border-radius: var(--mob-radius-shell) !important;
     box-sizing: border-box !important;
+  }
+
+  /* Shrink oversized Tailwind utilities automatically on mobile across every subpage */
+  main .p-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .p-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .p-6:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .p-7:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .p-8:not([data-dino-stage="true"]):not([data-coviet-paper]) {
+    padding: 8px !important;
+  }
+
+  main .px-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .px-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .px-6:not([data-dino-stage="true"]):not([data-coviet-paper]) {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  main .py-4:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .py-5:not([data-dino-stage="true"]):not([data-coviet-paper]),
+  main .py-6:not([data-dino-stage="true"]):not([data-coviet-paper]) {
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+  }
+
+  main .space-y-6 > :not([hidden]) ~ :not([hidden]),
+  main .space-y-5 > :not([hidden]) ~ :not([hidden]),
+  main .space-y-4 > :not([hidden]) ~ :not([hidden]),
+  main .space-y-3 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 6px !important;
+  }
+
+  main .gap-4,
+  main .gap-5,
+  main .gap-6,
+  main .gap-3 {
+    gap: 6px !important;
+  }
+
+  /* Ultra-slim Live Broadcast Ticker on phones */
+  .lb-banner-shell {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    min-height: 26px !important;
+  }
+
+  .lb-marquee-text {
+    font-size: 11px !important;
   }
 
   /* Keep full 4-sided rounded modal borders visibly intact with safe margin on all sides */
   [data-mistake-notebook-modal="true"] {
-    padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)) 8px !important;
+    padding: max(6px, env(safe-area-inset-top, 0px)) 6px max(6px, env(safe-area-inset-bottom, 0px)) 6px !important;
   }
 
   [data-mistake-notebook-modal="true"] > div {
-    border-radius: 18px !important;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px) !important;
+    border-radius: 16px !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px) !important;
   }
 
-  /* Universal Zero-Orphan Even Grid Guard:
-     Whenever a 2-col mobile grid has an odd number of dynamic items (search/RBAC),
-     the final item stretches cleanly across both columns -> 0 broken half-empty rows! */
+  /* Universal Zero-Orphan Even Grid Guard */
   [data-even-mobile="true"] > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 
   /* ==========================================================================
-     2. UNIFIED EDGE-TO-EDGE VERTICAL ALIGNMENT (Header == Main == Bottom Dock)
+     2. ULTRA-SLIM EDGE-TO-EDGE MOBILE CHROME (38px Header + 44px Dock)
      ========================================================================== */
   html {
-    scroll-padding-top: 66px;
+    scroll-padding-top: 52px;
   }
 
   .app-fixed-header {
     padding-left: var(--mob-gutter) !important;
     padding-right: var(--mob-gutter) !important;
-    padding-top: max(env(safe-area-inset-top, 0px), 6px) !important;
-    padding-bottom: 6px !important;
-    background: linear-gradient(
-      180deg,
-      rgba(9, 7, 24, 0.96) 0%,
-      rgba(9, 7, 24, 0.82) 68%,
-      rgba(9, 7, 24, 0) 100%
-    ) !important;
+    padding-top: max(env(safe-area-inset-top, 0px), 4px) !important;
+    padding-bottom: 3px !important;
+    background: transparent !important;
   }
 
   html body header.mobile-top-header {
     min-height: var(--mob-header-h);
-    padding: 6px 10px !important;
+    padding: 3px 7px !important;
     border-radius: var(--mob-radius-shell) !important;
-    background-image: linear-gradient(
-      96deg,
-      var(--kawaii-velvet-top) 0%,
-      var(--kawaii-velvet-mid) 52%,
-      var(--kawaii-velvet-bot) 100%
-    ) !important;
+  }
+
+  html body header.mobile-top-header button {
+    min-height: 30px;
   }
 
   .app-main-scroll-pad {
@@ -148,32 +191,22 @@ select {
     padding-bottom: var(--mob-dock-clearance) !important;
   }
 
-  /* Align Mobile Bottom Dock edges identically with Header & Main */
   .mobile-bottom-bar {
     padding-left: var(--mob-gutter) !important;
     padding-right: var(--mob-gutter) !important;
-    padding-top: 4px !important;
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important;
+    padding-top: 2px !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 5px) !important;
   }
 
   html body .mobile-bottom-bar > div {
     max-width: 100% !important;
-    border-radius: 22px !important;
-    padding: 4px 6px !important;
-    background-image: linear-gradient(
-      96deg,
-      rgba(32, 20, 74, 0.97) 0%,
-      rgba(18, 14, 46, 0.98) 52%,
-      rgba(16, 26, 58, 0.97) 100%
-    ) !important;
-    box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
-      0 -6px 20px -6px rgba(4, 3, 16, 0.78),
-      0 8px 18px -6px rgba(4, 3, 16, 0.86) !important;
+    border-radius: 16px !important;
+    padding: 2px 4px !important;
   }
 
   /* ==========================================================================
-     3. CLEAN NATIVE MOBILE SURFACES (Full 4-Sided Unclipped Border Frame!)
+     3. CLEAN TRANSLUCENT MOBILE SURFACES (Full 4-Sided Unclipped Border Frame!)
+     Background transparency is handled cleanly by cloudFrostTheme.css!
      ========================================================================== */
   .uni-ornate-frame::before,
   .studio-surface::before,
@@ -192,56 +225,23 @@ select {
   main section[class*="rounded-[2"]::before {
     inset: 0 !important;
     height: auto !important;
-    border: 1px solid rgba(245, 211, 138, 0.28) !important;
+    border: 1px solid rgba(245, 211, 138, 0.24) !important;
     border-radius: inherit !important;
     background-image: var(--uni-celestial-rim-top) !important;
-    background-size: 100% 2px !important;
+    background-size: 100% 1.5px !important;
     background-position: center top !important;
     background-repeat: no-repeat !important;
-    opacity: 0.9 !important;
+    opacity: 0.85 !important;
   }
 
-  /* Crisp full-perimeter cards on small phone surfaces (zero SVG bleed or edge clip) */
-  .studio-surface,
-  .glass-panel,
-  .kawaii-hero-card,
-  .arena-hero-flagship,
-  .arena-panel,
-  .arena-panel-accent,
-  .campaign-studio-surface,
-  [data-fold-section],
-  .cloud-frost-section,
-  main section[class*="rounded-3xl"],
-  main section[class*="rounded-[2"] {
-    box-sizing: border-box !important;
-    border: 1px solid rgba(245, 211, 138, 0.36) !important;
-    border-radius: var(--mob-radius-shell) !important;
-    background-image: linear-gradient(
-      154deg,
-      rgba(32, 22, 68, 0.96) 0%,
-      rgba(18, 15, 44, 0.97) 54%,
-      rgba(14, 22, 48, 0.96) 100%
-    ) !important;
-    box-shadow:
-      inset 0 0 0 1px rgba(125, 211, 252, 0.14),
-      0 6px 14px -10px rgba(4, 3, 18, 0.8) !important;
-  }
-
-  /* Clean inner sub-cards on phones (O(1) class-keyed — preserves Cổ Việt exam paper cards!) */
-  main div.rounded-3xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500),
-  main div.rounded-2xl.border:not([data-coviet-paper]):not([data-hanzi-ink-stage="true"]):not([data-dino-stage="true"]):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-gradient-to-b):not(.bg-gradient-to-l):not(.bg-amber-400):not(.bg-cyan-400):not(.bg-emerald-500) {
-    background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.04) 0%, rgba(12, 17, 38, 0.44) 100%);
-  }
-
-  /* Native Mobile Exam Cockpit Touch Ergonomics & Compact Table Polish */
   [data-exam-touch-btn="true"] {
     min-height: var(--mob-btn-h);
   }
 
   [data-coviet-time-report="true"] th,
   [data-coviet-time-report="true"] td {
-    padding: 6px 8px !important;
-    font-size: 11px !important;
+    padding: 4px 6px !important;
+    font-size: 10.5px !important;
   }
 
   [data-mobile-exam-palette="true"] {
@@ -249,57 +249,64 @@ select {
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Calm reticle corners on mobile hero panels */
   .arena-reticle::before,
   .arena-reticle::after {
     display: none !important;
   }
 
-  /* Dim background backdrop art slightly on phones so foreground text stays super crisp */
   .kawaii-static-backdrop {
-    --kb-art-opacity: 0.28;
-    --kb-charm-opacity: 0.22;
-    --kb-cloud-opacity: 0.3;
+    --kb-art-opacity: 0.42;
+    --kb-charm-opacity: 0.32;
+    --kb-cloud-opacity: 0.40;
   }
 
   /* ==========================================================================
-     4. NATIVE MOBILE TYPOGRAPHY, SPACING & MODAL ERGONOMICS
+     4. ULTRA-COMPACT EYE-LEVEL MOBILE TYPOGRAPHY, CARDS & MODALS
      ========================================================================== */
-  main h1 {
-    font-size: clamp(1.0625rem, 4.4vw, 1.375rem);
-    line-height: 1.24;
+  main h1:not([data-preserve-size="true"]) {
+    font-size: clamp(0.92rem, 3.8vw, 1.08rem) !important;
+    line-height: 1.22 !important;
   }
 
-  main h2 {
-    font-size: clamp(0.95rem, 3.8vw, 1.2rem);
-    line-height: 1.28;
+  main h2:not([data-preserve-size="true"]) {
+    font-size: clamp(0.84rem, 3.4vw, 0.96rem) !important;
+    line-height: 1.25 !important;
   }
 
-  /* Crisp iOS-safe input ergonomics (16px prevents auto-zoom while keeping clean box height) */
+  main h3:not([data-preserve-size="true"]) {
+    font-size: clamp(0.78rem, 3.1vw, 0.88rem) !important;
+    line-height: 1.26 !important;
+  }
+
+  main :is(.text-xl, .text-2xl, .text-3xl):not([data-preserve-size="true"]) {
+    font-size: 1rem !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Compact iOS-safe input ergonomics */
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
-    font-size: 16px !important;
-    line-height: 1.35;
+    font-size: 15px !important;
+    line-height: 1.3;
   }
 
   select {
-    min-height: 38px;
+    min-height: 34px;
   }
 
-  /* Native Modal & Bottom-Sheet Sizing on Mobile */
   .viewport-modal-backdrop:not([data-mobile-sheet="true"]) {
     padding:
-      max(8px, env(safe-area-inset-top, 0px))
-      8px
-      max(8px, env(safe-area-inset-bottom, 0px))
-      8px !important;
+      max(6px, env(safe-area-inset-top, 0px))
+      6px
+      max(6px, env(safe-area-inset-bottom, 0px))
+      6px !important;
   }
 
   .viewport-modal-panel {
-    max-width: calc(100vw - 16px) !important;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px) !important;
-    border-radius: 20px !important;
+    max-width: calc(100vw - 12px) !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px) !important;
+    border-radius: 16px !important;
   }
 
   .viewport-modal-backdrop[data-mobile-sheet="true"] > .mobile-bottom-sheet {
@@ -307,47 +314,43 @@ select {
     max-width: 100% !important;
     border-bottom-left-radius: 0 !important;
     border-bottom-right-radius: 0 !important;
-    border-top-left-radius: 24px !important;
-    border-top-right-radius: 24px !important;
-    max-height: calc(90dvh - env(safe-area-inset-top, 0px)) !important;
+    border-top-left-radius: 18px !important;
+    border-top-right-radius: 18px !important;
+    max-height: calc(88dvh - env(safe-area-inset-top, 0px)) !important;
   }
 
-  /* Tighten excessive desktop modal/empty-state padding on narrow phones */
   .viewport-modal-panel.p-6,
   .viewport-modal-panel.p-7,
   .viewport-modal-panel.p-8 {
-    padding: 14px !important;
+    padding: 10px !important;
   }
 
-  /* Smooth horizontal scrolling for dense data tables & Pinyin matrices */
   main .overflow-x-auto {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
   }
 
-  /* Keep native flashcards comfortable & balanced on narrow phones */
+  /* Slim mobile flashcard height so buttons stay visible without scrolling */
   .card-flip-item {
-    height: 360px !important;
+    height: 280px !important;
   }
 
-  /* Crisp 3D button depression on mobile (less chunky shadow = cleaner stacked lists) */
+  /* Sleek micro button shadows on mobile */
   .arena-tactile-btn,
   .arena-btn-3d {
     box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
-      0 3px 0 rgba(10, 6, 32, 0.56),
-      0 5px 10px -6px rgba(8, 5, 26, 0.55);
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 2px 0 rgba(10, 6, 32, 0.45);
   }
 
   .kawaii-kpi-card {
     box-shadow:
-      inset 0 1.5px 0 rgba(255, 250, 255, 0.16),
-      0 3px 0 rgba(10, 6, 30, 0.52);
+      inset 0 1px 0 rgba(255, 250, 255, 0.16),
+      0 2px 0 rgba(10, 6, 30, 0.40);
   }
 
-  /* Even compact spacing for mobile vertical stacks */
   .mobile-tight-stack {
-    gap: 10px !important;
+    gap: 6px !important;
   }
 }
 
@@ -356,21 +359,20 @@ select {
    ============================================================================ */
 @media (max-width: 375px) {
   html body header.mobile-top-header {
-    padding: 5px 8px !important;
+    padding: 3px 6px !important;
   }
 
   .mobile-bottom-bar button {
-    min-height: 46px !important;
+    min-height: 36px !important;
   }
 
   .card-flip-item {
-    height: 344px !important;
+    height: 260px !important;
   }
 }
 
 /* ============================================================================
    6. TOUCH-ONLY PHONES: ZERO CUSTOM MOUSE CURSOR LAYER & ZERO STICKY HOVER GLARE
-      (Scoped to <768px touch phones so Windows 2-in-1 touchscreen laptops keep 100% mouse FX!)
    ============================================================================ */
 @media (max-width: 767px) and (hover: none) and (pointer: coarse) {
   .mobile-touch-hide,
@@ -399,15 +401,15 @@ select {
    ============================================================================ */
 @media (orientation: landscape) and (max-height: 500px) {
   :root {
-    --mob-header-h: 40px;
-    --mob-dock-h: 44px;
-    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 50px);
-    --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 46px);
-    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 56px);
+    --mob-header-h: 36px;
+    --mob-dock-h: 40px;
+    --mob-header-clearance: calc(env(safe-area-inset-top, 0px) + 44px);
+    --mob-exam-sticky-top: calc(env(safe-area-inset-top, 0px) + 42px);
+    --mob-dock-clearance: calc(env(safe-area-inset-bottom, 0px) + 50px);
   }
 
   .card-flip-item {
-    height: 300px !important;
+    height: 240px !important;
   }
 }
 
@@ -416,23 +418,23 @@ select {
    ============================================================================ */
 @media (min-width: 768px) and (max-width: 1023px) {
   :root {
-    --mob-gutter: 16px;
-    --mob-btn-h: 42px;
+    --mob-gutter: 14px;
+    --mob-btn-h: 38px;
   }
 
   [data-exam-touch-btn="true"] {
-    min-height: 42px;
+    min-height: 38px;
   }
 }
 
 @media (min-width: 1024px) and (max-width: 1439px) {
   :root {
-    --mob-gutter: 20px;
+    --mob-gutter: 18px;
   }
 }
 
 @media (min-width: 1440px) {
   :root {
-    --mob-gutter: 24px;
+    --mob-gutter: 22px;
   }
 }

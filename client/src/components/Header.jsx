@@ -334,9 +334,9 @@ export const Header = memo(function Header({
                 data-sidebar-header-toggle="true"
                 onClick={onToggleVerticalSidebar}
                 aria-expanded={sidebarDesktopMode !== 'hidden' || isMobileSidebarOpen}
-                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
-                  ? 'w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/90 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
-                  : 'w-9 lg:w-auto lg:px-2.5 bg-slate-900/90 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
+                className={`inline-flex h-8 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl border text-[11px] font-black transition cursor-pointer active:scale-95 touch-manipulation whitespace-nowrap ${sidebarDesktopMode !== 'hidden'
+                  ? 'w-8 sm:w-9 lg:bg-pink-500/22 lg:border-pink-300/55 lg:text-pink-100 bg-slate-900/60 border-pink-300/30 text-pink-200 hover:border-pink-300/70'
+                  : 'w-8 sm:w-9 lg:w-auto lg:px-2.5 bg-slate-900/60 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/75'
                   }`}
                 title={
                   sidebarDesktopMode !== 'hidden'
@@ -370,12 +370,12 @@ export const Header = memo(function Header({
               title="Về Trung Tâm Học Tập"
             >
               {!isOnHome && (
-                <span className="md:hidden inline-flex h-9 w-8 items-center justify-center rounded-xl bg-white/[0.08] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
-                  <ChevronLeft className="h-4 w-4" />
+                <span className="md:hidden inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.08] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
+                  <ChevronLeft className="h-3.5 w-3.5" />
                 </span>
               )}
 
-              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl overflow-hidden border-2 border-pink-200/75 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_10px_rgba(244,114,182,0.3)]`}>
+              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl overflow-hidden border border-pink-200/75 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_10px_rgba(244,114,182,0.3)]`}>
                 <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
 
@@ -408,19 +408,19 @@ export const Header = memo(function Header({
             </button>
           </div>
 
-          {/* Right: Ultra-Clean Native Mobile Strip (Exact 4 compact controls on phones, full desktop strip on sm+) */}
-          <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
-            {/* 0.9. Live Zoom Classroom Button (All roles can view/join; ONLY Teacher / Admin / Minh Anh can open) */}
+          {/* Right: Ultra-Clean Mobile Strip (ONLY Stars Profile + Tiện Ích on <sm; full controls on sm+) */}
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
+            {/* 0.9. Live Zoom Classroom Button (Shown inline on sm+; tucked inside Tiện Ích on narrow phones for ultra-clean top bar!) */}
             <button
               type="button"
               data-header-zoom-btn="true"
               onClick={() => openGlobalZoomClassroom()}
-              className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+              className={`hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                 zoomInClass
                   ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/35 border-emerald-300 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.4)]'
                   : zoomLiveCount > 0
                     ? 'bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-300/60 text-cyan-100 hover:text-white'
-                    : 'bg-slate-900/90 border-cyan-400/35 text-cyan-200 hover:text-white hover:border-cyan-300/75'
+                    : 'bg-slate-900/60 border-cyan-400/35 text-cyan-200 hover:text-white hover:border-cyan-300/75'
               }`}
               title={
                 zoomInClass
@@ -431,7 +431,7 @@ export const Header = memo(function Header({
               }
               aria-label="Phòng học Zoom trực tuyến"
             >
-              <Video className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${zoomInClass ? 'text-emerald-300' : 'text-cyan-300'}`} />
+              <Video className={`h-3.5 w-3.5 shrink-0 ${zoomInClass ? 'text-emerald-300' : 'text-cyan-300'}`} />
               <span className="hidden lg:inline">{zoomInClass ? 'Đang Học Zoom' : 'Zoom'}</span>
               {(zoomInClass || zoomLiveCount > 0) && (
                 <span className={`absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full text-white text-[8.5px] font-black leading-none text-center border border-slate-950 ${zoomInClass ? 'bg-emerald-500' : 'bg-cyan-500'}`}>
@@ -440,7 +440,7 @@ export const Header = memo(function Header({
               )}
             </button>
 
-            {/* 1. Global Real-Time Community Chat */}
+            {/* 1. Global Real-Time Community Chat (Shown inline on sm+; tucked inside Tiện Ích on narrow phones!) */}
             <button
               type="button"
               data-header-community-chat-btn="true"
@@ -448,12 +448,12 @@ export const Header = memo(function Header({
                 setChatUnreadCount(0);
                 window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
               }}
-              className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
+              className="hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black bg-gradient-to-r from-pink-500/25 via-rose-500/25 to-amber-500/25 border border-amber-300/45 text-amber-100 hover:text-white hover:border-amber-200 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
               title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
               aria-label="Kênh Chat Chung"
             >
-              <MessageCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-amber-300 shrink-0" />
-              <span className="hidden sm:inline">Chat Chung</span>
+              <MessageCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+              <span>Chat Chung</span>
               {chatUnreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
                   {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
@@ -469,7 +469,7 @@ export const Header = memo(function Header({
               <button
                 type="button"
                 onClick={onOpenUserProfile}
-                className="inline-flex h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/90 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
+                className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-amber-400/35 text-amber-200 hover:text-white hover:border-amber-400/75 transition cursor-pointer active:scale-95 text-[10.5px] sm:text-[11px] font-black whitespace-nowrap shrink-0 touch-manipulation"
                 title={`Hồ sơ của ${learner.fullName} — Sao thành tích & Chuỗi ngày học`}
               >
                 {learner.hasRealUser && (
@@ -478,7 +478,7 @@ export const Header = memo(function Header({
                     <span className="truncate">{learner.shortName}</span>
                   </span>
                 )}
-                <Star className="h-3.5 w-3.5 text-amber-300 fill-amber-300 shrink-0" />
+                <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300 fill-amber-300 shrink-0" />
                 <span className="font-mono-code">{progressSnap.stars}</span>
                 {progressSnap.streakDays > 0 && (
                   <span className="hidden md:inline-flex items-center gap-0.5 pl-1 border-l border-white/10 text-emerald-300">
@@ -522,8 +522,10 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 3.8. 1-Click Dual Theme Switcher (Sáng Dịu Ngọc Trai <-> Nền Tối Cosmic Cũ) */}
-            <ThemeModeToggle variant="pill" addToast={addToast} />
+            {/* 3.8. 1-Click Dual Theme Switcher (Desktop/Tablet inline; tucked cleanly in Tiện Ích on phones!) */}
+            <div className="hidden sm:inline-flex">
+              <ThemeModeToggle variant="pill" addToast={addToast} />
+            </div>
 
             {/* 4. Collapsible Popover: "Tiện Ích" (Clean 36×36 icon on phones, labeled pill on sm+) */}
             <div className="relative">
@@ -535,10 +537,10 @@ export const Header = memo(function Header({
                   setIsQuickAudioOpen(false);
                   setIsToolsFolderOpen((prev) => !prev);
                 }}
-                className={`relative inline-flex h-9 w-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                className={`relative inline-flex h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                   isToolsFolderOpen
                     ? 'bg-gradient-to-r from-amber-400/30 via-pink-500/30 to-cyan-500/30 border-amber-300 text-white shadow-md'
-                    : 'bg-slate-900/90 border-cyan-300/35 text-cyan-100 hover:text-white hover:border-cyan-300/75'
+                    : 'bg-slate-900/60 border-cyan-300/35 text-cyan-100 hover:text-white hover:border-cyan-300/75'
                 }`}
                 title="Mở bảng Tiện Ích Nhanh (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)"
                 aria-label="Mở tiện ích nhanh"
@@ -566,6 +568,36 @@ export const Header = memo(function Header({
                       <span className="text-[10px] font-bold text-slate-400">
                         {activeRateDisplay.toFixed(1)}x • {activeVolDisplay}%
                       </span>
+                    </div>
+
+                    {/* Mobile-Only Quick Access Row (Zoom, Chat Chung & Sáng/Tối tucked cleanly off the tiny top bar!) */}
+                    <div className="grid grid-cols-2 sm:hidden gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          openGlobalZoomClassroom();
+                        }}
+                        className="py-2 px-2.5 rounded-xl bg-cyan-500/20 border border-cyan-300/45 text-cyan-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Video className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                        <span>Lớp Zoom{zoomLiveCount > 0 ? ` (${zoomLiveCount})` : ''}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          setChatUnreadCount(0);
+                          window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
+                        }}
+                        className="py-2 px-2.5 rounded-xl bg-amber-500/20 border border-amber-300/45 text-amber-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                        <span>Chat Chung{chatUnreadCount > 0 ? ` (${chatUnreadCount})` : ''}</span>
+                      </button>
+                      <div className="col-span-2 flex justify-center">
+                        <ThemeModeToggle variant="pill" addToast={addToast} />
+                      </div>
                     </div>
 
                     <div data-even-mobile="true" className="grid grid-cols-2 gap-2">
