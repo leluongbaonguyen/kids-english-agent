@@ -4506,6 +4506,9 @@ export default {
 
     // 7. Static SPA assets (./client/dist) with safe cache, security & RFC 7233 HTTP 206 media Range streaming
     if (url.pathname.startsWith('/media/')) {
+      const KNOWN_MEDIA_SIZES = {
+        '/media/kids-academy-intro-commercial.mp4': 20837952
+      };
       // Strip Range when fetching base asset so we can slice deterministically for Safari/iOS HTTP 206 compliance
       const baseReq = new Request(url.toString(), { method: request.method === 'HEAD' ? 'HEAD' : 'GET' });
       const rawMedia = await env.ASSETS.fetch(baseReq);
@@ -4516,10 +4519,13 @@ export default {
       mediaHeaders.set('X-Content-Type-Options', 'nosniff');
       mediaHeaders.set('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
 
-      const totalSize = Number(rawMedia.headers.get('content-length') || 0);
+      const totalSize = Number(rawMedia.headers.get('content-length') || 0) || KNOWN_MEDIA_SIZES[url.pathname] || 0;
+      if (totalSize > 0 && !mediaHeaders.has('content-length')) {
+        mediaHeaders.set('Content-Length', String(totalSize));
+      }
       const rangeHeader = request.headers.get('range');
 
-      if (request.method === 'HEAD' || !rangeHeader || !totalSize || !rawMedia.body) {
+      if (request.method === 'HEAD' || !rangeHeader || !rawMedia.body) {
         return new Response(request.method === 'HEAD' ? null : rawMedia.body, {
           status: rawMedia.status,
           statusText: rawMedia.statusText,
@@ -4530,6 +4536,24 @@ export default {
       const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
       if (!match) {
         return new Response(rawMedia.body, { status: 200, headers: mediaHeaders });
+      }
+
+      if (!totalSize) {
+        const fullBuf = new Uint8Array(await rawMedia.arrayBuffer());
+        const sz = fullBuf.byteLength;
+        let s = match[1] === '' ? NaN : Number(match[1]);
+        let e = match[2] === '' ? NaN : Number(match[2]);
+        if (Number.isNaN(s) && !Number.isNaN(e)) { s = Math.max(0, sz - e); e = sz - 1; }
+        else { if (Number.isNaN(s)) s = 0; if (Number.isNaN(e) || e >= sz) e = sz - 1; }
+        if (s < 0 || s >= sz || s > e) {
+          mediaHeaders.set('Content-Range', `bytes */${sz}`);
+          mediaHeaders.delete('Content-Length');
+          return new Response(null, { status: 416, headers: mediaHeaders });
+        }
+        const chunk = fullBuf.subarray(s, e + 1);
+        mediaHeaders.set('Content-Range', `bytes ${s}-${e}/${sz}`);
+        mediaHeaders.set('Content-Length', String(chunk.byteLength));
+        return new Response(chunk, { status: 206, statusText: 'Partial Content', headers: mediaHeaders });
       }
 
       let start = match[1] === '' ? NaN : Number(match[1]);
