@@ -13,7 +13,7 @@ export const CLOUD_GLASS_EVENT = 'kids-cloud-glass-studio-updated';
 
 export const DEFAULT_CLOUD_GLASS_CONFIG = Object.freeze({
   glassLevel: 'crystal_clear',
-  cloudVeinLevel: 'vivid',
+  cloudVeinLevel: 'gentle',
   themeBorderSync: 'alive'
 });
 
@@ -64,25 +64,25 @@ export const GLASS_LEVEL_OPTIONS = [
 
 export const CLOUD_VEIN_OPTIONS = [
   {
-    id: 'vivid',
-    label: 'Vân Mây Rực',
-    fullLabel: 'Vân Mây Tường Vân Nổi Bật',
-    icon: '🌤️',
-    desc: 'Họa tiết vân mây tường vân ánh kim – hồng phấn – ngọc lam sắc nét khắp mọi khung & góc thẻ.'
+    id: 'gentle',
+    label: 'Mây Nhẹ Ít',
+    fullLabel: 'Vân Mây Nhẹ Tối Giản (Mặc định)',
+    icon: '🌫️',
+    desc: 'Chỉ 1 nét vân mây thanh mảnh rất nhẹ ở góc khung chính — thoáng mắt, không rối.'
   },
   {
-    id: 'gentle',
-    label: 'Vân Mây Dịu',
-    fullLabel: 'Vân Mây Lụa Dịu Nhẹ',
-    icon: '🌫️',
-    desc: 'Nét vân mây thanh mảnh nhẹ nhàng, giữ không gian thoáng đãng.'
+    id: 'vivid',
+    label: 'Mây Rõ Hơn',
+    fullLabel: 'Vân Mây Góc Rõ Nét',
+    icon: '🌤️',
+    desc: 'Tăng nhẹ độ rõ nét vân mây ở góc khung chính (vẫn giữ sạch thẻ con).'
   },
   {
     id: 'off',
     label: 'Tắt Vân Mây',
-    fullLabel: 'Kính Trơn Tối Giản',
+    fullLabel: 'Kính Pha Lê Trơn 100%',
     icon: '◻️',
-    desc: 'Chỉ giữ lớp kính pha lê trong suốt và viền chủ đề.'
+    desc: 'Ẩn hoàn toàn vân mây, chỉ giữ lớp kính pha lê trong suốt và viền chủ đề.'
   }
 ];
 

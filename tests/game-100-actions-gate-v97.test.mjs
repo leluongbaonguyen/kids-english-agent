@@ -79,5 +79,5 @@ test('v97 Mandatory Quiz Gate UI portals to document.body across all 10 games wi
 
   assert.ok(arenaSrc.includes('<Game100ActionsStudio'));
   assert.ok(memSrc.includes('<Game100ActionsStudio'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v109'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v110'"));
 });

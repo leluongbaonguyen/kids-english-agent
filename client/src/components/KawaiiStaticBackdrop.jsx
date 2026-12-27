@@ -1082,7 +1082,7 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
         }
       />
 
-      {/* Layer 2B: 100% Static Atmospheric Silk Cloud-Vein Veil (Adaptive for Cosmic Dark & Daylight Pearl) */}
+      {/* Layer 2B: Ultra-Subtle Minimal Atmospheric Cloud Accent (Calm & Uncluttered) */}
       <svg
         className="kawaii-backdrop-svg kawaii-cloud-vein-veil"
         viewBox="0 0 1440 900"
@@ -1092,38 +1092,16 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
       >
         <g strokeLinecap="round" strokeLinejoin="round">
           <path
-            d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182 C945 122, 1140 120, 1290 174 C1365 152, 1420 156, 1480 172"
+            d="M-40 165 C110 105, 290 112, 420 168 C535 128, 700 135, 815 182"
             stroke={preset.palette?.accentA || (isDark ? '#f472b6' : '#8b5cf6')}
-            strokeOpacity={isDark ? '0.16' : '0.12'}
-            strokeWidth="2"
+            strokeOpacity={isDark ? '0.07' : '0.06'}
+            strokeWidth="1.4"
           />
           <path
-            d="M40 185 C175 138, 330 146, 448 188 C575 150, 728 158, 840 198 C972 146, 1152 148, 1310 192"
+            d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372"
             stroke={preset.palette?.accentB || (isDark ? '#38bdf8' : '#0ea5e9')}
-            strokeOpacity={isDark ? '0.14' : '0.10'}
-            strokeWidth="1.4"
-          />
-          <path
-            d="M-30 430 C95 380, 230 388, 335 426 C420 392, 540 400, 610 438 C590 468, 495 478, 395 466 C270 452, 120 478, -30 456 Z"
-            fill="#ffffff"
-            fillOpacity={isDark ? '0.035' : '0.28'}
-            stroke={preset.palette?.accentB || '#38bdf8'}
-            strokeOpacity={isDark ? '0.14' : '0.12'}
-            strokeWidth="1.3"
-          />
-          <path
-            d="M840 365 C955 312, 1110 314, 1220 358 C1310 326, 1410 338, 1475 372 L1475 408 C1365 422, 1230 404, 1105 416 C985 428, 860 408, 840 382 Z"
-            fill="#ffffff"
-            fillOpacity={isDark ? '0.032' : '0.26'}
-            stroke={preset.palette?.accentA || '#c084fc'}
-            strokeOpacity={isDark ? '0.14' : '0.12'}
-            strokeWidth="1.3"
-          />
-          <path
-            d="M90 650 C220 600, 390 610, 520 652 C660 606, 860 612, 995 658 C1130 614, 1295 616, 1465 654"
-            stroke={isDark ? '#ffffff' : '#94a3b8'}
-            strokeOpacity={isDark ? '0.10' : '0.12'}
-            strokeWidth="1.4"
+            strokeOpacity={isDark ? '0.06' : '0.05'}
+            strokeWidth="1.2"
           />
         </g>
       </svg>

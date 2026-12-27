@@ -111,7 +111,7 @@ test('v84 Hell Mode renderer, UI integration & zero-lag CSS invariants hold acro
   const hellCss = readText('client/src/styles/hellModeSystem.css');
   assert.ok(readText('client/src/index.css').includes('./styles/hellModeSystem.css'));
   assert.ok(!hellCss.includes('backdrop-filter') && !hellCss.includes('infinite'));
-  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v109'"));
+  assert.ok(readText('client/public/sw.js').includes("CACHE_VERSION = 'v110'"));
 
   // v87: Hell Mode MUST preserve ALL 50 unique dynamic scenes (non-destructive overlay AFTER landmarks/props!)
   const scenerySrc = readText('client/src/components/games/dinoSceneryRenderer.js');

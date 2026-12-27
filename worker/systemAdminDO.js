@@ -192,7 +192,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   },
   cloudGlassConfig: {
     glassLevel: 'crystal_clear',
-    cloudVeinLevel: 'vivid',
+    cloudVeinLevel: 'gentle',
     themeBorderSync: 'alive'
   },
   cuteCursorConfig: DEFAULT_CUTE_CURSOR_CONFIG,
@@ -2692,7 +2692,7 @@ export class SystemAdminDO extends DurableObject {
         : 'crystal_clear',
       cloudVeinLevel: ['vivid', 'gentle', 'off'].includes(rawCloudGlass.cloudVeinLevel)
         ? rawCloudGlass.cloudVeinLevel
-        : 'vivid',
+        : 'gentle',
       themeBorderSync: ['alive', 'aurora', 'crisp'].includes(rawCloudGlass.themeBorderSync)
         ? rawCloudGlass.themeBorderSync
         : 'alive'

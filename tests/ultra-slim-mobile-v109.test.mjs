@@ -34,5 +34,5 @@ test('v109 Mobile Shell (Header, Bottom Dock, Breadcrumb & HomeHub) is maximally
   assert.ok(homeJsx.includes('grid-cols-4 gap-1 sm:gap-1.5'));
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v109';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v110';"));
 });
