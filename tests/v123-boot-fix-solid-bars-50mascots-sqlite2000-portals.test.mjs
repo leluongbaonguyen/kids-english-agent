@@ -158,3 +158,32 @@ test('v123.5 Upgraded Teacher Portal, Parent Portal Evaluation Charts & Daily Ho
   assert.ok(homeSrc.includes('DailyHomeworkReminderBanner'));
   assert.ok(appSrc.includes('Mascot50GalleryModal') && appSrc.includes('DailyHomeworkStudioModal'));
 });
+
+test('v123.6 Every adminApi.<method>() call across client/src resolves to a real exported method on adminApi', () => {
+  const adminApiSrc = readText('client/src/services/adminApi.js');
+  const objIdx = adminApiSrc.indexOf('export const adminApi');
+  assert.ok(objIdx >= 0, 'adminApi export must exist');
+  const objSrc = adminApiSrc.slice(objIdx);
+  const methods = new Set([...objSrc.matchAll(/^\s*(?:async\s+)?([A-Za-z0-9_]+)\s*(?:\(|:)/gm)].map((m) => m[1]));
+  assert.ok(methods.has('updateConfig'), 'adminApi.updateConfig must exist');
+  assert.ok(methods.has('updateSystemConfig'), 'adminApi.updateSystemConfig alias must exist');
+
+  const walk = (dir, acc = []) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, acc);
+      else if (/\.(js|jsx)$/.test(entry.name)) acc.push(full);
+    }
+    return acc;
+  };
+  const missing = [];
+  for (const file of walk(path.join(rootDir, 'client', 'src'))) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/\badminApi\.([A-Za-z0-9_]+)\s*\(/g)) {
+      if (!methods.has(m[1])) {
+        missing.push(`${path.relative(rootDir, file)} -> adminApi.${m[1]}()`);
+      }
+    }
+  }
+  assert.deepEqual(missing, [], `Found undefined adminApi method calls: ${missing.join(', ')}`);
+});

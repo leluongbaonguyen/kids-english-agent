@@ -25,6 +25,9 @@ export const adminApi = {
   // Global configuration
   updateConfig: (updates) =>
     adminRequest('/config', { method: 'PUT', body: JSON.stringify(updates) }),
+  // Backward-compatible alias for panels invoking updateSystemConfig
+  updateSystemConfig: (updates) =>
+    adminRequest('/config', { method: 'PUT', body: JSON.stringify(updates) }),
 
   // Module switchboard
   updateModule: (moduleKey, updates) =>

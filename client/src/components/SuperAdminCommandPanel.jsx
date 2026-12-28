@@ -341,7 +341,7 @@ export default function SuperAdminCommandPanel({
     setSaving(true);
     try {
       const text = `${promo.badgeIcon || '🎁'} KHUYẾN MÃI ${promo.campaignName?.toUpperCase() || 'ĐẶC BIỆT'}: Nhập mã ${promo.code} giảm ngay ${promo.discountPercent}% gói Nâng Cao & VIP Pro!`;
-      await adminApi.updateSystemConfig({
+      await adminApi.updateConfig({
         announcementEnabled: true,
         announcementType: 'promo',
         announcementText: text
