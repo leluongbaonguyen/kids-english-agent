@@ -50,7 +50,9 @@ import {
 } from './services/visualEffectsStudioService.js';
 import {
   OPEN_SUBSCRIPTION_MODAL_EVENT,
-  fetchMySubscriptionFromServer
+  fetchMySubscriptionFromServer,
+  applyLiveSubscriptionPush,
+  getTierMeta
 } from './services/subscriptionTierEngine.js';
 
 import { ChildLockProvider, useChildLock } from './contexts/ChildLockContext.jsx';
@@ -504,6 +506,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       fetchMySubscriptionFromServer().catch(() => {});
     }
   }, [isAuthenticated, currentAccountId]);
+  useEffect(() => {
+    const onSubWsPush = (ev) => {
+      const detail = ev?.detail || {};
+      const next = applyLiveSubscriptionPush(detail);
+      fetchMySubscriptionFromServer().catch(() => {});
+      const meta = getTierMeta(next.tier);
+      if (next.tier === 'basic') {
+        addToast?.('🔒 Tài khoản đã được chuyển về Gói Cơ Bản bởi Quản trị viên.', 'info');
+      } else {
+        addToast?.(`🎉 Đã mở khóa ngay ${meta.icon} Gói ${meta.name} trên toàn hệ thống!`, 'success');
+      }
+    };
+    window.addEventListener('kids-subscription-ws-push', onSubWsPush);
+    return () => window.removeEventListener('kids-subscription-ws-push', onSubWsPush);
+  }, [addToast]);
 
   const activeKawaiiBackdropId = resolveKawaiiBackdrop(
     userVisualCfg?.userBackdropId || liveConfig?.systemConfig?.kawaiiBackdropId

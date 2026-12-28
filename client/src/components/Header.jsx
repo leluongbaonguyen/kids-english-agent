@@ -34,7 +34,10 @@ import {
   getLocalSubscriptionState,
   subscribeSubscriptionState,
   openSubscriptionUpgradeModal,
-  getTierMeta
+  getTierMeta,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateCapabilityAccess
 } from '../services/subscriptionTierEngine.js';
 import {
   GLASS_LEVEL_OPTIONS,
@@ -350,6 +353,22 @@ export const Header = memo(function Header({
 
   const isOnHome = !activeTab || activeTab === 'home';
 
+  const handleOpenZoomSafe = () => {
+    const curUser = (() => { try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; } })();
+    if (!zoomCanHost && !canAccessSystemOps) {
+      const zGate = evaluateCapabilityAccess('zoom_classroom', {
+        userTier: getEffectiveUserTier(curUser),
+        isAdmin: isAdminUnrestricted(curUser)
+      });
+      if (!zGate.allowed) {
+        addToast?.(zGate.summaryText, 'warning');
+        openSubscriptionUpgradeModal({ tier: 'vip_pro', reason: zGate.summaryText });
+        return;
+      }
+    }
+    openGlobalZoomClassroom();
+  };
+
   return (
     <>
       <header className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 border border-pink-200/25 bg-[#0f0b24]/95 select-none transition-colors duration-200">
@@ -608,7 +627,7 @@ export const Header = memo(function Header({
             <button
               type="button"
               data-header-zoom-btn="true"
-              onClick={() => openGlobalZoomClassroom()}
+              onClick={handleOpenZoomSafe}
               className={`hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
                 zoomInClass
                   ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'

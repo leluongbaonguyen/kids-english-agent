@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kids Academy Pro V20.0 — Studio Trình Chiếu & Mẫu Quảng Cáo Thương Mại</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060a17;
+      --bg-card: #0e1733;
+      --bg-card-alt: #142147;
+      --gold: #e8c478;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --pink: #f472b6;
+      --amber: #f59e0b;
+      --ivory: #f8fafc;
+      --slate: #cbd5e1;
+      --muted: #94a3b8;
+      --border: rgba(232, 196, 120, 0.28);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 18% 12%, rgba(232, 196, 120, 0.12), transparent 42%),
+                  radial-gradient(circle at 84% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+                  var(--bg);
+      color: var(--ivory);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+    h1, h2, h3, .serif { font-family: 'Playfair Display', Georgia, serif; }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(8, 13, 30, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--gold), var(--cyan));
+      color: #060a17; font-weight: 900; font-size: 18px;
+      display: grid; place-items: center;
+    }
+    .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+    .brand-sub { font-size: 11.5px; color: var(--gold); font-weight: 600; }
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab-btn {
+      background: rgba(255,255,255,0.04); color: var(--slate);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 999px;
+      padding: 8px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+      font-family: inherit; transition: all 0.18s ease;
+    }
+    .tab-btn:hover { border-color: var(--gold); color: var(--ivory); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(232,196,120,0.24), rgba(56,189,248,0.22));
+      border-color: var(--gold); color: #fff;
+    }
+    .container { max-width: 1360px; margin: 0 auto; padding: 26px 22px 64px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Brand Customizer Strip */
+    .customizer {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px 20px; margin-bottom: 22px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
+    }
+    .field label { display: block; font-size: 11.5px; font-weight: 700; color: var(--gold); margin-bottom: 5px; text-transform: uppercase; }
+    .field input {
+      width: 100%; background: #070d20; color: #fff; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px; padding: 8px 12px; font-family: inherit; font-size: 13px;
+    }
+    .field input:focus { outline: none; border-color: var(--cyan); }
+
+    /* Slide Stage (Pitch Deck) */
+    .deck-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px;
+    }
+    .btn {
+      background: linear-gradient(135deg, #e8c478, #f59e0b); color: #070b1a;
+      border: none; border-radius: 12px; padding: 9px 18px; font-weight: 800; font-size: 13px;
+      cursor: pointer; font-family: inherit; transition: transform 0.14s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(255,255,255,0.06); color: var(--ivory);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .btn-cyan { background: linear-gradient(135deg, #38bdf8, #34d399); color: #06101f; }
+
+    .slide-stage {
+      width: 100%; aspect-ratio: 16 / 9;
+      background: linear-gradient(145deg, #070c1e 0%, #0e1836 55%, #091026 100%);
+      border: 2px solid rgba(232, 196, 120, 0.45); border-radius: 24px;
+      padding: 36px 44px; position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+    .slide-stage::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: linear-gradient(rgba(232,196,120,0.04) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(232,196,120,0.04) 1px, transparent 1px);
+      background-size: 56px 56px;
+    }
+    .slide-stage > * { position: relative; z-index: 2; }
+    .slide-top {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(232,196,120,0.24); padding-bottom: 12px;
+      font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em;
+    }
+    .slide-tag {
+      display: inline-block; padding: 5px 14px; border-radius: 999px;
+      background: rgba(232,196,120,0.16); border: 1px solid rgba(232,196,120,0.55);
+      color: var(--gold); font-size: 12px; font-weight: 800; margin-bottom: 12px;
+    }
+    .slide-h1 { font-size: clamp(24px, 3vw, 42px); line-height: 1.18; margin-bottom: 10px; color: #fff; }
+    .slide-sub { font-size: clamp(13px, 1.3vw, 17px); color: var(--slate); max-width: 92%; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .card {
+      background: rgba(14, 24, 54, 0.9); border: 1px solid rgba(232,196,120,0.28);
+      border-radius: 16px; padding: 18px 20px;
+    }
+    .card-num { font-family: 'Playfair Display', serif; font-size: 30px; font-weight: 800; color: var(--gold); }
+    .card-title { font-size: 15px; font-weight: 800; margin: 4px 0 6px; color: #fff; }
+    .card-desc { font-size: 13px; color: var(--slate); }
+    .slide-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--muted); border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;
+    }
+    .thumb-strip {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 16px;
+    }
+    .thumb {
+      background: var(--bg-card); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      padding: 10px 12px; cursor: pointer; text-align: left; color: var(--slate); font-family: inherit;
+    }
+    .thumb.active { border-color: var(--gold); background: rgba(232,196,120,0.14); color: #fff; }
+    .thumb small { display: block; color: var(--gold); font-weight: 700; font-size: 10.5px; }
+    .thumb span { font-size: 12px; font-weight: 700; }
+
+    /* Ad Posters Gallery */
+    .poster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 22px; }
+    .poster-box {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .poster-canvas-wrap {
+      background: #040712; border-radius: 14px; padding: 10px; display: flex; justify-content: center; align-items: center;
+    }
+    .poster-canvas-wrap canvas { max-width: 100%; height: auto; border-radius: 10px; }
+
+    /* Tables & Playbook */
+    table.cmp { width: 100%; border-collapse: collapse; background: var(--bg-card); border-radius: 18px; overflow: hidden; }
+    table.cmp th, table.cmp td { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; font-size: 13.5px; }
+    table.cmp th { background: rgba(232,196,120,0.14); color: var(--gold); font-weight: 800; }
+    .ok { color: var(--emerald); font-weight: 800; }
+    .no { color: #f87171; font-weight: 700; }
+
+    @media (max-width: 900px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .slide-stage { aspect-ratio: auto; min-height: 540px; padding: 22px; }
+    }
+    @media print {
+      .topbar, .customizer, .deck-controls, .thumb-strip { display: none !important; }
+      body { background: #060a17 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">KA</div>
+      <div>
+        <div class="brand-title">KIDS ACADEMY PRO V20.0 — STUDIO TRÌNH CHIẾU &amp; QUẢNG CÁO</div>
+        <div class="brand-sub">Bộ 5 Mẫu Thương Mại Chuẩn Học Thuật • Chỉnh Sửa &amp; Xuất PNG / PDF Trực Tiếp</div>
+      </div>
+    </div>
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-tab="deck">1. Pitch Deck 10 Slide</button>
+      <button class="tab-btn" data-tab="posters">2. Bộ 4 Poster Quảng Cáo (Xuất PNG)</button>
+      <button class="tab-btn" data-tab="pricing">3. Bảng Gói Thương Mại</button>
+      <button class="tab-btn" data-tab="compare">4. So Sánh Ưu Thế 5-in-1</button>
+      <button class="tab-btn" data-tab="playbook">5. Kịch Bản &amp; Chiến Dịch 30 Ngày</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Live Brand Customizer synced to ALL slides, posters & pricing! -->
+    <section class="customizer">
+      <div class="field">
+        <label>Tên Thương Hiệu / Trung Tâm</label>
+        <input id="inpBrand" value="KIDS ACADEMY PRO" />
+      </div>
+      <div class="field">
+        <label>Khẩu Hiệu Sứ Mạng</label>
+        <input id="inpTagline" value="Học Viện Song Ngữ Anh – Trung 3D Chuẩn Học Thuật &amp; AI" />
+      </div>
+      <div class="field">
+        <label>Hotline / Zalo Tư Vấn</label>
+        <input id="inpPhone" value="09xx.xxx.xxx (Zalo Tư Vấn 24/7)" />
+      </div>
+      <div class="field">
+        <label>Website / Link Dùng Thử</label>
+        <input id="inpUrl" value="kids-english-agent.leluongbaonguyen.workers.dev" />
+      </div>
+      <div class="field">
+        <label>Ưu Đãi / Giá Khởi Điểm</label>
+        <input id="inpOffer" value="Chỉ từ 199.000đ/tháng • Dùng thử miễn phí 7 ngày" />
+      </div>
+    </section>
+
+    <!-- TAB 1: FULLSCREEN PITCH DECK -->
+    <section class="panel active" id="tab-deck">
+      <div class="deck-controls">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-ghost" id="btnPrev">← Slide Trước</button>
+          <span id="slideCounter" style="font-weight:800;color:var(--gold);font-size:14px;">Slide 01 / 10</span>
+          <button class="btn" id="btnNext">Slide Tiếp →</button>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-cyan" id="btnFullscreen">⛶ Trình Chiếu Toàn Màn Hình (Phím F)</button>
+          <button class="btn btn-ghost" onclick="window.print()">🖨️ In / Lưu PDF</button>
+        </div>
+      </div>
+      <div class="slide-stage" id="slideStage"></div>
+      <div class="thumb-strip" id="thumbStrip"></div>
+    </section>
+
+    <!-- TAB 2: 4 LIVE-EDITABLE AD POSTERS WITH 1-CLICK HD PNG EXPORT -->
+    <section class="panel" id="tab-posters">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
+        <div>
+          <h2 class="serif" style="font-size:28px;color:var(--gold);">Bộ 4 Mẫu Poster Quảng Cáo Đa Kênh (Xuất Ảnh PNG Sắc Nét)</h2>
+          <p style="color:var(--slate);font-size:14px;">Sửa Tên Thương Hiệu, Hotline, Giá ở thanh phía trên — cả 4 Poster tự động cập nhật theo thời gian thực để tải về chạy Ads ngay!</p>
+        </div>
+        <button class="btn btn-cyan" id="btnDownloadAllPosters">⬇ Tải Tất Cả 4 Poster PNG</button>
+      </div>
+      <div class="poster-grid" id="posterGrid"></div>
+    </section>
+
+    <!-- TAB 3: COMMERCIAL PRICING & REVENUE PACKAGES -->
+    <section class="panel" id="tab-pricing">
+      <h2 class="serif" style="font-size:30px;color:var(--gold);margin-bottom:8px;">Bảng Gói Bản Quyền &amp; Hợp Tác Thương Mại (B2C • Pro • B2B)</h2>
+      <p style="color:var(--slate);margin-bottom:22px;">Mô hình thương mại hóa hoàn chỉnh giúp chủ sở hữu khai thác ngay doanh thu định kỳ từ Phụ huynh, Giáo viên độc lập và Trường học / Trung tâm ngoại ngữ.</p>
+      <div class="grid-3">
+        <div class="card" style="border-top:4px solid var(--cyan);">
+          <div style="color:var(--cyan);font-weight:800;font-size:12px;">MÔ HÌNH 01 • B2C GIA ĐÌNH</div>
+          <h3 class="serif" style="font-size:26px;margin:8px 0;">Gói Học Viên &amp; Gia Đình</h3>
+          <div class="card-num" style="color:var(--cyan);font-size:24px;">199.000đ – 299.000đ / tháng</div>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Gói năm 1.490.000đ (tiết kiệm 40%) • Kèm 1–2 tài khoản cô lập Vault</p>
+          <ul style="list-style:none;display:grid;gap:9px;font-size:13.5px;color:var(--slate);">
+            <li>✓ Học viện Anh 3D (1.500 từ) + Hoa HSK 3.0 (2.329 từ)</li>
+            <li>✓ 97 quy tắc Nối từ &amp; Bỏ từ bản xứ (8 hội thoại 3 tầng)</li>
+            <li>✓ 3.700+ đề thi 100 câu IELTS, TOEIC, VSTEP, HSK 1–9</li>
+            <li>✓ 1.000 tình huống thực tế (20.000 trang SQLite)</li>
+            <li>✓ Vườn 600 loài cây &amp; Đấu trường 300 ải kỷ luật học trước</li>
+            <li>✓ Khóa trẻ em Kiosk PIN &amp; Gia sư AI đồng hành 24/7</li>
+          </ul>
+        </div>
+        <div class="card" style="border:2px solid var(--gold);border-top:5px solid var(--gold);background:var(--bg-card-alt);">
+          <div style="color:var(--gold);font-weight:800;font-size:12px;">MÔ HÌNH 02 • PRO CLASS (CHỦ LỰC)</div>
+          <h3 class="serif" style="font-size:26px;margin:8px 0;">Gói Giáo Viên &amp; Lớp Riêng</h3>
+          <div class="card-num" style="font-size:24px;">1.500.000đ – 3.500.000đ / tháng</div>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">Quản lý 30 – 200 học sinh • Chi phí chỉ ~15.000đ/học sinh/tháng</p>
+          <ul style="list-style:none;display:grid;gap:9px;font-size:13.5px;color:#fff;">
+            <li>✓ <strong>Phòng học Zoom tích hợp sẵn</strong> bảng trắng &amp; sổ giáo án riêng</li>
+            <li>✓ <strong>Xuất đề thi &amp; đáp án Word (.DOCX)</strong> không giới hạn trong 1 chạm</li>
+            <li>✓ <strong>Studio AI Whisper</strong> tách phụ đề &amp; tạo bài tập từ mọi Video</li>
+            <li>✓ Giao bài tập, chấm điểm tự động &amp; xem Sổ lỗi sai từng học sinh</li>
+            <li>✓ Kênh Chat Chung lớp học &amp; phòng thi đấu 2–6 máy theo nhóm</li>
+            <li>✓ Điểm danh tự động &amp; báo cáo tiến độ gửi Phụ huynh hằng tuần</li>
+          </ul>
+        </div>
+        <div class="card" style="border-top:4px solid var(--emerald);">
+          <div style="color:var(--emerald);font-weight:800;font-size:12px;">MÔ HÌNH 03 • ENTERPRISE WHITE-LABEL</div>
+          <h3 class="serif" style="font-size:26px;margin:8px 0;">Trường Học &amp; Trung Tâm</h3>
+          <div class="card-num" style="color:var(--emerald);font-size:24px;">Báo Giá SaaS / Chuyển Giao</div>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:14px;">500 – 2.000+ học viên truy cập đồng thời • Tên miền &amp; Logo riêng</p>
+          <ul style="list-style:none;display:grid;gap:9px;font-size:13.5px;color:var(--slate);">
+            <li>✓ Gắn thương hiệu, tên miền, bảng màu &amp; 20 linh vật riêng</li>
+            <li>✓ <strong>Super Admin CMS</strong> quản trị từ điển, đề thi, video trực tuyến</li>
+            <li>✓ <strong>Banner quảng cáo tuyển sinh khóa cố định</strong> toàn hệ thống</li>
+            <li>✓ Hạ tầng Cloudflare Edge v105 chịu tải 2.000 người dùng đồng thời</li>
+            <li>✓ Phân quyền 4 cấp, bảo mật HMAC-SHA256 &amp; sao lưu JSON 1 chạm</li>
+            <li>✓ Đào tạo vận hành giáo viên &amp; hỗ trợ kỹ thuật trọn gói</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: COMPETITIVE ADVANTAGE MATRIX -->
+    <section class="panel" id="tab-compare">
+      <h2 class="serif" style="font-size:30px;color:var(--gold);margin-bottom:8px;">Bảng So Sánh Lợi Thế Cạnh Tranh Tuyệt Đối</h2>
+      <p style="color:var(--slate);margin-bottom:20px;">Một công cụ thuyết phục trực diện khi trình bày với Phụ huynh, Chủ trung tâm ngoại ngữ và Nhà đầu tư.</p>
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th>Tiêu Chí Học Thuật &amp; Vận Hành</th>
+            <th>Kids Academy Pro V20.0 (5-in-1)</th>
+            <th>Ứng Dụng Học Từ Vựng Lẻ</th>
+            <th>Web Luyện Thi Truyền Thống</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Song ngữ Anh (CEFR A0–C2) + Trung (HSK 3.0 bậc 1–9)</td><td class="ok">✓ Trọn bộ 3.829+ mục từ + 214 Bộ thủ</td><td class="no">✗ Thường chỉ 1 ngôn ngữ</td><td class="no">✗ Không có từ điển 3D</td></tr>
+          <tr><td>Chuyên đề Nối từ &amp; Bỏ từ bản xứ (Connected Speech)</td><td class="ok">✓ 97 quy tắc Anh–Trung + 8 hội thoại 3 tầng</td><td class="no">✗ Không có</td><td class="no">✗ Chỉ đọc chậm sách giáo khoa</td></tr>
+          <tr><td>Kho đề thi 100 câu chuẩn &amp; xuất Word (.DOCX)</td><td class="ok">✓ 3.700+ đề (IELTS/TOEIC/VSTEP/HSK) + .DOCX</td><td class="no">✗ Không có đề chuẩn</td><td>△ Có đề nhưng không xuất Word đẹp</td></tr>
+          <tr><td>1.000 Tình huống thực tế &amp; Dịch Video AI Whisper</td><td class="ok">✓ 20.000 trang SQLite + nhập vai AI + Whisper</td><td class="no">✗ Rất hạn chế</td><td class="no">✗ Không hỗ trợ</td></tr>
+          <tr><td>Game học tập kỷ luật (Bắt buộc giải bài mới chơi)</td><td class="ok">✓ Vườn 600 loài, PvZ 36 cây, 300 ải, 1.000 thao tác</td><td>△ Dễ chơi không cần học sâu</td><td class="no">✗ Khô khan, trẻ nhanh chán</td></tr>
+          <tr><td>Phòng học Zoom + Thi đấu 2–6 máy + Chat Chung</td><td class="ok">✓ Tích hợp sẵn toàn bộ trên 1 nền tảng</td><td class="no">✗ Phải mua thêm Zoom rời</td><td class="no">✗ Học đơn lẻ</td></tr>
+          <tr><td>Hạ tầng 2.000 người dùng đồng thời + Super Admin CMS</td><td class="ok">✓ Cloudflare Edge v105 (99% CDN Hit) + White-Label</td><td class="no">✗ Không bán White-Label</td><td>△ Server đắt, dễ lag giờ cao điểm</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- TAB 5: 30-DAY COMMERCIAL LAUNCH PLAYBOOK -->
+    <section class="panel" id="tab-playbook">
+      <h2 class="serif" style="font-size:30px;color:var(--gold);margin-bottom:8px;">Chiến Lược Triển Khai Thương Mại 30 Ngày (Đa Kênh)</h2>
+      <p style="color:var(--slate);margin-bottom:20px;">Hướng dẫn dùng bộ Video Full HD 16:9, Video Short 9:16, Pitch Deck `.pptx` và 4 Poster PNG để ra đơn nhanh.</p>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title" style="color:var(--gold);font-size:17px;">TUẦN 1: PHỦ SÓNG THƯƠNG HIỆU &amp; MỒI THỬ NGHIỆM</div>
+          <p class="card-desc">• Đăng Video 16:9 Master kèm file phụ đề <code>.srt</code> ghim đầu Fanpage, YouTube và Landing Page.<br>• Đăng Video Dọc 9:16 lên TikTok, Facebook Reels &amp; YouTube Shorts (3 khung giờ vàng 11:30, 19:30, 21:00).<br>• Dùng Poster #1 (1:1 Facebook) chạy tệp Phụ huynh 27–45 tuổi &amp; Giáo viên tiếng Anh/Trung với CTA "Nhận tài khoản dùng thử 7 ngày".</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--cyan);font-size:17px;">TUẦN 2: CHỐT GIÁO VIÊN &amp; LỚP HỌC (PRO CLASS)</div>
+          <p class="card-desc">• Gửi trực tiếp file <code>Kids_Academy_Pro_Pitch_Deck_Thuong_Mai.pptx</code> tới 50 giáo viên tự do &amp; chủ trung tâm nhỏ.<br>• Demo trực tiếp 2 tính năng "ăn tiền" nhất cho giáo viên: <strong>Xuất đề thi Word .DOCX trong 1 giây</strong> và <strong>Phòng học Zoom bảng trắng + tách phụ đề Video AI Whisper</strong>.<br>• Tặng 1 tháng dùng thử lớp 30 học sinh để giáo viên trải nghiệm và chuyển đổi gói năm.</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--emerald);font-size:17px;">TUẦN 3: HỘI THẢO PHỤ HUYNH &amp; BÁN GÓI GIA ĐÌNH (B2C)</div>
+          <p class="card-desc">• Mở buổi Livestream/Zoom 45 phút trình chiếu chế độ toàn màn hình (Tab 1) giới thiệu cơ chế "Giải đúng bài tập mới trồng cây Vườn 600 loài" &amp; "Nối từ – Bỏ từ bản xứ".<br>• Dùng Poster #4 (Tờ rơi A4) in phát tại cổng trường hoặc gửi nhóm Zalo lớp.<br>• Tạo combo ưu đãi nhóm 3–5 phụ huynh đăng ký chung để tăng tỷ lệ chốt.</p>
+        </div>
+        <div class="card">
+          <div class="card-title" style="color:var(--pink);font-size:17px;">TUẦN 4: MỞ RỘNG TRUNG TÂM &amp; WHITE-LABEL (B2B)</div>
+          <p class="card-desc">• Nhấn mạnh hạ tầng <strong>Cloudflare v105 chịu tải 2.000 học viên đồng thời</strong>, chi phí vận hành siêu thấp và quyền kiểm soát <strong>Banner quảng cáo tuyển sinh khóa cố định</strong>.<br>• Chốt hợp đồng triển khai thương hiệu riêng theo quý/năm hoặc chuyển giao trọn gói.<br>• Đo lường lại CPL/CPA và nhân rộng nhóm quảng cáo có tỷ lệ inbox cao nhất.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      brand: 'KIDS ACADEMY PRO',
+      tagline: 'Học Viện Song Ngữ Anh – Trung 3D Chuẩn Học Thuật & AI',
+      phone: '09xx.xxx.xxx (Zalo Tư Vấn 24/7)',
+      url: 'kids-english-agent.leluongbaonguyen.workers.dev',
+      offer: 'Chỉ từ 199.000đ/tháng • Dùng thử miễn phí 7 ngày',
+      slideIdx: 0
+    };
+
+    const SLIDES = [
+      {
+        chapter: '01 • TẦM NHÌN & SỨ MẠNG',
+        tag: 'SỨ MẠNG GIÁO DỤC THẾ HỆ MỚI',
+        title: () => `${state.brand} — Kiến Tạo Thế Hệ Công Dân Song Ngữ Toàn Cầu`,
+        sub: () => state.tagline,
+        body: () => `
+          <div class="grid-4">
+            <div class="card"><div class="card-num">3.700+</div><div class="card-title">Đề Thi Chuẩn Quốc Tế</div><div class="card-desc">500 IELTS • 500 TOEIC • 500 VSTEP • 2.200+ Anh &amp; HSK 1–9</div></div>
+            <div class="card"><div class="card-num" style="color:var(--cyan)">3.829+</div><div class="card-title">Từ Điển Anh 3D &amp; HSK</div><div class="card-desc">1.500 từ Longman + 2.329 từ HSK 3.0 + 214 Bộ thủ Khang Hy</div></div>
+            <div class="card"><div class="card-num" style="color:var(--emerald)">20.000</div><div class="card-title">Trang Tình Huống Thực</div><div class="card-desc">1.000 tình huống SQLite + Nhập vai AI + Dịch Video Whisper</div></div>
+            <div class="card"><div class="card-num" style="color:var(--pink)">2.000+</div><div class="card-title">Học Viên Đồng Thời</div><div class="card-desc">Cloudflare Edge CDN v105 siêu mượt, bảo mật HMAC 4 cấp</div></div>
+          </div>`
+      },
+      {
+        chapter: '02 • GIẢI PHÁP HỢP NHẤT 5 TRONG 1',
+        tag: 'GIẢI QUYẾT TẬN GỐC NỖI ĐAU THỊ TRƯỜNG',
+        title: () => '1 Nền Tảng Duy Nhất Thay Thế 5 Ứng Dụng Rời Rạc',
+        sub: () => 'Tiết kiệm tới 70% chi phí cho gia đình & chuẩn hóa toàn diện công cụ giảng dạy cho giáo viên và trung tâm.',
+        body: () => `
+          <div class="grid-2">
+            <div class="card" style="border-color:rgba(248,113,113,0.45);">
+              <div class="card-title" style="color:#f87171;">✗ THỰC TRẠNG HỌC RỜI RẠC HIỆN NAY</div>
+              <div class="card-desc">• Mua riêng app từ vựng, app luyện đề, phòng Zoom (2–4 triệu/tháng).<br>• Học lý thuyết suông, không nghe kịp nối âm/bỏ từ bản xứ.<br>• Giáo viên mất nhiều giờ soạn đề, thiếu ảnh khớp nghĩa.<br>• Phụ huynh khó kiểm soát thời gian học và lỗi sai của con.</div>
+            </div>
+            <div class="card" style="border-color:rgba(56,189,248,0.55);">
+              <div class="card-title" style="color:var(--cyan);">✓ HỆ SINH THÁI HỢP NHẤT KIDS ACADEMY PRO</div>
+              <div class="card-desc">• Trọn bộ Từ điển 3D Anh–Trung + Studio Nối từ &amp; Bỏ từ độc quyền.<br>• Siêu Phòng Thi 3.700+ đề 100 câu + xuất Word .DOCX 1 chạm.<br>• Đấu trường 300 ải &amp; Vườn 600 loài cây: Giải đúng bài mới chơi.<br>• Phòng học Zoom bảng trắng + Super Admin vận hành 2.000 học viên.</div>
+            </div>
+          </div>`
+      },
+      {
+        chapter: '03 • CHUẨN MỰC HỌC THUẬT',
+        tag: 'SƯ PHẠM KHOA HỌC & QUỐC TẾ',
+        title: () => 'Chuẩn CEFR A0–C2, CTI HSK 3.0 & Lặp Lại Ngắt Quãng SM-2',
+        sub: () => 'Thiết kế cá nhân hóa cho 4 nhóm tuổi kết hợp phân tích 6 kỹ năng Bayesian và Sổ Chữa Lỗi Sai chi tiết.',
+        body: () => `
+          <div class="grid-4">
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--pink)">3–6 Tuổi</div><div class="card-title">Mầm Non Khởi Nguồn</div><div class="card-desc">200+ từ 3D, hình ảnh sinh động, Khóa trẻ em Kiosk PIN.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--cyan)">7–10 Tuổi</div><div class="card-title">Tiểu Học Nền Tảng</div><div class="card-desc">44 âm IPA, Pinyin 4 thanh, Vườn 600 loài &amp; 300 ải kỷ luật.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--emerald)">11–15 Tuổi</div><div class="card-title">THCS Tăng Tốc</div><div class="card-desc">CEFR A2–B2, HSK 2–4, Nối–Bỏ từ &amp; 1.000 tình huống thực.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--gold)">16+ &amp; Du Học</div><div class="card-title">Chứng Chỉ Quốc Tế</div><div class="card-desc">IELTS 7.0–8.5+, TOEIC, VSTEP, HSK 5–9 &amp; học bổng CSC.</div></div>
+          </div>`
+      },
+      {
+        chapter: '04 • HỌC VIỆN ANH NGỮ 3D & HOA NGỮ HSK 3.0',
+        tag: 'HAI NGÔN NGỮ TOÀN CẦU TRONG 1 HỌC VIỆN',
+        title: () => 'Tiếng Anh Chuẩn Longman & Hoa Ngữ 214 Bộ Thủ Khang Hy',
+        sub: () => 'Kết hợp chiều sâu học thuật nghiêm túc với công nghệ chấm phát âm và luyện viết bút thuận từng nét.',
+        body: () => `
+          <div class="grid-2">
+            <div class="card" style="border-top:3px solid var(--cyan);">
+              <div class="card-title" style="color:var(--cyan);font-size:18px;">HỌC VIỆN ANH NGỮ 3D (A0 → C2)</div>
+              <div class="card-desc">• <strong>1.500+ từ vựng 3D</strong> đối soát Oxford/Longman + <strong>544 ảnh 3D</strong>.<br>• <strong>44 âm IPA</strong> hướng dẫn khẩu hình &amp; AI chấm phát âm từng âm tiết.<br>• <strong>14 chuyên đề ngữ pháp</strong> (43 chủ điểm), <strong>166 động từ BQT</strong>, <strong>82 Phrasal Verbs</strong>.</div>
+            </div>
+            <div class="card" style="border-top:3px solid var(--amber);">
+              <div class="card-title" style="color:var(--amber);font-size:18px;">HỌC VIỆN HOA NGỮ HSK 3.0 (BẬC 1 → 9)</div>
+              <div class="card-desc">• <strong>2.329+ mục từ điển</strong> giàu ngữ cảnh, giải nghĩa chuẩn <strong>Hán–Việt</strong>.<br>• Ma trận <strong>Pinyin 21×36</strong>, trọn bộ <strong>214 Bộ thủ Khang Hy</strong> &amp; lưới chữ Mễ 米字格.<br>• <strong>62 lượng từ</strong>, <strong>60 thành ngữ tứ tự</strong> &amp; cẩm nang săn học bổng CSC.</div>
+            </div>
+          </div>`
+      },
+      {
+        chapter: '05 • ĐỘT PHÁ GIAO TIẾP BẢN XỨ',
+        tag: 'CHUYÊN ĐỀ ĐỘC QUYỀN',
+        title: () => 'Studio Nối Từ & Bỏ Từ Giao Tiếp (97 Quy Tắc Anh – Trung)',
+        sub: () => 'Phá vỡ điểm nghẽn lớn nhất của người Việt: đọc hiểu tốt nhưng không nghe kịp tốc độ nói thực tế của người bản xứ.',
+        body: () => `
+          <div class="grid-3">
+            <div class="card"><div class="card-num" style="color:var(--pink)">97 Mẫu</div><div class="card-title">60 Anh + 37 Trung</div><div class="card-desc">8 quy tắc Anh (Linking, Elision, Reduction, Ellipsis) &amp; 5 quy tắc Trung.</div></div>
+            <div class="card"><div class="card-num" style="color:var(--cyan)">3 Tầng</div><div class="card-title">8 Hội Thoại So Sánh</div><div class="card-desc">Chậm học thuật → Tự nhiên → Bản xứ tốc độ thực (wanna / bùr dào).</div></div>
+            <div class="card"><div class="card-num" style="color:var(--gold)">20 Quiz</div><div class="card-title">Luyện Tai Nghe Chuyên Sâu</div><div class="card-desc">Giải mã âm rút gọn thực chiến, tăng nhanh điểm nghe IELTS &amp; HSK.</div></div>
+          </div>`
+      },
+      {
+        chapter: '06 • SIÊU PHÒNG THI 3.700+ ĐỀ & XUẤT WORD',
+        tag: 'VŨ KHÍ CHỦ LỰC CHO TRUNG TÂM & GIÁO VIÊN',
+        title: () => '3.700+ Đề Thi 100 Câu Chuẩn Cấu Trúc & Xuất File Word .DOCX',
+        sub: () => '1.000 ảnh thật WebP khớp ngữ nghĩa, audio từng phần thi, trang Quy Tắc Đề Thi độc lập và chấm lỗi sai tức thì.',
+        body: () => `
+          <div class="grid-4">
+            <div class="card"><div class="card-num" style="color:var(--cyan)">500</div><div class="card-title">Bộ Đề IELTS</div><div class="card-desc">100 câu không trùng/đề, giải thích bẫy chuẩn học thuật.</div></div>
+            <div class="card"><div class="card-num" style="color:var(--gold)">500</div><div class="card-title">Bộ Đề TOEIC</div><div class="card-desc">Đủ Part 1–7, ảnh thật WebP, canh giờ như thi thật.</div></div>
+            <div class="card"><div class="card-num" style="color:var(--emerald)">500</div><div class="card-title">Bộ Đề VSTEP</div><div class="card-desc">Chuẩn B1 – B2 – C1 theo khung năng lực 6 bậc Việt Nam.</div></div>
+            <div class="card"><div class="card-num" style="color:var(--amber)">2.200+</div><div class="card-title">Anh &amp; HSK 1–9</div><div class="card-desc">Chuẩn CTI HSK 3.0 + Xuất đề &amp; đáp án Word .DOCX 1 chạm.</div></div>
+          </div>`
+      },
+      {
+        chapter: '07 • 1.000 TÌNH HUỐNG & VIDEO AI WHISPER',
+        tag: 'PHẢN XẠ THỰC CHIẾN & SOẠN GIẢNG AI',
+        title: () => '20.000 Trang Hội Thoại SQLite & Dịch Phụ Đề YouTube/MP4',
+        sub: () => 'Học viên đối thoại trực tiếp với AI trên 20 chủ đề đời thực; giáo viên biến mọi video thành giáo trình song ngữ trong vài giây.',
+        body: () => `
+          <div class="grid-2">
+            <div class="card"><div class="card-title" style="color:var(--gold)">1.000 TÌNH HUỐNG GIAO TIẾP (20 CHỦ ĐỀ)</div><div class="card-desc">• 20 chủ đề × 50 bài × 20 trang = <strong>20.000 trang</strong> tải mượt từ SQLite.<br>• Nhập vai trực tiếp với AI + chấm điểm phát âm &amp; lưu từ mới tức thì.</div></div>
+            <div class="card"><div class="card-title" style="color:var(--cyan)">100 VIDEO HD &amp; WORKERS AI WHISPER</div><div class="card-desc">• Dán link YouTube hoặc tệp MP4 → AI Whisper tách lời thoại &amp; dịch song ngữ.<br>• Tự động tạo danh sách Từ vựng, Ngữ pháp &amp; Quiz kiểm tra sau video.</div></div>
+          </div>`
+      },
+      {
+        chapter: '08 • HỌC TRƯỚC — CHƠI SAU & LỚP HỌC ZOOM',
+        tag: 'KỶ LUẬT SƯ PHẠM & KẾT NỐI THỜI GIAN THỰC',
+        title: () => 'Vườn 600 Loài Cây, PvZ Kỷ Luật, Lớp Zoom & Gia Sư AI 24/7',
+        sub: () => 'Bắt buộc giải đúng bài tập mới trồng cây & vượt ải — tích hợp phòng học Zoom bảng trắng và phòng thi đấu 2–6 máy.',
+        body: () => `
+          <div class="grid-3">
+            <div class="card"><div class="card-title" style="color:var(--emerald)">🌱 VƯỜN 600 LOÀI &amp; 10 GAME</div><div class="card-desc">PvZ 36 cây, Cờ Tỉ Phú 3D, Khủng Long 10 Boss, 300 ải &amp; 1.000 thao tác gắn chặt giải bài tập.</div></div>
+            <div class="card"><div class="card-title" style="color:var(--cyan)">🎥 ZOOM &amp; THI ĐẤU 2–6 MÁY</div><div class="card-desc">Phòng học Zoom bảng trắng, sổ giáo án giáo viên, thi đấu nhóm WebSocket &amp; Chat Chung 2 chiều.</div></div>
+            <div class="card"><div class="card-title" style="color:var(--gold)">🤖 GIA SƯ AI &amp; SỔ CHỮA LỖI</div><div class="card-desc">6 chế độ AI kèm cặp 24/7, Đồng hồ Pomodoro 3D chạy ngầm &amp; Sổ phân tích lỗi sai chi tiết.</div></div>
+          </div>`
+      },
+      {
+        chapter: '09 • HẠ TẦNG CLOUDFLARE 2.000 NGƯỜI DÙNG',
+        tag: 'SẴN SÀNG QUY MÔ DOANH NGHIỆP (V105)',
+        title: () => 'Kiến Trúc Edge CDN 99% Hit & Quản Trị Super Admin Thương Mại',
+        sub: () => 'Không lo sập web giờ cao điểm — mượt mà trên cả máy cấu hình yếu nhờ Tự ngủ đông 4 tầng và cài đặt PWA đa thiết bị.',
+        body: () => `
+          <div class="grid-4">
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--cyan)">99% Hit</div><div class="card-title">Edge Coalescing</div><div class="card-desc">Gom 2.000 request về 1 DO RPC tại PoP biên Cloudflare.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--emerald)">HMAC</div><div class="card-title">Bảo Mật 4 Cấp</div><div class="card-desc">Cô lập Vault từng tài khoản, khóa thiết bị &amp; thu hồi từ xa.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--gold)">Live CMS</div><div class="card-title">Banner Khóa Cố Định</div><div class="card-desc">Chạy quảng bá thương hiệu &amp; cập nhật nội dung 0ms.</div></div>
+            <div class="card"><div class="card-num" style="font-size:24px;color:var(--pink)">PWA</div><div class="card-title">iPhone • Android • PC</div><div class="card-desc">20 linh vật 3D, 6 font Việt chuẩn dấu, Khóa Kiosk PIN.</div></div>
+          </div>`
+      },
+      {
+        chapter: '10 • HỢP TÁC & TRẢI NGHIỆM NGAY',
+        tag: 'ĐỒNG HÀNH KIẾN TẠO TƯƠNG LAI',
+        title: () => `Hợp Tác Triển Khai ${state.brand} Ngay Hôm Nay`,
+        sub: () => `${state.offer} — Sẵn sàng cấp tài khoản dùng thử, tư vấn gói Lớp học Pro & triển khai White-Label cho Trường học / Trung tâm.`,
+        body: () => `
+          <div class="grid-3">
+            <div class="card" style="border-color:var(--cyan);"><div class="card-title" style="color:var(--cyan);">🌐 DEMO TRỰC TIẾP</div><div class="card-desc" style="font-weight:700;color:#fff;word-break:break-all;">https://${state.url}</div></div>
+            <div class="card" style="border-color:var(--gold);"><div class="card-title" style="color:var(--gold);">📞 HOTLINE / ZALO</div><div class="card-desc" style="font-weight:700;color:#fff;">${state.phone}</div></div>
+            <div class="card" style="border-color:var(--emerald);"><div class="card-title" style="color:var(--emerald);">🤝 CHÍNH SÁCH ĐỐI TÁC</div><div class="card-desc">B2C Gia Đình • Giáo Viên Pro • White-Label Trung Tâm &amp; Trường Học.</div></div>
+          </div>`
+      }
+    ];
+
+    function renderDeck() {
+      const s = SLIDES[state.slideIdx];
+      document.getElementById('slideCounter').textContent = `Slide ${String(state.slideIdx + 1).padStart(2, '0')} / ${SLIDES.length}`;
+      document.getElementById('slideStage').innerHTML = `
+        <div class="slide-top">
+          <span style="color:var(--gold);">${state.brand}  •  V20.0 ACADEMIC EDITION</span>
+          <span style="color:var(--cyan);">${s.chapter}</span>
+        </div>
+        <div style="margin:auto 0;">
+          <div class="slide-tag">✦ ${s.tag}</div>
+          <h1 class="slide-h1 serif">${s.title()}</h1>
+          <p class="slide-sub">${s.sub()}</p>
+          ${s.body()}
+        </div>
+        <div class="slide-footer">
+          <span>🌐 https://${state.url}</span>
+          <span style="color:var(--gold);font-weight:700;">📞 ${state.phone}</span>
+        </div>`;
+
+      const strip = document.getElementById('thumbStrip');
+      strip.innerHTML = SLIDES.map((sl, i) => `
+        <button class="thumb ${i === state.slideIdx ? 'active' : ''}" data-i="${i}">
+          <small>${sl.chapter}</small>
+          <span>${sl.tag}</span>
+        </button>`).join('');
+      strip.querySelectorAll('.thumb').forEach(btn => {
+        btn.addEventListener('click', () => { state.slideIdx = Number(btn.dataset.i); renderDeck(); });
+      });
+    }
+
+    // =========================================================================
+    // LIVE CANVAS AD POSTER GENERATOR (4 READY-TO-RUN FORMATS -> DOWNLOAD PNG!)
+    // =========================================================================
+    const POSTER_TEMPLATES = [
+      { id: 'fb_square', label: 'Poster #1 • Facebook / Zalo Ads (1080 × 1080)', w: 1080, h: 1080, accent: '#e8c478',
+        kicker: 'HỌC VIỆN SONG NGỮ 3D & AI CHUẨN QUỐC TẾ',
+        headline: '1 NỀN TẢNG DUY NHẤT\nTHAY THẾ 5 ỨNG DỤNG',
+        bullets: [
+          '✓ 1.500 Từ Anh 3D Longman + 2.329 Từ HSK 3.0 & 214 Bộ Thủ',
+          '✓ 97 Quy Tắc Nối Từ – Bỏ Từ nghe hiểu chuẩn người bản xứ',
+          '✓ 3.700+ Đề Thi IELTS • TOEIC • VSTEP • HSK + Xuất Word .DOCX',
+          '✓ Vườn 600 Loài Cây: Bắt buộc giải đúng bài mới được chơi!'
+        ] },
+      { id: 'story_9x16', label: 'Poster #2 • Story / TikTok / Reels Cover (1080 × 1920)', w: 1080, h: 1920, accent: '#38bdf8',
+        kicker: 'CON TỰ GIÁC HỌC MỖI NGÀY • PHỤ HUYNH AN TÂM',
+        headline: 'GIẢI ĐÚNG BÀI TẬP\nMỚI TRỒNG CÂY &\nVƯỢT 300 ẢI!',
+        bullets: [
+          '🌱 Vườn Thực Vật 3D 600 Loài Cây & Plant vs Zombie 36 Cây',
+          '🎙️ AI Chấm Phát Âm 44 Âm IPA & Studio Viết Chữ Hán Từng Nét',
+          '🔒 Khóa Trẻ Em Kiosk PIN & Cài Đặt Mượt Trên iPhone / Android',
+          '🤖 Gia Sư AI Kèm Cặp 24/7 + Sổ Phân Tích Chữa Lỗi Sai'
+        ] },
+      { id: 'web_banner', label: 'Poster #3 • Banner Website / YouTube / Hội Thảo (1920 × 1080)', w: 1920, h: 1080, accent: '#34d399',
+        kicker: 'GIẢI PHÁP CHUYỂN ĐỔI SỐ CHO TRƯỜNG HỌC & TRUNG TÂM NGOẠI NGỮ',
+        headline: 'VẬN HÀNH MƯỢT MÀ 2.000 HỌC VIÊN ĐỒNG THỜI',
+        bullets: [
+          '☁️ Hạ tầng Cloudflare Edge CDN v105 • Bảo mật HMAC 4 Cấp Quyền',
+          '🎥 Phòng Học Zoom Bảng Trắng + Sổ Giáo Án + Xuất Đề Word 1 Chạm',
+          '🎬 Studio AI Whisper tách & dịch phụ đề YouTube / MP4 thành bài giảng',
+          '👑 Gắn Thương Hiệu White-Label + Banner Quảng Bá Tuyển Sinh Khóa Cố Định'
+        ] },
+      { id: 'flyer_a4', label: 'Poster #4 • Tờ Rơi Tuyển Sinh & Giới Thiệu A4 (1240 × 1754)', w: 1240, h: 1754, accent: '#f472b6',
+        kicker: 'TUYỂN SINH & HỢP TÁC ĐÀO TẠO SONG NGỮ ANH – TRUNG',
+        headline: 'LỘ TRÌNH HỌC THUẬT\nTỪ MẦM NON ĐẾN\nIELTS 8.5 & HSK 9',
+        bullets: [
+          '📚 Chuẩn CEFR A0–C2, CTI HSK 3.0 & Lặp Lại Ngắt Quãng SM-2 Ebbinghaus',
+          '🌍 1.000 Tình Huống Giao Tiếp Đời Thực (20.000 Trang SQLite + Nhập Vai AI)',
+          '📝 3.700+ Đề Thi Thật 100 Câu Không Trùng + 1.000 Ảnh Khớp Ngữ Nghĩa',
+          '🤝 Chính Sách Ưu Đãi Đặc Biệt Cho Gia Đình, Giáo Viên & Đại Lý Toàn Quốc'
+        ] }
+    ];
+
+    function wrapCanvasLines(ctx, text, maxW) {
+      const out = [];
+      for (const para of text.split('\n')) {
+        let cur = '';
+        for (const word of para.split(' ')) {
+          const cand = cur ? `${cur} ${word}` : word;
+          if (ctx.measureText(cand).width <= maxW || !cur) cur = cand;
+          else { out.push(cur); cur = word; }
+        }
+        if (cur) out.push(cur);
+      }
+      return out;
+    }
+
+    function drawPosterCanvas(canvas, tpl) {
+      const { w, h, accent } = tpl;
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      // Midnight Royal Navy Background
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#060a17'); bg.addColorStop(0.55, '#0e1735'); bg.addColorStop(1, '#080e22');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+      // Ambient Glows
+      const g1 = ctx.createRadialGradient(w * 0.82, h * 0.18, 20, w * 0.82, h * 0.18, Math.max(w, h) * 0.45);
+      g1.addColorStop(0, accent + '38'); g1.addColorStop(1, 'transparent');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, w, h);
+
+      // Subtle Grid + Luxury Outer Frame
+      ctx.strokeStyle = 'rgba(232,196,120,0.06)'; ctx.lineWidth = 1;
+      for (let x = 80; x < w; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 80; y < h; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      ctx.strokeStyle = accent + '88'; ctx.lineWidth = 4;
+      ctx.strokeRect(36, 36, w - 72, h - 72);
+
+      const pad = Math.round(w * 0.068);
+      const isWide = w > h;
+      // Top Brand Ribbon
+      ctx.fillStyle = accent;
+      ctx.fillRect(pad, 68, 120, 6);
+      ctx.font = `800 ${isWide ? 28 : 26}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = '#e8c478';
+      ctx.fillText(`${state.brand}  •  V20.0 ACADEMIC`, pad, 114);
+
+      // Kicker
+      ctx.font = `800 ${isWide ? 24 : 23}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = accent;
+      const kickerLines = wrapCanvasLines(ctx, `✦  ${tpl.kicker}`, w - pad * 2);
+      let cy = isWide ? 185 : 200;
+      kickerLines.forEach(ln => { ctx.fillText(ln, pad, cy); cy += 34; });
+
+      // Big Editorial Headline
+      const headSize = isWide ? 72 : (h > 1600 ? 74 : 62);
+      ctx.font = `900 ${headSize}px "Playfair Display", Georgia, serif`;
+      ctx.fillStyle = '#ffffff';
+      cy += 24;
+      const headLines = wrapCanvasLines(ctx, tpl.headline, w - pad * 2);
+      headLines.forEach(ln => { ctx.fillText(ln, pad, cy); cy += headSize * 1.18; });
+
+      // Tagline
+      ctx.font = `600 ${isWide ? 28 : 26}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = '#cbd5e1';
+      cy += 6;
+      wrapCanvasLines(ctx, state.tagline, w - pad * 2).forEach(ln => { ctx.fillText(ln, pad, cy); cy += 38; });
+
+      // Feature Card Box
+      const cardTop = cy + 28;
+      const footerH = isWide ? 175 : 250;
+      const cardH = Math.max(240, h - cardTop - footerH - 36);
+      ctx.fillStyle = 'rgba(13, 22, 50, 0.92)';
+      ctx.fillRect(pad, cardTop, w - pad * 2, cardH);
+      ctx.strokeStyle = accent + 'aa'; ctx.lineWidth = 2.5;
+      ctx.strokeRect(pad, cardTop, w - pad * 2, cardH);
+
+      const bFont = isWide ? 28 : (h > 1600 ? 31 : 25);
+      ctx.font = `600 ${bFont}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = '#f8fafc';
+      let by = cardTop + (isWide ? 56 : 70);
+      const stepY = (cardH - (isWide ? 70 : 90)) / tpl.bullets.length;
+      tpl.bullets.forEach(b => {
+        const bl = wrapCanvasLines(ctx, b, w - pad * 2 - 64);
+        bl.forEach((ln, idx) => ctx.fillText(ln, pad + 32, by + idx * (bFont + 8)));
+        by += stepY;
+      });
+
+      // Offer & Contact CTA Footer
+      const fy = h - footerH - 12;
+      ctx.fillStyle = accent;
+      ctx.fillRect(pad, fy, w - pad * 2, isWide ? 64 : 78);
+      ctx.font = `900 ${isWide ? 29 : 27}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = '#060a17';
+      ctx.fillText(`★  ${state.offer}`, pad + 26, fy + (isWide ? 42 : 49));
+
+      ctx.font = `700 ${isWide ? 26 : 25}px "Be Vietnam Pro", sans-serif`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`📞 ${state.phone}`, pad, fy + (isWide ? 110 : 132));
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`🌐 https://${state.url}`, pad, fy + (isWide ? 148 : 178));
+    }
+
+    function renderPosters() {
+      const grid = document.getElementById('posterGrid');
+      grid.innerHTML = '';
+      POSTER_TEMPLATES.forEach(tpl => {
+        const box = document.createElement('div');
+        box.className = 'poster-box';
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:14px;color:var(--gold);">${tpl.label}</strong>
+            <button class="btn" style="padding:7px 14px;font-size:12px;" data-dl="${tpl.id}">⬇ Tải PNG HD</button>
+          </div>
+          <div class="poster-canvas-wrap"><canvas id="cv-${tpl.id}"></canvas></div>`;
+        grid.appendChild(box);
+        const cv = box.querySelector('canvas');
+        drawPosterCanvas(cv, tpl);
+        box.querySelector('[data-dl]').addEventListener('click', () => downloadPoster(cv, tpl.id));
+      });
+    }
+
+    function downloadPoster(cv, id) {
+      const a = document.createElement('a');
+      a.download = `Kids_Academy_Pro_${id}.png`;
+      a.href = cv.toDataURL('image/png');
+      a.click();
+    }
+
+    function syncAllViews() {
+      state.brand = document.getElementById('inpBrand').value.trim() || 'KIDS ACADEMY PRO';
+      state.tagline = document.getElementById('inpTagline').value.trim();
+      state.phone = document.getElementById('inpPhone').value.trim();
+      state.url = document.getElementById('inpUrl').value.trim().replace(/^https?:\/\//, '');
+      state.offer = document.getElementById('inpOffer').value.trim();
+      renderDeck();
+      renderPosters();
+    }
+
+    // Wire events
+    document.querySelectorAll('#navTabs .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#navTabs .tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    ['inpBrand', 'inpTagline', 'inpPhone', 'inpUrl', 'inpOffer'].forEach(id => {
+      document.getElementById(id).addEventListener('input', syncAllViews);
+    });
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+      state.slideIdx = (state.slideIdx - 1 + SLIDES.length) % SLIDES.length;
+      renderDeck();
+    });
+    document.getElementById('btnNext').addEventListener('click', () => {
+      state.slideIdx = (state.slideIdx + 1) % SLIDES.length;
+      renderDeck();
+    });
+    document.getElementById('btnFullscreen').addEventListener('click', () => {
+      const el = document.getElementById('slideStage');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else el.requestFullscreen?.();
+    });
+    document.getElementById('btnDownloadAllPosters').addEventListener('click', () => {
+      POSTER_TEMPLATES.forEach((tpl, i) => {
+        setTimeout(() => {
+          const cv = document.getElementById(`cv-${tpl.id}`);
+          if (cv) downloadPoster(cv, tpl.id);
+        }, i * 300);
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') { state.slideIdx = (state.slideIdx + 1) % SLIDES.length; renderDeck(); }
+      else if (e.key === 'ArrowLeft') { state.slideIdx = (state.slideIdx - 1 + SLIDES.length) % SLIDES.length; renderDeck(); }
+      else if (e.key.toLowerCase() === 'f') { document.getElementById('btnFullscreen').click(); }
+    });
+
+    // Wait for fonts then paint crisp posters & slides
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(syncAllViews);
+  </script>
+</body>
+</html>

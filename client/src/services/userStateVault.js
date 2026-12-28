@@ -1859,6 +1859,10 @@ function connectCloudVaultWebSocket() {
           try {
             window.dispatchEvent(new CustomEvent('kids-zoom-class-event', { detail: msg }));
           } catch {}
+        } else if (msg?.type === 'subscription_updated') {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-subscription-ws-push', { detail: msg }));
+          } catch {}
         } else if (msg?.type === 'study_timer_sync' && msg.schedule) {
           try {
             window.dispatchEvent(new CustomEvent('kids-study-timer-remote-sync', {

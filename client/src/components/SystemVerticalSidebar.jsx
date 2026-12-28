@@ -42,6 +42,13 @@ import {
   normalizeSearchText
 } from '../services/liveSystemConfig.js';
 import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateModuleRouteAccess
+} from '../services/subscriptionTierEngine.js';
+import {
   getUnifiedProgressSnapshot,
   subscribeLearningProgress
 } from '../services/learningProgressHub.js';
@@ -175,6 +182,10 @@ function SystemVerticalSidebarInner({
   const [showSystemSection, setShowSystemSection] = useState(false);
   const learner = useLearnerIdentity(currentUser, currentActor);
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  const effectiveUserTier = getEffectiveUserTier(currentUser);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUser);
+  const lockPaidTiers = subState?.billingConfig?.lockPaidTiers !== false;
   const [progressSnap, setProgressSnap] = useState(() => getUnifiedProgressSnapshot());
   const [ecoSnap, setEcoSnap] = useState(() => getLifecycleSnapshot());
   const [updateState, setUpdateState] = useState(() => getAppUpdateState());
@@ -212,6 +223,7 @@ function SystemVerticalSidebarInner({
       );
     });
     const unsubUpd = subscribeAppUpdate(setUpdateState);
+    const unsubSub = subscribeSubscriptionState(setSubState);
     const unsubNb = subscribeMistakeNotebook((nb) => {
       setMistakeActiveCount(getMistakeNotebookActiveTotal(nb));
     });
@@ -222,6 +234,7 @@ function SystemVerticalSidebarInner({
       unsubProg();
       unsubEco();
       unsubUpd();
+      unsubSub();
       unsubNb();
       window.removeEventListener('kids-ai-reminder-count', onCount);
     };
@@ -807,12 +820,21 @@ function SystemVerticalSidebarInner({
                       {group.items.map((item) => {
                         const active = isRouteActive(item.id);
                         const enabledLive = isModuleEnabled(item.id, liveSnap);
+                        const tierGate = evaluateModuleRouteAccess(item.id, {
+                          userTier: effectiveUserTier,
+                          isAdmin: adminUnrestrictedTier,
+                          lockPaidTiers
+                        });
                         const liveBadge =
                           !enabledLive
                             ? 'Tạm tắt'
-                            : item.id === 'co_study' && isCoStudyConnected
-                              ? coStudyRoomCode || 'LIVE'
-                              : item.badge;
+                            : !tierGate.allowed
+                              ? tierGate.requiredTier === 'vip_pro'
+                                ? '🔒 VIP'
+                                : '🔒 Nâng Cao'
+                              : item.id === 'co_study' && isCoStudyConnected
+                                ? coStudyRoomCode || 'LIVE'
+                                : item.badge;
                         const badgeTone =
                           !enabledLive
                             ? 'default'

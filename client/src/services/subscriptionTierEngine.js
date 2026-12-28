@@ -1,16 +1,17 @@
 /**
- * subscriptionTierEngine.js — 3-Tier Learning Plans, Strict Level-1 Progression Lock & Top-Up Engine (v115)
+ * subscriptionTierEngine.js — Full-System 3-Tier Learning Plans, Strict Paid-Tier Locks & Top-Up Engine (v117)
  *
- * Divides the ENTIRE platform cleanly across 3 structured tiers:
- *   1. CƠ BẢN (`basic`)      — Foundation (L1–L2, HSK 1–2, 2 exercise modes, 60 stages, 20 starter exams)
- *   2. NÂNG CAO (`advanced`) — Mastery    (L1–L4, HSK 1–5, 6 exercise modes, 180 stages, 500 exams/suite, 6 games)
- *   3. VIP PRO (`vip_pro`)   — Unlimited  (L1–L6 + 4 enrichment, HSK 1–9 CTI 3.0, 300 stages, 3,700+ exams, 10 games, Zoom, Word Export)
+ * Covers 100% OF THE ENTIRE PLATFORM across 3 structured, transparent tiers:
+ *   1. 🌸 CƠ BẢN (`basic`)      — Foundation (Free starter, strictly begins at Level 1)
+ *   2. 💎 NÂNG CAO (`advanced`) — 🔒 LOCKED until payment approved / voucher redeemed / wallet purchased / Admin unlocked
+ *   3. 👑 VIP PRO (`vip_pro`)   — 🔒 LOCKED until payment approved / voucher redeemed / wallet purchased / Admin unlocked
  *
  * Dual-Gate Architecture:
- *   - Gate 1 (Sequential Mastery Lock): Only Level 1 (L1 & HSK 1) starts unlocked by default!
- *     Next level auto-unlocks automatically upon completing >=80% (EN) or >=75% (HSK) of the prior level.
- *   - Gate 2 (Subscription Tier Entitlement): Unlocks higher courses, exercises, exams & VIP AI tools
- *     immediately upon top-up approval or redeeming an Admin Activation Code.
+ *   - Gate 1 (Paid Tier Entitlement Lock): Nâng Cao & VIP Pro content across ALL 18+ modules (courses, exercises,
+ *     300 stages, 10 games, 3,700+ exams, 1,000 scenarios, 100 videos, AI quota, Word export, Co-Study, Zoom,
+ *     AI Video Translator) is strictly locked until unlocked via payment or Super Admin!
+ *   - Gate 2 (Sequential Mastery Lock): Within unlocked tiers, Level 1 (L1 & HSK 1) starts open and subsequent
+ *     levels auto-unlock cleanly upon reaching >=80% (EN) or >=75% (HSK) mastery.
  */
 
 import { hasWindow } from '../utils/commonHelpers.js';
@@ -30,6 +31,7 @@ export const EN_LEVEL_ORDER = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
 export const EN_ENRICHMENT_TRACKS = new Set(['COLOR', 'NUM', 'BIO', 'ENC']);
 
 export const DEFAULT_BILLING_CONFIG = Object.freeze({
+  lockPaidTiers: true,
   strictSequentialLock: true,
   enAutoUnlockThresholdPct: 80,
   hskAutoUnlockThresholdPct: 75,
@@ -57,9 +59,10 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
     id: 'basic',
     rank: 1,
     name: 'Cơ Bản',
-    badge: 'Khởi Đầu',
+    badge: 'Mở Sẵn · Cấp 1',
     icon: '🌸',
-    tagline: 'Nền tảng Song Ngữ chuẩn học thuật — bắt đầu từ Cấp 1',
+    lockedByDefault: false,
+    tagline: 'Nền tảng Song Ngữ chuẩn học thuật — bắt đầu miễn phí từ Cấp 1',
     defaultPriceVnd: 0,
     defaultDurationLabel: 'Miễn phí trọn đời',
     accentBorder: 'border-pink-300/35',
@@ -69,9 +72,11 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       maxEnLevelIndex: 1, // L1..L2
       enrichmentUnlocked: false,
       maxHskLevel: 2, // HSK 1..2
+      maxHsk30Lessons: 30,
       maxExerciseModes: 2,
+      allowedExerciseModes: ['mcq', 'image_guess'],
       maxArenaStage: 60,
-      allowedGames: ['memory', 'quiz', 'dino'],
+      allowedGames: ['memory', 'quiz', 'dino', 'dino_runner', 'pet'],
       maxExamsPerSuite: 20,
       examDifficulties: ['co_ban', 'chuan'],
       maxScenarios: 100,
@@ -79,23 +84,29 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       aiDailyQuota: 30,
       canExportDocx: false,
       canUseZoom: false,
+      canUseCoStudy: false,
       canUseConnectedSpeech: false,
-      canUseVideoTranslator: false
+      canUseTheoryEncyclopedia: false,
+      canUseChineseWriting: false,
+      canUseStudyAbroad: false,
+      canUseVideoTranslator: false,
+      canUseAiRoleplay: false
     },
     division: {
-      courses: 'Tiếng Anh L1–L2 (Pre-A1→A1) · Tiếng Trung HSK 1–2 · 44 IPA & Pinyin cơ bản (mở tuần tự từ Cấp 1)',
-      exercises: '2 dạng bài tập cốt lõi · Ải 1–60 · 3 Game nền tảng · 100 Tình huống cơ bản',
-      exams: 'Đề thi mẫu nền tảng HSK 1–2 & Tiếng Anh cơ bản (20 bộ/kỳ)',
-      aiAndTools: 'Gia sư AI cơ bản (30 lượt/ngày) · Từ điển song ngữ · Sổ lỗi sai · 20 nền giao diện'
+      courses: 'Tiếng Anh L1–L2 (mở từ L1) · Tiếng Trung HSK 1–2 (30 bài đầu) · 44 IPA & Pinyin nền tảng',
+      exercises: '2 dạng bài tập cốt lõi · Ải 1–60 · 3 Game nền tảng (Lật Thẻ, Khủng Long, Thú Cưng) · 100 Tình huống',
+      exams: '20 bộ đề nền tảng mỗi kỳ (IELTS · TOEIC · VSTEP) & HSK 1–2 (mức Cơ Bản & Chuẩn)',
+      aiAndTools: 'Gia sư AI 30 lượt/ngày · 15 Video HD · Từ điển song ngữ · Sổ lỗi sai · 20 Bộ nền'
     }
   },
   {
     id: 'advanced',
     rank: 2,
     name: 'Nâng Cao',
-    badge: 'Phổ Biến Nhất',
+    badge: '🔒 Phổ Biến Nhất',
     icon: '💎',
-    tagline: 'Bứt tốc A0→B2 & HSK 1–5 kèm luyện đề chuẩn quốc tế',
+    lockedByDefault: true,
+    tagline: 'Bứt tốc A0→B2 & HSK 1–5 · Mở khóa sau khi nộp tiền hoặc Admin duyệt',
     defaultPriceVnd: 199000,
     defaultDurationLabel: '90 ngày (3 tháng)',
     accentBorder: 'border-pink-400/65',
@@ -105,9 +116,11 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       maxEnLevelIndex: 3, // L1..L4
       enrichmentUnlocked: true,
       maxHskLevel: 5, // HSK 1..5
+      maxHsk30Lessons: 70,
       maxExerciseModes: 6,
+      allowedExerciseModes: ['mcq', 'image_guess', 'scramble', 'translate', 'write_hanzi', 'vi_to_build'],
       maxArenaStage: 180,
-      allowedGames: ['memory', 'quiz', 'dino', 'garden', 'pvz', 'tower'],
+      allowedGames: ['memory', 'quiz', 'dino', 'dino_runner', 'pet', 'garden', 'pvz', 'tower', 'maze'],
       maxExamsPerSuite: 500,
       examDifficulties: ['co_ban', 'chuan', 'kha', 'kho'],
       maxScenarios: 500,
@@ -115,23 +128,29 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       aiDailyQuota: 200,
       canExportDocx: true,
       canUseZoom: false,
+      canUseCoStudy: true,
       canUseConnectedSpeech: true,
-      canUseVideoTranslator: false
+      canUseTheoryEncyclopedia: true,
+      canUseChineseWriting: true,
+      canUseStudyAbroad: false,
+      canUseVideoTranslator: false,
+      canUseAiRoleplay: false
     },
     division: {
-      courses: 'Tiếng Anh L1–L4 (A0→B2) + Kho bổ trợ · Tiếng Trung HSK 1–5 · Lý thuyết & 97 mẫu Nối–Bỏ từ · 214 Bộ thủ',
-      exercises: 'Đủ 6 dạng Siêu Bài Tập · Ải 1–180 · 6 Game 3D (gồm Vườn 600 loài & PvZ) · 500 Tình huống SQLite',
-      exams: 'Mở khóa HSK 1–5 & 500 bộ đề IELTS / TOEIC / VSTEP · Chấm lỗi 6 tầng · Xuất Word .docx',
-      aiAndTools: 'Gia sư AI nâng cao (200 lượt/ngày) · Chấm phát âm AI · Phòng học 2–6 máy · 50 Video HD'
+      courses: 'Tiếng Anh L1–L4 (A0→B2) + 4 Kho bổ trợ · HSK 1–5 (70 bài 3.0) · Tập viết 214 Bộ thủ · Full Lý thuyết & 97 Nối–Bỏ từ',
+      exercises: 'Đủ 6 dạng Siêu Bài Tập · Ải 1–180 · 7 Siêu Game 3D (+ Vườn 600 loài, PvZ, Tháp, Mê Cung) · 500 Tình huống',
+      exams: '500 bộ đề/kỳ IELTS · TOEIC · VSTEP & HSK 1–5 (4 mức khó) · Chữa lỗi 6 tầng · Xuất Word .docx',
+      aiAndTools: 'Gia sư AI 200 lượt/ngày · 50 Video HD · Phòng Học & Chơi 2–6 Máy WebRTC · Chấm phát âm AI'
     }
   },
   {
     id: 'vip_pro',
     rank: 3,
     name: 'VIP Pro',
-    badge: 'Toàn Diện Tối Đa',
+    badge: '🔒 Toàn Quyền VIP',
     icon: '👑',
-    tagline: 'Mở toàn bộ học viện A0→C2, HSK 1–9 CTI 3.0 & 3.700+ đề thi',
+    lockedByDefault: true,
+    tagline: 'Mở 100% toàn bộ Học Viện A0→C2, HSK 1–9 CTI 3.0, Zoom & AI Không Giới Hạn',
     defaultPriceVnd: 499000,
     defaultDurationLabel: '365 ngày (Trọn năm)',
     accentBorder: 'border-rose-400/80',
@@ -140,10 +159,12 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
     limits: {
       maxEnLevelIndex: 5, // L1..L6
       enrichmentUnlocked: true,
-      maxHskLevel: 7, // HSK 1..7-9
+      maxHskLevel: 9, // HSK 1..9
+      maxHsk30Lessons: 100,
       maxExerciseModes: 6,
+      allowedExerciseModes: ['mcq', 'image_guess', 'scramble', 'translate', 'write_hanzi', 'vi_to_build'],
       maxArenaStage: 300,
-      allowedGames: ['memory', 'quiz', 'dino', 'garden', 'pvz', 'tower', 'maze', 'monopoly', 'treasure', 'brain_show'],
+      allowedGames: ['memory', 'quiz', 'dino', 'dino_runner', 'pet', 'garden', 'pvz', 'tower', 'maze', 'treasure', 'monopoly', 'brain_sprint', 'brain_show'],
       maxExamsPerSuite: 9999,
       examDifficulties: ['co_ban', 'chuan', 'kha', 'kho', 'sieu_kho', 'dia_nguc', 'thien_ngan_ha', 'sieu_cap_vu_tru'],
       maxScenarios: 1000,
@@ -151,17 +172,154 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       aiDailyQuota: 9999,
       canExportDocx: true,
       canUseZoom: true,
+      canUseCoStudy: true,
       canUseConnectedSpeech: true,
-      canUseVideoTranslator: true
+      canUseTheoryEncyclopedia: true,
+      canUseChineseWriting: true,
+      canUseStudyAbroad: true,
+      canUseVideoTranslator: true,
+      canUseAiRoleplay: true
     },
     division: {
-      courses: 'Full Tiếng Anh L1–L6 (A0→C2) + 4 Kho bổ trợ · Full HSK 1–9 CTI 3.0 (10.896 từ & 200 giáo trình) · 100 Video HD',
-      exercises: 'Toàn bộ 300 Ải Chiến Dịch · Đủ 10 Siêu Game 3D (mở chế độ Địa Ngục / Tận Thế) · 1.000 Tình huống SQLite',
-      exams: 'Full 3.700+ bộ đề IELTS · TOEIC · VSTEP · Siêu đề Anh & HSK 1–9 (đủ 8 độ khó) · Xuất Word không giới hạn',
-      aiAndTools: 'Siêu AI Omni 24/7 không giới hạn · Lớp học Zoom · Dịch phụ đề Video AI · Đồng hồ 3D AI'
+      courses: 'Full Tiếng Anh L1–L6 (A0→C2) + 4 Kho bổ trợ + 18 Poster · Full HSK 1–9 CTI 3.0 (10.896 từ & 100 bài + Du học CSC)',
+      exercises: 'Toàn bộ 300 Ải Chiến Dịch · Đủ 10 Siêu Game 3D (+ Cờ Tỉ Phú, Kho Báu, Brain Show, chế độ Địa Ngục) · 1.000 Tình huống',
+      exams: 'Full 3.700+ bộ đề IELTS · TOEIC · VSTEP · Siêu đề & HSK 1–9 (đủ 8 mức khó đến Siêu Cấp Vũ Trụ) · Xuất Word không giới hạn',
+      aiAndTools: 'Siêu AI Omni Không Giới Hạn · Phòng Học Zoom · Dịch Phụ Đề Video AI · Roleplay AI · 100 Video HD'
     }
   }
 ]);
+
+/**
+ * Complete 12-Row Full-System Comparison Matrix (displayed in Upgrade Modal, Guide & Super Admin)
+ */
+export const SYSTEM_FEATURE_MATRIX = Object.freeze([
+  { id: 'en_courses', icon: '🇬🇧', area: 'Khóa học Tiếng Anh 3D', basic: 'L1–L2 (Mở từ L1)', advanced: 'L1–L4 + 4 Kho Bổ Trợ', vip_pro: 'Full L1–L6 (A0→C2) + Poster' },
+  { id: 'zh_hsk', icon: '🇨🇳', area: 'Từ điển & Giáo trình HSK 3.0', basic: 'HSK 1–2 (30 bài đầu)', advanced: 'HSK 1–5 (70 bài 3.0)', vip_pro: 'Full HSK 1–9 + Du học CSC' },
+  { id: 'theory_writing', icon: '📚', area: 'Lý thuyết, Tập viết & Nối–Bỏ từ', basic: '44 IPA & Pinyin cơ bản', advanced: 'Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: 'Full + Chấm khẩu hình AI' },
+  { id: 'exercises_modes', icon: '📝', area: '6 Dạng Siêu Bài Tập', basic: '2 dạng nền tảng', advanced: 'Đủ 6/6 dạng bài tập', vip_pro: 'Đủ 6/6 + Ngân hàng +2.000 học thuật' },
+  { id: 'arena_stages', icon: '🗺️', area: 'Chiến dịch 300 Ải Vượt Cấp', basic: 'Ải 1 – 60', advanced: 'Ải 1 – 180', vip_pro: 'Full 300/300 Ải' },
+  { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D', basic: '3 Game (Lật thẻ, Khủng long, Pet)', advanced: '7 Game (+ Vườn 600, PvZ, Tháp, Mê cung)', vip_pro: 'Full 10 Game (+ Cờ Tỉ Phú, Kho Báu, IQ Show)' },
+  { id: 'exams_suite', icon: '🏛️', area: 'Đề thi IELTS · TOEIC · VSTEP · HSK', basic: '20 đề/kỳ · HSK 1–2 (2 mức khó)', advanced: '500 đề/kỳ · HSK 1–5 (4 mức khó)', vip_pro: 'Full 3.700+ đề · HSK 1–9 (8 mức Địa ngục)' },
+  { id: 'word_export', icon: '📄', area: 'Xuất đề thi & đáp án Word (.docx)', basic: '🔒 Khóa', advanced: '✅ Mở khóa', vip_pro: '✅ Không giới hạn' },
+  { id: 'scenarios', icon: '🎭', area: '1.000 Tình Huống Giao Tiếp SQLite', basic: '100 tình huống đầu', advanced: '500 tình huống', vip_pro: 'Full 1.000 tình huống + AI Roleplay' },
+  { id: 'videos_translator', icon: '🎬', area: 'Học viện Video & Dịch Phụ Đề AI', basic: '15 Video HD', advanced: '50 Video HD', vip_pro: '100 Video HD + Dịch Video Whisper AI' },
+  { id: 'multiplayer_zoom', icon: '🎥', area: 'Học Đôi 2–6 Máy & Lớp Zoom', basic: '🔒 Khóa', advanced: '✅ Phòng Học & Chơi 2–6 Máy', vip_pro: '✅ Phòng 2–6 Máy + Lớp Học Zoom Live' },
+  { id: 'ai_tutor', icon: '🤖', area: 'Gia Sư Siêu AI Song Ngữ', basic: '30 lượt hỏi / ngày', advanced: '200 lượt hỏi / ngày', vip_pro: '👑 Không giới hạn lượt hỏi 24/7' }
+]);
+
+/**
+ * Module-level route gate catalog (Whole-tab paywall for locked paid modules)
+ */
+export const MODULE_ROUTE_GATES = Object.freeze({
+  english_theory: {
+    requiredTier: 'advanced',
+    title: 'Bách Khoa Lý Thuyết Tiếng Anh A0–C2',
+    icon: '📚',
+    highlights: [
+      '14 chuyên đề ngữ pháp – học thuật song ngữ từ A0 đến C2',
+      'Bảng đối chiếu thì, câu điều kiện, mệnh đề & chiến lược IELTS 8.0+',
+      'Bài tập trắc nghiệm chuyên đề kèm giải thích chi tiết từng bẫy đề'
+    ]
+  },
+  chinese_theory: {
+    requiredTier: 'advanced',
+    title: 'Bách Khoa Lý Thuyết Tiếng Trung HSK 1–9',
+    icon: '🏮',
+    highlights: [
+      '14 chuyên đề ngữ pháp HSK 1–9 chuẩn CTI 3.0 mới nhất',
+      '62 lượng từ cốt lõi, cấu trúc chữ 把 / 被, bổ ngữ & 60 thành ngữ',
+      'Kèm đọc mẫu giọng Bắc Kinh chuẩn & bài luyện áp dụng tức thì'
+    ]
+  },
+  chinese_writing: {
+    requiredTier: 'advanced',
+    title: 'Studio Tập Viết Chữ Hán & 214 Bộ Thủ',
+    icon: '✍️',
+    highlights: [
+      'Mô phỏng bút thuận từng nét trên ô Mễ Tự Cách 米 siêu chi tiết',
+      'Tra cứu & luyện trọn bộ 214 Bộ Thủ Khang Hy kèm phân tích kết cấu',
+      'Chấm điểm nét viết tự động và lưu tiến độ lên đám mây'
+    ]
+  },
+  co_study: {
+    requiredTier: 'advanced',
+    title: 'Phòng Học & Thi Đấu Real-Time 2–6 Máy',
+    icon: '👥',
+    highlights: [
+      'Tạo phòng WebRTC mời 2–6 bạn bè cùng học & thi đấu điểm trực tiếp',
+      'Đồng bộ bài học, chế độ chọn đáp án nhóm và bảng xếp hạng tức thì',
+      'Tích hợp lời mời trực tiếp ngay trong Kênh Chat Chung'
+    ]
+  },
+  video_composer: {
+    requiredTier: 'vip_pro',
+    title: 'Studio Dịch Thuật Video AI Song Ngữ (Whisper AI)',
+    icon: '🎬',
+    highlights: [
+      'Trích xuất & dịch phụ đề song ngữ tự động từ YouTube / MP4 / SRT',
+      'Tách giọng nói bằng Cloudflare Workers AI Whisper siêu chính xác',
+      'Tạo thẻ học Cloze, cẩm nang từ vựng & xuất file Word / SRT tức thì'
+    ]
+  },
+  zoom: {
+    requiredTier: 'vip_pro',
+    title: 'Phòng Học Zoom Trực Tuyến & Bảng Trắng',
+    icon: '🎥',
+    highlights: [
+      'Tham gia & tương tác trực tiếp trong lớp học Zoom chuẩn Học Viện',
+      'Bảng trắng tương tác thời gian thực & lưu ghi chú buổi học',
+      'Hỗ trợ chế độ thu nhỏ PiP vừa nghe giảng vừa làm bài tập'
+    ]
+  }
+});
+
+const GAME_REQUIRED_TIER = Object.freeze({
+  memory: 'basic',
+  quiz: 'basic',
+  dino: 'basic',
+  dino_runner: 'basic',
+  pet: 'basic',
+  garden: 'advanced',
+  pvz: 'advanced',
+  tower: 'advanced',
+  maze: 'advanced',
+  treasure: 'vip_pro',
+  monopoly: 'vip_pro',
+  brain_sprint: 'vip_pro',
+  brain_show: 'vip_pro'
+});
+
+const EXERCISE_MODE_REQUIRED_TIER = Object.freeze({
+  mcq: 'basic',
+  image_guess: 'basic',
+  scramble: 'advanced',
+  translate: 'advanced',
+  write_hanzi: 'advanced',
+  vi_to_build: 'advanced'
+});
+
+const DIFFICULTY_REQUIRED_TIER = Object.freeze({
+  co_ban: 'basic',
+  chuan: 'basic',
+  kha: 'advanced',
+  kho: 'advanced',
+  sieu_kho: 'vip_pro',
+  dia_nguc: 'vip_pro',
+  thien_ngan_ha: 'vip_pro',
+  sieu_cap_vu_tru: 'vip_pro'
+});
+
+const CAPABILITY_REQUIRED_TIER = Object.freeze({
+  docx_export: { tier: 'advanced', label: 'Xuất file Word (.docx) đề thi & đáp án' },
+  connected_speech: { tier: 'advanced', label: '97 mẫu Nối âm – Nuốt âm – Bỏ từ giao tiếp bản xứ' },
+  co_study: { tier: 'advanced', label: 'Phòng Học & Chơi 2–6 Máy Real-Time' },
+  chinese_writing: { tier: 'advanced', label: 'Studio Tập Viết Chữ Hán & 214 Bộ Thủ' },
+  study_abroad_csc: { tier: 'vip_pro', label: 'Phòng Luyện Thi Du Học CSC & Học Bổng Trung Quốc' },
+  video_translator: { tier: 'vip_pro', label: 'Studio Dịch Phụ Đề Video AI (Whisper)' },
+  zoom_classroom: { tier: 'vip_pro', label: 'Phòng Học Zoom Trực Tuyến & Bảng Trắng' },
+  ai_roleplay: { tier: 'vip_pro', label: 'Luyện Nhập Vai Hội Thoại AI 2 Chiều' },
+  hell_difficulty: { tier: 'vip_pro', label: 'Chế độ Địa Ngục · Thiên Ngân Hà · Siêu Cấp Vũ Trụ' }
+});
 
 export function sanitizeTierId(tier) {
   const clean = String(tier || '').trim().toLowerCase();
@@ -210,11 +368,215 @@ export function getRequiredTierForExamIndex(examNumber, suite = 'ielts') {
   return 'vip_pro';
 }
 
+export function getRequiredTierForGame(gameId) {
+  const clean = String(gameId || '').trim().toLowerCase();
+  return GAME_REQUIRED_TIER[clean] || 'advanced';
+}
+
+export function getRequiredTierForExerciseMode(modeId) {
+  const clean = String(modeId || '').trim().toLowerCase();
+  return EXERCISE_MODE_REQUIRED_TIER[clean] || 'advanced';
+}
+
+export function getRequiredTierForDifficulty(diffId) {
+  const clean = String(diffId || 'chuan').trim().toLowerCase();
+  return DIFFICULTY_REQUIRED_TIER[clean] || 'basic';
+}
+
+export function getRequiredTierForScenarioIndex(indexOneBased) {
+  const n = Number(indexOneBased) || 1;
+  if (n <= 100) return 'basic';
+  if (n <= 500) return 'advanced';
+  return 'vip_pro';
+}
+
+export function getRequiredTierForVideoIndex(indexOneBased) {
+  const n = Number(indexOneBased) || 1;
+  if (n <= 15) return 'basic';
+  if (n <= 50) return 'advanced';
+  return 'vip_pro';
+}
+
+export function getRequiredTierForModule(tabId) {
+  return MODULE_ROUTE_GATES[String(tabId || '')]?.requiredTier || 'basic';
+}
+
 export function hasTierAccess(userTier, requiredTier, isAdmin = false) {
   if (isAdmin) return true;
   const uRank = TIER_RANK[sanitizeTierId(userTier)] || 1;
   const rRank = TIER_RANK[sanitizeTierId(requiredTier)] || 1;
   return uRank >= rRank;
+}
+
+/**
+ * Evaluate full-tab/module route access (locks paid modules cleanly until paid or Admin-opened)
+ */
+export function evaluateModuleRouteAccess(tabId, { userTier = 'basic', isAdmin = false, lockPaidTiers = true } = {}) {
+  const gate = MODULE_ROUTE_GATES[String(tabId || '')];
+  if (!gate || !lockPaidTiers) {
+    return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), gate: null, summaryText: 'Đã mở khóa' };
+  }
+  const tierMeta = getTierMeta(gate.requiredTier);
+  const allowed = hasTierAccess(userTier, gate.requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier: gate.requiredTier,
+    tierMeta,
+    gate,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 "${gate.title}" thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa để học ngay.`
+  };
+}
+
+export function evaluateGameAccess(gameId, { userTier = 'basic', isAdmin = false } = {}) {
+  const requiredTier = getRequiredTierForGame(gameId);
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Trò chơi này thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa.`
+  };
+}
+
+export function evaluateExerciseModeAccess(modeId, { userTier = 'basic', isAdmin = false } = {}) {
+  const requiredTier = getRequiredTierForExerciseMode(modeId);
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Dạng bài tập này thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nâng cấp hoặc nhờ Admin mở khóa.`
+  };
+}
+
+export function evaluateArenaStageAccess(stageNum, { userTier = 'basic', isAdmin = false } = {}) {
+  const requiredTier = getRequiredTierForArenaStage(stageNum);
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Ải #${stageNum} thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền mở khóa để tiếp tục vượt ải.`
+  };
+}
+
+export function evaluateExamSuiteAccess({
+  suite = 'ielts',
+  examIndex = 1,
+  difficulty = 'chuan',
+  hskLevel = null,
+  userTier = 'basic',
+  isAdmin = false
+} = {}) {
+  const idxTier = hskLevel ? getRequiredTierForHskLevel(hskLevel) : getRequiredTierForExamIndex(examIndex, suite);
+  const diffTier = getRequiredTierForDifficulty(difficulty);
+  const requiredTier = TIER_RANK[diffTier] > TIER_RANK[idxTier] ? diffTier : idxTier;
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Đề thi này thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa.`
+  };
+}
+
+export function evaluateScenarioAccess(indexOneBased, { userTier = 'basic', isAdmin = false } = {}) {
+  const requiredTier = getRequiredTierForScenarioIndex(indexOneBased);
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Tình huống #${indexOneBased} thuộc ${tierMeta.icon} Gói ${tierMeta.name}.`
+  };
+}
+
+export function evaluateVideoAccess(indexOneBased, { userTier = 'basic', isAdmin = false } = {}) {
+  const requiredTier = getRequiredTierForVideoIndex(indexOneBased);
+  const tierMeta = getTierMeta(requiredTier);
+  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Bài giảng Video #${indexOneBased} thuộc ${tierMeta.icon} Gói ${tierMeta.name}.`
+  };
+}
+
+export function evaluateCapabilityAccess(capabilityKey, { userTier = 'basic', isAdmin = false } = {}) {
+  const meta = CAPABILITY_REQUIRED_TIER[String(capabilityKey || '')];
+  if (!meta) return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), summaryText: 'Đã mở khóa' };
+  const tierMeta = getTierMeta(meta.tier);
+  const allowed = hasTierAccess(userTier, meta.tier, isAdmin);
+  return {
+    allowed,
+    requiredTier: meta.tier,
+    tierMeta,
+    summaryText: allowed
+      ? 'Đã mở khóa'
+      : `🔒 Tính năng "${meta.label}" chỉ mở ở ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa.`
+  };
+}
+
+/**
+ * Smart Upgrade Proration & Wallet Calculator:
+ *  - If user upgrades from active Nâng Cao -> VIP Pro, credits prorated unused value cleanly.
+ *  - Shows exact payable amount and whether Wallet balance covers instant 1-tap activation.
+ */
+export function computeUpgradePayableVnd({
+  currentTier = 'basic',
+  targetTier = 'advanced',
+  expiresAt = null,
+  walletBalance = 0,
+  billingConfig = DEFAULT_BILLING_CONFIG
+} = {}) {
+  const cur = sanitizeTierId(currentTier);
+  const target = sanitizeTierId(targetTier);
+  const prices = billingConfig?.pricesVnd || DEFAULT_BILLING_CONFIG.pricesVnd;
+  const durations = billingConfig?.durationDays || DEFAULT_BILLING_CONFIG.durationDays;
+  const fullPriceVnd = Math.max(0, Number(prices[target] ?? (target === 'vip_pro' ? 499000 : 199000)) || 0);
+
+  let prorationCreditVnd = 0;
+  if (cur === 'advanced' && target === 'vip_pro' && expiresAt) {
+    const remainingMs = Math.max(0, Date.parse(expiresAt) - Date.now());
+    const totalDays = Math.max(1, Number(durations.advanced) || 90);
+    const remainingRatio = Math.min(1, remainingMs / (totalDays * 86400000));
+    const advPrice = Math.max(0, Number(prices.advanced) || 199000);
+    prorationCreditVnd = Math.min(Math.round(advPrice * remainingRatio * 0.85), Math.round(fullPriceVnd * 0.45));
+  }
+
+  const netPriceVnd = Math.max(0, fullPriceVnd - prorationCreditVnd);
+  const wallet = Math.max(0, Number(walletBalance) || 0);
+  const canPayWithWallet = target !== 'basic' && netPriceVnd > 0 && wallet >= netPriceVnd;
+  const shortfallVnd = Math.max(0, netPriceVnd - wallet);
+
+  return {
+    fullPriceVnd,
+    prorationCreditVnd,
+    netPriceVnd,
+    walletBalance: wallet,
+    canPayWithWallet,
+    shortfallVnd
+  };
 }
 
 /**
@@ -250,7 +612,6 @@ export function evaluateEnglishCourseAccess({
     };
   }
 
-  // Enrichment tracks (COLOR, NUM, BIO, ENC) follow tier + L1 completion
   if (EN_ENRICHMENT_TRACKS.has(id)) {
     if (!hasTierAccess(userTier, requiredTier, false)) {
       return {
@@ -261,7 +622,7 @@ export function evaluateEnglishCourseAccess({
         prevLevelId: 'L1',
         prevProgressPct: trackMetrics?.L1?.pct ?? 0,
         thresholdPct,
-        summaryText: `Thuộc gói ${tierMeta.icon} ${tierMeta.name} — Nạp gói để mở khóa ngay`
+        summaryText: `🔒 Thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa ngay`
       };
     }
     return {
@@ -290,7 +651,6 @@ export function evaluateEnglishCourseAccess({
     };
   }
 
-  // Gate 1: Tier Entitlement check
   if (!hasTierAccess(userTier, requiredTier, false)) {
     return {
       allowed: false,
@@ -300,11 +660,10 @@ export function evaluateEnglishCourseAccess({
       prevLevelId: EN_LEVEL_ORDER[levelIdx - 1],
       prevProgressPct: trackMetrics?.[EN_LEVEL_ORDER[levelIdx - 1]]?.pct ?? 0,
       thresholdPct,
-      summaryText: `Cần gói ${tierMeta.icon} ${tierMeta.name} để mở khóa ${id}`
+      summaryText: `🔒 Cần ${tierMeta.icon} Gói ${tierMeta.name} (nộp tiền / Admin duyệt) để mở khóa ${id}`
     };
   }
 
-  // Gate 2: Sequential Progression Lock (only L1 open initially; auto-unlocks when prev >= thresholdPct)
   const prevId = EN_LEVEL_ORDER[levelIdx - 1];
   const prevMetric = trackMetrics?.[prevId] || null;
   const prevPct = Math.round(Number(prevMetric?.pct || 0));
@@ -376,7 +735,7 @@ export function evaluateHskLevelAccess({
       prevHskLevel: lv - 1,
       prevReadinessPct: 0,
       thresholdPct,
-      summaryText: `HSK ${lv === 7 ? '7–9' : lv} thuộc gói ${tierMeta.icon} ${tierMeta.name}`
+      summaryText: `🔒 HSK ${lv === 7 ? '7–9' : lv} thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa`
     };
   }
 
@@ -411,7 +770,7 @@ export function evaluateHskLevelAccess({
 }
 
 // ============================================================================
-// CLIENT SUBSCRIPTION STATE CACHE & CLOUDFLARE SQLITE API SYNC
+// CLIENT SUBSCRIPTION STATE CACHE & CLOUDFLARE SQLITE + LIVE WS SYNC
 // ============================================================================
 
 const subscribers = new Set();
@@ -420,10 +779,12 @@ function readLocalSubscription() {
   const def = {
     tier: 'basic',
     expiresAt: null,
+    daysRemaining: null,
     walletBalance: 0,
+    aiUsage: { used: 0, limit: 30, remaining: 30 },
     orders: [],
     billingConfig: { ...DEFAULT_BILLING_CONFIG },
-    previewTierOverride: '', // Admin-only preview override
+    previewTierOverride: '',
     synced: false,
     updatedAt: 0
   };
@@ -479,16 +840,42 @@ export function getEffectiveUserTier(currentUser = null) {
   if (currentUser?.role === 'admin') {
     return cachedState.previewTierOverride ? sanitizeTierId(cachedState.previewTierOverride) : 'vip_pro';
   }
+  if (cachedState.synced) {
+    return sanitizeTierId(cachedState.tier);
+  }
   const fromUser = currentUser?.subscriptionTier ? sanitizeTierId(currentUser.subscriptionTier) : null;
   const fromCache = sanitizeTierId(cachedState.tier);
   if (fromUser && TIER_RANK[fromUser] > TIER_RANK[fromCache]) return fromUser;
   return fromCache;
 }
 
+export function isAdminUnrestricted(currentUser = null) {
+  return Boolean(currentUser?.role === 'admin' && !cachedState.previewTierOverride);
+}
+
 export function setAdminPreviewTier(tierOrEmpty = '') {
   cachedState = {
     ...cachedState,
     previewTierOverride: tierOrEmpty ? sanitizeTierId(tierOrEmpty) : ''
+  };
+  emitSubscriptionUpdate();
+  return cachedState;
+}
+
+export function applyLiveSubscriptionPush(payload = {}) {
+  const nextTier = sanitizeTierId(payload.tier || cachedState.tier);
+  const nextExpires = payload.expiresAt !== undefined ? payload.expiresAt : cachedState.expiresAt;
+  const daysRemaining = nextExpires
+    ? Math.max(0, Math.ceil((Date.parse(nextExpires) - Date.now()) / 86400000))
+    : null;
+  cachedState = {
+    ...cachedState,
+    tier: nextTier,
+    expiresAt: nextExpires,
+    daysRemaining,
+    walletBalance: payload.walletBalance !== undefined ? Number(payload.walletBalance) || 0 : cachedState.walletBalance,
+    synced: true,
+    updatedAt: Date.now()
   };
   emitSubscriptionUpdate();
   return cachedState;
@@ -510,11 +897,17 @@ export async function fetchMySubscriptionFromServer() {
   try {
     const { data } = await apiRequest('/api/v1/billing/me', { method: 'GET', retries: 1 });
     if (data && typeof data === 'object') {
+      const expiresAt = data.expiresAt || null;
+      const daysRemaining = expiresAt
+        ? Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 86400000))
+        : null;
       cachedState = {
         ...cachedState,
-        tier: sanitizeTierId(data.tier || cachedState.tier),
-        expiresAt: data.expiresAt || null,
+        tier: sanitizeTierId(data.tier || 'basic'),
+        expiresAt,
+        daysRemaining,
         walletBalance: Number(data.walletBalance) || 0,
+        aiUsage: data.aiUsage || cachedState.aiUsage,
         orders: Array.isArray(data.orders) ? data.orders : [],
         billingConfig: {
           ...DEFAULT_BILLING_CONFIG,
@@ -547,6 +940,15 @@ export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', t
       paymentMethod,
       transferNote: String(transferNote || '').trim().slice(0, 220)
     })
+  });
+  await fetchMySubscriptionFromServer();
+  return data;
+}
+
+export async function purchaseTierWithWallet(targetTier) {
+  const { data } = await apiRequest('/api/v1/billing/purchase-wallet', {
+    method: 'POST',
+    body: JSON.stringify({ targetTier: sanitizeTierId(targetTier) })
   });
   await fetchMySubscriptionFromServer();
   return data;

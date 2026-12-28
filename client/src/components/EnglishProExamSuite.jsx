@@ -99,6 +99,15 @@ import {
   isAutopilotFeatureActive,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateExamSuiteAccess,
+  evaluateCapabilityAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
 
 const EXAMS_PER_PAGE = 16; // Strict multiple of 2 & 4 (zero orphan rows!)
 
@@ -1032,6 +1041,13 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [sheetFilter, setSheetFilter] = useState('all');
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserObj);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUserObj);
   const [autoReadFeedback, setAutoReadFeedback] = useState(true);
   const [autoAdvanceState, setAutoAdvanceState] = useState(null);
   const [lobbyExportBusy, setLobbyExportBusy] = useState('');
@@ -1142,9 +1158,25 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   useEffect(() => () => cancelAutoAdvance(), [cancelAutoAdvance]);
 
   const launchBuiltExam = useCallback((examObj, mode = 'practice', diffOverride = null) => {
+    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
+    if (!examObj?.isWrongBookDrill) {
+      const numMatch = String(examObj?.code || examObj?.id || '').match(/(\d+)/);
+      const examIdx = Number(examObj?.number || examObj?.index || (numMatch ? numMatch[1] : 1)) || 1;
+      const examGate = evaluateExamSuiteAccess({
+        suite: examObj?.track || 'ielts',
+        examIndex: examIdx,
+        difficulty: diffId,
+        userTier: effectiveUserTier,
+        isAdmin: adminUnrestrictedTier
+      });
+      if (!examGate.allowed) {
+        addToast?.(examGate.summaryText, 'warning');
+        openSubscriptionUpgradeModal({ tier: examGate.requiredTier, reason: examGate.summaryText });
+        return;
+      }
+    }
     stopSpeaking();
     cancelAutoAdvanceRef.current?.();
-    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
     const readyExam = (examObj?.isWrongBookDrill || examObj?.isPhotoAnchored) ? examObj : applyDifficultyToExam(examObj, diffId, 'en');
     if (!readyExam.isWrongBookDrill) {
       setSourceExamBeforeRetry(readyExam);
@@ -1179,13 +1211,27 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   }, [selectedDifficulty]);
 
   const handleSelectExamCard = useCallback((examMeta, mode = 'practice') => {
+    const numMatch = String(examMeta?.code || examMeta?.id || '').match(/(\d+)/);
+    const examIdx = Number(examMeta?.number || examMeta?.index || (numMatch ? numMatch[1] : 1)) || 1;
+    const examGate = evaluateExamSuiteAccess({
+      suite: examMeta?.track || 'ielts',
+      examIndex: examIdx,
+      difficulty: selectedDifficulty || DEFAULT_EXAM_DIFFICULTY,
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!examGate.allowed) {
+      addToast?.(examGate.summaryText, 'warning');
+      openSubscriptionUpgradeModal({ tier: examGate.requiredTier, reason: examGate.summaryText });
+      return;
+    }
     if (mode === 'exam') {
       setPreExamLobby({ meta: examMeta, mode: 'exam', fullLength: false });
       scrollToTop(true);
       return;
     }
     launchBuiltExam(buildEnglishExamFromMeta(examMeta, { fullLength: false }), 'practice');
-  }, [launchBuiltExam]);
+  }, [launchBuiltExam, selectedDifficulty, effectiveUserTier, adminUnrestrictedTier, addToast]);
 
   const handleSubmitExam = useCallback(() => {
     if (!activeExam || submitted) return;
@@ -1337,6 +1383,15 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
   const handleLobbyExportDocx = useCallback(async (meta, fullLength, mode) => {
     if (!meta || lobbyExportBusy) return;
+    const docGate = evaluateCapabilityAccess('docx_export', {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!docGate.allowed) {
+      addToast?.(docGate.summaryText, 'warning');
+      openSubscriptionUpgradeModal({ tier: docGate.requiredTier, reason: docGate.summaryText });
+      return;
+    }
     setLobbyExportBusy(mode);
     try {
       const built = buildEnglishExamFromMeta(meta, { fullLength });

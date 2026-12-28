@@ -25,6 +25,14 @@ import {
 } from 'lucide-react';
 import { HSK_EXAMS_DATABASE, HSK_EXAMS_STATS } from '../constants/hskExamsDatabase.js';
 import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateExamSuiteAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
+import {
   HSK_CBT_TIER_BLUEPRINTS,
   HSK_CBT_EVENT,
   SKILL_META,
@@ -293,6 +301,13 @@ export default function HskExamSuite({
   const [paperMode, setPaperMode] = useState(false); // Cosmic Dark Cổ Việt Mực Đêm default!
   const [showPinyinHint, setShowPinyinHint] = useState(true);
   const [submitted, setSubmitted] = useState(false);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserObj);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUserObj);
   const [lastAttemptSummary, setLastAttemptSummary] = useState(null);
   const [reviewFilter, setReviewFilter] = useState('all'); // 'all' | 'wrong' | 'flagged'
   const [confirmSubmitWarn, setConfirmSubmitWarn] = useState(false);
@@ -424,6 +439,21 @@ export default function HskExamSuite({
   }, []);
 
   const launchExamNow = useCallback(async (exam, mode = 'practice', diffOverride = null) => {
+    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
+    if (!exam?.isWrongBookDrill) {
+      const hskGate = evaluateExamSuiteAccess({
+        suite: 'hsk',
+        hskLevel: Number(exam?.level) || 1,
+        difficulty: diffId,
+        userTier: effectiveUserTier,
+        isAdmin: adminUnrestrictedTier
+      });
+      if (!hskGate.allowed) {
+        addToast?.(hskGate.summaryText, 'warning');
+        openSubscriptionUpgradeModal({ tier: hskGate.requiredTier, reason: hskGate.summaryText });
+        return;
+      }
+    }
     stopSpeaking();
     cancelAutoAdvanceRef.current?.();
     let readyExam = exam;
@@ -437,7 +467,6 @@ export default function HskExamSuite({
         setExpandingExam(false);
       }
     }
-    const diffId = diffOverride || selectedDifficulty || DEFAULT_EXAM_DIFFICULTY;
     if (!readyExam.isWrongBookDrill && !readyExam.isPhotoAnchored) {
       readyExam = applyDifficultyToExam(readyExam, diffId, 'zh');
       setSourceExamBeforeRetry(readyExam);

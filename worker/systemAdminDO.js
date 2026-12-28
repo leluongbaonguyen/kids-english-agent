@@ -931,6 +931,14 @@ export class SystemAdminDO extends DurableObject {
         breakdown_json TEXT NOT NULL DEFAULT '{}',
         triggered_by TEXT NOT NULL DEFAULT 'auto_alarm'
       );
+
+      CREATE TABLE IF NOT EXISTS ai_daily_usage (
+        user_id TEXT NOT NULL,
+        usage_date TEXT NOT NULL,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, usage_date)
+      );
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -4778,6 +4786,22 @@ export class SystemAdminDO extends DurableObject {
     }
   }
 
+  _sendToUserWebSockets(userId, payloadObj) {
+    if (!userId || typeof this.ctx.getWebSockets !== 'function') return 0;
+    const uid = String(userId);
+    const serialized = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
+    let sent = 0;
+    for (const ws of this._getTaggedWebSockets(`u:${uid}`)) {
+      try {
+        const att = ws.deserializeAttachment();
+        if (!att || String(att.userId || '') !== uid) continue;
+        ws.send(serialized);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
+  }
+
   _closeWebSocketsForUser(userId, excludeSessionId = null, reason = 'Phiên đăng nhập đã bị thu hồi.') {
     if (!userId || typeof this.ctx.getWebSockets !== 'function') return;
     const uid = String(userId);
@@ -7493,13 +7517,160 @@ export class SystemAdminDO extends DurableObject {
         reviewedAt: o.reviewed_at || null,
         createdAt: o.created_at
       }));
+    const aiUsage = this.getAiDailyUsageStatus(user);
+    const daysRemaining = sub.expires_at
+      ? Math.max(0, Math.ceil((Date.parse(sub.expires_at) - Date.now()) / 86400000))
+      : null;
     return {
       ok: true,
       tier: this._sanitizeTier(sub.tier),
       expiresAt: sub.expires_at || null,
+      daysRemaining,
       walletBalance: Number(sub.wallet_balance) || 0,
+      aiUsage,
       orders,
       billingConfig: this.getBillingConfig()
+    };
+  }
+
+  getAiDailyUsageStatus(user) {
+    const sub = this._getUserSubscriptionRow(user.id, user.role);
+    const tier = this._sanitizeTier(sub.tier);
+    const isUnlimited = user.role === 'admin' || tier === 'vip_pro';
+    const limit = isUnlimited ? 9999 : tier === 'advanced' ? 200 : 30;
+    const today = new Date().toISOString().slice(0, 10);
+    let used = 0;
+    try {
+      const row = this.ctx.storage.sql
+        .exec('SELECT used_count FROM ai_daily_usage WHERE user_id = ? AND usage_date = ? LIMIT 1', String(user.id), today)
+        .toArray()[0];
+      used = Number(row?.used_count) || 0;
+    } catch {}
+    return {
+      tier,
+      used,
+      limit,
+      remaining: isUnlimited ? 9999 : Math.max(0, limit - used),
+      unlimited: isUnlimited
+    };
+  }
+
+  checkAndConsumeAiQuota(user) {
+    if (!user || !user.id) return { allowed: false, status: 401, error: 'Unauthorized' };
+    const st = this.getAiDailyUsageStatus(user);
+    if (!st.unlimited && st.used >= st.limit) {
+      const nextTier = st.tier === 'basic' ? 'advanced' : 'vip_pro';
+      return {
+        allowed: false,
+        status: 402,
+        code: 'TIER_QUOTA_EXCEEDED',
+        tier: st.tier,
+        requiredTier: nextTier,
+        used: st.used,
+        limit: st.limit,
+        error: `Bạn đã dùng hết ${st.limit} lượt Gia sư AI hôm nay của gói ${st.tier === 'basic' ? 'Cơ Bản' : 'Nâng Cao'}. Hãy nâng cấp gói ${nextTier === 'vip_pro' ? 'VIP Pro (không giới hạn)' : 'Nâng Cao (200 lượt/ngày)'} để tiếp tục học ngay!`
+      };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    try {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO ai_daily_usage (user_id, usage_date, used_count, updated_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(user_id, usage_date) DO UPDATE SET used_count = used_count + 1, updated_at = excluded.updated_at`,
+        String(user.id),
+        today,
+        now
+      );
+    } catch {}
+    return {
+      allowed: true,
+      tier: st.tier,
+      used: st.used + 1,
+      limit: st.limit,
+      remaining: st.unlimited ? 9999 : Math.max(0, st.limit - (st.used + 1)),
+      unlimited: st.unlimited
+    };
+  }
+
+  checkUserFeatureEntitlement(user, requiredTier = 'advanced') {
+    if (!user || !user.id) return { allowed: false, status: 401, error: 'Unauthorized' };
+    if (user.role === 'admin') return { allowed: true, tier: 'vip_pro', requiredTier };
+    const sub = this._getUserSubscriptionRow(user.id, user.role);
+    const currentTier = this._sanitizeTier(sub.tier);
+    const rank = { basic: 1, advanced: 2, vip_pro: 3 };
+    const req = this._sanitizeTier(requiredTier);
+    const allowed = (rank[currentTier] || 1) >= (rank[req] || 1);
+    return {
+      allowed,
+      status: allowed ? 200 : 402,
+      code: allowed ? 'OK' : 'TIER_LOCKED',
+      tier: currentTier,
+      requiredTier: req,
+      error: allowed
+        ? ''
+        : `Tính năng này bị khóa ở gói Cơ Bản — yêu cầu ${req === 'vip_pro' ? '👑 Gói VIP Pro' : '💎 Gói Nâng Cao'} (nộp tiền hoặc Admin mở khóa).`
+    };
+  }
+
+  purchaseTierWithWallet(user, rawTargetTier) {
+    const sql = this.ctx.storage.sql;
+    const targetTier = this._sanitizeTier(rawTargetTier);
+    if (targetTier === 'basic') {
+      return { ok: false, status: 400, error: 'Gói Cơ Bản đã miễn phí sẵn.' };
+    }
+    const sub = this._getUserSubscriptionRow(user.id, user.role);
+    const currentTier = this._sanitizeTier(sub.tier);
+    const cfg = this.getBillingConfig();
+    const fullPrice = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    let prorationCredit = 0;
+    if (currentTier === 'advanced' && targetTier === 'vip_pro' && sub.expires_at) {
+      const remMs = Math.max(0, Date.parse(sub.expires_at) - Date.now());
+      const advDays = Math.max(1, Number(cfg.durationDays?.advanced) || 90);
+      const advPrice = Number(cfg.pricesVnd?.advanced) || 199000;
+      prorationCredit = Math.min(Math.round(advPrice * Math.min(1, remMs / (advDays * 86400000)) * 0.85), Math.round(fullPrice * 0.45));
+    }
+    const netPrice = Math.max(0, fullPrice - prorationCredit);
+    const wallet = Number(sub.wallet_balance) || 0;
+    if (wallet < netPrice) {
+      return {
+        ok: false,
+        status: 402,
+        error: `Số dư ví hiện tại (${wallet.toLocaleString('vi-VN')}đ) chưa đủ để mở gói ${targetTier === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'} (${netPrice.toLocaleString('vi-VN')}đ). Vui lòng chuyển khoản VietQR hoặc liên hệ Admin!`
+      };
+    }
+
+    const remainingWallet = Math.max(0, wallet - netPrice);
+    const now = new Date().toISOString();
+    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const orderCode = `KA-WAL-${rand}`;
+    const id = `ord_${Date.now()}_${rand}`;
+    sql.exec(
+      `INSERT INTO topup_orders (id, order_code, user_id, username, display_name, target_tier, amount_vnd, payment_method, transfer_note, status, reviewed_by, reviewed_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'wallet', ?, 'approved', 'AutoWallet', ?, ?)`,
+      id,
+      orderCode,
+      String(user.id),
+      String(user.username || ''),
+      String(user.displayName || user.name || user.username || ''),
+      targetTier,
+      netPrice,
+      `Thanh toán tức thì bằng số dư ví (ưu đãi khấu trừ ${prorationCredit.toLocaleString('vi-VN')}đ)`,
+      now,
+      now
+    );
+    const subRes = this.setUserSubscription(
+      user.id,
+      { tier: targetTier, walletBalance: remainingWallet },
+      `Wallet:${orderCode}`
+    );
+    return {
+      ok: true,
+      orderCode,
+      paidVnd: netPrice,
+      prorationCreditVnd: prorationCredit,
+      subscription: subRes,
+      message: `🎉 Thanh toán thành công bằng ví! Đã mở khóa ngay ${targetTier === 'vip_pro' ? '👑 Gói VIP Pro' : '💎 Gói Nâng Cao'}.`
     };
   }
 
@@ -7585,6 +7756,16 @@ export class SystemAdminDO extends DurableObject {
     } catch {}
     const rev = this._bumpRevision(actor);
     this._recordAudit('BILLING.USER_TIER_SET', 'USER', targetId, `Cập nhật gói ${tier} (${days || '∞'} ngày, ví ${walletBalance}đ) cho ${uRow.username}`, actor);
+    this._sendToUserWebSockets(targetId, {
+      type: 'subscription_updated',
+      userId: targetId,
+      tier,
+      expiresAt,
+      walletBalance,
+      actor: String(actor || 'SuperAdmin'),
+      revision: rev,
+      serverTime: Date.now()
+    });
     return { ok: true, userId: targetId, tier, expiresAt, walletBalance, revision: rev };
   }
 
@@ -7820,12 +8001,24 @@ export class SystemAdminDO extends DurableObject {
     };
 
     const tierCounts = { basic: 0, advanced: 0, vip_pro: 0 };
+    const usersTiers = [];
     try {
-      const users = sql.exec('SELECT id, role, subscription_tier FROM users').toArray();
+      const users = sql.exec('SELECT id, username, display_name, role, status, subscription_tier, unlocked_levels_json FROM users ORDER BY created_at DESC LIMIT 200').toArray();
       for (const u of users) {
         const sub = this._getUserSubscriptionRow(u.id, u.role);
         const t = this._sanitizeTier(sub.tier);
         tierCounts[t] = (tierCounts[t] || 0) + 1;
+        usersTiers.push({
+          id: u.id,
+          username: u.username,
+          displayName: u.display_name || u.username,
+          role: u.role,
+          status: u.status,
+          tier: t,
+          expiresAt: sub.expires_at || null,
+          walletBalance: Number(sub.wallet_balance) || 0,
+          unlockedLevels: safeJsonParse(u.unlocked_levels_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false })
+        });
       }
     } catch {}
 
@@ -7904,6 +8097,7 @@ export class SystemAdminDO extends DurableObject {
       ok: true,
       billingConfig,
       tierCounts,
+      usersTiers,
       approvedRevenueVnd,
       pendingOrdersCount: orders.filter((o) => o.status === 'pending').length,
       orders,

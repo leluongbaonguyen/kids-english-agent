@@ -35,6 +35,15 @@ import {
   extractYouTubeId,
   setVideoComposerHandoff,
 } from '../services/videoComposerService.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateVideoAccess,
+  evaluateCapabilityAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
 
 const STORAGE_WATCHED_KEY = 'kids_video_watched_v1';
 const STORAGE_BOOKMARK_KEY = 'kids_video_bookmarks_v1';
@@ -213,12 +222,33 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
   };
 
   const handleSelectVideo = (video) => {
+    const curUser = (() => { try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; } })();
+    const idx = Math.max(1, allVideos.findIndex((v) => v.id === video?.id) + 1);
+    const vidGate = evaluateVideoAccess(idx, {
+      userTier: getEffectiveUserTier(curUser),
+      isAdmin: isAdminUnrestricted(curUser)
+    });
+    if (!vidGate.allowed) {
+      addToast?.(vidGate.summaryText, 'warning');
+      openSubscriptionUpgradeModal({ tier: vidGate.requiredTier, reason: vidGate.summaryText });
+      return;
+    }
     setActiveVideoId(video.id);
     setIsPlayerMounted(true);
     markSubsystemActive('video_academy_player', 18);
   };
 
   const handleOpenInComposer = (video = null) => {
+    const curUser = (() => { try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; } })();
+    const compGate = evaluateCapabilityAccess('video_translator', {
+      userTier: getEffectiveUserTier(curUser),
+      isAdmin: isAdminUnrestricted(curUser)
+    });
+    if (!compGate.allowed) {
+      addToast?.(compGate.summaryText, 'warning');
+      openSubscriptionUpgradeModal({ tier: 'vip_pro', reason: compGate.summaryText });
+      return;
+    }
     if (video) setVideoComposerHandoff(video);
     if (onNavigateTab) {
       onNavigateTab('video_composer');

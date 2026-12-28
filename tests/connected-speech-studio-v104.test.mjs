@@ -65,5 +65,5 @@ test('v104 ConnectedSpeechMasterStudio wires cleanly into Phonetics, English The
   assert.ok(zhTheorySrc.includes('data-zh-theory-connected-link="true"'));
   assert.ok(scenariosSrc.includes('data-scenarios-connected-link="true"'));
   assert.ok(homeSrc.includes('Nối–Bỏ Từ Giao Tiếp'));
-  assert.ok(swSrc.includes("CACHE_VERSION = 'v116'"));
+  assert.ok(swSrc.includes("CACHE_VERSION = 'v117'"));
 });

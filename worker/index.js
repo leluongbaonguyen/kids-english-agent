@@ -3100,6 +3100,10 @@ export default {
       }
       const pwdBlockTr = passwordChangeBlockedResponse(actor);
       if (pwdBlockTr) return pwdBlockTr;
+      const vipCheckTr = await getAdminStub().checkUserFeatureEntitlement(actor, 'vip_pro');
+      if (!vipCheckTr?.allowed) {
+        return jsonResponse({ ok: false, code: 'TIER_LOCKED', requiredTier: 'vip_pro', error: vipCheckTr?.error || 'Cần gói VIP Pro để dùng Dịch Video AI.' }, 402, reqHeaders);
+      }
 
       const body = await request.json().catch(() => ({}));
       const rawLines = Array.isArray(body?.lines) ? body.lines : [];
@@ -3136,6 +3140,10 @@ export default {
       }
       const pwdBlockWs = passwordChangeBlockedResponse(actor);
       if (pwdBlockWs) return pwdBlockWs;
+      const vipCheckWs = await getAdminStub().checkUserFeatureEntitlement(actor, 'vip_pro');
+      if (!vipCheckWs?.allowed) {
+        return jsonResponse({ ok: false, code: 'TIER_LOCKED', requiredTier: 'vip_pro', error: vipCheckWs?.error || 'Cần gói VIP Pro để tách giọng nói Whisper AI.' }, 402, reqHeaders);
+      }
 
       if (!env.AI || typeof env.AI.run !== 'function') {
         return jsonResponse({ ok: false, error: 'Workers AI Whisper chưa được bật trên môi trường này.', code: 'WHISPER_UNAVAILABLE' }, 501, reqHeaders);
@@ -3240,6 +3248,10 @@ export default {
         return jsonResponse({ ok: true, profiles: listAllRoleplayProfiles() }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=60' });
       }
       if (url.pathname === '/api/v1/scenarios/ai-roleplay' && method === 'POST') {
+        const vipCheckRp = await adminStub.checkUserFeatureEntitlement(actor, 'vip_pro');
+        if (!vipCheckRp?.allowed) {
+          return jsonResponse({ ok: false, code: 'TIER_LOCKED', requiredTier: 'vip_pro', error: vipCheckRp?.error || 'Cần gói VIP Pro để dùng AI Roleplay 2 chiều.' }, 402, reqHeaders);
+        }
         const body = await request.json().catch(() => ({}));
         const roleplayOut = await generateLiveRoleplayTurn(body, env);
         return jsonResponse(roleplayOut, roleplayOut.ok ? 200 : 400, reqHeaders);
@@ -3711,6 +3723,17 @@ export default {
             }
             const pwdBlockAi = passwordChangeBlockedResponse(actorUser);
             if (pwdBlockAi) return pwdBlockAi;
+            const aiQuotaRes = await getAdminStub().checkAndConsumeAiQuota(actorUser);
+            if (aiQuotaRes && !aiQuotaRes.allowed) {
+              return jsonResponse({
+                ok: false,
+                code: aiQuotaRes.code || 'TIER_QUOTA_EXCEEDED',
+                requiredTier: aiQuotaRes.requiredTier || 'advanced',
+                used: aiQuotaRes.used,
+                limit: aiQuotaRes.limit,
+                error: aiQuotaRes.error
+              }, 402, reqHeaders);
+            }
             if (actorUser) {
               const allowPlanner = isMinhAnhPlannerAccount(actorUser);
               const planRes = allowPlanner ? await getAdminStub().getDailyPlan(actorUser.id) : { items: [] };
@@ -4570,6 +4593,17 @@ export default {
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
       const res = await getAdminStub().redeemVoucherCode(user, body?.code || '');
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/billing/purchase-wallet' && method === 'POST') {
+      const rl = checkRateLimit(request, 'billing_wallet_buy', 12, 60_000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thao tác quá nhanh, vui lòng chờ.' }, 429, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
+      const body = await safeReadBody(request, 2048);
+      const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '');
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 

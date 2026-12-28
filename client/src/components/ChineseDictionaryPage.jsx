@@ -82,6 +82,14 @@ import {
   consumeChineseRoadmapTarget,
   ROADMAP_DEEP_LINK_EVENT
 } from '../services/roadmapService.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateCapabilityAccess
+} from '../services/subscriptionTierEngine.js';
+import { TierLockedGateOverlay } from './TierLockedGateOverlay.jsx';
 
 const HskExamSuite = lazyWithRetry(() => import('./HskExamSuite.jsx'));
 const Hsk30CurriculumSuite = lazyWithRetry(() => import('./Hsk30CurriculumSuite.jsx'));
@@ -442,6 +450,17 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
   const [selectedHsk, setSelectedHsk] = useState(
     () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? String(Math.min(6, Number(initialZhJump.hskLevel) || 1)) : 'all')
   );
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserObj);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUserObj);
+  const cscGate = evaluateCapabilityAccess('study_abroad_csc', {
+    userTier: effectiveUserTier,
+    isAdmin: adminUnrestrictedTier
+  });
   const [selectedHsk30, setSelectedHsk30] = useState(
     () => (initialZhJump?.hskLevel && initialZhJump.hskLevel !== 'all' ? String(Math.min(7, Number(initialZhJump.hskLevel) || 1)) : 'all')
   ); // 'all' | '1'..'6' | '7'
@@ -945,6 +964,22 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
       </div>
 
       {activeSection === 'study_abroad_prep' ? (
+        !cscGate.allowed ? (
+          <TierLockedGateOverlay
+            requiredTier="vip_pro"
+            title="Trung Tâm Luyện Thi Du Học CSC & Học Bổng Trung Quốc (HSK 6–9)"
+            icon="✈️"
+            summaryText={cscGate.summaryText}
+            highlights={[
+              'Trọn bộ 100 đề chuyên sâu ôn thi Học bổng Chính phủ Trung Quốc (CSC)',
+              'Kho từ vựng học thuật HSK 6–9 chuẩn CTI 3.0 mới nhất',
+              'Chiến lược viết luận, phỏng vấn học bổng & chấm điểm tự động'
+            ]}
+            currentTier={effectiveUserTier}
+            currentUser={currentUserObj}
+            onGoHome={() => setActiveSection('dictionary')}
+          />
+        ) : (
         <React.Suspense
           fallback={
             <div className="rounded-3xl border border-slate-800 bg-slate-950 p-10 text-center text-emerald-300 font-black">
@@ -970,6 +1005,7 @@ export default function ChineseDictionaryPage({ onNavigateTab, addToast }) {
             }}
           />
         </React.Suspense>
+        )
       ) : activeSection === 'curriculum_30' ? (
         <React.Suspense
           fallback={

@@ -1,0 +1,47 @@
+1
+00:00:00,450 --> 00:00:22,370
+Kids Academy Pro V20.0 — Học viện song ngữ Anh – Trung 3D tích hợp AI, hơn 3.700 đề thi thật và 10 siêu game giáo dục trên MỘT nền tảng duy nhất.
+
+2
+00:00:23,320 --> 00:00:51,160
+Hệ sinh thái nội dung khổng lồ đã sẵn sàng vận hành: 3.700+ đề thi 100 câu, 1.500+ từ Anh 3D, 2.329 mục từ điển Trung, 1.000 tình huống SQLite và 1.000 thao tác game.
+
+3
+00:00:52,110 --> 00:01:18,470
+1.500 từ vựng Anh 3D qua lộ trình 6 cấp độ A0→C2, 44 âm IPA, từ điển Longman, 14 chuyên đề ngữ pháp (166 động từ BQT & 82 Phrasal Verbs) và chấm phát âm AI.
+
+4
+00:01:19,420 --> 00:01:44,840
+2.329 mục từ điển Hán–Việt, đủ 214 Bộ thủ Khang Hy, Studio luyện viết bút thuận từng nét, ma trận Pinyin 21×36, 62 lượng từ & 60 thành ngữ tứ tự.
+
+5
+00:01:45,790 --> 00:02:12,410
+Tính năng độc đáo hiếm nền tảng nào có: 97 mẫu Nối từ, Nuốt âm, Đồng hóa, Hợp âm & Bỏ từ tự nhiên (60 Anh + 37 Trung), so sánh Chậm vs Bản xứ.
+
+6
+00:02:13,360 --> 00:02:44,840
+500 đề IELTS + 500 TOEIC + 500 VSTEP + 1.000 Siêu đề Anh + 1.200 Siêu đề HSK. Mỗi đề 100 câu không trùng, 1.000 ảnh thật, chấm điểm sâu & xuất file Word .docx.
+
+7
+00:02:45,790 --> 00:03:14,510
+20 chủ đề giao tiếp SQLite thật (20.000 trang hội thoại), đối thoại trực tiếp với AI, cùng 100 video bài giảng HD & dịch phụ đề YouTube/MP4 bằng AI.
+
+8
+00:03:15,460 --> 00:03:41,830
+Học mà chơi, chơi buộc phải học: 8 Siêu Game 3D, Vườn Thực Vật 600 loài, Plant vs Zombie học tập, 300 ải chiến dịch & 1.000 thao tác độc bản.
+
+9
+00:03:42,780 --> 00:04:05,260
+Phòng học & chơi 2–6 máy trực tuyến, Kênh Chat Chung liên kết banner thông báo, lớp học Zoom, Gia sư AI 24/7, Đồng hồ 3D & Sổ Lỗi Sai thông minh.
+
+10
+00:04:06,210 --> 00:04:30,990
+20 siêu linh vật 3D, 6 bộ font tiếng Việt chuẩn dấu, Cosmic Dark & Sáng Dịu, Tự ngủ đông 4 tầng chống lag máy cũ & chạy mượt PWA mọi thiết bị.
+
+11
+00:04:31,940 --> 00:04:59,910
+Kiến trúc Cloudflare Workers + Durable Objects SQLite siêu nhanh, đa tài khoản cô lập Vault, phân quyền 4 cấp, Banner khóa cố định & sẵn sàng đóng gói bán gói SaaS.
+
+12
+00:05:00,860 --> 00:05:24,930
+Kids Academy Pro V20.0 — Học dễ hiểu, chơi mê say, sẵn sàng đồng hành cùng Gia đình, Trung tâm ngoại ngữ & Trường học!

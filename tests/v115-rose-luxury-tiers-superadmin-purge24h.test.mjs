@@ -160,5 +160,5 @@ test('v115 Automatic 24-Hour Permanent Ephemeral Data Purge & Super Admin SQLite
   assert.ok(headerSrc.includes('data-header-live-update-pill="true"'));
 
   const swSrc = readUtf8('client/public/sw.js');
-  assert.ok(swSrc.includes("const CACHE_VERSION = 'v116';"));
+  assert.ok(swSrc.includes("const CACHE_VERSION = 'v117';"));
 });

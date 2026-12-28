@@ -190,5 +190,5 @@ test('v113 Codebase cleanup deletes orphan appMeta.js, fixes duplicate key, stri
   assert.deepEqual(offending, [], `Found active backdrop-blur classes in JSX: ${offending.join(', ')}`);
 
   const swJs = readUtf8('client/public/sw.js');
-  assert.ok(swJs.includes("const CACHE_VERSION = 'v116';"));
+  assert.ok(swJs.includes("const CACHE_VERSION = 'v117';"));
 });

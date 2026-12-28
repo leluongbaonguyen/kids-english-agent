@@ -40,6 +40,14 @@ import {
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
 import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateScenarioAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
+import {
   buildScenarioCastVoices,
   resolveCharacterVoice,
   resolveUserDialogueVoice,
@@ -492,6 +500,13 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   const [waitingSpeechToAdvance, setWaitingSpeechToAdvance] = useState(false);
 
   const [activeScenario, setActiveScenario] = useState(null);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserObj);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUserObj);
   const [loadingScenario, setLoadingScenario] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [selectedChoices, setSelectedChoices] = useState({});
@@ -669,6 +684,17 @@ export default function DailyScenariosStudioPage({ addToast, onNavigateTab }) {
   }, []);
 
   const openScenario = useCallback(async (scenarioId) => {
+    const numMatch = String(scenarioId || '').match(/(\d+)/);
+    const scenNum = numMatch ? Number(numMatch[1]) : 1;
+    const scenGate = evaluateScenarioAccess(scenNum, {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!scenGate.allowed) {
+      addToast?.(scenGate.summaryText, 'warning');
+      openSubscriptionUpgradeModal({ tier: scenGate.requiredTier, reason: scenGate.summaryText });
+      return;
+    }
     setLoadingScenario(true);
     setSpokenResult(null);
     setDictSearchResult(null);

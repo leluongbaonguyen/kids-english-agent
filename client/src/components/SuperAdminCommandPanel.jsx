@@ -71,6 +71,28 @@ export default function SuperAdminCommandPanel({
     walletBalance: ''
   });
   const [previewTier, setPreviewTier] = useState(() => getLocalSubscriptionState().previewTierOverride || '');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
+  const [userTierSearch, setUserTierSearch] = useState('');
+
+  const handleQuickTierAction = async (userRow, nextTier, extra = {}) => {
+    setSaving(true);
+    try {
+      const payload = {
+        tier: nextTier,
+        durationDays: nextTier === 'basic' ? 0 : nextTier === 'vip_pro' ? 365 : 90,
+        ...extra
+      };
+      await adminApi.setUserSubscription(userRow.id, payload);
+      const label = nextTier === 'basic' ? '🔒 Khóa về Cơ Bản' : nextTier === 'vip_pro' ? '👑 Mở VIP Pro (365d)' : '💎 Mở Nâng Cao (90d)';
+      addToast?.(`⚡ Live WS: Đã ${label} cho @${userRow.username}!`, 'success');
+      await loadOverview();
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Cập nhật nhanh thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -236,7 +258,14 @@ export default function SuperAdminCommandPanel({
   }
 
   const tierCounts = overview?.tierCounts || { basic: 0, advanced: 0, vip_pro: 0 };
+  const usersTiers = overview?.usersTiers || [];
   const orders = overview?.orders || [];
+  const filteredOrders = orderStatusFilter === 'all' ? orders : orders.filter((o) => o.status === orderStatusFilter);
+  const filteredUsersTiers = usersTiers.filter((u) => {
+    if (!userTierSearch.trim()) return true;
+    const q = userTierSearch.trim().toLowerCase();
+    return String(u.username || '').toLowerCase().includes(q) || String(u.displayName || '').toLowerCase().includes(q);
+  });
   const vouchers = overview?.vouchers || [];
   const ephCounts = overview?.ephemeralCounts || {};
   const coreCounts = overview?.protectedCoreCounts || {};
@@ -332,23 +361,41 @@ export default function SuperAdminCommandPanel({
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* Pending & Recent Top-Up Orders */}
         <section className="rounded-3xl border border-pink-400/35 bg-slate-950/80 p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-white flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-pink-300" />
-              <span>Đơn Nạp Tiền Mở Khóa Gói ({orders.length})</span>
+              <span>Đơn Nạp Tiền Mở Khóa Gói ({filteredOrders.length}/{orders.length})</span>
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-300/45 text-amber-200 text-[10px] font-black">
-              {overview?.pendingOrdersCount || 0} chờ duyệt
-            </span>
+            <div className="flex items-center gap-1 text-[10px] font-black">
+              {[
+                { id: 'all', label: 'Tất cả' },
+                { id: 'pending', label: `Chờ (${overview?.pendingOrdersCount || 0})` },
+                { id: 'approved', label: 'Đã duyệt' },
+                { id: 'rejected', label: 'Từ chối' }
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setOrderStatusFilter(f.id)}
+                  className={`px-2 py-0.5 rounded-lg border cursor-pointer ${
+                    orderStatusFilter === f.id
+                      ? 'bg-pink-500/30 border-pink-300 text-white'
+                      : 'bg-slate-900 border-white/10 text-slate-300'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {orders.length === 0 ? (
+          {filteredOrders.length === 0 ? (
             <div className="p-6 rounded-2xl bg-slate-900/60 border border-white/10 text-center text-xs text-slate-400">
-              Chưa có đơn nạp tiền nào từ học viên.
+              Không có đơn nạp tiền nào trong bộ lọc này.
             </div>
           ) : (
             <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1">
-              {orders.map((ord) => (
+              {filteredOrders.map((ord) => (
                 <div
                   key={ord.id}
                   className="p-3 rounded-2xl bg-slate-900/80 border border-pink-300/25 flex flex-wrap items-center justify-between gap-2"
@@ -536,6 +583,107 @@ export default function SuperAdminCommandPanel({
           </form>
         </section>
       </div>
+
+      {/* 2.5 LIVE 1-CLICK USER TIER LOCK / UNLOCK DIRECTORY (REAL-TIME WEBSOCKET!) */}
+      <section
+        data-super-admin-user-tiers-table="true"
+        className="rounded-3xl border border-pink-400/40 bg-slate-950/80 p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+              <Users className="w-4 h-4 text-pink-300" />
+              <span>Điều Khiển Mở / Khóa 3 Gói Học Theo Từng Tài Khoản ({filteredUsersTiers.length})</span>
+            </h3>
+            <p className="text-[11px] text-pink-200/85">
+              Mọi thao tác mở Nâng Cao, mở VIP Pro hoặc khóa về Cơ Bản đều đồng bộ Real-Time qua WebSocket ngay lập tức tới màn hình học viên!
+            </p>
+          </div>
+          <input
+            type="text"
+            value={userTierSearch}
+            onChange={(e) => setUserTierSearch(e.target.value)}
+            placeholder="Tìm @username hoặc tên học viên..."
+            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white placeholder-slate-400 w-full sm:w-64"
+          />
+        </div>
+
+        <div className="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1">
+          {filteredUsersTiers.map((u) => {
+            const isRowAdmin = u.role === 'admin';
+            return (
+              <div
+                key={u.id}
+                className="p-3 rounded-2xl bg-slate-900/80 border border-pink-300/20 flex flex-wrap items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-black text-white">{u.displayName}</span>
+                    <span className="text-[11px] font-mono-code text-pink-200/90">@{u.username}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                      u.tier === 'vip_pro'
+                        ? 'bg-rose-500/25 border-rose-300/60 text-rose-100'
+                        : u.tier === 'advanced'
+                          ? 'bg-fuchsia-500/25 border-fuchsia-300/60 text-fuchsia-100'
+                          : 'bg-white/10 border-pink-300/30 text-slate-200'
+                    }`}>
+                      {u.tier === 'vip_pro' ? '👑 VIP Pro' : u.tier === 'advanced' ? '💎 Nâng Cao' : '🌸 Cơ Bản'}
+                    </span>
+                    <span className="text-[10.5px] font-mono-code text-emerald-300 font-bold">
+                      Ví: {formatVnd(u.walletBalance)}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {isRowAdmin
+                      ? 'Toàn quyền Siêu Admin'
+                      : u.expiresAt
+                        ? `Hạn gói: ${new Date(u.expiresAt).toLocaleDateString('vi-VN')}`
+                        : 'Đang khóa Nâng Cao & VIP Pro (chỉ mở từ Cấp 1)'}
+                  </div>
+                </div>
+
+                {!isRowAdmin && (
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={saving || u.tier === 'basic'}
+                      onClick={() => handleQuickTierAction(u, 'basic')}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/30 border border-pink-300/25 text-slate-100 text-[10.5px] font-black cursor-pointer disabled:opacity-40"
+                    >
+                      🔒 Khóa Cơ Bản
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || u.tier === 'advanced'}
+                      onClick={() => handleQuickTierAction(u, 'advanced')}
+                      className="px-2.5 py-1.5 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/40 border border-fuchsia-300/50 text-fuchsia-100 text-[10.5px] font-black cursor-pointer disabled:opacity-40"
+                    >
+                      💎 Mở Nâng Cao
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving || u.tier === 'vip_pro'}
+                      onClick={() => handleQuickTierAction(u, 'vip_pro')}
+                      className="px-2.5 py-1.5 rounded-xl rose-btn-primary text-[10.5px] font-black cursor-pointer disabled:opacity-40"
+                    >
+                      👑 Mở VIP Pro
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleQuickTierAction(u, u.tier, { creditVnd: 200000 })}
+                      className="px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 text-[10.5px] font-black cursor-pointer"
+                      title="Cộng thêm 200.000đ vào ví học viên"
+                    >
+                      +200k Ví
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* 3. AUTOMATIC 24-HOUR PERMANENT EPHEMERAL DATA PURGE ENGINE */}
       <section

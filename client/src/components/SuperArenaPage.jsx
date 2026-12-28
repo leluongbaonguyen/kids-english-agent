@@ -74,6 +74,16 @@ import { playClickSound, playMatchSound, playVictorySound } from '../utils/gameA
 import { ARENA_COMMAND_EVENT, consumePendingArenaCommand } from '../services/aiCoachHub.js';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateArenaStageAccess,
+  evaluateExerciseModeAccess,
+  evaluateGameAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
 import '../styles/superArenaHud.css';
 
 // Lazy-load each of the 7 rich standalone games so initial tab load stays ultra-fast
@@ -157,6 +167,13 @@ export default function SuperArenaPage() {
   const [mistakeNotebookOpen, setMistakeNotebookOpen] = useState(false);
   const [activeRunner, setActiveRunner] = useState(null);
   const [activeGame, setActiveGame] = useState(null);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserObj);
+  const adminUnrestrictedTier = isAdminUnrestricted(currentUserObj);
   const [syncBadge, setSyncBadge] = useState(() => getCloudSyncStatus());
   const [bannerMsg, setBannerMsg] = useState('');
   const [arenaBurstKey, setArenaBurstKey] = useState(0);
@@ -300,9 +317,18 @@ export default function SuperArenaPage() {
 
   const launchStage = (tier, stage) => {
     const freshState = getSuperArenaState();
+    const bp = getCampaignStageBlueprint(tier, stage);
+    const stageGate = evaluateArenaStageAccess(bp.globalNumber, {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!stageGate.allowed) {
+      setBannerMsg(stageGate.summaryText);
+      openSubscriptionUpgradeModal({ tier: stageGate.requiredTier, reason: stageGate.summaryText });
+      return;
+    }
     if (!isStageUnlocked(freshState, tier, stage, arenaPolicy)) return;
     playClickSound();
-    const bp = getCampaignStageBlueprint(tier, stage);
     const tierMeta = mergedTiers.find((t) => t.tier === tier) || mergedTiers[0];
     const baseRealmMeta = ARENA_TIERS.find((t) => t.tier === tier) || ARENA_TIERS[0];
     const customQuestions =
@@ -354,6 +380,15 @@ export default function SuperArenaPage() {
 
   const launchExerciseMode = (modeObj) => {
     if (arenaPolicy?.enabledModes && arenaPolicy.enabledModes[modeObj.id] === false && !isAdminUser) return;
+    const modeGate = evaluateExerciseModeAccess(modeObj.id, {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!modeGate.allowed) {
+      setBannerMsg(modeGate.summaryText);
+      openSubscriptionUpgradeModal({ tier: modeGate.requiredTier, reason: modeGate.summaryText });
+      return;
+    }
     playClickSound();
     const freshState = getSuperArenaState();
     const tierToUse = Math.min(Math.max(highestTier, freshState.highestTier || 1), Math.max(1, selectedTier));
@@ -456,6 +491,15 @@ export default function SuperArenaPage() {
 
   const launchBrainGame = (gameId) => {
     if (arenaPolicy?.enabledGames && arenaPolicy.enabledGames[gameId] === false && !isAdminUser) return;
+    const gameGate = evaluateGameAccess(gameId, {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestrictedTier
+    });
+    if (!gameGate.allowed) {
+      setBannerMsg(gameGate.summaryText);
+      openSubscriptionUpgradeModal({ tier: gameGate.requiredTier, reason: gameGate.summaryText });
+      return;
+    }
     playClickSound();
     setActiveRunner(null);
     setActiveGame(gameId);

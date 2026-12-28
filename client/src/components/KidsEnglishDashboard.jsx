@@ -70,6 +70,14 @@ import { recordDetailedMistake, recordPronunciationMistake } from '../services/m
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateModuleRouteAccess
+} from '../services/subscriptionTierEngine.js';
+import { TierLockedGateOverlay } from './TierLockedGateOverlay.jsx';
 
 const HomeHubPage = lazyWithRetry(() => import('./HomeHubPage.jsx'));
 
@@ -577,6 +585,33 @@ export function KidsEnglishDashboard({
   const [isHomeworkGradingOpen, setIsHomeworkGradingOpen] = useState(false);
   const [gameSubTab, setGameSubTab] = useState(() => (activeTab === 'quiz' ? 'quiz' : 'memory'));
   const [dailyStreakDays, setDailyStreakDays] = useState(() => getDailyStreakState().count || 1);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const effectiveUserTier = getEffectiveUserTier(currentUserProps);
+  const adminUnrestricted = isAdminUnrestricted(currentUserProps);
+  const lockPaidTiers = subState?.billingConfig?.lockPaidTiers !== false;
+  const renderWithTierGate = (tabId, node) => {
+    const access = evaluateModuleRouteAccess(tabId, {
+      userTier: effectiveUserTier,
+      isAdmin: adminUnrestricted,
+      lockPaidTiers
+    });
+    if (!access.allowed && access.gate) {
+      return (
+        <TierLockedGateOverlay
+          requiredTier={access.requiredTier}
+          title={access.gate.title}
+          icon={access.gate.icon}
+          summaryText={access.summaryText}
+          highlights={access.gate.highlights}
+          currentTier={effectiveUserTier}
+          currentUser={currentUserProps}
+          onGoHome={() => setActiveTab('home')}
+        />
+      );
+    }
+    return node;
+  };
   const pageSize = 12;
 
   useEffect(() => {
@@ -3189,14 +3224,16 @@ export function KidsEnglishDashboard({
         {/* ============================================================== */}
         {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG ANH TOÀN TẬP (A0 → C2)         */}
         {/* ============================================================== */}
-        {activeTab === 'english_theory' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <EnglishTheoryMasterPage
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            />
-          </Suspense>
-        )}
+        {activeTab === 'english_theory' &&
+          renderWithTierGate(
+            'english_theory',
+            <Suspense fallback={TabSuspenseFallback}>
+              <EnglishTheoryMasterPage
+                addToast={addToast}
+                onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              />
+            </Suspense>
+          )}
 
         {/* ============================================================== */}
         {/* VIEW: TRUNG TÂM 1,500 ĐỀ THI TIẾNG ANH QUỐC TẾ (IELTS/TOEIC/VSTEP) */}
@@ -3225,23 +3262,27 @@ export function KidsEnglishDashboard({
         {/* ============================================================== */}
         {/* VIEW: BÁCH KHOA LÝ THUYẾT TIẾNG TRUNG TOÀN TẬP (HSK 1 → 9)     */}
         {/* ============================================================== */}
-        {activeTab === 'chinese_theory' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <ChineseTheoryMasterPage
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            />
-          </Suspense>
-        )}
+        {activeTab === 'chinese_theory' &&
+          renderWithTierGate(
+            'chinese_theory',
+            <Suspense fallback={TabSuspenseFallback}>
+              <ChineseTheoryMasterPage
+                addToast={addToast}
+                onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              />
+            </Suspense>
+          )}
 
         {/* ============================================================== */}
         {/* VIEW: STUDIO LUYỆN VIẾT CHỮ HÁN & ĐỦ 214 BỘ THỦ KHANG HY        */}
         {/* ============================================================== */}
-        {activeTab === 'chinese_writing' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <ChineseWritingStudio addToast={addToast} />
-          </Suspense>
-        )}
+        {activeTab === 'chinese_writing' &&
+          renderWithTierGate(
+            'chinese_writing',
+            <Suspense fallback={TabSuspenseFallback}>
+              <ChineseWritingStudio addToast={addToast} />
+            </Suspense>
+          )}
 
         {/* ============================================================== */}
         {/* VIEW: 1,000 TÌNH HUỐNG GIAO TIẾP ĐỜI SỐNG HẰNG NGÀY (SQLITE)   */}
@@ -3279,27 +3320,31 @@ export function KidsEnglishDashboard({
         {/* ============================================================== */}
         {/* VIEW: PHÒNG SOẠN THẢO VIDEO → VĂN BẢN HỌC TẬP (AI STUDIO)     */}
         {/* ============================================================== */}
-        {activeTab === 'video_composer' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <VideoTranscriptStudioPage
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-            />
-          </Suspense>
-        )}
+        {activeTab === 'video_composer' &&
+          renderWithTierGate(
+            'video_composer',
+            <Suspense fallback={TabSuspenseFallback}>
+              <VideoTranscriptStudioPage
+                addToast={addToast}
+                onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              />
+            </Suspense>
+          )}
 
         {/* ============================================================== */}
         {/* VIEW: PHÒNG HỌC & CHƠI 2 NGƯỜI KHÁC MÁY (CO-STUDY & PVP HUB)   */}
         {/* ============================================================== */}
-        {activeTab === 'co_study' && (
-          <Suspense fallback={TabSuspenseFallback}>
-            <CoStudyMultiplayerHub
-              addToast={addToast}
-              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
-              currentActor={currentActorProps}
-            />
-          </Suspense>
-        )}
+        {activeTab === 'co_study' &&
+          renderWithTierGate(
+            'co_study',
+            <Suspense fallback={TabSuspenseFallback}>
+              <CoStudyMultiplayerHub
+                addToast={addToast}
+                onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+                currentActor={currentActorProps}
+              />
+            </Suspense>
+          )}
 
         {/* ============================================================== */}
         {/* VIEW: 2 BẢNG PHIÊN ÂM ANH (44 IPA) & TRUNG (PINYIN 21×36)      */}
