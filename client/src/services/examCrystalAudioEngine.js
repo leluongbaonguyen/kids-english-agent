@@ -22,7 +22,8 @@
 
 import {
   parseChineseExamAudioTurns,
-  parseEnglishExamAudioTurns
+  parseEnglishExamAudioTurns,
+  registerExamAudioStopHook
 } from './examAudioStudio.js';
 
 export const CRYSTAL_AUDIO_PREF_KEY = 'kids_exam_crystal_hd_v1';
@@ -537,6 +538,8 @@ export function stopCrystalAudioPlayback() {
     activeCrystalHtmlAudio = null;
   }
 }
+
+registerExamAudioStopHook(stopCrystalAudioPlayback);
 
 /**
  * Plays a mastered Crystal-Clear WAV track via native HTMLAudioElement with exact rate & end callback.

@@ -384,7 +384,10 @@ export const Header = memo(function Header({
 
   return (
     <>
-      <header className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 border border-pink-200/25 bg-[#0f0b24]/95 select-none transition-colors duration-200">
+      <header
+        data-solid-mobile-header="true"
+        className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-3 sm:px-4 py-2 sm:py-2.5 border-2 border-pink-400/50 bg-[#170f32] select-none transition-colors duration-200 shadow-[0_8px_26px_rgba(6,3,20,0.62)]"
+      >
         {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
         <div className="flex items-center justify-between gap-2 flex-nowrap">
           {/* Left: Vertical Sidebar Toggle + Native Mobile App Title/Back or Brand Emblem */}
@@ -431,37 +434,51 @@ export const Header = memo(function Header({
               title="Về Trung Tâm Học Tập"
             >
               {!isOnHome && (
-                <span className="md:hidden inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.08] border border-pink-200/20 text-pink-100 shrink-0 active:scale-90 transition">
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                <span className="md:hidden inline-flex h-8 w-8 items-center justify-center rounded-xl bg-pink-500/20 border border-pink-300/45 text-white shrink-0 active:scale-90 transition">
+                  <ChevronLeft className="h-4 w-4" />
                 </span>
               )}
 
-              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-6 w-6 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg sm:rounded-xl overflow-hidden border border-pink-200/75 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_10px_rgba(244,114,182,0.3)]`}>
+              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border-2 border-pink-300/80 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_12px_rgba(244,114,182,0.4)]`}>
                 <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
               </div>
 
               <div className="min-w-0 overflow-hidden">
-                <div className="flex items-center gap-1 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
                   {!isOnHome && (
                     <span
                       data-mobile-route-title="true"
-                      className="flex md:hidden items-center gap-1 min-w-0"
+                      className="flex md:hidden items-center gap-1.5 min-w-0"
                     >
-                      <span className="text-sm shrink-0 leading-none">{currentRoute.icon}</span>
-                      <span className="text-[12.5px] sm:text-[13.5px] font-black text-white truncate font-heading">
+                      <span className="text-base shrink-0 leading-none">{currentRoute.icon}</span>
+                      <span className="text-[14.5px] font-black text-white truncate font-heading">
                         {currentRoute.path || currentRoute.title}
                       </span>
                     </span>
                   )}
-                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[13px] sm:text-[14px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
+                  <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[15.5px] sm:text-[16px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
                     Kids Academy <span className="hidden sm:inline">🇻🇳</span>
                   </span>
                   <span
                     data-compact-hide="true"
-                    className="hidden xl:inline-flex items-center gap-1 ml-1 pl-1 pr-2 py-0.5 rounded-full bg-white/[0.08] border border-amber-300/40 text-[10px] font-black text-amber-100 whitespace-nowrap"
-                    title={`${liveMotif.name} • Linh vật: ${liveMotif.mascotName} — ${liveMotif.mascotGreeting || ''}`}
+                    data-header-mascot50-btn="true"
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
+                      }
+                    }}
+                    className="hidden xl:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/50 text-[10.5px] font-black text-pink-100 whitespace-nowrap cursor-pointer transition"
+                    title={`${liveMotif.mascotName} — Bấm chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ!`}
                   >
-                    <ThemeMascotArt motifId={liveMotif.id} size={20} showGlow={false} />
+                    <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={22} showGlow={false} />
                     <span>{liveMotif.mascotName}</span>
                   </span>
                 </div>

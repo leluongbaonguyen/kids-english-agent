@@ -12,7 +12,6 @@ import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { UpdateCountdownPill } from './components/UpdateCountdownPill.jsx';
 import { SystemLiveAdBanner } from './components/SystemLiveAdBanner.jsx';
 import { getSystemPulseState, subscribeSystemPulse } from './services/systemPulseState.js';
-import { stopSpeaking } from './services/nativeSpeechEngine.js';
 import { Global3DMotionEngine } from './components/Global3DMotionEngine.jsx';
 import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { OPEN_MISTAKE_NOTEBOOK_EVENT } from './services/mistakeNotebookService.js';
@@ -147,6 +146,12 @@ const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3D
 const CommunityChatModal = lazyWithRetry(() => import('./components/CommunityChatModal.jsx'));
 const GlobalZoomClassroomStudio = lazyWithRetry(() => import('./components/GlobalZoomClassroomStudio.jsx'));
 const SubscriptionUpgradeModal = lazyWithRetry(() => import('./components/SubscriptionUpgradeModal.jsx'));
+const Mascot50GalleryModal = lazyWithRetry(() =>
+  import('./components/Mascot50GalleryModal.jsx').then((m) => ({ default: m.Mascot50GalleryModal }))
+);
+const DailyHomeworkStudioModal = lazyWithRetry(() =>
+  import('./components/DailyHomeworkStudioModal.jsx').then((m) => ({ default: m.DailyHomeworkStudioModal }))
+);
 
 function LazyZoomClassroomHost({ addToast }) {
   const zoom = useZoomClassroom();
@@ -425,6 +430,19 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }, []);
   const [liveConfig, setLiveConfig] = useState(() => getLiveSystemSnapshot());
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState('');
+  const [mascot50Open, setMascot50Open] = useState(false);
+  const [dailyHomeworkOpen, setDailyHomeworkOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenMascot50 = () => setMascot50Open(true);
+    const onOpenDailyHw = () => setDailyHomeworkOpen(true);
+    window.addEventListener('kids-open-mascot50-gallery', onOpenMascot50);
+    window.addEventListener('kids-open-daily-homework-studio', onOpenDailyHw);
+    return () => {
+      window.removeEventListener('kids-open-mascot50-gallery', onOpenMascot50);
+      window.removeEventListener('kids-open-daily-homework-studio', onOpenDailyHw);
+    };
+  }, []);
 
   // Live Browser Document Title Sync with Active Learner Name (declared after liveConfig — zero TDZ)
   useEffect(() => {
@@ -604,7 +622,14 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     // while deferring heavier GC/idle sweep until after the new tab paints smoothly!
     let sweepTimer = null;
     if (prevTab && prevTab !== activeTab) {
-      try { stopSpeaking(); } catch {}
+      try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('kids-stop-all-speech'));
+        }
+      } catch {}
       notifyActiveRouteChange(activeTab);
       sweepTimer = window.setTimeout(() => {
         reclaimInactiveRouteCachesNow(activeTab);
@@ -1872,6 +1897,20 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 <EcoSleepControlModal
                   isOpen={ecoModalOpen}
                   onClose={() => setEcoModalOpen(false)}
+                  addToast={addToast}
+                />
+              )}
+              {mascot50Open && (
+                <Mascot50GalleryModal
+                  isOpen={mascot50Open}
+                  onClose={() => setMascot50Open(false)}
+                  addToast={addToast}
+                />
+              )}
+              {dailyHomeworkOpen && (
+                <DailyHomeworkStudioModal
+                  isOpen={dailyHomeworkOpen}
+                  onClose={() => setDailyHomeworkOpen(false)}
                   addToast={addToast}
                 />
               )}

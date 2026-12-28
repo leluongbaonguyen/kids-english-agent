@@ -1,0 +1,230 @@
+/* ============================================================================
+   V123 SOLID MOBILE APP CHROME · ZERO-OVERLAP EXAM · PINNED ADMIN · 50 MASCOTS
+   ----------------------------------------------------------------------------
+   1. MAKES MOBILE TOP HEADER & BOTTOM APP MENU BIGGER, CRISPER & 100% SOLID
+      OPAQUE (KHÔNG TRONG SUỐT NỮA — ZERO CONTENT BLEED-THROUGH!)
+   2. RECLAIMS CLEAN TOP & BOTTOM CLEARANCE SO CARDS & EXAM TEXT NEVER OVERLAP
+   3. SMOOTH GPU-ONLY 2D ANIMATIONS FOR ALL 50 COSMIC-FAIRYTALE MASCOTS
+   4. ZERO `backdrop-filter` — LOCKED 60 FPS ON EVERY DEVICE
+   ============================================================================ */
+
+@media (max-width: 767px) {
+  /* 1. SOLID OPAQUE BIGGER TOP HEADER (KHÔNG TRONG SUỐT) */
+  html:not([data-theme="daylight"]) body header.mobile-top-header[data-solid-mobile-header="true"] {
+    background: linear-gradient(95deg, #191036 0%, #23144a 52%, #2c154a 100%) !important;
+    background-image: linear-gradient(95deg, #191036 0%, #23144a 52%, #2c154a 100%) !important;
+    border: 1.5px solid rgba(244, 114, 182, 0.62) !important;
+    min-height: 52px !important;
+    padding: 7px 12px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 8px 26px rgba(5, 2, 18, 0.72), inset 0 1px 0 rgba(255, 240, 249, 0.24) !important;
+  }
+
+  html[data-theme="daylight"] body header.mobile-top-header[data-solid-mobile-header="true"] {
+    background: linear-gradient(95deg, #fffafc 0%, #fdf2f8 52%, #fff7fb 100%) !important;
+    background-image: linear-gradient(95deg, #fffafc 0%, #fdf2f8 52%, #fff7fb 100%) !important;
+    border: 1.5px solid rgba(219, 39, 119, 0.44) !important;
+    min-height: 52px !important;
+    padding: 7px 12px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 8px 22px rgba(99, 66, 128, 0.16) !important;
+  }
+
+  html body header.mobile-top-header[data-solid-mobile-header="true"] button {
+    min-height: 34px !important;
+    height: 36px !important;
+  }
+
+  html body header.mobile-top-header[data-solid-mobile-header="true"] .header-brand-wordmark {
+    font-size: 16px !important;
+    line-height: 1.15 !important;
+  }
+
+  /* 2. SOLID OPAQUE BIGGER BOTTOM APP MENU (KHÔNG TRONG SUỐT) */
+  html body .mobile-bottom-bar[data-solid-mobile-dock="true"] {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px) !important;
+    z-index: 55 !important;
+  }
+
+  html:not([data-theme="daylight"]) body .mobile-bottom-bar[data-solid-mobile-dock="true"] > div {
+    background: linear-gradient(180deg, #1b113a 0%, #120b29 100%) !important;
+    background-image: linear-gradient(180deg, #1b113a 0%, #120b29 100%) !important;
+    border: 1.5px solid rgba(244, 114, 182, 0.62) !important;
+    border-radius: 22px !important;
+    padding: 6px 8px !important;
+    box-shadow: 0 -8px 28px rgba(5, 2, 18, 0.78), inset 0 1px 0 rgba(255, 240, 249, 0.22) !important;
+  }
+
+  html[data-theme="daylight"] body .mobile-bottom-bar[data-solid-mobile-dock="true"] > div {
+    background: linear-gradient(180deg, #ffffff 0%, #fdf2f8 100%) !important;
+    background-image: linear-gradient(180deg, #ffffff 0%, #fdf2f8 100%) !important;
+    border: 1.5px solid rgba(219, 39, 119, 0.42) !important;
+    border-radius: 22px !important;
+    padding: 6px 8px !important;
+    box-shadow: 0 -8px 24px rgba(99, 66, 128, 0.16) !important;
+  }
+
+  html body .mobile-bottom-bar[data-solid-mobile-dock="true"] button {
+    min-height: 48px !important;
+  }
+
+  html body .mobile-bottom-bar[data-solid-mobile-dock="true"] .mobile-dock-label-active,
+  html body .mobile-bottom-bar[data-solid-mobile-dock="true"] .mobile-dock-label-idle {
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+  }
+
+  /* 3. CLEAN SAFE CLEARANCE SO ZERO CONTENT OR EXAM QUESTION IS EVER COVERED */
+  html:not([data-exam-dnd="true"]) .app-main-scroll-pad {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 66px) !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 88px) !important;
+  }
+
+  /* 4. ZERO-OVERLAP MOBILE EXAM ROOM LAYOUT (EVEN IF USER TURNS DND OFF!) */
+  html:not([data-exam-dnd="true"]) [data-exam-sticky-bar="true"] {
+    position: relative !important;
+    top: 0 !important;
+    z-index: 20 !important;
+  }
+
+  html[data-exam-dnd="true"] [data-exam-sticky-bar="true"] {
+    position: sticky !important;
+    top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+    z-index: 35 !important;
+  }
+
+  [data-exam-hall-root="true"] {
+    padding-bottom: 24px;
+  }
+}
+
+/* ============================================================================
+   5. 50 COSMIC-FAIRYTALE 2D MASCOT GPU-ONLY ANIMATIONS
+   ============================================================================ */
+.mascot-2d-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  contain: layout style;
+}
+
+.mascot-2d-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.mascot-2d-bob {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot2dFloat 3.1s ease-in-out infinite;
+}
+
+.mascot-2d-wing-l {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: mascot2dWingL 2.2s ease-in-out infinite;
+}
+
+.mascot-2d-wing-r {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: mascot2dWingR 2.2s ease-in-out infinite;
+}
+
+.mascot-2d-aura {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot2dAuraPulse 3.6s ease-in-out infinite;
+}
+
+.mascot-2d-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot2dTwinkle 2.4s ease-in-out infinite;
+}
+
+.mascot-2d-tail {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: mascot2dTailWag 2.6s ease-in-out infinite;
+}
+
+@keyframes mascot2dFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.025);
+  }
+}
+
+@keyframes mascot2dWingL {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-11deg);
+  }
+}
+
+@keyframes mascot2dWingR {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(11deg);
+  }
+}
+
+@keyframes mascot2dAuraPulse {
+  0%, 100% {
+    opacity: 0.58;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes mascot2dTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes mascot2dTailWag {
+  0%, 100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+/* Automatic zero-lag pause on legacy/lite hardware or user Calm mode */
+html[data-perf-tier="lite"] .mascot-2d-bob,
+html[data-perf-tier="lite"] .mascot-2d-wing-l,
+html[data-perf-tier="lite"] .mascot-2d-wing-r,
+html[data-perf-tier="lite"] .mascot-2d-aura,
+html[data-perf-tier="lite"] .mascot-2d-twinkle,
+html[data-perf-tier="lite"] .mascot-2d-tail,
+html[data-visual-fx="calm"] .mascot-2d-bob,
+html[data-visual-fx="calm"] .mascot-2d-wing-l,
+html[data-visual-fx="calm"] .mascot-2d-wing-r,
+html[data-visual-fx="calm"] .mascot-2d-aura,
+html[data-visual-fx="calm"] .mascot-2d-twinkle,
+html[data-visual-fx="calm"] .mascot-2d-tail {
+  animation: none !important;
+}

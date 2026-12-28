@@ -21,6 +21,7 @@ import {
 } from '../services/subscriptionTierEngine.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
+import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
 
 function unwrapResp(raw) {
   if (raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object') {
@@ -35,6 +36,7 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
   const [saving, setSaving] = useState(false);
   const [overview, setOverview] = useState(null);
   const [selectedChildId, setSelectedChildId] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState({});
   const [ctrlForm, setCtrlForm] = useState({
     dailyStudyGoalMin: 30,
     dailyGameLimitMin: 25,
@@ -85,6 +87,22 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
       setCtrlForm(activeChild.controls);
     }
   }, [activeChild?.id]);
+
+  const handleReplyReport = async (reportId) => {
+    setSaving(true);
+    try {
+      await apiRequest(`/api/v1/parent/reports/${encodeURIComponent(reportId)}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply: (replyDrafts[reportId] || 'Phụ huynh đã xem báo cáo, cảm ơn thầy/cô rất nhiều!').trim() })
+      });
+      addToast?.('💌 Đã xác nhận & gửi phản hồi trực tiếp tới Giáo Viên!', 'success');
+      await loadParentData();
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể gửi phản hồi lúc này.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSaveControls = async (e) => {
     e.preventDefault();
@@ -252,6 +270,17 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
                 </div>
               </div>
 
+              <StudentEvaluationChartsPanel
+                studentName={activeChild.displayName}
+                overallScore={activeChild.evaluationSummary?.overallScore ?? 88}
+                homeworkRatePct={activeChild.evaluationSummary?.homeworkRatePct ?? 90}
+                skillRadar={activeChild.evaluationSummary?.skillRadar || {}}
+                scoreTrend={activeChild.evaluationSummary?.scoreTrend || []}
+                teacherName={activeChild.progressReports?.[0]?.teacherName || ''}
+                periodLabel={activeChild.progressReports?.[0]?.periodLabel || 'Đánh Giá Học Tập Chi Tiết Của Con'}
+                compact
+              />
+
               <SystemGrowthChartsPanel
                 variant="learner"
                 compact
@@ -294,8 +323,56 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
             </div>
           )}
 
-          {/* TAB 2: TEACHER ASSIGNMENTS & REVIEWS */}
+          {/* TAB 2: TEACHER EVALUATION REPORTS, ASSIGNMENTS & REVIEWS */}
           {activeTab === 'teacher' && (
+            <div className="space-y-4">
+              {(activeChild.progressReports || []).length > 0 && (
+                <section data-parent-eval-reports="true" className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
+                  <h2 className="text-sm font-black text-white">📊 Báo Cáo Đánh Giá Định Kỳ Từ Giáo Viên ({activeChild.progressReports.length})</h2>
+                  <div className="space-y-3">
+                    {activeChild.progressReports.map((rep) => (
+                      <div key={rep.id} className="p-4 rounded-2xl bg-[#160f2d]/90 border border-pink-300/35 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-black text-white">{rep.periodLabel}</div>
+                            <div className="text-[11px] text-pink-200">👩‍🏫 GV {rep.teacherName} · {new Date(rep.createdAt).toLocaleDateString('vi-VN')}</div>
+                          </div>
+                          <span className="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-black">
+                            Tổng điểm: {rep.overallScore}/100 · Bài tập {rep.homeworkRatePct}%
+                          </span>
+                        </div>
+                        {rep.strengths && <div className="text-emerald-200"><strong>🌟 Điểm mạnh:</strong> {rep.strengths}</div>}
+                        {rep.improvements && <div className="text-amber-200"><strong>🎯 Cần rèn thêm:</strong> {rep.improvements}</div>}
+                        {rep.actionPlan && <div className="text-sky-200"><strong>📅 Lộ trình tuần tới:</strong> {rep.actionPlan}</div>}
+                        {rep.parentAcknowledged ? (
+                          <div className="rounded-xl bg-emerald-950/35 border border-emerald-400/35 p-2 text-emerald-200 font-bold">
+                            ✓ Phụ huynh đã phản hồi: "{rep.parentReply || 'Đã xem báo cáo'}"
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input
+                              type="text"
+                              value={replyDrafts[rep.id] || ''}
+                              onChange={(e) => setReplyDrafts((p) => ({ ...p, [rep.id]: e.target.value }))}
+                              placeholder="Gửi lời nhắn phản hồi lại cho Giáo Viên..."
+                              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleReplyReport(rep.id)}
+                              className="rose-btn-primary px-3.5 py-1.5 rounded-xl text-[11px] font-black cursor-pointer"
+                            >
+                              ✅ Xác Nhận &amp; Gửi GV
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
                 <h2 className="text-sm font-black text-white">📝 Bài Tập Giáo Viên Giao ({activeChild.assignments.length})</h2>
@@ -341,6 +418,7 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
                   </div>
                 )}
               </section>
+            </div>
             </div>
           )}
 

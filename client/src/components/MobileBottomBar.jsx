@@ -64,9 +64,10 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
     <nav
       aria-label="Điều hướng ứng dụng di động"
       data-mobile-native-dock="true"
-      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[45] px-2 pt-0.5 pb-[calc(env(safe-area-inset-bottom,0px)+5px)] select-none pointer-events-none"
+      data-solid-mobile-dock="true"
+      className="mobile-bottom-bar no-print md:hidden fixed bottom-0 left-0 right-0 z-[55] px-2 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] select-none pointer-events-none"
     >
-      <div className="pointer-events-auto grid grid-cols-5 w-full mx-auto gap-0.5 items-center rounded-[22px] bg-[#120d29]/50 border border-pink-200/35 px-1.5 py-1 shadow-[0_-4px_24px_rgba(8,5,24,0.35)]">
+      <div className="pointer-events-auto grid grid-cols-5 w-full mx-auto gap-1 items-center rounded-[22px] bg-[#160e30] border-2 border-pink-400/55 px-2 py-2 shadow-[0_-8px_28px_rgba(6,3,20,0.72)]">
         {tabs.map((tab) => {
           const MainIcon = tab.mainIcon;
           const isLauncher = tab.id === '__launcher__';
@@ -92,44 +93,44 @@ export function MobileBottomBar({ activeTab, setActiveTab }) {
                 setActiveTab?.(tab.id);
                 scrollToTop(true);
               }}
-              className="relative flex flex-col items-center justify-center min-h-[34px] py-0.5 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
+              className="relative flex flex-col items-center justify-center min-h-[34px] py-1 px-0.5 rounded-2xl transition-transform duration-150 cursor-pointer touch-manipulation active:scale-95 min-w-0"
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className={`absolute -top-0.5 left-1/2 -translate-x-1/2 w-5 h-[2.5px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_8px_rgba(244,114,182,0.85)]`}
+                  className={`absolute -top-0.5 left-1/2 -translate-x-1/2 w-7 h-[3px] rounded-full bg-gradient-to-r ${tab.indicator} shadow-[0_0_8px_rgba(244,114,182,0.85)]`}
                 />
               )}
 
               <div
-                className={`relative flex items-center justify-center h-5 w-9 rounded-full transition-colors duration-150 ${
-                  isActive ? `${tab.activeBg} ring-1 ring-white/25` : 'bg-transparent'
+                className={`relative flex items-center justify-center h-7 w-11 rounded-xl transition-colors duration-150 ${
+                  isActive ? `${tab.activeBg} ring-1 ring-pink-300/50` : 'bg-white/[0.04]'
                 }`}
               >
                 <MainIcon
-                  className={`h-[15px] w-[15px] transition-colors ${
-                    isActive ? tab.activeIcon : 'text-slate-300 mobile-dock-icon-idle'
+                  className={`h-[20px] w-[20px] transition-colors ${
+                    isActive ? tab.activeIcon : 'text-pink-100/90 mobile-dock-icon-idle'
                   }`}
-                  strokeWidth={isActive ? 2.5 : 2}
+                  strokeWidth={isActive ? 2.5 : 2.15}
                 />
 
                 {isLauncher && isSecondaryRouteActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 right-1.5 h-1.5 w-1.5 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.9)]"
+                    className="absolute top-0.5 right-1.5 h-2 w-2 rounded-full bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.9)]"
                   />
                 )}
 
                 {isChildLocked && !isActive && !isLauncher && (
-                  <span className="absolute -bottom-0.5 right-1 h-3 w-3 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center shadow">
+                  <span className="absolute -bottom-0.5 right-1 h-3.5 w-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center shadow">
                     <Lock className="h-2 w-2" />
                   </span>
                 )}
               </div>
 
               <span
-                className={`mt-0.5 text-[8.5px] leading-none tracking-tight truncate max-w-full transition-colors ${
-                  isActive ? 'font-black text-white mobile-dock-label-active' : 'font-bold text-slate-300 mobile-dock-label-idle'
+                className={`mt-1 text-[8.5px] leading-tight tracking-tight truncate max-w-full transition-colors ${
+                  isActive ? 'font-black text-white mobile-dock-label-active' : 'font-extrabold text-pink-100/85 mobile-dock-label-idle'
                 }`}
               >
                 {tab.label}

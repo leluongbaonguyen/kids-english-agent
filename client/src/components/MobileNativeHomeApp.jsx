@@ -22,6 +22,7 @@ import {
   Droplets
 } from 'lucide-react';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import {
   RESTRUCTURED_COURSE_TRACKS,
   LOGICAL_VOCAB_TOPICS,
@@ -239,17 +240,22 @@ export default function MobileNativeHomeApp({
         data-mobile-native-hero="true"
         className="mob-app-hero rounded-[22px] p-3.5 relative overflow-hidden space-y-3"
       >
-        {/* Top Row: Cute Mascot + Friendly Greeting + Check-in Pill */}
+        {/* Top Row: Cute Animated 2D Mascot (1-Tap Pick 50 Mascots!) + Greeting + Check-in */}
         <div className="flex items-center gap-2.5">
-          <div className="mob-mascot-squircle relative w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0">
-            <ThemeMascotArt motifId={activeMotif.id} size={40} />
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
+            className="mob-mascot-squircle relative w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+            title="Bấm chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ"
+          >
+            <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={42} />
             <span
               aria-hidden="true"
               className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-gradient-to-br from-pink-400 to-amber-300 text-[9px] flex items-center justify-center shadow ring-2 ring-[#120d29]"
             >
               ✨
             </span>
-          </div>
+          </button>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -378,6 +384,9 @@ export default function MobileNativeHomeApp({
           </button>
         )}
       </section>
+
+      {/* 1.5 CONTINUOUS DAILY HOMEWORK REMINDER BANNER (SQLite 2,000 Exercises -> Teacher Grading) */}
+      <DailyHomeworkReminderBanner compact />
 
       {/* 2. TODAY'S 4-STEP GUIDED MICRO-LOOP (HORIZONTAL SWIPEABLE KAWAII RAIL) */}
       <section data-mobile-native-loop="true" className="space-y-1.5">

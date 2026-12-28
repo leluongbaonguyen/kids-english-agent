@@ -912,8 +912,11 @@ export default function AdminDashboardView({
       {/* ═══════════ MAIN WORKSPACE (SIDEBAR + CONTENT) ═══════════ */}
       {!needsReAuth && (
         <div className="flex-1 w-full mx-auto flex flex-col lg:flex-row">
-          {/* COMPACT HORIZONTAL SCROLL NAV ON MOBILE/TABLET + STRUCTURED RAIL ON DESKTOP */}
-          <div className="lg:hidden sticky top-0 z-20 bg-slate-950/96 border-b border-purple-500/20 px-3 py-2 overflow-x-auto no-scrollbar">
+          {/* COMPACT PINNED HORIZONTAL NAV ON MOBILE/TABLET + PINNED STICKY SIDEBAR ON DESKTOP */}
+          <div
+            data-admin-pinned-mobile-nav="true"
+            className="lg:hidden sticky top-[62px] z-30 bg-[#120b28] border-b border-pink-400/35 px-3 py-2.5 overflow-x-auto no-scrollbar shadow-lg"
+          >
             <div className="flex items-center gap-1.5 min-w-max">
               {NAV_GROUPS.flatMap((g) => g.items).map((item) => {
                 const IconComp = item.icon;
@@ -937,10 +940,13 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          <aside className="hidden lg:block w-72 bg-slate-950/85 border-r border-purple-500/20 p-3 space-y-3 shrink-0">
-            <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-widest text-amber-300/90 flex items-center justify-between">
-              <span>⚡ 4 Nhóm Điều Hành</span>
-              <span className="text-slate-400">16 Mục</span>
+          <aside
+            data-admin-pinned-sidebar="true"
+            className="hidden lg:block w-72 sticky top-[76px] self-start max-h-[calc(100dvh-84px)] overflow-y-auto custom-scrollbar bg-[#110b26] border-r border-pink-400/30 p-3 space-y-3 shrink-0 shadow-xl"
+          >
+            <div className="px-2 pb-1 text-[10.5px] font-black uppercase tracking-widest text-pink-200 flex items-center justify-between">
+              <span>📌 4 Nhóm Điều Hành (Đã Ghim)</span>
+              <span className="text-slate-300">16 Mục</span>
             </div>
             {NAV_GROUPS.map((grp) => {
               const hasActiveItem = grp.items.some((it) => it.key === activeTab);

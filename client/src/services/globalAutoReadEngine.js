@@ -15,7 +15,17 @@
  */
 
 import { hasWindow } from '../utils/commonHelpers.js';
-import { speakWord, speakChineseWord, speakVietnamese, stopSpeaking } from './nativeSpeechEngine.js';
+
+let speechModPromise = null;
+function getSpeechMod() {
+  if (!speechModPromise) {
+    speechModPromise = import('./nativeSpeechEngine.js').catch(() => {
+      speechModPromise = null;
+      return null;
+    });
+  }
+  return speechModPromise;
+}
 
 export const GLOBAL_AUTOREAD_STORAGE_KEY = 'kids_global_autoread_v1';
 export const GLOBAL_AUTOREAD_EVENT = 'kids-global-autoread-updated';
@@ -74,7 +84,7 @@ export function setGlobalAutoReadEnabled(next) {
   enabled = Boolean(next);
   if (!enabled) {
     stopAutoReadPlaylist();
-    stopSpeaking();
+    getSpeechMod().then((m) => m?.stopSpeaking?.()).catch(() => {});
   }
   if (hasWindow()) {
     try {
@@ -115,15 +125,18 @@ export function triggerAutoRead(text, { lang = 'en', slow = false, force = false
 
   if (debounceTimer) clearTimeout(debounceTimer);
   const runSpeak = () => {
-    try {
-      if (lang === 'zh') {
-        speakChineseWord(clean, '', { slow, delayMs: 0 });
-      } else if (lang === 'vi') {
-        speakVietnamese(clean);
-      } else {
-        speakWord(clean, { slow, delayMs: 0 });
-      }
-    } catch {}
+    getSpeechMod()
+      .then((m) => {
+        if (!m) return;
+        if (lang === 'zh') {
+          m.speakChineseWord?.(clean, '', { slow, delayMs: 0 });
+        } else if (lang === 'vi') {
+          m.speakVietnamese?.(clean);
+        } else {
+          m.speakWord?.(clean, { slow, delayMs: 0 });
+        }
+      })
+      .catch(() => {});
   };
 
   if (delayMs > 0) {

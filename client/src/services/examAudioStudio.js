@@ -23,7 +23,14 @@ import {
   resetAudioSubsystemsAndHeal,
   unlockAudioOutputForGesture
 } from './nativeSpeechEngine.js';
-import { stopCrystalAudioPlayback } from './examCrystalAudioEngine.js';
+
+const stopAudioHooks = new Set();
+
+export function registerExamAudioStopHook(fn) {
+  if (typeof fn !== 'function') return () => {};
+  stopAudioHooks.add(fn);
+  return () => stopAudioHooks.delete(fn);
+}
 
 let cueAudioCtx = null;
 
@@ -385,7 +392,9 @@ export async function healAndReplayExamAudio(params = {}) {
 }
 
 export function stopExamStudioAudio() {
-  stopCrystalAudioPlayback();
+  stopAudioHooks.forEach((fn) => {
+    try { fn(); } catch {}
+  });
   stopSpeaking();
 }
 

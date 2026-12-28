@@ -5,10 +5,16 @@ import {
   resolveLayoutMotif
 } from '../constants/layoutMotifsCatalog.js';
 import {
+  getSavedMascot50Id,
+  resolveCosmicMascot50,
+  subscribeMascot50
+} from '../constants/cosmicFairytaleMascots50.js';
+import {
   getLiveSystemSnapshot,
   subscribeLiveSystemConfig
 } from '../services/liveSystemConfig.js';
 import { BORDER_ANIM_PREVIEW_EVENT } from '../services/themeBorderEngine.js';
+import { CosmicMascot2DArt } from './CosmicMascot2DArt.jsx';
 
 export const MASCOT_ART_URLS = Object.freeze(
   Object.fromEntries(LAYOUT_MOTIF_IDS.map((id) => [id, `/mascots/${id}.webp`]))
@@ -20,18 +26,22 @@ export function getMascotArtUrl(motifId = '') {
 }
 
 /**
- * useActiveLayoutMotif — Subscribes any component cleanly to the live Admin-controlled
- * 20-theme Mystical Layout Motif & Matching 3D Mystical Mascot (with optional preview override).
+ * useActiveLayoutMotif — Subscribes cleanly to BOTH the live Admin Layout Motif
+ * AND the user's chosen 50-Mascot 2D Fairytale/Cosmic companion!
  */
 export function useActiveLayoutMotif(overrideMotifId = '') {
   const [liveMotifId, setLiveMotifId] = useState(
     () => getLiveSystemSnapshot()?.systemConfig?.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID
   );
+  const [userMascot50, setUserMascot50] = useState(() => resolveCosmicMascot50(getSavedMascot50Id()));
 
   useEffect(() => {
     const unsub = subscribeLiveSystemConfig((snap) => {
       const nextId = snap?.systemConfig?.layoutMotifId || DEFAULT_LAYOUT_MOTIF_ID;
       setLiveMotifId(nextId);
+    });
+    const unsub50 = subscribeMascot50((m) => {
+      if (m) setUserMascot50(m);
     });
     const onPreview = (ev) => {
       const pId = ev?.detail?.motifId;
@@ -44,36 +54,42 @@ export function useActiveLayoutMotif(overrideMotifId = '') {
     window.addEventListener('kids-layout-motif-preview', onPreview);
     return () => {
       unsub();
+      unsub50();
       window.removeEventListener('kids-layout-motif-preview', onPreview);
     };
   }, []);
 
-  return resolveLayoutMotif(overrideMotifId || liveMotifId);
+  const baseMotif = resolveLayoutMotif(overrideMotifId || liveMotifId);
+  if (overrideMotifId) return baseMotif;
+  return {
+    ...baseMotif,
+    mascot50Id: userMascot50.id,
+    mascotName: userMascot50.name,
+    mascotGreeting: userMascot50.greeting
+  };
 }
 
 /**
- * ThemeMascotArt — Renders the 20 brand-new Mystical Cute 3D Studio Mascots
- * inside a luminous porcelain-crystal medallion frame (100% WebP 512x512 assets,
- * zero legacy vector mascots).
+ * ThemeMascotArt — System-Wide Animated 2D Fairytale & Cosmic-Mystical Mascot Medallion (50 Mascots, v123).
+ * Renders live animated 2D CosmicMascot2DArt everywhere across Header, Home, Mobile App, Profiles & Exams!
  */
 export const ThemeMascotArt = memo(function ThemeMascotArt({
   motifId = '',
   size = 44,
   className = '',
   showGlow = true,
-  roundedFull = false
+  roundedFull = false,
+  animated = true
 }) {
-  const motif = resolveLayoutMotif(motifId);
-  const [fallbackActive, setFallbackActive] = useState(false);
+  const [selected50Id, setSelected50Id] = useState(() => getSavedMascot50Id());
   const [mascotStyle, setMascotStyle] = useState(
     () => getLiveSystemSnapshot()?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d'
   );
 
   useEffect(() => {
-    setFallbackActive(false);
-  }, [motif.id]);
-
-  useEffect(() => {
+    const unsub50 = subscribeMascot50((m) => {
+      if (m?.id) setSelected50Id(m.id);
+    });
     const unsub = subscribeLiveSystemConfig((snap) => {
       const nextStyle = snap?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d';
       setMascotStyle(nextStyle);
@@ -84,38 +100,26 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
     };
     window.addEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
     return () => {
+      unsub50();
       unsub();
       window.removeEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
     };
   }, []);
 
+  const resolvedMascot = resolveCosmicMascot50(motifId || selected50Id);
   const showLiveRing = Boolean((showGlow || mascotStyle === 'crystal_halo') && Number(size) >= 34);
-  const srcUrl = fallbackActive
-    ? `/mascots/${DEFAULT_LAYOUT_MOTIF_ID}.webp`
-    : getMascotArtUrl(motif.id);
 
   return (
     <span
       className={`theme-mascot-3d-medallion shrink-0 select-none ${roundedFull ? 'is-rounded-full' : ''} ${showLiveRing ? 'has-live-ring' : ''} ${mascotStyle === 'crystal_halo' ? 'is-crystal-halo' : ''} ${className}`}
       style={{ width: size, height: size }}
       role="img"
-      aria-label={`${motif.mascotName} — ${motif.name}`}
-      data-theme-mascot={motif.id}
-      data-mascot-render={mascotStyle === 'crystal_halo' ? 'crystal_halo' : 'realistic_3d'}
+      aria-label={`${resolvedMascot.name} — ${resolvedMascot.nameEn}`}
+      data-theme-mascot={resolvedMascot.id}
+      data-mascot-50-id={resolvedMascot.id}
+      data-mascot-render={mascotStyle === 'crystal_halo' ? 'crystal_halo' : 'cosmic_2d_animated'}
     >
-      <img
-        src={srcUrl}
-        alt={`${motif.mascotName} — ${motif.name}`}
-        width={size}
-        height={size}
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        onError={() => {
-          if (!fallbackActive) setFallbackActive(true);
-        }}
-        className="theme-mascot-3d-img"
-      />
+      <CosmicMascot2DArt mascotId={resolvedMascot.id} size={size} animated={animated} />
     </span>
   );
 });

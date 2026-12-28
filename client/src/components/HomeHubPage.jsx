@@ -42,6 +42,7 @@ import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import MobileNativeHomeApp from './MobileNativeHomeApp.jsx';
+import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import {
@@ -625,6 +626,9 @@ export default function HomeHubPage({
 
       {/* DESKTOP & TABLET STUDIO WEB HUB (>=768px — Refined Rose-Pink Minimalist Luxury!) */}
       <div className="hidden md:block space-y-2.5">
+      {/* Continuous Daily Homework Reminder Banner (Synced to SQLite 2,000 Exercises & Teacher Grading!) */}
+      <DailyHomeworkReminderBanner />
+
       {/* 1. LUMINOUS ROSE-PEARL GREETING HERO & EVEN QUICK LAUNCH BAR */}
       <section className="studio-surface kawaii-hero-card rounded-2xl p-4 sm:p-5 relative overflow-x-clip">
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
@@ -634,19 +638,21 @@ export default function HomeHubPage({
               data-luminous-greeting="true"
               className="kids-luminous-greeting flex items-center gap-3.5 w-full"
             >
-              <div
-                data-home-theme-mascot={activeMotif.id}
-                className="kids-mascot-luminous-frame relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center"
-                title={`${activeMotif.mascotName} — ${activeMotif.mascotGreeting || activeMotif.name}`}
+              <button
+                type="button"
+                data-home-theme-mascot={activeMotif.mascot50Id || activeMotif.id}
+                onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
+                className="kids-mascot-luminous-frame relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                title={`${activeMotif.mascotName} — Bấm để chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ!`}
               >
-                <ThemeMascotArt motifId={activeMotif.id} size={46} />
+                <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={48} />
                 <span
                   aria-hidden="true"
                   className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-[10px] text-white flex items-center justify-center shadow ring-2 ring-[#160d2d]"
                 >
                   ✨
                 </span>
-              </div>
+              </button>
 
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center justify-between sm:justify-start gap-2.5 flex-wrap">

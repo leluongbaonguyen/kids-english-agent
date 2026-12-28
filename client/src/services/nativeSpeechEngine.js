@@ -463,6 +463,12 @@ registerSubsystem({
     reclaimSpeechCachesAndAudio({ closeAudioCtx: true, stopActive: true });
   }
 });
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('kids-stop-all-speech', () => {
+    try { stopSpeaking(); } catch {}
+  });
+}
 const ZH_PERSONA_CLOUD_MAP = {
   yunjian: 'zh_cn_yunjian',
   yunxi: 'zh_cn_yunxi',

@@ -4833,6 +4833,93 @@ export default {
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
+    // 6.48 V123: 2,000 SQLite Exercise Templates Bank + Student Homework Submission + Teacher Grading + Parent Reports
+    if (url.pathname === '/api/v1/exercises/bank' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().queryExerciseBank2000({
+        lang: url.searchParams.get('lang') || 'all',
+        level: url.searchParams.get('level') || 'all',
+        skill: url.searchParams.get('skill') || 'all',
+        q: url.searchParams.get('q') || '',
+        page: Number(url.searchParams.get('page')) || 1,
+        limit: Number(url.searchParams.get('limit')) || 20
+      });
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=30' });
+    }
+
+    if (url.pathname === '/api/v1/exercises/bank/stats' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().getExerciseBank2000Stats();
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=60' });
+    }
+
+    if (url.pathname === '/api/v1/student/homework' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().getStudentHomeworkOverview(user);
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/student/homework/') && url.pathname.endsWith('/submit') && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const rawId = url.pathname.slice('/api/v1/student/homework/'.length, -'/submit'.length);
+      const asgId = safeDecodeUriComponent(rawId);
+      if (!asgId.ok || !asgId.value) return jsonResponse({ ok: false, error: 'Invalid assignment id' }, 400, reqHeaders);
+      const body = await safeReadBody(request, 24576);
+      const res = await getAdminStub().submitStudentHomework(user, asgId.value, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/teacher/submissions/') && url.pathname.endsWith('/grade') && method === 'PUT') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const rawId = url.pathname.slice('/api/v1/teacher/submissions/'.length, -'/grade'.length);
+      const subId = safeDecodeUriComponent(rawId);
+      if (!subId.ok || !subId.value) return jsonResponse({ ok: false, error: 'Invalid submission id' }, 400, reqHeaders);
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().gradeHomeworkSubmission(user, subId.value, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/teacher/reports/parent' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 12288);
+      const res = await getAdminStub().sendParentProgressReport(user, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/parent/reports/') && url.pathname.endsWith('/reply') && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const rawId = url.pathname.slice('/api/v1/parent/reports/'.length, -'/reply'.length);
+      const repId = safeDecodeUriComponent(rawId);
+      if (!repId.ok || !repId.value) return jsonResponse({ ok: false, error: 'Invalid report id' }, 400, reqHeaders);
+      const body = await safeReadBody(request, 4096);
+      const res = await getAdminStub().acknowledgeParentReport(user, repId.value, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
     // (Note: /api/v1/admin/community-chat/* and /api/v1/admin/logic-audit are handled inside Section 5 above!)
 
     // 6.5 Strict API 404 Catch-All (NEVER fall through to SPA HTML on /api/* paths!)

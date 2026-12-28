@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } from './webPushEngine.js';
+import { generate2000SqliteExerciseTemplates } from './exerciseTemplates2000Seed.js';
 import {
   DAILY_SCENARIO_THEMES,
   SCENARIO_PAGES_PER_STORY,
@@ -1021,10 +1022,79 @@ export class SystemAdminDO extends DurableObject {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (parent_user_id, student_user_id)
       );
+
+      CREATE TABLE IF NOT EXISTS exercise_templates_2000 (
+        id TEXT PRIMARY KEY,
+        seq_no INTEGER NOT NULL,
+        code TEXT NOT NULL,
+        lang TEXT NOT NULL,
+        level TEXT NOT NULL,
+        category TEXT NOT NULL,
+        category_label TEXT NOT NULL,
+        skill TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        prompt TEXT NOT NULL,
+        sub_prompt TEXT DEFAULT '',
+        options_json TEXT NOT NULL,
+        correct_index INTEGER NOT NULL DEFAULT 0,
+        answer_text TEXT NOT NULL,
+        phonetic TEXT DEFAULT '',
+        explanation_vi TEXT DEFAULT '',
+        points INTEGER NOT NULL DEFAULT 10,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_ex2000_lang_level ON exercise_templates_2000(lang, level, skill);
+      CREATE INDEX IF NOT EXISTS idx_ex2000_code ON exercise_templates_2000(code);
+
+      CREATE TABLE IF NOT EXISTS homework_submissions (
+        id TEXT PRIMARY KEY,
+        assignment_id TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        student_name TEXT NOT NULL,
+        answers_json TEXT NOT NULL DEFAULT '{}',
+        auto_score INTEGER NOT NULL DEFAULT 0,
+        teacher_score INTEGER DEFAULT NULL,
+        final_score INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'submitted',
+        student_note TEXT DEFAULT '',
+        teacher_feedback TEXT DEFAULT '',
+        question_feedback_json TEXT DEFAULT '{}',
+        stars_awarded INTEGER NOT NULL DEFAULT 0,
+        sent_to_parent INTEGER NOT NULL DEFAULT 0,
+        submitted_at TEXT NOT NULL,
+        graded_at TEXT DEFAULT NULL,
+        graded_by TEXT DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_hw_sub_asg ON homework_submissions(assignment_id, submitted_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_hw_sub_student ON homework_submissions(student_user_id, submitted_at DESC);
+
+      CREATE TABLE IF NOT EXISTS parent_progress_reports (
+        id TEXT PRIMARY KEY,
+        teacher_user_id TEXT NOT NULL,
+        teacher_name TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        period_label TEXT NOT NULL DEFAULT 'Báo Cáo Tuần',
+        overall_score INTEGER NOT NULL DEFAULT 85,
+        radar_json TEXT NOT NULL DEFAULT '{}',
+        trend_json TEXT NOT NULL DEFAULT '[]',
+        homework_rate_pct INTEGER NOT NULL DEFAULT 0,
+        strengths TEXT DEFAULT '',
+        improvements TEXT DEFAULT '',
+        action_plan TEXT DEFAULT '',
+        parent_acknowledged INTEGER NOT NULL DEFAULT 0,
+        parent_reply TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        acknowledged_at TEXT DEFAULT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_parent_reports_student ON parent_progress_reports(student_user_id, created_at DESC);
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
     };
+    safeAlter("ALTER TABLE teacher_assignments ADD COLUMN exercise_ids_json TEXT DEFAULT '[]'");
+    safeAlter("ALTER TABLE teacher_assignments ADD COLUMN custom_questions_json TEXT DEFAULT '[]'");
+    safeAlter('ALTER TABLE teacher_assignments ADD COLUMN reminder_daily INTEGER NOT NULL DEFAULT 1');
+    safeAlter('ALTER TABLE teacher_assignments ADD COLUMN max_score INTEGER NOT NULL DEFAULT 100');
     safeAlter("ALTER TABLE users ADD COLUMN subscription_tier TEXT DEFAULT 'basic'");
     safeAlter('ALTER TABLE users ADD COLUMN wallet_balance INTEGER NOT NULL DEFAULT 0');
     safeAlter('ALTER TABLE push_subscriptions ADD COLUMN tz_offset_min INTEGER DEFAULT -420');
@@ -8583,11 +8653,59 @@ export class SystemAdminDO extends DurableObject {
       targetRef: a.target_ref || '',
       instructions: a.instructions || '',
       dueDate: a.due_date || '',
+      exerciseIds: safeJsonParse(a.exercise_ids_json, []),
+      customQuestions: safeJsonParse(a.custom_questions_json, []),
+      reminderDaily: a.reminder_daily !== 0,
+      maxScore: Number(a.max_score) || 100,
       status: a.status,
       score: a.score === null || a.score === undefined ? null : Number(a.score),
       teacherFeedback: a.teacher_feedback || '',
       createdAt: a.created_at,
       updatedAt: a.updated_at
+    }));
+
+    const submissions = sql
+      .exec('SELECT * FROM homework_submissions ORDER BY submitted_at DESC LIMIT 120')
+      .toArray()
+      .map((s) => ({
+        id: s.id,
+        assignmentId: s.assignment_id,
+        studentUserId: s.student_user_id,
+        studentName: s.student_name,
+        answers: safeJsonParse(s.answers_json, {}),
+        autoScore: Number(s.auto_score) || 0,
+        teacherScore: s.teacher_score === null || s.teacher_score === undefined ? null : Number(s.teacher_score),
+        finalScore: Number(s.final_score) || 0,
+        status: s.status,
+        studentNote: s.student_note || '',
+        teacherFeedback: s.teacher_feedback || '',
+        questionFeedback: safeJsonParse(s.question_feedback_json, {}),
+        starsAwarded: Number(s.stars_awarded) || 0,
+        sentToParent: Boolean(s.sent_to_parent),
+        submittedAt: s.submitted_at,
+        gradedAt: s.graded_at || null,
+        gradedBy: s.graded_by || ''
+      }));
+
+    const reportsSent = (user.role === 'admin'
+      ? sql.exec('SELECT * FROM parent_progress_reports ORDER BY created_at DESC LIMIT 60').toArray()
+      : sql.exec('SELECT * FROM parent_progress_reports WHERE teacher_user_id = ? ORDER BY created_at DESC LIMIT 60', String(user.id)).toArray()
+    ).map((r) => ({
+      id: r.id,
+      teacherName: r.teacher_name,
+      studentUserId: r.student_user_id,
+      periodLabel: r.period_label,
+      overallScore: Number(r.overall_score) || 0,
+      radar: safeJsonParse(r.radar_json, {}),
+      trend: safeJsonParse(r.trend_json, []),
+      homeworkRatePct: Number(r.homework_rate_pct) || 0,
+      strengths: r.strengths || '',
+      improvements: r.improvements || '',
+      actionPlan: r.action_plan || '',
+      parentAcknowledged: Boolean(r.parent_acknowledged),
+      parentReply: r.parent_reply || '',
+      createdAt: r.created_at,
+      acknowledgedAt: r.acknowledged_at || null
     }));
 
     const notes = (user.role === 'admin'
@@ -8605,7 +8723,8 @@ export class SystemAdminDO extends DurableObject {
       createdAt: n.created_at
     }));
 
-    const completedCount = assignments.filter((a) => a.status === 'completed' || a.status === 'graded').length;
+    const completedCount = assignments.filter((a) => a.status === 'completed' || a.status === 'graded' || a.status === 'submitted').length;
+    const pendingGradingCount = submissions.filter((s) => s.status === 'submitted').length;
     const graded = assignments.filter((a) => typeof a.score === 'number');
     const avgScore = graded.length ? Math.round(graded.reduce((s, a) => s + a.score, 0) / graded.length) : 0;
 
@@ -8613,15 +8732,19 @@ export class SystemAdminDO extends DurableObject {
       ok: true,
       teacher: { id: user.id, name: user.displayName || user.username, role: user.role },
       isExplicitLinkScope,
+      bankTotalCount: 2000,
       summary: {
         studentCount: students.length,
         assignmentCount: assignments.length,
         completedCount,
+        pendingGradingCount,
         completionRatePct: assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0,
         avgScore
       },
       students,
       assignments,
+      submissions,
+      reportsSent,
       notes
     };
   }
@@ -8642,13 +8765,31 @@ export class SystemAdminDO extends DurableObject {
     if (!targetIds.length) {
       return { ok: false, status: 400, error: 'Vui lòng chọn ít nhất 1 học viên để giao bài.' };
     }
+    const exerciseIds = Array.isArray(payload.exerciseIds)
+      ? payload.exerciseIds.map((x) => String(x).trim()).filter(Boolean).slice(0, 30)
+      : [];
+    const customQuestions = Array.isArray(payload.customQuestions)
+      ? payload.customQuestions.slice(0, 20).map((q, idx) => ({
+          id: String(q?.id || `cq_${idx + 1}`),
+          prompt: String(q?.prompt || '').trim().slice(0, 360),
+          options: Array.isArray(q?.options) ? q.options.slice(0, 4).map((o, oi) => ({
+            id: String.fromCharCode(65 + oi),
+            text: String(typeof o === 'string' ? o : (o?.text || '')).trim().slice(0, 180)
+          })) : [],
+          correctIndex: Math.max(0, Math.min(3, Number(q?.correctIndex) || 0)),
+          explanationVi: String(q?.explanationVi || '').trim().slice(0, 300)
+        })).filter((q) => q.prompt)
+      : [];
+    const reminderDaily = payload.reminderDaily === false ? 0 : 1;
+    const maxScore = Math.max(10, Math.min(100, Number(payload.maxScore) || 100));
+
     const createdIds = [];
     for (const sid of targetIds.slice(0, 60)) {
       const id = randomId('asg');
       sql.exec(
         `INSERT INTO teacher_assignments
-          (id, teacher_user_id, teacher_name, student_user_id, class_name, title, subject, target_tab, target_ref, instructions, due_date, status, score, teacher_feedback, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', NULL, '', ?, ?)`,
+          (id, teacher_user_id, teacher_name, student_user_id, class_name, title, subject, target_tab, target_ref, instructions, due_date, exercise_ids_json, custom_questions_json, reminder_daily, max_score, status, score, teacher_feedback, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', NULL, '', ?, ?)`,
         id,
         String(user.id),
         String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
@@ -8660,12 +8801,16 @@ export class SystemAdminDO extends DurableObject {
         String(payload.targetRef || '').slice(0, 80),
         String(payload.instructions || '').trim().slice(0, 500),
         String(payload.dueDate || '').trim().slice(0, 32),
+        JSON.stringify(exerciseIds),
+        JSON.stringify(customQuestions),
+        reminderDaily,
+        maxScore,
         now,
         now
       );
       createdIds.push(id);
     }
-    return { ok: true, count: createdIds.length, ids: createdIds };
+    return { ok: true, count: createdIds.length, ids: createdIds, exerciseCount: exerciseIds.length + customQuestions.length };
   }
 
   gradeTeacherAssignment(user, assignmentId, payload = {}) {
@@ -8787,6 +8932,65 @@ export class SystemAdminDO extends DurableObject {
           status: o.status,
           createdAt: o.created_at
         }));
+      const progressReports = sql
+        .exec('SELECT * FROM parent_progress_reports WHERE student_user_id = ? ORDER BY created_at DESC LIMIT 12', String(child.id))
+        .toArray()
+        .map((r) => ({
+          id: r.id,
+          teacherName: r.teacher_name,
+          periodLabel: r.period_label,
+          overallScore: Number(r.overall_score) || 0,
+          radar: safeJsonParse(r.radar_json, {}),
+          trend: safeJsonParse(r.trend_json, []),
+          homeworkRatePct: Number(r.homework_rate_pct) || 0,
+          strengths: r.strengths || '',
+          improvements: r.improvements || '',
+          actionPlan: r.action_plan || '',
+          parentAcknowledged: Boolean(r.parent_acknowledged),
+          parentReply: r.parent_reply || '',
+          createdAt: r.created_at,
+          acknowledgedAt: r.acknowledged_at || null
+        }));
+      const submissions = sql
+        .exec('SELECT * FROM homework_submissions WHERE student_user_id = ? ORDER BY submitted_at DESC LIMIT 20', String(child.id))
+        .toArray()
+        .map((s) => ({
+          id: s.id,
+          assignmentId: s.assignment_id,
+          autoScore: Number(s.auto_score) || 0,
+          teacherScore: s.teacher_score === null || s.teacher_score === undefined ? null : Number(s.teacher_score),
+          finalScore: Number(s.final_score) || 0,
+          status: s.status,
+          teacherFeedback: s.teacher_feedback || '',
+          starsAwarded: Number(s.stars_awarded) || 0,
+          submittedAt: s.submitted_at,
+          gradedAt: s.graded_at || null
+        }));
+      const completedAsg = assignments.filter((a) => ['submitted', 'completed', 'graded'].includes(a.status)).length;
+      const hwRate = assignments.length ? Math.round((completedAsg / assignments.length) * 100) : Math.min(100, 70 + Math.min(30, child.streak * 4));
+      const gradedScores = [
+        ...assignments.filter((a) => typeof a.score === 'number').map((a) => a.score),
+        ...submissions.filter((s) => s.finalScore > 0).map((s) => s.finalScore)
+      ];
+      const avgGraded = gradedScores.length
+        ? Math.round(gradedScores.reduce((acc, v) => acc + v, 0) / gradedScores.length)
+        : Math.min(96, 72 + Math.min(24, Math.floor((child.enMastered + child.zhMastered) / 12) + child.streak));
+      const skillRadar = progressReports[0]?.radar && Object.keys(progressReports[0].radar).length >= 4
+        ? progressReports[0].radar
+        : {
+            listening: Math.min(98, Math.max(55, avgGraded + 2)),
+            speaking: Math.min(96, Math.max(52, avgGraded - 2)),
+            reading: Math.min(99, Math.max(58, avgGraded + 4)),
+            writing: Math.min(95, Math.max(50, avgGraded - 3)),
+            englishVocab: Math.min(99, Math.max(45, 55 + Math.round(Math.min(44, child.enMastered / 8)))),
+            chineseHsk: Math.min(99, Math.max(45, 52 + Math.round(Math.min(46, child.zhMastered / 10))))
+          };
+      const scoreTrend = progressReports[0]?.trend?.length >= 4
+        ? progressReports[0].trend
+        : Array.from({ length: 7 }, (_, i) => ({
+            label: `N-${6 - i}`,
+            score: Math.max(48, Math.min(100, avgGraded - 10 + i * 2 + ((i % 2 === 0) ? 2 : -1)))
+          }));
       return {
         ...child,
         controls: {
@@ -8797,7 +9001,15 @@ export class SystemAdminDO extends DurableObject {
           focusModeEnabled: ctrl ? Boolean(ctrl.focus_mode_enabled) : true,
           weeklyReportEnabled: ctrl ? Boolean(ctrl.weekly_report_enabled) : true
         },
+        evaluationSummary: {
+          overallScore: avgGraded,
+          homeworkRatePct: hwRate,
+          skillRadar,
+          scoreTrend
+        },
         assignments,
+        submissions,
+        progressReports,
         teacherNotes,
         orders
       };
@@ -8840,6 +9052,447 @@ export class SystemAdminDO extends DurableObject {
       new Date().toISOString()
     );
     return { ok: true, studentUserId, controls };
+  }
+
+  // =========================================================================
+  // V123: 2,000 SAMPLE EXERCISES IN SQLITE + HOMEWORK SUBMISSIONS + PARENT REPORTS
+  // =========================================================================
+  _ensureExerciseTemplates2000Seeded() {
+    if (this._exercise2000Seeded) return;
+    const sql = this.ctx.storage.sql;
+    const existing = sql.exec('SELECT COUNT(*) AS cnt FROM exercise_templates_2000').toArray()[0];
+    if (Number(existing?.cnt || 0) >= 2000) {
+      this._exercise2000Seeded = true;
+      return;
+    }
+    const templates = generate2000SqliteExerciseTemplates();
+    const now = new Date().toISOString();
+    for (const ex of templates) {
+      sql.exec(
+        `INSERT OR IGNORE INTO exercise_templates_2000
+          (id, seq_no, code, lang, level, category, category_label, skill, difficulty, prompt, sub_prompt, options_json, correct_index, answer_text, phonetic, explanation_vi, points, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ex.id,
+        ex.seqNo,
+        ex.code,
+        ex.lang,
+        ex.level,
+        ex.category,
+        ex.categoryLabel,
+        ex.skill,
+        ex.difficulty,
+        ex.prompt,
+        ex.subPrompt,
+        JSON.stringify(ex.options),
+        ex.correctIndex,
+        ex.answerText,
+        ex.phonetic,
+        ex.explanationVi,
+        ex.points,
+        now
+      );
+    }
+    this._exercise2000Seeded = true;
+  }
+
+  _hydrateExerciseRow(r) {
+    return {
+      id: r.id,
+      seqNo: Number(r.seq_no),
+      code: r.code,
+      lang: r.lang,
+      level: r.level,
+      category: r.category,
+      categoryLabel: r.category_label,
+      skill: r.skill,
+      difficulty: r.difficulty,
+      prompt: r.prompt,
+      subPrompt: r.sub_prompt || '',
+      options: safeJsonParse(r.options_json, []),
+      correctIndex: Number(r.correct_index) || 0,
+      answerText: r.answer_text,
+      phonetic: r.phonetic || '',
+      explanationVi: r.explanation_vi || '',
+      points: Number(r.points) || 10
+    };
+  }
+
+  queryExerciseBank2000({ lang = 'all', level = 'all', skill = 'all', q = '', page = 1, limit = 20 } = {}) {
+    this._ensureExerciseTemplates2000Seeded();
+    const sql = this.ctx.storage.sql;
+    const safeLimit = Math.max(4, Math.min(50, Number(limit) || 20));
+    const safePage = Math.max(1, Number(page) || 1);
+    const offset = (safePage - 1) * safeLimit;
+
+    const where = [];
+    const args = [];
+    if (lang && lang !== 'all') {
+      where.push('lang = ?');
+      args.push(String(lang));
+    }
+    if (level && level !== 'all') {
+      where.push('level = ?');
+      args.push(String(level));
+    }
+    if (skill && skill !== 'all') {
+      where.push('skill = ?');
+      args.push(String(skill));
+    }
+    const cleanQ = String(q || '').trim();
+    if (cleanQ) {
+      where.push('(prompt LIKE ? OR answer_text LIKE ? OR code LIKE ? OR category_label LIKE ?)');
+      const like = `%${cleanQ.slice(0, 60)}%`;
+      args.push(like, like, like, like);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const countRow = sql.exec(`SELECT COUNT(*) AS cnt FROM exercise_templates_2000 ${whereSql}`, ...args).toArray()[0];
+    const total = Number(countRow?.cnt || 0);
+    const items = sql
+      .exec(
+        `SELECT * FROM exercise_templates_2000 ${whereSql} ORDER BY seq_no ASC LIMIT ? OFFSET ?`,
+        ...args,
+        safeLimit,
+        offset
+      )
+      .toArray()
+      .map((r) => this._hydrateExerciseRow(r));
+
+    return {
+      ok: true,
+      storageEngine: 'Cloudflare Durable Object SQLite',
+      totalBankCount: 2000,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      items
+    };
+  }
+
+  getExerciseBank2000Stats() {
+    this._ensureExerciseTemplates2000Seeded();
+    const sql = this.ctx.storage.sql;
+    const byLang = sql.exec('SELECT lang, COUNT(*) AS cnt FROM exercise_templates_2000 GROUP BY lang').toArray();
+    const byLevel = sql.exec('SELECT lang, level, COUNT(*) AS cnt FROM exercise_templates_2000 GROUP BY lang, level ORDER BY lang, level').toArray();
+    const bySkill = sql.exec('SELECT skill, COUNT(*) AS cnt FROM exercise_templates_2000 GROUP BY skill').toArray();
+    return {
+      ok: true,
+      storageEngine: 'Cloudflare Durable Object SQLite',
+      totalBankCount: byLang.reduce((s, r) => s + Number(r.cnt || 0), 0),
+      byLang: byLang.map((r) => ({ lang: r.lang, count: Number(r.cnt || 0) })),
+      byLevel: byLevel.map((r) => ({ lang: r.lang, level: r.level, count: Number(r.cnt || 0) })),
+      bySkill: bySkill.map((r) => ({ skill: r.skill, count: Number(r.cnt || 0) }))
+    };
+  }
+
+  _resolveExercisesForAssignment(exerciseIds = [], customQuestions = []) {
+    const out = [];
+    if (Array.isArray(exerciseIds) && exerciseIds.length > 0) {
+      this._ensureExerciseTemplates2000Seeded();
+      const sql = this.ctx.storage.sql;
+      for (const id of exerciseIds.slice(0, 30)) {
+        const row = sql.exec('SELECT * FROM exercise_templates_2000 WHERE id = ? LIMIT 1', String(id)).toArray()[0];
+        if (row) out.push(this._hydrateExerciseRow(row));
+      }
+    }
+    if (Array.isArray(customQuestions) && customQuestions.length > 0) {
+      customQuestions.slice(0, 20).forEach((cq, idx) => {
+        if (cq?.prompt) {
+          out.push({
+            id: cq.id || `custom_${idx + 1}`,
+            code: `GV-${idx + 1}`,
+            lang: 'en',
+            level: 'Giáo Viên Soạn',
+            skill: 'custom',
+            prompt: cq.prompt,
+            subPrompt: 'Bài tập giáo viên giao riêng',
+            options: Array.isArray(cq.options) ? cq.options : [],
+            correctIndex: Number(cq.correctIndex) || 0,
+            answerText: cq.options?.[Number(cq.correctIndex) || 0]?.text || '',
+            explanationVi: cq.explanationVi || 'Theo hướng dẫn trực tiếp của giáo viên phụ trách.',
+            points: 10
+          });
+        }
+      });
+    }
+    return out;
+  }
+
+  getStudentHomeworkOverview(user) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Unauthorized' };
+    this._ensureExerciseTemplates2000Seeded();
+    const sql = this.ctx.storage.sql;
+    const rows = sql
+      .exec('SELECT * FROM teacher_assignments WHERE student_user_id = ? ORDER BY created_at DESC LIMIT 40', String(user.id))
+      .toArray();
+    const subRows = sql
+      .exec('SELECT * FROM homework_submissions WHERE student_user_id = ? ORDER BY submitted_at DESC LIMIT 60', String(user.id))
+      .toArray();
+    const latestSubByAsg = new Map();
+    for (const s of subRows) {
+      if (!latestSubByAsg.has(s.assignment_id)) latestSubByAsg.set(s.assignment_id, s);
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const items = rows.map((a) => {
+      const exerciseIds = safeJsonParse(a.exercise_ids_json, []);
+      const customQuestions = safeJsonParse(a.custom_questions_json, []);
+      let exercises = this._resolveExercisesForAssignment(exerciseIds, customQuestions);
+      // If teacher created a quick assignment without picking IDs, attach 5 targeted exercises from SQLite automatically!
+      if (exercises.length === 0) {
+        const langPick = String(a.subject || '').includes('chinese') ? 'zh' : 'en';
+        const autoRows = sql
+          .exec('SELECT * FROM exercise_templates_2000 WHERE lang = ? ORDER BY seq_no ASC LIMIT 5', langPick)
+          .toArray();
+        exercises = autoRows.map((r) => this._hydrateExerciseRow(r));
+      }
+      const sub = latestSubByAsg.get(a.id) || null;
+      const isOverdue = Boolean(a.due_date && a.due_date < todayStr && !['submitted', 'completed', 'graded'].includes(a.status));
+      const isDueToday = Boolean(a.due_date && a.due_date === todayStr && !['submitted', 'completed', 'graded'].includes(a.status));
+      return {
+        id: a.id,
+        teacherName: a.teacher_name,
+        title: a.title,
+        subject: a.subject,
+        targetTab: a.target_tab,
+        instructions: a.instructions || '',
+        dueDate: a.due_date || '',
+        reminderDaily: a.reminder_daily !== 0,
+        status: a.status,
+        score: a.score === null || a.score === undefined ? null : Number(a.score),
+        teacherFeedback: a.teacher_feedback || '',
+        isOverdue,
+        isDueToday,
+        exerciseCount: exercises.length,
+        exercises,
+        submission: sub
+          ? {
+              id: sub.id,
+              autoScore: Number(sub.auto_score) || 0,
+              teacherScore: sub.teacher_score === null || sub.teacher_score === undefined ? null : Number(sub.teacher_score),
+              finalScore: Number(sub.final_score) || 0,
+              status: sub.status,
+              studentNote: sub.student_note || '',
+              teacherFeedback: sub.teacher_feedback || '',
+              starsAwarded: Number(sub.stars_awarded) || 0,
+              submittedAt: sub.submitted_at,
+              gradedAt: sub.graded_at || null
+            }
+          : null,
+        createdAt: a.created_at
+      };
+    });
+
+    const pendingCount = items.filter((it) => !['submitted', 'completed', 'graded'].includes(it.status)).length;
+    const overdueCount = items.filter((it) => it.isOverdue).length;
+    const dueTodayCount = items.filter((it) => it.isDueToday).length;
+    const gradedCount = items.filter((it) => it.status === 'graded').length;
+
+    return {
+      ok: true,
+      bankTotalCount: 2000,
+      summary: {
+        totalCount: items.length,
+        pendingCount,
+        overdueCount,
+        dueTodayCount,
+        gradedCount
+      },
+      items
+    };
+  }
+
+  submitStudentHomework(user, assignmentId, payload = {}) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Unauthorized' };
+    const sql = this.ctx.storage.sql;
+    const asg = sql
+      .exec('SELECT * FROM teacher_assignments WHERE id = ? LIMIT 1', String(assignmentId || ''))
+      .toArray()[0];
+    if (!asg) return { ok: false, status: 404, error: 'Không tìm thấy bài tập về nhà.' };
+    if (String(asg.student_user_id) !== String(user.id) && user.role !== 'admin') {
+      return { ok: false, status: 403, error: 'Bài tập này thuộc học viên khác.' };
+    }
+
+    const exerciseIds = safeJsonParse(asg.exercise_ids_json, []);
+    const customQuestions = safeJsonParse(asg.custom_questions_json, []);
+    let exercises = this._resolveExercisesForAssignment(exerciseIds, customQuestions);
+    if (exercises.length === 0) {
+      const langPick = String(asg.subject || '').includes('chinese') ? 'zh' : 'en';
+      exercises = sql
+        .exec('SELECT * FROM exercise_templates_2000 WHERE lang = ? ORDER BY seq_no ASC LIMIT 5', langPick)
+        .toArray()
+        .map((r) => this._hydrateExerciseRow(r));
+    }
+
+    const answers = payload.answers && typeof payload.answers === 'object' ? payload.answers : {};
+    let correctCount = 0;
+    const totalCount = Math.max(1, exercises.length);
+    for (const ex of exercises) {
+      const chosen = answers[ex.id];
+      if (chosen !== undefined && chosen !== null && Number(chosen) === Number(ex.correctIndex)) {
+        correctCount += 1;
+      }
+    }
+    const autoScore = Math.round((correctCount / totalCount) * 100);
+    const subId = randomId('hwsub');
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT INTO homework_submissions
+        (id, assignment_id, student_user_id, student_name, answers_json, auto_score, teacher_score, final_score, status, student_note, teacher_feedback, question_feedback_json, stars_awarded, sent_to_parent, submitted_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'submitted', ?, '', '{}', 0, 0, ?)`,
+      subId,
+      asg.id,
+      String(user.id),
+      String(user.displayName || user.username || 'Học viên').slice(0, 80),
+      JSON.stringify(answers),
+      autoScore,
+      autoScore,
+      String(payload.studentNote || '').trim().slice(0, 400),
+      now
+    );
+    sql.exec(
+      "UPDATE teacher_assignments SET status = 'submitted', score = ?, updated_at = ? WHERE id = ?",
+      autoScore,
+      now,
+      asg.id
+    );
+    return {
+      ok: true,
+      submissionId: subId,
+      assignmentId: asg.id,
+      correctCount,
+      totalCount,
+      autoScore,
+      status: 'submitted'
+    };
+  }
+
+  gradeHomeworkSubmission(user, submissionId, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Giáo Viên hoặc Admin được chấm bài.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const sub = sql
+      .exec('SELECT * FROM homework_submissions WHERE id = ? LIMIT 1', String(submissionId || ''))
+      .toArray()[0];
+    if (!sub) return { ok: false, status: 404, error: 'Không tìm thấy bài nộp của học sinh.' };
+
+    const finalScore = Math.max(0, Math.min(100, Math.round(Number(payload.teacherScore ?? payload.score ?? sub.auto_score) || 0)));
+    const starsAwarded = Math.max(0, Math.min(20, Math.round(Number(payload.starsAwarded) || (finalScore >= 90 ? 5 : finalScore >= 75 ? 3 : 1))));
+    const teacherFeedback = String(payload.teacherFeedback || '').trim().slice(0, 500);
+    const sendToParent = payload.sendToParent !== false ? 1 : 0;
+    const now = new Date().toISOString();
+
+    sql.exec(
+      `UPDATE homework_submissions
+       SET teacher_score = ?, final_score = ?, status = 'graded', teacher_feedback = ?, stars_awarded = ?, sent_to_parent = ?, graded_at = ?, graded_by = ?
+       WHERE id = ?`,
+      finalScore,
+      finalScore,
+      teacherFeedback,
+      starsAwarded,
+      sendToParent,
+      now,
+      String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
+      sub.id
+    );
+    sql.exec(
+      "UPDATE teacher_assignments SET status = 'graded', score = ?, teacher_feedback = ?, updated_at = ? WHERE id = ?",
+      finalScore,
+      teacherFeedback,
+      now,
+      sub.assignment_id
+    );
+    if (starsAwarded > 0) {
+      try {
+        sql.exec('UPDATE users SET stars = COALESCE(stars, 0) + ?, updated_at = ? WHERE id = ?', starsAwarded, now, sub.student_user_id);
+      } catch {}
+    }
+
+    // Automatically log a visible-to-parent teacher note when sendToParent is ON
+    if (sendToParent) {
+      sql.exec(
+        `INSERT INTO teacher_student_notes
+          (id, teacher_user_id, teacher_name, student_user_id, category, strengths, improvements, next_week_plan, visible_to_parent, created_at)
+         VALUES (?, ?, ?, ?, 'homework_graded', ?, ?, ?, 1, ?)`,
+        randomId('tnote'),
+        String(user.id),
+        String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
+        String(sub.student_user_id),
+        `Đã chấm bài tập về nhà đạt ${finalScore}/100 (+${starsAwarded} sao thưởng).`,
+        teacherFeedback || 'Con làm bài nghiêm túc, tiếp tục phát huy mỗi ngày!',
+        'Duy trì luyện 10 câu/ngày từ kho 2.000 bài tập chuẩn.',
+        now
+      );
+    }
+
+    return { ok: true, id: sub.id, finalScore, starsAwarded, sentToParent: Boolean(sendToParent) };
+  }
+
+  sendParentProgressReport(user, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Giáo Viên hoặc Admin mới gửi được báo cáo đánh giá.' };
+    }
+    const studentUserId = String(payload.studentUserId || '').trim();
+    if (!studentUserId) return { ok: false, status: 400, error: 'Vui lòng chọn học viên.' };
+    const id = randomId('prep');
+    const overallScore = Math.max(0, Math.min(100, Math.round(Number(payload.overallScore) || 88)));
+    const homeworkRatePct = Math.max(0, Math.min(100, Math.round(Number(payload.homeworkRatePct) || 90)));
+    const radar = payload.radar && typeof payload.radar === 'object'
+      ? payload.radar
+      : {
+          listening: overallScore,
+          speaking: Math.max(50, overallScore - 2),
+          reading: Math.min(100, overallScore + 3),
+          writing: Math.max(50, overallScore - 4),
+          englishVocab: Math.min(100, overallScore + 2),
+          chineseHsk: Math.max(50, overallScore - 1)
+        };
+    const trend = Array.isArray(payload.trend) && payload.trend.length >= 4
+      ? payload.trend.slice(0, 14)
+      : Array.from({ length: 7 }, (_, i) => ({
+          label: `N-${6 - i}`,
+          score: Math.max(45, Math.min(100, overallScore - 8 + i * 2))
+        }));
+
+    const now = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      `INSERT INTO parent_progress_reports
+        (id, teacher_user_id, teacher_name, student_user_id, period_label, overall_score, radar_json, trend_json, homework_rate_pct, strengths, improvements, action_plan, parent_acknowledged, parent_reply, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', ?)`,
+      id,
+      String(user.id),
+      String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
+      studentUserId,
+      String(payload.periodLabel || `Báo Cáo Đánh Giá (${now.slice(0, 10)})`).slice(0, 80),
+      overallScore,
+      JSON.stringify(radar),
+      JSON.stringify(trend),
+      homeworkRatePct,
+      String(payload.strengths || '').trim().slice(0, 500),
+      String(payload.improvements || '').trim().slice(0, 500),
+      String(payload.actionPlan || '').trim().slice(0, 500),
+      now
+    );
+    return { ok: true, id, overallScore };
+  }
+
+  acknowledgeParentReport(user, reportId, payload = {}) {
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Phụ Huynh mới có thể xác nhận báo cáo.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT id FROM parent_progress_reports WHERE id = ? LIMIT 1', String(reportId || '')).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy báo cáo.' };
+    const reply = String(payload.reply || '').trim().slice(0, 400);
+    const now = new Date().toISOString();
+    sql.exec(
+      'UPDATE parent_progress_reports SET parent_acknowledged = 1, parent_reply = ?, acknowledged_at = ? WHERE id = ?',
+      reply,
+      now,
+      row.id
+    );
+    return { ok: true, id: row.id, parentAcknowledged: true, parentReply: reply };
   }
 
   async webSocketClose(ws) {
