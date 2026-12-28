@@ -264,6 +264,9 @@ export default function AdminDashboardView({
   });
   const [modulesList, setModulesList] = useState([]);
   const [usersList, setUsersList] = useState([]);
+  const [roleLinksList, setRoleLinksList] = useState([]);
+  const [quickParentLinkForm, setQuickParentLinkForm] = useState({ parentId: '', studentId: '', relationLabel: 'Con yêu' });
+  const [savingParentLink, setSavingParentLink] = useState(false);
   const [globalLevelLocks, setGlobalLevelLocks] = useState({ L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
   const [vocabOverrides, setVocabOverrides] = useState([]);
   const [chineseOverrides, setChineseOverrides] = useState([]);
@@ -523,6 +526,20 @@ export default function AdminDashboardView({
     if (homeworkFilter === 'all') return homeworkList;
     return homeworkList.filter((h) => h.status === homeworkFilter);
   }, [homeworkList, homeworkFilter]);
+
+  useEffect(() => {
+    if (activeTab !== 'users') return;
+    let alive = true;
+    adminApi
+      .listRoleStudentLinks()
+      .then((r) => {
+        if (alive && Array.isArray(r?.links)) setRoleLinksList(r.links);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [activeTab]);
 
   const filteredErrors = useMemo(() => {
     if (errorFilter === 'all') return errorGroups;
@@ -1707,6 +1724,140 @@ export default function AdminDashboardView({
             {/* ══════════════════ TAB 4: USERS & RBAC ══════════════════ */}
             {activeTab === 'users' && (
               <div className="space-y-4">
+                {/* DEDICATED PARENT <-> STUDENT LINKING MANAGER (MAX 3 STUDENTS PER PARENT) */}
+                <div
+                  data-admin-users-parent-link-panel="true"
+                  className="rounded-3xl border-2 border-amber-400/50 bg-gradient-to-r from-[#281024] via-slate-900/95 to-[#161533] p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-left">
+                      <h3 className="text-sm sm:text-base font-black text-amber-200 flex items-center gap-1.5">
+                        <span>👨‍👩‍👧</span>
+                        <span>Gán Phụ Huynh ↔ Học Sinh (Tối Đa 3 Học Sinh / 1 Phụ Huynh)</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-300">
+                        Gán đúng con vào tài khoản Phụ Huynh để Phụ Huynh chỉ thấy &amp; quản lý chính xác tối đa 3 bé của gia đình mình.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const r = await adminApi.listRoleStudentLinks();
+                          if (Array.isArray(r?.links)) setRoleLinksList(r.links);
+                        } catch {}
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-black text-amber-200 cursor-pointer"
+                    >
+                      🔄 Tải Danh Sách Gán ({roleLinksList.filter((l) => l.guardianRole === 'parent').length})
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!quickParentLinkForm.parentId || !quickParentLinkForm.studentId) return;
+                      setSavingParentLink(true);
+                      try {
+                        const res = await adminApi.saveRoleStudentLink({
+                          guardianUserId: quickParentLinkForm.parentId,
+                          guardianRole: 'parent',
+                          studentUserId: quickParentLinkForm.studentId,
+                          relationLabel: quickParentLinkForm.relationLabel || 'Con yêu'
+                        });
+                        if (Array.isArray(res?.links)) setRoleLinksList(res.links);
+                        addToast?.('👨‍👩‍👧 Đã gán Học Sinh vào tài khoản Phụ Huynh thành công!', 'success');
+                        setQuickParentLinkForm((p) => ({ ...p, studentId: '' }));
+                      } catch (err) {
+                        addToast?.(`⚠️ ${err?.message || 'Mỗi Phụ Huynh chỉ được gán tối đa 3 Học Sinh!'}`, 'error');
+                      } finally {
+                        setSavingParentLink(false);
+                      }
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs"
+                  >
+                    <select
+                      required
+                      value={quickParentLinkForm.parentId}
+                      onChange={(e) => setQuickParentLinkForm((p) => ({ ...p, parentId: e.target.value }))}
+                      className="px-3 py-2 rounded-xl bg-slate-950 border border-amber-300/45 text-white font-bold"
+                    >
+                      <option value="">-- Chọn Tài Khoản Phụ Huynh --</option>
+                      {usersList.filter((u) => u.role === 'parent').map((p) => {
+                        const cnt = roleLinksList.filter((l) => l.guardianRole === 'parent' && String(l.guardianUserId) === String(p.id)).length;
+                        return (
+                          <option key={p.id} value={p.id} disabled={cnt >= 3}>
+                            👨‍👩‍👧 {p.displayName} (@{p.username}) [{cnt}/3 con{cnt >= 3 ? ' - ĐÃ ĐỦ' : ''}]
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    <select
+                      required
+                      value={quickParentLinkForm.studentId}
+                      onChange={(e) => setQuickParentLinkForm((p) => ({ ...p, studentId: e.target.value }))}
+                      className="px-3 py-2 rounded-xl bg-slate-950 border border-amber-300/45 text-white font-bold"
+                    >
+                      <option value="">-- Chọn Học Sinh (Con) --</option>
+                      {usersList.filter((u) => u.role === 'student').map((s) => (
+                        <option key={s.id} value={s.id}>
+                          🎓 {s.displayName} (@{s.username}) · {s.level}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="text"
+                      value={quickParentLinkForm.relationLabel}
+                      onChange={(e) => setQuickParentLinkForm((p) => ({ ...p, relationLabel: e.target.value }))}
+                      placeholder="Quan hệ (Con gái / Con trai / Con yêu)"
+                      className="px-3 py-2 rounded-xl bg-slate-950 border border-amber-300/45 text-white font-bold"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={savingParentLink || !quickParentLinkForm.parentId || !quickParentLinkForm.studentId}
+                      className="px-4 py-2 rounded-xl rose-btn-primary text-xs font-black cursor-pointer disabled:opacity-50"
+                    >
+                      {savingParentLink ? 'Đang gán...' : '+ Gán Con Cho Phụ Huynh'}
+                    </button>
+                  </form>
+
+                  {roleLinksList.filter((l) => l.guardianRole === 'parent').length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
+                      {roleLinksList
+                        .filter((l) => l.guardianRole === 'parent')
+                        .map((lnk) => {
+                          const pCount = roleLinksList.filter((x) => x.guardianRole === 'parent' && String(x.guardianUserId) === String(lnk.guardianUserId)).length;
+                          return (
+                            <div key={lnk.id} className="px-3 py-2 rounded-xl bg-slate-950/85 border border-amber-300/25 flex items-center justify-between gap-2 text-[11px]">
+                              <div className="min-w-0 truncate text-left">
+                                <span className="font-black text-amber-300">PH ({pCount}/3) {lnk.guardianName || lnk.guardianUsername}</span>
+                                <span className="text-slate-400 mx-1">→</span>
+                                <span className="font-black text-white">🎓 {lnk.studentName || lnk.studentUsername}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    const r = await adminApi.deleteRoleStudentLink(lnk.id);
+                                    if (Array.isArray(r?.links)) setRoleLinksList(r.links);
+                                    addToast?.('🗑️ Đã gỡ liên kết con khỏi phụ huynh.', 'info');
+                                  } catch {}
+                                }}
+                                className="p-1 rounded-lg bg-rose-500/20 text-rose-200 cursor-pointer shrink-0"
+                                title="Gỡ liên kết"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+
                 <div className="rounded-3xl border border-cyan-500/35 bg-slate-900/90 p-5 space-y-4 text-center">
                   <div className="space-y-1">
                     <h2 className="text-lg font-black text-cyan-200 font-heading">
@@ -1837,6 +1988,23 @@ export default function AdminDashboardView({
                         </div>
                         <div className="text-base font-black text-white">{usr.displayName}</div>
                         <div className="text-[11px] font-mono-code text-slate-400 break-all">@{usr.username} • {usr.email}</div>
+                        {usr.role === 'parent' && (() => {
+                          const kids = roleLinksList.filter((l) => l.guardianRole === 'parent' && String(l.guardianUserId) === String(usr.id));
+                          return (
+                            <div className="mt-1 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-300/40 text-[10.5px] font-bold text-amber-200">
+                              👨‍👩‍👧 Đang quản lý {kids.length}/3 con{kids.length > 0 ? `: ${kids.map((k) => k.studentName || k.studentUsername).join(', ')}` : ' (Chưa gán)'}
+                            </div>
+                          );
+                        })()}
+                        {usr.role === 'student' && (() => {
+                          const parents = roleLinksList.filter((l) => l.guardianRole === 'parent' && String(l.studentUserId) === String(usr.id));
+                          if (!parents.length) return null;
+                          return (
+                            <div className="mt-1 px-2.5 py-1 rounded-xl bg-pink-500/15 border border-pink-300/40 text-[10.5px] font-bold text-pink-200">
+                              👨‍👩‍👧 Phụ huynh: {parents.map((p) => p.guardianName || p.guardianUsername).join(', ')}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-slate-950/90 border border-white/5 text-[11px] font-mono-code">

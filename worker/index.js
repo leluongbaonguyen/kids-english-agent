@@ -4890,6 +4890,32 @@ export default {
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
+    if (url.pathname === '/api/v1/parent/link-child' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 4096);
+      const res = await getAdminStub().parentLinkChildByCredentials(user, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/parent/link-child/') && method === 'DELETE') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const rawSid = url.pathname.slice('/api/v1/parent/link-child/'.length);
+      const sid = safeDecodeUriComponent(rawSid);
+      if (!sid.ok || !sid.value) return jsonResponse({ ok: false, error: 'Invalid student id' }, 400, reqHeaders);
+      const res = await getAdminStub().parentUnlinkChild(user, sid.value);
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
     if (url.pathname === '/api/v1/exercises/bank/stats' && method === 'GET') {
       const token = extractBearerToken(request);
       const user = await verifyTokenCached(getAdminStub, token);

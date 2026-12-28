@@ -24,11 +24,28 @@ applyCloudGlassConfigToDocument(getSavedCloudGlassConfig(), { persistUser: false
 applyVisualStudioToDocument(getSavedUserVisualConfig(), { persistUser: false, emit: false });
 applyTypographyPresetToDocument(getActiveFontPreset(), { persistUser: false });
 applyDocumentAttributes();
-initAppUpdateMonitor();
-installClientEphemeral24hPurge();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>
 );
+
+// Smooth Post-Update Hydration Scheduler (v126):
+// Wait 2 painted 60 FPS frames + idle slot BEFORE running background update monitors & 24h storage sweeps,
+// eliminating post-update stutter/freeze while preserving 100% maximum graphics quality!
+if (typeof window !== 'undefined') {
+  const runDeferredBootTasks = () => {
+    try { initAppUpdateMonitor(); } catch {}
+    try { installClientEphemeral24hPurge(); } catch {}
+  };
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(runDeferredBootTasks, { timeout: 1400 });
+      } else {
+        window.setTimeout(runDeferredBootTasks, 350);
+      }
+    });
+  });
+}

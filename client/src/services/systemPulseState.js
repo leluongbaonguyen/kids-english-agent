@@ -5,9 +5,9 @@
  * then calmly rests once settled to save battery & FPS.
  */
 
-const LAST_BUILD_KEY = 'kids_last_seen_build_id_v99';
+export const LAST_BUILD_KEY = 'kids_last_seen_build_id_v99';
 export const SYSTEM_PULSE_EVENT = 'kids-system-pulse-change';
-export const JUST_UPDATED_GLOW_MS = 14000;
+export const JUST_UPDATED_GLOW_MS = 4200;
 
 let activeLoadingCount = 0;
 let justUpdatedTimer = null;

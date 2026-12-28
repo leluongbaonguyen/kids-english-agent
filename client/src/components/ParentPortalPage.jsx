@@ -60,6 +60,8 @@ export default function ParentPortalPage({
   const [praiseMsg, setPraiseMsg] = useState('');
   const [praiseStars, setPraiseStars] = useState(20);
   const [teacherMsg, setTeacherMsg] = useState('');
+  const [linkChildOpen, setLinkChildOpen] = useState(false);
+  const [linkChildForm, setLinkChildForm] = useState({ studentUsername: '', studentPassword: '', relationLabel: 'Con yêu' });
   const [ctrlForm, setCtrlForm] = useState({
     dailyStudyGoalMin: 30,
     dailyGameLimitMin: 25,
@@ -185,6 +187,46 @@ export default function ParentPortalPage({
     }
   };
 
+  const handleLinkChildSubmit = async (e) => {
+    e?.preventDefault?.();
+    if (!linkChildForm.studentUsername.trim() || !linkChildForm.studentPassword) return;
+    setSaving(true);
+    try {
+      const { data: raw } = await apiRequest('/api/v1/parent/link-child', {
+        method: 'POST',
+        body: JSON.stringify(linkChildForm)
+      });
+      const res = unwrapResp(raw);
+      if (res?.ok) {
+        addToast?.(`👨‍👩‍👧 Đã gắn thành công bé ${res.child?.displayName || linkChildForm.studentUsername} vào tài khoản Phụ Huynh!`, 'success');
+        setLinkChildForm({ studentUsername: '', studentPassword: '', relationLabel: 'Con yêu' });
+        setLinkChildOpen(false);
+        await loadParentData();
+      } else {
+        addToast?.(res?.error || 'Không thể gắn tài khoản con.', 'error');
+      }
+    } catch (err) {
+      addToast?.(err?.message || 'Gắn tài khoản con thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUnlinkChild = async (child) => {
+    if (!window.confirm(`Gỡ liên kết quản lý bé ${child.displayName} khỏi tài khoản Phụ Huynh của bạn?`)) return;
+    setSaving(true);
+    try {
+      await apiRequest(`/api/v1/parent/link-child/${encodeURIComponent(child.id)}`, { method: 'DELETE' });
+      addToast?.(`Đã gỡ liên kết bé ${child.displayName}.`, 'info');
+      setSelectedChildId('');
+      await loadParentData();
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể gỡ liên kết.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveControls = async (e) => {
     e.preventDefault();
     if (!activeChild) return;
@@ -229,35 +271,130 @@ export default function ParentPortalPage({
   const pendingHwCount = (activeChild?.assignments || []).filter((a) => a.status === 'assigned').length;
   const unreadReportsCount = (activeChild?.progressReports || []).filter((r) => !r.parentAcknowledged).length;
 
+  const maxChildrenLimit = overview?.maxChildrenLimit || 3;
+  const canAddMoreChildren = children.length < maxChildrenLimit;
+
+  const familyLinkBar = (
+    <section
+      data-parent-family-links="true"
+      className="parent-card p-3.5 sm:p-4 space-y-3 border-2 border-amber-300/50"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-[10px] font-black uppercase text-amber-300">
+            👨‍👩‍👧 Quản Lý Con Của Tôi • Giới Hạn Tối Đa {maxChildrenLimit} Học Sinh / 1 Phụ Huynh
+          </div>
+          <div className="text-xs sm:text-sm font-black text-white">
+            Đang gắn {children.length}/{maxChildrenLimit} con
+            {activeChild ? ` · Đang xem: ${activeChild.displayName} (@${activeChild.username})` : ''}
+          </div>
+        </div>
+        <button
+          type="button"
+          data-parent-add-child-btn="true"
+          disabled={!canAddMoreChildren}
+          onClick={() => setLinkChildOpen((v) => !v)}
+          className="px-3 py-1.5 rounded-xl parent-btn-primary text-[11px] font-black cursor-pointer disabled:opacity-50"
+        >
+          {canAddMoreChildren ? `+ Gắn Tài Khoản Con (${children.length}/${maxChildrenLimit})` : `✓ Đã Đủ Tối Đa ${maxChildrenLimit}/${maxChildrenLimit} Con`}
+        </button>
+      </div>
+
+      {/* Clickable Linked Children Cards (Max 3) */}
+      {children.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {children.map((ch) => {
+            const isSel = ch.id === activeChild?.id;
+            return (
+              <div
+                key={ch.id}
+                onClick={() => setSelectedChildId(ch.id)}
+                className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                  isSel
+                    ? 'bg-pink-500/25 border-amber-300 shadow'
+                    : 'bg-slate-950/65 border-pink-300/25 hover:border-pink-300/60'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-white truncate">🧒 {ch.displayName}</div>
+                  <div className="text-[10px] text-amber-200 truncate">
+                    @{ch.username} · {ch.level} · {ch.relationLabel || 'Con yêu'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleUnlinkChild(ch);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 text-[10px] font-black cursor-pointer shrink-0"
+                  title="Gỡ liên kết con này"
+                >
+                  Gỡ
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Inline PBKDF2-Verified Link Child Form */}
+      {linkChildOpen && canAddMoreChildren && (
+        <form onSubmit={handleLinkChildSubmit} className="p-3 rounded-2xl bg-slate-950/85 border border-amber-300/40 space-y-2">
+          <div className="text-[11px] font-black text-amber-200">
+            🔐 Xác Thực Gắn Con Mới (Nhập đúng tên đăng nhập &amp; mật khẩu tài khoản của con, tối đa {maxChildrenLimit} con):
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input
+              type="text"
+              required
+              value={linkChildForm.studentUsername}
+              onChange={(e) => setLinkChildForm((p) => ({ ...p, studentUsername: e.target.value }))}
+              placeholder="Tên đăng nhập của con..."
+              className="px-3 py-2 rounded-xl bg-[#1a0d2e] border border-pink-300/35 text-xs font-bold text-white"
+            />
+            <input
+              type="password"
+              required
+              value={linkChildForm.studentPassword}
+              onChange={(e) => setLinkChildForm((p) => ({ ...p, studentPassword: e.target.value }))}
+              placeholder="Mật khẩu tài khoản con..."
+              className="px-3 py-2 rounded-xl bg-[#1a0d2e] border border-pink-300/35 text-xs font-bold text-white"
+            />
+            <input
+              type="text"
+              value={linkChildForm.relationLabel}
+              onChange={(e) => setLinkChildForm((p) => ({ ...p, relationLabel: e.target.value }))}
+              placeholder="Quan hệ (Con gái / Con trai)"
+              className="px-3 py-2 rounded-xl bg-[#1a0d2e] border border-pink-300/35 text-xs font-bold text-white"
+            />
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-3 py-2 rounded-xl parent-btn-primary text-xs font-black cursor-pointer"
+            >
+              {saving ? 'Đang xác thực...' : '✅ Xác Thực & Gắn Con'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+
   const mainContent = !activeChild ? (
-    <div className="parent-card p-6 text-center space-y-2">
-      <div className="text-3xl">👨‍👩‍👧</div>
-      <h3 className="text-base font-black text-white">Chưa liên kết hồ sơ học sinh nào</h3>
-      <p className="text-xs text-pink-100/80">
-        Nhờ Quản trị viên gán tài khoản học viên vào tài khoản Phụ Huynh của bạn trong mục Liên Kết Vai Trò để theo dõi ngay.
-      </p>
+    <div data-parent-portal="true" className="space-y-4">
+      {familyLinkBar}
+      <div className="parent-card p-6 text-center space-y-2">
+        <div className="text-3xl">👨‍👩‍👧</div>
+        <h3 className="text-base font-black text-white">Chưa có tài khoản con nào được gắn</h3>
+        <p className="text-xs text-pink-100/80">
+          Bấm nút <strong>"+ Gắn Tài Khoản Con (0/3)"</strong> ở ngay trên để tự xác thực gắn con bằng tài khoản &amp; mật khẩu của bé, hoặc nhờ Quản trị viên gán giúp (tối đa 3 học sinh / 1 phụ huynh).
+        </p>
+      </div>
     </div>
   ) : (
     <div data-parent-portal="true" data-parent-child-console="true" className="space-y-4">
-      {/* Child Selector Strip if managing multiple children */}
-      {children.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 mobile-chip-rail">
-          {children.map((ch) => (
-            <button
-              key={ch.id}
-              type="button"
-              onClick={() => setSelectedChildId(ch.id)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-black border shrink-0 cursor-pointer transition ${
-                ch.id === activeChild.id
-                  ? 'parent-btn-primary shadow'
-                  : 'bg-slate-950/65 border-pink-300/30 text-pink-100'
-              }`}
-            >
-              🧒 {ch.displayName} ({ch.level})
-            </button>
-          ))}
-        </div>
-      )}
+      {familyLinkBar}
 
       {/* ==================== TAB 1: CHILD OVERVIEW, CHARTS & FAMILY ENCOURAGEMENT ==================== */}
       {activeTab === 'overview' && (

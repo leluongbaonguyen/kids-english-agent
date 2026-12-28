@@ -1038,55 +1038,63 @@ export default function SuperAdminCommandPanel({
         </div>
       </section>
 
-      {/* 2.8 ADMIN ROLE-STUDENT LINKING MANAGER (TEACHER & PARENT SCOPING) */}
+      {/* 2.8 ADMIN ROLE-STUDENT LINKING MANAGER (TEACHER & STRICT MAX-3-CHILDREN PARENT SCOPING) */}
       <section
         data-super-admin-role-links="true"
-        className="rounded-3xl border border-pink-400/40 bg-slate-950/80 p-4 sm:p-5 space-y-3"
+        className="rounded-3xl border border-amber-400/50 bg-slate-950/85 p-4 sm:p-5 space-y-3"
       >
         <div>
           <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
-            <span>🏫</span>
-            <span>Phân Công Học Viên Cho Giáo Viên &amp; Phụ Huynh ({roleLinks.length})</span>
+            <span>👨‍👩‍👧</span>
+            <span>Gán Phụ Huynh ↔ Học Sinh (Tối Đa 3 Con / 1 Phụ Huynh) &amp; Phân Công Giáo Viên ({roleLinks.length})</span>
           </h3>
-          <p className="text-[11px] text-pink-200/85">
-            Phân quyền chuẩn theo vai trò: Giáo Viên chỉ quản lý học viên trong lớp được phân công; Phụ Huynh chỉ xem tiến độ &amp; nhận xét của con mình.
+          <p className="text-[11px] text-amber-200/90">
+            Mỗi tài khoản <strong>Phụ Huynh</strong> chỉ được gán <strong>tối đa 3 Học Sinh (3/3)</strong> để quản lý chính xác con mình. Giáo Viên quản lý theo danh sách lớp được phân công.
           </p>
         </div>
 
         <form onSubmit={handleCreateRoleLink} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
           <select
             value={linkForm.guardianRole}
-            onChange={(e) => setLinkForm((p) => ({ ...p, guardianRole: e.target.value }))}
-            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+            onChange={(e) => setLinkForm((p) => ({ ...p, guardianRole: e.target.value, guardianUserId: '' }))}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-amber-300/40 text-white font-bold"
           >
-            <option value="teacher">👩‍🏫 Phân cho Giáo Viên</option>
-            <option value="parent">👨‍👩‍👧 Gắn với Phụ Huynh</option>
+            <option value="parent">👨‍👩‍👧 Gán Phụ Huynh ↔ Con (Max 3)</option>
+            <option value="teacher">👩‍🏫 Phân Công Giáo Viên</option>
           </select>
 
           <select
             required
             value={linkForm.guardianUserId}
             onChange={(e) => setLinkForm((p) => ({ ...p, guardianUserId: e.target.value }))}
-            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-amber-300/40 text-white font-bold"
           >
-            <option value="">-- Chọn Giáo Viên / Phụ Huynh --</option>
-            {usersList.map((u) => (
-              <option key={u.id} value={u.id}>
-                [{u.role}] {u.displayName || u.name} (@{u.username})
-              </option>
-            ))}
+            <option value="">
+              {linkForm.guardianRole === 'parent' ? '-- Chọn Phụ Huynh --' : '-- Chọn Giáo Viên --'}
+            </option>
+            {usersList
+              .filter((u) => (linkForm.guardianRole === 'parent' ? u.role === 'parent' : (u.role === 'teacher' || u.role === 'admin')))
+              .map((u) => {
+                const parentCnt = roleLinks.filter((l) => l.guardianRole === 'parent' && String(l.guardianUserId) === String(u.id)).length;
+                const full = linkForm.guardianRole === 'parent' && parentCnt >= 3;
+                return (
+                  <option key={u.id} value={u.id} disabled={full}>
+                    {linkForm.guardianRole === 'parent' ? `👨‍👩‍👧 ${u.displayName || u.name} (@${u.username}) [${parentCnt}/3 con${full ? ' - ĐỦ' : ''}]` : `👩‍🏫 ${u.displayName || u.name} (@${u.username})`}
+                  </option>
+                );
+              })}
           </select>
 
           <select
             required
             value={linkForm.studentUserId}
             onChange={(e) => setLinkForm((p) => ({ ...p, studentUserId: e.target.value }))}
-            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-amber-300/40 text-white font-bold"
           >
-            <option value="">-- Chọn Học Viên --</option>
-            {usersList.filter((u) => u.role === 'student' || u.role !== 'admin').map((u) => (
+            <option value="">-- Chọn Học Sinh --</option>
+            {usersList.filter((u) => u.role === 'student').map((u) => (
               <option key={u.id} value={u.id}>
-                👨‍🎓 {u.displayName || u.name} (@{u.username})
+                🎓 {u.displayName || u.name} (@{u.username})
               </option>
             ))}
           </select>
@@ -1101,8 +1109,8 @@ export default function SuperAdminCommandPanel({
                   : { ...p, relationLabel: e.target.value }
               )
             }
-            placeholder={linkForm.guardianRole === 'teacher' ? 'Tên lớp (VD: IELTS K1)' : 'Quan hệ (VD: Mẹ / Bố)'}
-            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white"
+            placeholder={linkForm.guardianRole === 'teacher' ? 'Tên lớp (VD: IELTS K1)' : 'Quan hệ (VD: Con gái / Con trai)'}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-amber-300/40 text-white"
           />
 
           <button
@@ -1110,37 +1118,42 @@ export default function SuperAdminCommandPanel({
             disabled={saving || !linkForm.guardianUserId || !linkForm.studentUserId}
             className="px-4 py-2 rounded-xl rose-btn-primary text-xs font-black cursor-pointer disabled:opacity-50"
           >
-            + Lưu Phân Công
+            + Lưu Gán Liên Kết
           </button>
         </form>
 
         {roleLinks.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
-            {roleLinks.map((lnk) => (
-              <div
-                key={lnk.id}
-                className="px-3 py-2 rounded-xl bg-slate-900/80 border border-pink-300/20 flex items-center justify-between gap-2 text-[11px]"
-              >
-                <div className="min-w-0 truncate">
-                  <span className="font-black text-pink-200">
-                    {lnk.guardianRole === 'teacher' ? '👩‍🏫 GV' : '👨‍👩‍👧 PH'} {lnk.guardianName || lnk.guardianUsername}
-                  </span>
-                  <span className="text-slate-400 mx-1.5">→</span>
-                  <span className="font-black text-white">👨‍🎓 {lnk.studentName || lnk.studentUsername}</span>
-                  {(lnk.className || lnk.relationLabel) && (
-                    <span className="text-slate-400 ml-1.5">({lnk.className || lnk.relationLabel})</span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteRoleLink(lnk.id)}
-                  className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer shrink-0"
-                  title="Gỡ liên kết"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+            {roleLinks.map((lnk) => {
+              const parentTotal = lnk.guardianRole === 'parent'
+                ? roleLinks.filter((l) => l.guardianRole === 'parent' && String(l.guardianUserId) === String(lnk.guardianUserId)).length
+                : 0;
+              return (
+                <div
+                  key={lnk.id}
+                  className="px-3 py-2 rounded-xl bg-slate-900/80 border border-amber-300/25 flex items-center justify-between gap-2 text-[11px]"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 truncate">
+                    <span className="font-black text-amber-200">
+                      {lnk.guardianRole === 'teacher' ? '👩‍🏫 GV' : `👨‍👩‍👧 PH (${parentTotal}/3)`} {lnk.guardianName || lnk.guardianUsername}
+                    </span>
+                    <span className="text-slate-400 mx-1.5">→</span>
+                    <span className="font-black text-white">🎓 {lnk.studentName || lnk.studentUsername}</span>
+                    {(lnk.className || lnk.relationLabel) && (
+                      <span className="text-slate-300 ml-1.5">({lnk.className || lnk.relationLabel})</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRoleLink(lnk.id)}
+                    className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer shrink-0"
+                    title="Gỡ liên kết"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

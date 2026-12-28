@@ -8541,6 +8541,7 @@ export class SystemAdminDO extends DurableObject {
   }
 
   upsertRoleStudentLink({ guardianUserId, guardianRole, studentUserId, className = '', relationLabel = '' }, actor = 'Admin') {
+    const MAX_STUDENTS_PER_PARENT = 3;
     const sql = this.ctx.storage.sql;
     const gId = String(guardianUserId || '').trim();
     const sId = String(studentUserId || '').trim();
@@ -8550,21 +8551,114 @@ export class SystemAdminDO extends DurableObject {
     if (!gId || !sId || gId === sId) {
       return { ok: false, status: 400, error: 'Thiếu tài khoản Giáo viên/Phụ huynh hoặc Học viên hợp lệ.' };
     }
+    const studentRow = sql.exec('SELECT id, role, display_name, username FROM users WHERE id = ? LIMIT 1', sId).toArray()[0];
+    if (!studentRow) {
+      return { ok: false, status: 404, error: 'Không tìm thấy tài khoản Học Sinh cần gán.' };
+    }
+    if (role === 'parent' && String(studentRow.role || '').toLowerCase() !== 'student') {
+      return { ok: false, status: 400, error: 'Tài khoản Phụ Huynh chỉ được gán với tài khoản vai trò Học Sinh.' };
+    }
     const existing = sql
       .exec(
         'SELECT id FROM role_student_links WHERE guardian_user_id = ? AND guardian_role = ? AND student_user_id = ? LIMIT 1',
         gId, role, sId
       )
       .toArray()[0];
+
+    // STRICT RULE: 1 Parent can be linked to AT MOST 3 Students!
+    if (role === 'parent' && !existing) {
+      const cntRow = sql
+        .exec(
+          "SELECT COUNT(*) AS cnt FROM role_student_links WHERE guardian_user_id = ? AND guardian_role = 'parent'",
+          gId
+        )
+        .toArray()[0];
+      const currentCount = Number(cntRow?.cnt || 0);
+      if (currentCount >= MAX_STUDENTS_PER_PARENT) {
+        return {
+          ok: false,
+          status: 400,
+          code: 'MAX_PARENT_CHILDREN_REACHED',
+          maxAllowed: MAX_STUDENTS_PER_PARENT,
+          currentCount,
+          error: `Mỗi Phụ Huynh chỉ được gán tối đa ${MAX_STUDENTS_PER_PARENT} Học Sinh (đã đạt ${currentCount}/${MAX_STUDENTS_PER_PARENT}). Vui lòng gỡ bớt 1 học sinh trước khi thêm mới!`
+        };
+      }
+    }
+
     const now = new Date().toISOString();
     const id = existing?.id || randomId('lnk');
     sql.exec(
       `INSERT OR REPLACE INTO role_student_links (id, guardian_user_id, guardian_role, student_user_id, class_name, relation_label, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      id, gId, role, sId, String(className || '').trim().slice(0, 60), String(relationLabel || '').trim().slice(0, 40), now
+      id, gId, role, sId, String(className || '').trim().slice(0, 60), String(relationLabel || (role === 'parent' ? 'Con yêu' : '')).trim().slice(0, 40), now
     );
     this._recordAudit('ROLE_LINK.UPSERT', 'ROLE_LINK', id, `Gán ${role} ${gId} -> học viên ${sId}`, actor);
-    return { ok: true, id, links: this.listRoleStudentLinks() };
+    return { ok: true, id, maxParentChildren: MAX_STUDENTS_PER_PARENT, links: this.listRoleStudentLinks() };
+  }
+
+  async parentLinkChildByCredentials(user, payload = {}) {
+    const MAX_STUDENTS_PER_PARENT = 3;
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Phụ Huynh hoặc Admin mới có thể gán con.' };
+    }
+    const cleanUsername = String(payload.studentUsername || '').trim().toLowerCase();
+    const rawPassword = String(payload.studentPassword || '');
+    const relationLabel = String(payload.relationLabel || 'Con yêu').trim().slice(0, 40);
+    if (!cleanUsername || !rawPassword) {
+      return { ok: false, status: 400, error: 'Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu tài khoản của con để xác thực.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const student = sql
+      .exec(
+        "SELECT * FROM users WHERE (LOWER(username) = ? OR LOWER(email) = ?) AND role = 'student' LIMIT 1",
+        cleanUsername,
+        cleanUsername
+      )
+      .toArray()[0];
+    if (!student) {
+      return { ok: false, status: 404, error: 'Không tìm thấy tài khoản Học Sinh khớp với tên đăng nhập này.' };
+    }
+    const passCheck = await verifyPasswordWithUpgrade(rawPassword, student.password_hash);
+    if (!passCheck.valid) {
+      return { ok: false, status: 401, error: 'Mật khẩu tài khoản Học Sinh không chính xác. Vui lòng kiểm tra lại để bảo vệ an toàn dữ liệu của bé!' };
+    }
+    const linkRes = this.upsertRoleStudentLink(
+      {
+        guardianUserId: String(user.id),
+        guardianRole: 'parent',
+        studentUserId: String(student.id),
+        relationLabel
+      },
+      `Parent:${user.username || user.id}`
+    );
+    if (!linkRes.ok) return linkRes;
+    return {
+      ok: true,
+      maxChildrenLimit: MAX_STUDENTS_PER_PARENT,
+      child: {
+        id: student.id,
+        username: student.username,
+        displayName: student.display_name || student.username,
+        level: student.level || 'L1',
+        relationLabel
+      }
+    };
+  }
+
+  parentUnlinkChild(user, studentUserId) {
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền gỡ liên kết con.' };
+    }
+    const sId = String(studentUserId || '').trim();
+    if (!sId) return { ok: false, status: 400, error: 'Thiếu mã học sinh.' };
+    this.ctx.storage.sql.exec(
+      "DELETE FROM role_student_links WHERE guardian_user_id = ? AND guardian_role = 'parent' AND student_user_id = ?",
+      String(user.id),
+      sId
+    );
+    this._recordAudit('ROLE_LINK.PARENT_UNLINK', 'ROLE_LINK', sId, `Phụ huynh ${user.id} gỡ liên kết học viên ${sId}`, `Parent:${user.username || user.id}`);
+    return { ok: true, studentUserId: sId };
   }
 
   deleteRoleStudentLink(linkId, actor = 'Admin') {
@@ -8604,8 +8698,12 @@ export class SystemAdminDO extends DurableObject {
           .toArray();
       }
     }
+    if (roleKind === 'parent' && user.role !== 'admin') {
+      studentRows = studentRows.slice(0, 3);
+    }
     return {
       isExplicitLinkScope,
+      maxParentChildren: 3,
       students: studentRows.map((u) => {
         const sub = this._getUserSubscriptionRow(u.id, u.role);
         const prog = safeJsonParse(u.progress_json, {});
@@ -9058,6 +9156,8 @@ export class SystemAdminDO extends DurableObject {
       ok: true,
       parent: { id: user.id, name: user.displayName || user.username, role: user.role },
       isExplicitLinkScope,
+      maxChildrenLimit: 3,
+      linkedChildrenCount: children.length,
       billingConfig: this.getBillingConfig(),
       children
     };
