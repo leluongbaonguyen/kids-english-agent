@@ -411,19 +411,23 @@ export default function LandingIntroHero({
       />
 
       {/* ===================================================================== */}
-      {/* 1. STICKY 3D KAWAII GLASS NAVIGATION HEADER                           */}
+      {/* 1. STICKY 3D KAWAII GLASS NAVIGATION HEADER (EVENLY ALIGNED FULL WIDTH) */}
       {/* ===================================================================== */}
-      <header className="landing-intro-header sticky top-0 z-40 w-full bg-[#0b071e]/92 border-b border-pink-300/25 shadow-sm pt-[env(safe-area-inset-top,0px)]" style={{ contain: 'layout style' }}>
-        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2">
-          {/* Tier 1: Mystical 3D Mascot Brand Left · Action Buttons Right */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <header
+        data-landing-header-even="true"
+        className="landing-intro-header sticky top-0 z-40 w-full bg-[#0b071e]/94 border-b border-pink-300/25 shadow-sm pt-[env(safe-area-inset-top,0px)]"
+        style={{ contain: 'layout style' }}
+      >
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 flex flex-col gap-2.5">
+          {/* Tier 1: Brand Left · Evenly Distributed Action Strip Right (Zero Lopsided Empty Space!) */}
+          <div className="w-full flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
             <button
               type="button"
               onClick={() => handleNav('home')}
-              className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none group min-w-0 text-left"
+              className="flex items-center justify-center xl:justify-start gap-2.5 sm:gap-3 cursor-pointer select-none group min-w-0 text-left shrink-0"
             >
-              <div className="relative flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center group-hover:scale-105 transition-transform">
-                <ThemeMascotArt motifId={activeMotif.id} size={44} showGlow />
+              <div className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center group-hover:scale-105 transition-transform">
+                <ThemeMascotArt motifId={activeMotif.id} size={42} showGlow />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -434,35 +438,42 @@ export default function LandingIntroHero({
                     ✨ 3D Studio
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-xs text-slate-300 font-semibold hidden md:block truncate max-w-md">
+                <p className="text-[10px] sm:text-[11px] text-slate-300 font-semibold hidden sm:block truncate max-w-md">
                   Học Viện Song Ngữ 3D Toàn Diện • 1,500 Từ Anh 3D • 2,310 Từ Trung HSK 3.0
                 </p>
               </div>
             </button>
 
-            <div className="flex items-center justify-end gap-2 shrink-0 flex-wrap">
+            <div
+              data-landing-action-bar="true"
+              className="w-full xl:w-auto grid grid-cols-2 sm:flex sm:flex-wrap xl:flex-nowrap items-center justify-center sm:justify-between xl:justify-end gap-2 shrink-0"
+            >
               <button
                 type="button"
                 data-intro-replay-video-btn="true"
                 onClick={() => setIntroVideoOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black rose-btn-soft hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn shadow"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-black rose-btn-soft hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn shadow"
                 title="Mở xem Video Giới Thiệu Chính Thức"
               >
                 <Film className="w-3.5 h-3.5 text-pink-300 shrink-0" />
                 <span>Xem Video</span>
               </button>
-              <ThemeModeToggle variant="segmented" size="sm" />
+
+              <div className="flex items-center justify-center shrink-0">
+                <ThemeModeToggle variant="segmented" size="sm" />
+              </div>
+
               {!isAuthenticated ? (
                 <button
                   type="button"
                   onClick={() => (onOpenAuth ? onOpenAuth() : handleNav('auth'))}
-                  className="px-3.5 py-2 rounded-xl text-xs font-black bg-[#190f2e]/90 hover:bg-pink-500/20 text-pink-100 border border-pink-300/45 transition cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
+                  className="h-9 px-3.5 rounded-xl text-xs font-black bg-[#190f2e]/90 hover:bg-pink-500/20 text-pink-100 border border-pink-300/45 transition cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-md whitespace-nowrap shrink-0 touch-anchor-btn"
                 >
                   <span>🔑</span>
                   <span>Đăng Nhập</span>
                 </button>
               ) : (
-                <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40 text-pink-100 text-xs font-black whitespace-nowrap shrink-0">
+                <div className="hidden sm:inline-flex h-9 items-center justify-center gap-2 px-3 rounded-xl bg-pink-500/15 border border-pink-300/40 text-pink-100 text-xs font-black whitespace-nowrap shrink-0">
                   <span>{accountInfo.avatar} {accountInfo.displayName}</span>
                   <span className="text-amber-300">⭐ {progressSnap.stars}</span>
                   <span className="text-emerald-300">🔥 {attendanceInfo.streakDays}d</span>
@@ -472,7 +483,7 @@ export default function LandingIntroHero({
               <button
                 type="button"
                 onClick={handleCopyShare}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-white/15 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn"
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-white/15 transition cursor-pointer whitespace-nowrap shrink-0 touch-anchor-btn"
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <ExternalLink className="w-3.5 h-3.5 shrink-0" />}
                 <span>{copiedLink ? 'Đã sao chép!' : 'Chia Sẻ'}</span>
@@ -490,7 +501,7 @@ export default function LandingIntroHero({
                     handleNav('home');
                   }
                 }}
-                className="rose-btn-primary px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-black cursor-pointer flex items-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn hover:brightness-110 transition"
+                className="col-span-2 sm:col-span-1 rose-btn-primary h-9 px-4 sm:px-5 rounded-full text-xs sm:text-sm font-black cursor-pointer inline-flex items-center justify-center gap-1.5 group whitespace-nowrap shrink-0 touch-anchor-btn hover:brightness-110 transition"
               >
                 <span>{isAuthenticated ? 'Vào Trung Tâm 3D' : 'Vào Học Ngay 3D'}</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
@@ -514,7 +525,7 @@ export default function LandingIntroHero({
                 key={item.id}
                 type="button"
                 onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full py-1.5 px-2 rounded-xl bg-white/[0.04] hover:bg-pink-500/20 border border-white/[0.08] hover:border-pink-300/45 text-center hover:text-pink-100 transition cursor-pointer whitespace-nowrap truncate"
+                className="w-full py-1.5 px-2.5 rounded-xl bg-white/[0.04] hover:bg-pink-500/20 border border-white/[0.08] hover:border-pink-300/45 text-center hover:text-pink-100 transition cursor-pointer whitespace-nowrap truncate"
               >
                 {item.label}
               </button>

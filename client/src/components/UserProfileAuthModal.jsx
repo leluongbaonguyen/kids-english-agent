@@ -29,6 +29,7 @@ import {
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
 import { AccountCredentialCardStudio } from './AccountCredentialCardStudio.jsx';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { extractApiErrorMessage, fetchWithTimeout, getStoredAuthToken } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -1011,6 +1012,19 @@ export default function UserProfileAuthModal({
             {/* ================================================================= */}
             {activeProfileTab === 'analytics' && (
               <div data-profile-analytics-tab="true" className="space-y-4">
+                <SystemGrowthChartsPanel
+                  variant="learner"
+                  compact
+                  title={`📈 Biểu Đồ Tăng Trưởng Học Tập — ${profileData.fullName}`}
+                  subtitle="Tiến bộ XP, Sao, Từ vựng Anh–Trung & Kỷ luật điểm danh theo giai đoạn"
+                  stats={{
+                    xp: report.unifiedTotalXP,
+                    stars: report.stars,
+                    enMastered: mastery.enVocabMastered,
+                    zhMastered: mastery.zhVocabMastered,
+                    streak: attendance.streakDays
+                  }}
+                />
                 {/* Bilingual Overview + Mistake Notebook Card */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
                   <div className="p-4 rounded-3xl border border-cyan-400/30 bg-[#111530] space-y-2">

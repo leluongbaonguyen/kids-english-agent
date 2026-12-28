@@ -228,6 +228,19 @@ export const adminApi = {
     adminRequest('/billing/vouchers', { method: 'POST', body: JSON.stringify(payload) }),
   deleteVoucherCode: (code) =>
     adminRequest(`/billing/vouchers/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  listPromoVouchers: () =>
+    adminRequest('/billing/promos', { method: 'GET' }),
+  savePromoVoucher: (payload) =>
+    adminRequest('/billing/promos', { method: 'POST', body: JSON.stringify(payload) }),
+  togglePromoVoucher: (code, active) =>
+    adminRequest(`/billing/promos/${encodeURIComponent(code)}/toggle`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active: Boolean(active) })
+    }),
+  deletePromoVoucher: (code) =>
+    adminRequest(`/billing/promos/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  seedDefault20PromoVouchers: () =>
+    adminRequest('/billing/promos/seed-defaults', { method: 'POST' }),
   setUserSubscription: (userId, payload) =>
     adminRequest(`/billing/users/${encodeURIComponent(userId)}`, {
       method: 'PUT',

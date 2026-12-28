@@ -31,6 +31,10 @@ import {
   verifyVietQrEmvPayload
 } from '../utils/vietQrEmvGenerator.js';
 import {
+  DEFAULT_20_PROMO_VOUCHERS,
+  computePromoDiscount
+} from '../constants/promoVouchers20.js';
+import {
   SUBSCRIPTION_TIERS,
   SYSTEM_FEATURE_MATRIX,
   getLocalSubscriptionState,
@@ -39,6 +43,7 @@ import {
   createTopUpOrder,
   purchaseTierWithWallet,
   redeemActivationVoucher,
+  validatePromoCodeOnServer,
   computeUpgradePayableVnd,
   formatVnd,
   getEffectiveUserTier,
@@ -61,6 +66,10 @@ export default function SubscriptionUpgradeModal({
   );
   const [transferNote, setTransferNote] = useState('');
   const [voucherInput, setVoucherInput] = useState('');
+  const [selectedPromoCode, setSelectedPromoCode] = useState('');
+  const [promoManualInput, setPromoManualInput] = useState('');
+  const [promoFilterCat, setPromoFilterCat] = useState('all'); // 'all' | 'holiday' | 'new_student' | 'campaign'
+  const [promoError, setPromoError] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [buyingWallet, setBuyingWallet] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
@@ -85,6 +94,16 @@ export default function SubscriptionUpgradeModal({
   const effectiveMeta = getTierMeta(effectiveTier);
   const cfg = subState.billingConfig || {};
   const prices = cfg.pricesVnd || { basic: 0, advanced: 199000, vip_pro: 499000 };
+  const isNewStudent = subState.isNewStudent !== undefined
+    ? Boolean(subState.isNewStudent)
+    : !(subState.orders || []).some((o) => o.status === 'approved');
+  const activePromoList = useMemo(() => {
+    const src = Array.isArray(subState.promoVouchers) && subState.promoVouchers.length > 0
+      ? subState.promoVouchers
+      : DEFAULT_20_PROMO_VOUCHERS;
+    return src.filter((p) => p.active !== false);
+  }, [subState.promoVouchers]);
+
   const payable = useMemo(
     () =>
       computeUpgradePayableVnd({
@@ -97,9 +116,26 @@ export default function SubscriptionUpgradeModal({
     [effectiveTier, selectedTier, subState.expiresAt, subState.walletBalance, cfg]
   );
 
+  const activePromoObj = useMemo(
+    () => activePromoList.find((p) => String(p.code).toUpperCase() === String(selectedPromoCode).toUpperCase()) || null,
+    [activePromoList, selectedPromoCode]
+  );
+
+  const promoCalc = useMemo(
+    () =>
+      computePromoDiscount(payable.netPriceVnd, activePromoObj, {
+        targetTier: selectedTier,
+        isNewStudent: isNewStudent || currentUser?.role === 'admin'
+      }),
+    [payable.netPriceVnd, activePromoObj, selectedTier, isNewStudent, currentUser?.role]
+  );
+
+  const finalPayableVnd = promoCalc.applied ? promoCalc.finalPriceVnd : payable.netPriceVnd;
+  const canPayFinalWithWallet = selectedTier !== 'basic' && finalPayableVnd > 0 && payable.walletBalance >= finalPayableVnd;
+
   const previewTransferCode =
     createdOrder?.orderCode ||
-    `KA-${selectedTier === 'vip_pro' ? 'VIP' : 'ADV'}-${String(currentUser?.username || 'USER').toUpperCase().slice(0, 8)}`;
+    `KA-${selectedTier === 'vip_pro' ? 'VIP' : 'ADV'}-${String(currentUser?.username || 'USER').toUpperCase().slice(0, 6)}${promoCalc.applied ? `-${promoCalc.code.slice(0, 6)}` : ''}`;
 
   const resolvedBank = useMemo(
     () =>
@@ -120,7 +156,7 @@ export default function SubscriptionUpgradeModal({
       bankCode: cfg.bankCode || resolvedBank.code,
       bankName: cfg.bankName || resolvedBank.fullName,
       accountNumber: activeAccountNumber,
-      amount: payable.netPriceVnd,
+      amount: finalPayableVnd,
       addInfo: previewTransferCode
     });
     const verification = verifyVietQrEmvPayload(emvPayload);
@@ -129,7 +165,7 @@ export default function SubscriptionUpgradeModal({
       svgUri = buildQrSvgDataUri(emvPayload, { dark: '#0b0b0f', light: '#ffffff', quiet: 4 });
     } catch {}
     return { emvPayload, verification, svgUri };
-  }, [cfg.bankBin, cfg.bankCode, cfg.bankName, resolvedBank.bin, resolvedBank.code, resolvedBank.fullName, activeAccountNumber, payable.netPriceVnd, previewTransferCode]);
+  }, [cfg.bankBin, cfg.bankCode, cfg.bankName, resolvedBank.bin, resolvedBank.code, resolvedBank.fullName, activeAccountNumber, finalPayableVnd, previewTransferCode]);
 
   const handleDownloadQrSvg = () => {
     if (!vietQrData.svgUri) return;
@@ -157,18 +193,56 @@ export default function SubscriptionUpgradeModal({
     }
   };
 
+  const handleApplyPromoCode = async (rawCode) => {
+    const code = String(rawCode || '').trim().toUpperCase();
+    setPromoError('');
+    if (!code) {
+      setSelectedPromoCode('');
+      return;
+    }
+    const localMatch = activePromoList.find((p) => String(p.code).toUpperCase() === code);
+    if (localMatch) {
+      const check = computePromoDiscount(payable.netPriceVnd, localMatch, {
+        targetTier: selectedTier,
+        isNewStudent: isNewStudent || currentUser?.role === 'admin'
+      });
+      if (!check.applied) {
+        setPromoError(check.reason || 'Mã chưa áp dụng được cho gói này.');
+        addToast?.(`⚠️ ${check.reason}`, 'warning');
+        return;
+      }
+      setSelectedPromoCode(localMatch.code);
+      setPromoManualInput(localMatch.code);
+      addToast?.(`🎁 Đã áp mã ${localMatch.code}: Giảm ${check.discountPercent}% (-${formatVnd(check.discountVnd)})!`, 'success');
+      return;
+    }
+    try {
+      const res = await validatePromoCodeOnServer(code, selectedTier);
+      if (res?.applied) {
+        setSelectedPromoCode(res.code);
+        setPromoManualInput(res.code);
+        addToast?.(`🎁 Đã áp mã ${res.code}: Giảm ${res.discountPercent}%!`, 'success');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Mã khuyến mãi không hợp lệ.';
+      setPromoError(msg);
+      addToast?.(`⚠️ ${msg}`, 'warning');
+    }
+  };
+
   const handleSubmitOrder = async () => {
     setSubmittingOrder(true);
     try {
       const res = await createTopUpOrder({
         targetTier: selectedTier,
         paymentMethod: 'vietqr',
+        promoCode: promoCalc.applied ? promoCalc.code : '',
         transferNote: transferNote.trim() || `Chuyển khoản nâng cấp gói ${selectedTier === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'}`
       });
       if (res?.order) {
         setCreatedOrder(res.order);
         addToast?.(
-          `✅ Đã gửi đơn nạp ${res.order.orderCode}! Ngay khi Siêu Admin duyệt, toàn hệ thống sẽ mở khóa tức thì (không cần tải lại trang).`,
+          `✅ Đã gửi đơn nạp ${res.order.orderCode} (${formatVnd(res.order.amountVnd)})! Admin duyệt sẽ mở khóa ngay.`,
           'success'
         );
       }
@@ -182,7 +256,7 @@ export default function SubscriptionUpgradeModal({
   const handleWalletPurchase = async () => {
     setBuyingWallet(true);
     try {
-      const res = await purchaseTierWithWallet(selectedTier);
+      const res = await purchaseTierWithWallet(selectedTier, promoCalc.applied ? promoCalc.code : '');
       addToast?.(res?.message || '🎉 Mở khóa gói bằng số dư ví thành công!', 'success');
       onClose?.();
     } catch (err) {
@@ -450,19 +524,34 @@ export default function SubscriptionUpgradeModal({
                 })}
               </div>
 
-              {/* Payment + Instant Wallet / Voucher Activation Panel */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* Left: VietQR Bank Transfer + Instant Wallet Purchase */}
-                <div className="rounded-2xl p-4 border border-pink-300/35 bg-[#17102e]/85 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-pink-300" />
-                      <span>Nộp Tiền Mở Khóa {selectedTier === 'vip_pro' ? '👑 VIP Pro' : '💎 Nâng Cao'}</span>
+              {/* Payment + 20–40% Holiday/New-Student Promos + Instant Activation Panel (STRICT ZERO-OVERFLOW GRID!) */}
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] gap-4 items-start">
+                {/* Left: VietQR Bank Transfer + Instant Wallet Purchase (ZERO OVERFLOW!) */}
+                <div
+                  data-vietqr-payment-panel="true"
+                  className="min-w-0 w-full overflow-hidden rounded-2xl p-3.5 sm:p-4 border border-pink-300/35 bg-[#17102e]/85 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5 min-w-0">
+                      <CreditCard className="w-4 h-4 text-pink-300 shrink-0" />
+                      <span className="truncate">Nộp Tiền Mở Khóa {selectedTier === 'vip_pro' ? '👑 VIP Pro' : '💎 Nâng Cao'}</span>
                     </h3>
-                    <div className="text-right">
-                      <div className="text-xs font-black font-mono-code text-pink-300">
-                        {formatVnd(payable.netPriceVnd)}
+                    <div className="text-right shrink-0">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {promoCalc.applied && (
+                          <span className="text-[11px] font-mono-code text-slate-400 line-through">
+                            {formatVnd(payable.netPriceVnd)}
+                          </span>
+                        )}
+                        <span className="text-sm font-black font-mono-code text-emerald-300">
+                          {formatVnd(finalPayableVnd)}
+                        </span>
                       </div>
+                      {promoCalc.applied && (
+                        <div className="text-[10px] text-amber-300 font-black">
+                          🎁 Mã {promoCalc.code}: -{promoCalc.discountPercent}% (-{formatVnd(promoCalc.discountVnd)})
+                        </div>
+                      )}
                       {payable.prorationCreditVnd > 0 && (
                         <div className="text-[9.5px] text-emerald-300 font-bold">
                           Đã trừ ưu đãi nâng cấp -{formatVnd(payable.prorationCreditVnd)}
@@ -471,32 +560,127 @@ export default function SubscriptionUpgradeModal({
                     </div>
                   </div>
 
-                  {payable.canPayWithWallet && (
+                  {/* Interactive 20–40% Holiday & New-Student Promo Voucher Strip */}
+                  <div
+                    data-checkout-promo-strip="true"
+                    className="rounded-xl p-2.5 bg-pink-500/10 border border-pink-300/30 space-y-2 min-w-0 overflow-hidden"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[10.5px] font-black text-amber-200 flex items-center gap-1">
+                        <span>🎁</span>
+                        <span>Ưu Đãi Giảm 20–40% (Lễ Tết &amp; Học Viên Mới)</span>
+                      </span>
+                      <div className="flex items-center gap-1 text-[9.5px] font-black">
+                        {[
+                          { id: 'all', label: `Tất cả (${activePromoList.length})` },
+                          { id: 'holiday', label: '🧧 Lễ Tết' },
+                          { id: 'new_student', label: '🎒 HV Mới' }
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setPromoFilterCat(tab.id)}
+                            className={`px-2 py-0.5 rounded-lg border cursor-pointer transition ${
+                              promoFilterCat === tab.id
+                                ? 'bg-pink-500/35 border-pink-300 text-white'
+                                : 'bg-white/5 border-white/10 text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <input
+                        type="text"
+                        value={promoManualInput}
+                        onChange={(e) => setPromoManualInput(e.target.value.toUpperCase())}
+                        placeholder="Nhập mã giảm 20-40% (VD: TET2026, NEWSTUDENT30)..."
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-pink-300/30 text-[11px] font-mono-code font-bold text-white uppercase focus:border-pink-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPromoCode(promoManualInput)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10.5px] cursor-pointer shrink-0"
+                      >
+                        Áp Mã
+                      </button>
+                      {promoCalc.applied && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPromoCode('');
+                            setPromoManualInput('');
+                            setPromoError('');
+                          }}
+                          className="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-slate-200 font-black text-[10px] cursor-pointer shrink-0"
+                        >
+                          Bỏ
+                        </button>
+                      )}
+                    </div>
+
+                    {promoError && (
+                      <div className="text-[10px] font-bold text-rose-300">{promoError}</div>
+                    )}
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+                      {activePromoList
+                        .filter((p) => promoFilterCat === 'all' || p.category === promoFilterCat)
+                        .slice(0, 20)
+                        .map((p) => {
+                          const isSelectedPromo = promoCalc.applied && promoCalc.code === p.code;
+                          return (
+                            <button
+                              key={p.code}
+                              type="button"
+                              data-promo-chip={p.code}
+                              onClick={() => (isSelectedPromo ? setSelectedPromoCode('') : handleApplyPromoCode(p.code))}
+                              className={`shrink-0 px-2 py-1 rounded-lg border text-[10px] font-black transition cursor-pointer inline-flex items-center gap-1 ${
+                                isSelectedPromo
+                                  ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100 shadow'
+                                  : 'bg-slate-950/70 border-pink-300/30 text-pink-100 hover:border-amber-300/70'
+                              }`}
+                              title={`${p.title} — ${p.description}`}
+                            >
+                              <span>{p.badgeIcon || '🎁'}</span>
+                              <span className="font-mono-code">{p.code}</span>
+                              <span className="px-1 rounded bg-amber-400/20 text-amber-200">-{p.discountPercent}%</span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+
+                  {canPayFinalWithWallet && (
                     <button
                       type="button"
                       data-wallet-instant-buy-btn="true"
                       disabled={buyingWallet}
                       onClick={handleWalletPurchase}
-                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow"
+                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow min-w-0"
                     >
-                      {buyingWallet ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
-                      <span>⚡ Mở Khóa Tức Thì Bằng Ví ({formatVnd(payable.netPriceVnd)} — Ví có {formatVnd(payable.walletBalance)})</span>
+                      {buyingWallet ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Wallet className="w-4 h-4 shrink-0" />}
+                      <span className="truncate">⚡ Mở Khóa Tức Thì Bằng Ví ({formatVnd(finalPayableVnd)} — Ví có {formatVnd(payable.walletBalance)})</span>
                     </button>
                   )}
 
-                  <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                  {/* Strictly Contained VietQR + Bank Info Grid (ZERO Horizontal Overflow!) */}
+                  <div className="grid grid-cols-1 md:grid-cols-[174px_minmax(0,1fr)] gap-3 items-start w-full min-w-0">
                     {vietQrData.svgUri && cfg.qrEnabled !== false && (
                       <div
                         data-vietqr-emv-card="true"
-                        className="w-44 rounded-2xl bg-white p-2.5 shrink-0 border-2 border-pink-300 shadow-lg text-center space-y-1.5"
+                        className="w-[174px] mx-auto md:mx-0 rounded-2xl bg-white p-2.5 shrink-0 border-2 border-pink-300 shadow-lg text-center space-y-1.5"
                       >
-                        <div className="flex items-center justify-center gap-1 text-[10.5px] font-black tracking-wide uppercase" style={{ color: resolvedBank.color }}>
+                        <div className="flex items-center justify-center gap-1 text-[10.5px] font-black tracking-wide uppercase truncate" style={{ color: resolvedBank.color }}>
                           <span>{resolvedBank.shortName}</span>
                         </div>
                         <img
                           src={vietQrData.svgUri}
                           alt={`Mã VietQR NAPAS 247 ${resolvedBank.shortName}`}
-                          className="w-36 h-36 mx-auto block rounded-lg"
+                          className="w-[144px] h-[144px] mx-auto block rounded-lg"
                         />
                         <div className="flex items-center justify-center gap-1.5 text-[9px] font-black">
                           <span className="text-rose-600 tracking-tight">VIETQR</span>
@@ -508,60 +692,70 @@ export default function SubscriptionUpgradeModal({
                           onClick={handleDownloadQrSvg}
                           className="w-full py-1 rounded-lg bg-slate-100 hover:bg-pink-50 text-slate-800 text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition"
                         >
-                          <Download className="w-3 h-3" />
+                          <Download className="w-3 h-3 shrink-0" />
                           <span>Tải mã QR</span>
                         </button>
                       </div>
                     )}
-                    <div className="flex-1 w-full space-y-1.5 text-[11px]">
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold">
-                        <span className="inline-flex items-center gap-1">
+
+                    <div className="min-w-0 w-full space-y-1.5 text-[11px] overflow-hidden">
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold min-w-0">
+                        <span className="inline-flex items-center gap-1 min-w-0 truncate">
                           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span>Chuẩn EMVCo · NAPAS 247 (Tự điền số tiền &amp; nội dung)</span>
+                          <span className="truncate">EMVCo · NAPAS 247 (Tự điền tiền &amp; ND)</span>
                         </span>
-                        <span className="font-mono-code text-[9.5px] text-emerald-300 shrink-0">
+                        <span className="font-mono-code text-[9.5px] text-emerald-300 shrink-0 whitespace-nowrap">
                           CRC {vietQrData.verification?.crc || 'OK'}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
-                        <span className="text-slate-300">Ngân hàng:</span>
-                        <span className="font-black text-white truncate">{cfg.bankName || resolvedBank.fullName}</span>
+
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 min-w-0">
+                        <span className="text-slate-300 shrink-0 whitespace-nowrap">Ngân hàng:</span>
+                        <span className="font-black text-white truncate text-right min-w-0" title={cfg.bankName || resolvedBank.fullName}>
+                          {resolvedBank.shortName} ({resolvedBank.code})
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
-                        <span className="text-slate-300">Số TK:</span>
+
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 min-w-0">
+                        <span className="text-slate-300 shrink-0 whitespace-nowrap">Số TK:</span>
                         <button
                           type="button"
                           onClick={() => copyText(activeAccountNumber, 'Số tài khoản')}
-                          className="font-black font-mono-code text-pink-200 inline-flex items-center gap-1 cursor-pointer"
+                          className="font-black font-mono-code text-pink-200 inline-flex items-center gap-1 cursor-pointer min-w-0 max-w-[70%]"
                         >
-                          <span>{formatAccountNumberDisplay(activeAccountNumber)}</span>
-                          <Copy className="w-3 h-3" />
+                          <span className="truncate">{formatAccountNumberDisplay(activeAccountNumber)}</span>
+                          <Copy className="w-3 h-3 shrink-0" />
                         </button>
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
-                        <span className="text-slate-300">Chủ TK:</span>
-                        <span className="font-black text-white truncate">{activeAccountName}</span>
+
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 min-w-0">
+                        <span className="text-slate-300 shrink-0 whitespace-nowrap">Chủ TK:</span>
+                        <span className="font-black text-white truncate text-right min-w-0" title={activeAccountName}>
+                          {activeAccountName}
+                        </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
-                        <span className="text-slate-300">Số tiền:</span>
+
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 min-w-0">
+                        <span className="text-slate-300 shrink-0 whitespace-nowrap">Số tiền:</span>
                         <button
                           type="button"
-                          onClick={() => copyText(String(payable.netPriceVnd), 'Số tiền chuyển khoản')}
-                          className="font-black font-mono-code text-emerald-300 inline-flex items-center gap-1 cursor-pointer"
+                          onClick={() => copyText(String(finalPayableVnd), 'Số tiền chuyển khoản')}
+                          className="font-black font-mono-code text-emerald-300 inline-flex items-center gap-1 cursor-pointer min-w-0"
                         >
-                          <span>{formatVnd(payable.netPriceVnd)}</span>
-                          <Copy className="w-3 h-3" />
+                          <span className="truncate">{formatVnd(finalPayableVnd)}</span>
+                          <Copy className="w-3 h-3 shrink-0" />
                         </button>
                       </div>
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40">
-                        <span className="text-pink-200">Nội dung CK:</span>
+
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40 min-w-0">
+                        <span className="text-pink-200 shrink-0 whitespace-nowrap">Nội dung CK:</span>
                         <button
                           type="button"
                           onClick={() => copyText(previewTransferCode, 'Nội dung chuyển khoản')}
-                          className="font-black font-mono-code text-white inline-flex items-center gap-1 cursor-pointer"
+                          className="font-black font-mono-code text-white inline-flex items-center gap-1 cursor-pointer min-w-0 max-w-[65%]"
                         >
-                          <span>{previewTransferCode}</span>
-                          <Copy className="w-3 h-3" />
+                          <span className="truncate">{previewTransferCode}</span>
+                          <Copy className="w-3 h-3 shrink-0" />
                         </button>
                       </div>
                     </div>
@@ -587,7 +781,7 @@ export default function SubscriptionUpgradeModal({
                 </div>
 
                 {/* Right: Instant Activation Voucher + Order Status */}
-                <div className="rounded-2xl p-4 border border-pink-300/35 bg-[#17102e]/85 flex flex-col justify-between gap-4">
+                <div className="min-w-0 w-full overflow-hidden rounded-2xl p-3.5 sm:p-4 border border-pink-300/35 bg-[#17102e]/85 flex flex-col justify-between gap-4">
                   <form onSubmit={handleRedeemVoucher} className="space-y-2.5">
                     <h3 className="text-xs sm:text-sm font-black text-white flex items-center gap-1.5">
                       <KeyRound className="w-4 h-4 text-pink-300" />

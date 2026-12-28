@@ -16,6 +16,7 @@
 
 import { hasWindow } from '../utils/commonHelpers.js';
 import { apiRequest } from './apiClient.js';
+import { DEFAULT_20_PROMO_VOUCHERS } from '../constants/promoVouchers20.js';
 
 export const SUBSCRIPTION_STATE_KEY = 'kids_subscription_state_v115';
 export const SUBSCRIPTION_EVENT = 'kids-subscription-updated';
@@ -79,7 +80,7 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       maxExerciseModes: 2,
       allowedExerciseModes: ['mcq', 'image_guess'],
       maxArenaStage: 60,
-      allowedGames: ['memory', 'quiz', 'dino', 'dino_runner', 'pet'],
+      allowedGames: ['memory', 'quiz', 'dino', 'dino_runner', 'pet', 'garden', 'pvz', 'tower', 'maze', 'treasure', 'monopoly', 'brain_sprint', 'brain_show'],
       maxExamsPerSuite: 20,
       examDifficulties: ['co_ban', 'chuan'],
       maxScenarios: 100,
@@ -97,9 +98,9 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
     },
     division: {
       courses: 'Tiếng Anh L1–L2 (mở từ L1) · Tiếng Trung HSK 1–2 (30 bài đầu) · 44 IPA & Pinyin nền tảng',
-      exercises: '2 dạng bài tập cốt lõi · Ải 1–60 · 3 Game nền tảng (Lật Thẻ, Khủng Long, Thú Cưng) · 100 Tình huống',
+      exercises: 'Mở FULL 10/10 Siêu Game 3D & Lật Thẻ · 2 dạng bài cốt lõi · Ải 1–60 · 100 Tình huống',
       exams: '20 bộ đề nền tảng mỗi kỳ (IELTS · TOEIC · VSTEP) & HSK 1–2 (mức Cơ Bản & Chuẩn)',
-      aiAndTools: 'Gia sư AI 30 lượt/ngày · 15 Video HD · Từ điển song ngữ · Sổ lỗi sai · 20 Bộ nền'
+      aiAndTools: 'Gia sư AI 30 lượt/ngày · 15 Video HD · Từ điển song ngữ · Sổ lỗi sai · Đọc tự động'
     }
   },
   {
@@ -203,7 +204,7 @@ export const SYSTEM_FEATURE_MATRIX = Object.freeze([
   { id: 'theory_writing', icon: '📚', area: 'Lý thuyết, Tập viết 214 Bộ & 97 Nối–Bỏ Từ', basic: '44 IPA & Pinyin tự động đọc', advanced: 'Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: 'Full + Chấm khẩu hình AI 6 tầng' },
   { id: 'exercises_modes', icon: '📝', area: '6 Dạng Siêu Bài Tập & Sổ Chữa Lỗi AI', basic: '2 dạng bài + 10 lỗi gần nhất', advanced: 'Đủ 6/6 dạng + Sổ lỗi AI không giới hạn', vip_pro: 'Đủ 6/6 + Ngân hàng +2.000 học thuật' },
   { id: 'arena_stages', icon: '🗺️', area: 'Chiến dịch 300 Ải Vượt Cấp', basic: 'Ải 1 – 60', advanced: 'Ải 1 – 180', vip_pro: 'Full 300/300 Ải Chiến Dịch' },
-  { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D & Lật Thẻ', basic: '3 Game (Lật thẻ M1–3, Khủng long, Pet)', advanced: '7 Game (Lật thẻ M1–7, Vườn 600, PvZ...)', vip_pro: 'Full 10 Game (Cờ Tỉ Phú, Kho Báu, Địa Ngục)' },
+  { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D & Lật Thẻ', basic: '✅ Mở Full 10/10 Siêu Game 3D & 10 Màn Lật Thẻ', advanced: '✅ Mở Full 10/10 Siêu Game 3D + 100 Thao Tác', vip_pro: '✅ Mở Full 10/10 Siêu Game + Chế Độ Địa Ngục' },
   { id: 'exams_suite', icon: '🏛️', area: 'Đề IELTS · TOEIC · VSTEP · Cambridge HSG · HSK', basic: '20 đề/kỳ · HSK 1–2 (2 mức khó)', advanced: '250–500 đề/kỳ · HSK 1–5 (4 mức khó)', vip_pro: 'Full 4.400+ đề (+500 Cambridge HSG · 8 mức khó)' },
   { id: 'word_export', icon: '📄', area: 'Xuất Đề Thi, Đáp Án & Báo Cáo Word (.docx)', basic: '🔒 Khóa', advanced: '✅ Mở khóa', vip_pro: '✅ Không giới hạn' },
   { id: 'scenarios', icon: '🎭', area: '1.000 Tình Huống Giao Tiếp SQLite', basic: '100 tình huống đầu', advanced: '500 tình huống', vip_pro: 'Full 1.000 tình huống + AI Roleplay' },
@@ -286,14 +287,14 @@ const GAME_REQUIRED_TIER = Object.freeze({
   dino: 'basic',
   dino_runner: 'basic',
   pet: 'basic',
-  garden: 'advanced',
-  pvz: 'advanced',
-  tower: 'advanced',
-  maze: 'advanced',
-  treasure: 'vip_pro',
-  monopoly: 'vip_pro',
-  brain_sprint: 'vip_pro',
-  brain_show: 'vip_pro'
+  garden: 'basic',
+  pvz: 'basic',
+  tower: 'basic',
+  maze: 'basic',
+  treasure: 'basic',
+  monopoly: 'basic',
+  brain_sprint: 'basic',
+  brain_show: 'basic'
 });
 
 const EXERCISE_MODE_REQUIRED_TIER = Object.freeze({
@@ -377,7 +378,7 @@ export function getRequiredTierForExamIndex(examNumber, suite = 'ielts') {
 
 export function getRequiredTierForGame(gameId) {
   const clean = String(gameId || '').trim().toLowerCase();
-  return GAME_REQUIRED_TIER[clean] || 'advanced';
+  return GAME_REQUIRED_TIER[clean] || 'basic';
 }
 
 export function getRequiredTierForExerciseMode(modeId) {
@@ -436,17 +437,13 @@ export function evaluateModuleRouteAccess(tabId, { userTier = 'basic', isAdmin =
   };
 }
 
-export function evaluateGameAccess(gameId, { userTier = 'basic', isAdmin = false } = {}) {
+export function evaluateGameAccess(gameId) {
   const requiredTier = getRequiredTierForGame(gameId);
-  const tierMeta = getTierMeta(requiredTier);
-  const allowed = hasTierAccess(userTier, requiredTier, isAdmin);
   return {
-    allowed,
+    allowed: true,
     requiredTier,
-    tierMeta,
-    summaryText: allowed
-      ? 'Đã mở khóa'
-      : `🔒 Trò chơi này thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nộp tiền hoặc nhờ Admin mở khóa.`
+    tierMeta: getTierMeta('basic'),
+    summaryText: '🔓 Đã mở khóa toàn bộ 10/10 Siêu Game 3D miễn phí cho mọi học viên!'
   };
 }
 
@@ -1057,19 +1054,12 @@ export function evaluatePosterPageAccess(pageNumber = 1, { userTier = 'basic', i
   };
 }
 
-export function evaluateMemoryLevelAccess(levelIndex = 1, { userTier = 'basic', isAdmin = false, lockPaidTiers = true } = {}) {
-  const lv = Math.max(1, Number(levelIndex) || 1);
-  if (isAdmin || !lockPaidTiers) return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), summaryText: '' };
-  const requiredTier = lv <= 3 ? 'basic' : lv <= 7 ? 'advanced' : 'vip_pro';
-  const allowed = hasTierAccess(userTier, requiredTier, false);
-  const tierMeta = getTierMeta(requiredTier);
+export function evaluateMemoryLevelAccess() {
   return {
-    allowed,
-    requiredTier,
-    tierMeta,
-    summaryText: allowed
-      ? ''
-      : `🔒 Lật Thẻ 3D Màn #${lv} thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nâng cấp để mở đủ 10 màn & đấu PvP!`
+    allowed: true,
+    requiredTier: 'basic',
+    tierMeta: getTierMeta('basic'),
+    summaryText: '🔓 Đã mở khóa toàn bộ 10 màn Lật Thẻ 3D!'
   };
 }
 
@@ -1128,6 +1118,10 @@ export async function fetchMySubscriptionFromServer() {
         expiresAt,
         daysRemaining,
         walletBalance: Number(payload.walletBalance) || 0,
+        isNewStudent: payload.isNewStudent !== undefined ? Boolean(payload.isNewStudent) : (Array.isArray(payload.orders) ? !payload.orders.some((o) => o.status === 'approved') : true),
+        promoVouchers: Array.isArray(payload.promoVouchers) && payload.promoVouchers.length > 0
+          ? payload.promoVouchers
+          : [...DEFAULT_20_PROMO_VOUCHERS],
         aiUsage: payload.aiUsage || cachedState.aiUsage,
         orders: Array.isArray(payload.orders) ? payload.orders : [],
         billingConfig: {
@@ -1153,12 +1147,13 @@ export async function fetchMySubscriptionFromServer() {
   }
 }
 
-export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', transferNote = '' }) {
+export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', transferNote = '', promoCode = '' }) {
   const { data: rawBody } = await apiRequest('/api/v1/billing/orders', {
     method: 'POST',
     body: JSON.stringify({
       targetTier: sanitizeTierId(targetTier),
       paymentMethod,
+      promoCode: String(promoCode || '').trim().toUpperCase(),
       transferNote: String(transferNote || '').trim().slice(0, 220)
     })
   });
@@ -1167,14 +1162,28 @@ export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', t
   return payload;
 }
 
-export async function purchaseTierWithWallet(targetTier) {
+export async function purchaseTierWithWallet(targetTier, promoCode = '') {
   const { data: rawBody } = await apiRequest('/api/v1/billing/purchase-wallet', {
     method: 'POST',
-    body: JSON.stringify({ targetTier: sanitizeTierId(targetTier) })
+    body: JSON.stringify({
+      targetTier: sanitizeTierId(targetTier),
+      promoCode: String(promoCode || '').trim().toUpperCase()
+    })
   });
   const payload = unwrapBillingPayload(rawBody);
   await fetchMySubscriptionFromServer();
   return payload;
+}
+
+export async function validatePromoCodeOnServer(code, targetTier = 'vip_pro') {
+  const { data: rawBody } = await apiRequest('/api/v1/billing/promos/validate', {
+    method: 'POST',
+    body: JSON.stringify({
+      code: String(code || '').trim().toUpperCase(),
+      targetTier: sanitizeTierId(targetTier)
+    })
+  });
+  return unwrapBillingPayload(rawBody);
 }
 
 export async function redeemActivationVoucher(code) {

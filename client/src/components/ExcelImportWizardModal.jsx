@@ -14,6 +14,12 @@ import {
   Sparkles
 } from 'lucide-react';
 import PaginationControl from './PaginationControl.jsx';
+import { adminApi } from '../services/adminApi.js';
+import {
+  CUTE_EXCEL_SHEETS_SPEC,
+  downloadCuteProExcelTemplate,
+  parseCuteExcelXmlOrCsv
+} from '../utils/cuteExcelTemplateBuilder.js';
 
 export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast, onImportSuccess }) {
   const [step, setStep] = useState(1);
@@ -24,6 +30,8 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
   const [selectedRowDetail, setSelectedRowDetail] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [cutePreview, setCutePreview] = useState(null);
+  const [importingCute, setImportingCute] = useState(false);
   const [rollbackReason, setRollbackReason] = useState('');
   const [showRollbackModal, setShowRollbackModal] = useState(false);
 
@@ -42,34 +50,126 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
       setFileBase64('');
       setJob(null);
       setCheckResult(null);
+      setCutePreview(null);
       setSelectedRowDetail(null);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
+  // Handle Download Official Cute 6-Sheet Styled Excel Template (Works 100% Live on Cloudflare!)
+  const handleDownloadCuteProTemplate = () => {
+    downloadCuteProExcelTemplate();
+    if (addToast) addToast('🌸 Đã tải File Excel Siêu Cute 6 Sheet (Anh · Trung · Đề Thi · Học Viên · 20 Voucher)!', 'success');
+  };
+
   // Handle Download Official V6 Excel Template
   const handleDownloadTemplate = () => {
     window.open('/api/v1/admin/import-templates/kids-english', '_blank');
-    if (addToast) addToast('📥 Đã khởi tạo tải xuống Template Excel chuẩn (9 Sheets)!', 'success');
+    if (addToast) addToast('📥 Đã khởi tạo tải xuống Template Excel V6 (.xlsx)!', 'success');
   };
 
-  // Handle Local File Select
+  // Handle Local File Select (.xls Cute Pro / .csv / .xlsx V6)
   const handleFileChange = (e) => {
     const selectedFile = e.target.files && e.target.files[0];
     if (!selectedFile) return;
+    const lower = selectedFile.name.toLowerCase();
 
-    if (!selectedFile.name.endsWith('.xlsx')) {
-      if (addToast) addToast('⚠️ Chỉ chấp nhận định dạng file .xlsx (RULE FILE-001)!', 'warning');
+    if (lower.endsWith('.xls') || lower.endsWith('.csv') || lower.endsWith('.xml')) {
+      setFile(selectedFile);
+      const textReader = new FileReader();
+      textReader.onload = (evt) => {
+        const parsed = parseCuteExcelXmlOrCsv(String(evt.target?.result || ''), selectedFile.name);
+        setCutePreview(parsed);
+        if (parsed.totalRows > 0) {
+          addToast?.(`✨ Đã đọc thành công ${parsed.totalRows} dòng dữ liệu từ ${parsed.sheets.length} Sheet Excel Cute!`, 'success');
+        } else {
+          addToast?.('⚠️ Không tìm thấy dòng dữ liệu hợp lệ trong file Excel/CSV.', 'warning');
+        }
+      };
+      textReader.readAsText(selectedFile, 'utf-8');
       return;
     }
 
+    if (!lower.endsWith('.xlsx')) {
+      if (addToast) addToast('⚠️ Hỗ trợ định dạng .xls (Mẫu Cute 6 Sheet), .xlsx hoặc .csv!', 'warning');
+      return;
+    }
+
+    setCutePreview(null);
     setFile(selectedFile);
     const reader = new FileReader();
     reader.onload = (evt) => {
       setFileBase64(evt.target.result);
     };
     reader.readAsDataURL(selectedFile);
+  };
+
+  // Direct Live Cloud Import for Cute 6-Sheet Excel (.xls / .csv) -> Cloudflare SQLite
+  const handleImportCutePreviewToCloud = async () => {
+    if (!cutePreview || !cutePreview.sheets?.length) return;
+    setImportingCute(true);
+    let importedCount = 0;
+    let skippedCount = 0;
+    try {
+      for (const sheet of cutePreview.sheets) {
+        const sName = String(sheet.name || '').toUpperCase();
+        for (const row of sheet.rows || []) {
+          try {
+            if (sName.includes('VOUCHER') || (row.code && row.discount_percent)) {
+              await adminApi.savePromoVoucher({
+                code: row.code,
+                title: row.title || `Ưu đãi ${row.code}`,
+                campaignName: row.campaign_name || 'Khuyến Mãi Excel',
+                category: row.category || 'holiday',
+                discountPercent: Number(row.discount_percent) || 25,
+                applicableTiers: row.applicable_tiers || 'all',
+                maxUses: Number(row.max_uses) || 500,
+                active: String(row.active || 'TRUE').toUpperCase() !== 'FALSE',
+                description: row.description || ''
+              });
+              importedCount += 1;
+            } else if (sName.includes('TRUNG') || sName.includes('HSK') || (row.hanzi && row.pinyin)) {
+              await adminApi.saveChinese({
+                id: row.word_code || `zh_xls_${Date.now()}_${importedCount}`,
+                hanzi: row.hanzi,
+                pinyin: row.pinyin,
+                hanViet: row.han_viet || '',
+                viPhonetic: row.vi_phonetic || '',
+                meaning: row.meaning_vi || row.meaning || '',
+                hsk: Number(row.hsk_level || row.hsk) || 1,
+                exampleZh: row.example_zh || '',
+                exampleVi: row.example_vi || ''
+              });
+              importedCount += 1;
+            } else if (sName.includes('ANH') || sName.includes('VOCAB') || (row.english && row.meaning_vi)) {
+              await adminApi.saveVocab({
+                id: row.vocab_code || `en_xls_${Date.now()}_${importedCount}`,
+                word: row.english,
+                ipa: row.ipa_us || row.ipa || '',
+                meaning: row.meaning_vi,
+                level: row.level_code || 'L1',
+                category: row.topic_code || 'excel_import',
+                icon: row.icon || '🌟',
+                example: row.example_en || '',
+                exampleVi: row.example_vi || ''
+              });
+              importedCount += 1;
+            } else {
+              skippedCount += 1;
+            }
+          } catch {
+            skippedCount += 1;
+          }
+        }
+      }
+      addToast?.(`🎉 Đã nạp trực tiếp ${importedCount} bản ghi lên Cloud SQLite${skippedCount ? ` (${skippedCount} dòng bỏ qua)` : ''}!`, 'success');
+      onImportSuccess?.();
+      setCutePreview(null);
+      setFile(null);
+    } finally {
+      setImportingCute(false);
+    }
   };
 
   const getAuthHeaders = (includeJson = true) => {
@@ -295,58 +395,118 @@ export function ExcelImportWizardModal({ isOpen, onClose, currentActor, addToast
           ))}
         </div>
 
-        {/* STEP 1: FILE SELECTION & TEMPLATE DOWNLOAD */}
+        {/* STEP 1: FILE SELECTION & CUTE PRO 6-SHEET EXCEL TEMPLATE DOWNLOAD */}
         {step === 1 && (
-          <div className="space-y-6 animate-fadeIn">
-            <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-between flex-wrap gap-3">
-              <div>
-                <h4 className="text-sm font-black text-cyan-200">📥 TẢI TEMPLATE EXCEL CHUẨN ĐÃ CÓ MẪU DỮ LIỆU</h4>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  Bao gồm 9 sheet chuẩn (`00_HUONG_DAN`, `01_IMPORT_CONFIG`, `02_LEVELS`, `03_TOPICS`, `04_VOCABULARY`, `05_EXERCISES`, v.v.)
-                </p>
+          <div className="space-y-5 animate-fadeIn">
+            {/* NEW: Cute & Ultra-Professional 6-Sheet Styled Excel Template Studio */}
+            <div
+              data-cute-excel-studio="true"
+              className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-pink-950/55 via-fuchsia-950/35 to-cyan-950/40 border-2 border-pink-400/50 space-y-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <h4 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
+                    <span>🌸</span>
+                    <span>FILE EXCEL MẪU SIÊU CUTE · SIÊU CHUYÊN NGHIỆP (6 SHEET ĐẦY ĐỦ)</span>
+                  </h4>
+                  <p className="text-xs text-pink-100/90">
+                    Định dạng màu Pastel cực dễ nhìn, cố định dòng tiêu đề, đủ ví dụ mẫu cho Anh 3D, Trung HSK, Đề thi, Học viên &amp; 20 Voucher 20–40%!
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-download-cute-excel-btn="true"
+                    onClick={handleDownloadCuteProTemplate}
+                    className="px-4 py-2.5 rounded-2xl rose-btn-primary text-xs font-black shadow-lg hover:brightness-110 transition flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>🌸 Tải File Excel Siêu Cute (.xls · 6 Sheet)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplate}
+                    className="px-3.5 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-cyan-950 border border-cyan-400/45 text-cyan-200 font-black text-xs transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Bản V6 (.xlsx)</span>
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={handleDownloadTemplate}
-                className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs shadow-lg hover:scale-105 transition flex items-center gap-2"
-              >
-                <Download className="h-4 w-4" /> Tải Template Chuẩn (.xlsx)
-              </button>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {CUTE_EXCEL_SHEETS_SPEC.map((s) => (
+                  <div key={s.id} className="px-3 py-2 rounded-2xl bg-slate-950/70 border border-pink-300/25 text-[11px]">
+                    <div className="font-black text-pink-200 truncate">{s.icon} {s.id}</div>
+                    <div className="text-[10px] text-slate-300 truncate mt-0.5">{s.title} ({s.rows.length} dòng mẫu)</div>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="border-2 border-dashed border-cyan-400/60 rounded-3xl p-8 text-center space-y-4 bg-slate-900/60 hover:bg-slate-900 transition">
-              <Upload className="h-10 w-10 text-cyan-300 mx-auto animate-bounce" />
+            <div className="border-2 border-dashed border-pink-400/60 rounded-3xl p-6 sm:p-8 text-center space-y-4 bg-slate-900/60 hover:bg-slate-900 transition">
+              <Upload className="h-10 w-10 text-pink-300 mx-auto" />
               <div>
-                <h4 className="text-base font-black text-white">CHỌN HOẶC KÉO THẢ TỆP EXCEL CỦA BẠN VÀO ĐÂY</h4>
-                <p className="text-xs text-slate-400 mt-1">Chấp nhận định dạng file `.xlsx` (RULE FILE-001). Không chứa macro.</p>
+                <h4 className="text-base font-black text-white">CHỌN TỆP EXCEL ĐỂ NHẬP DỮ LIỆU VÀO HỆ THỐNG</h4>
+                <p className="text-xs text-slate-300 mt-1">Hỗ trợ trực tiếp file Mẫu Cute `.xls`, `.csv` (nạp thẳng Cloudflare Cloud) và `.xlsx` (V6 Staging).</p>
               </div>
 
               <label className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 text-white font-black text-xs shadow-xl hover:scale-105 transition cursor-pointer">
                 <FileSpreadsheet className="h-4 w-4" />
-                <span>{file ? `Đã chọn: ${file.name}` : 'Chọn Tệp Excel Từ Máy Tính'}</span>
-                <input type="file" accept=".xlsx" onChange={handleFileChange} className="hidden" />
+                <span>{file ? `Đã chọn: ${file.name}` : 'Chọn Tệp Excel (.xls / .xlsx / .csv)'}</span>
+                <input type="file" accept=".xls,.xlsx,.csv,.xml" onChange={handleFileChange} className="hidden" />
               </label>
 
               {file && (
-                <div className="pt-2 text-xs text-emerald-300 font-mono-code">
-                  ✔ Kích thước: {(file.size / 1024).toFixed(1)} KB — Sẵn sàng tải lên!
+                <div className="pt-1 text-xs text-emerald-300 font-mono-code">
+                  ✔ Kích thước: {(file.size / 1024).toFixed(1)} KB — Sẵn sàng kiểm tra &amp; nạp dữ liệu!
                 </div>
               )}
             </div>
 
-            <div className="flex justify-end">
-              <button
-                disabled={!file || isProcessing}
-                onClick={handleUploadAndCreateJob}
-                className={`px-6 py-3 rounded-2xl text-xs font-black shadow-xl transition flex items-center gap-2 ${
-                  file && !isProcessing
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:scale-105'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                {isProcessing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                <span>Tải Lên & Chạy Validation Schema ➔</span>
-              </button>
-            </div>
+            {/* Instant Preview & 1-Click Cloud Import for Cute .xls / .csv */}
+            {cutePreview && cutePreview.totalRows > 0 && (
+              <div className="p-4 rounded-2xl bg-emerald-950/35 border border-emerald-400/45 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black text-emerald-200">
+                    ✨ Xem trước tức thì: {cutePreview.sheets.length} Sheet · {cutePreview.totalRows} bản ghi sẵn sàng nạp Cloud SQLite
+                  </div>
+                  <button
+                    type="button"
+                    disabled={importingCute}
+                    onClick={handleImportCutePreviewToCloud}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs shadow cursor-pointer disabled:opacity-50"
+                  >
+                    {importingCute ? '⏳ Đang nạp lên Cloud...' : `🚀 Nhập Ngay ${cutePreview.totalRows} Dòng Lên Hệ Thống`}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  {cutePreview.sheets.map((sh) => (
+                    <div key={sh.name} className="p-2.5 rounded-xl bg-slate-950/75 border border-white/10">
+                      <div className="font-black text-white">{sh.name} — <span className="text-emerald-300">{sh.rows.length} dòng</span></div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">Cột: {sh.headers.slice(0, 6).join(', ')}...</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!cutePreview && (
+              <div className="flex justify-end">
+                <button
+                  disabled={!file || isProcessing}
+                  onClick={handleUploadAndCreateJob}
+                  className={`px-6 py-3 rounded-2xl text-xs font-black shadow-xl transition flex items-center gap-2 ${
+                    file && !isProcessing
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white hover:scale-105 cursor-pointer'
+                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                  }`}
+                >
+                  {isProcessing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                  <span>Tải Lên &amp; Chạy Validation Schema ➔</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 

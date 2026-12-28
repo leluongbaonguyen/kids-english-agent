@@ -41,11 +41,11 @@ test('v117 Full-System 3-Tier Engine strictly locks Nâng Cao & VIP Pro across A
     assert.equal(evaluateModuleRouteAccess(vipMod, { userTier: 'basic', isAdmin: true }).allowed, true);
   }
 
-  // Games division: basic (memory/dino/pet) -> advanced (garden/pvz/tower/maze) -> vip_pro (treasure/monopoly/brain_sprint)
+  // Games unlocked 100% for ALL learners (v121: Full 10/10 3D Games open across all tiers!)
   assert.equal(evaluateGameAccess('dino_runner', { userTier: 'basic' }).allowed, true);
-  assert.equal(evaluateGameAccess('garden', { userTier: 'basic' }).allowed, false);
+  assert.equal(evaluateGameAccess('garden', { userTier: 'basic' }).allowed, true);
   assert.equal(evaluateGameAccess('garden', { userTier: 'advanced' }).allowed, true);
-  assert.equal(evaluateGameAccess('monopoly', { userTier: 'advanced' }).allowed, false);
+  assert.equal(evaluateGameAccess('monopoly', { userTier: 'basic' }).allowed, true);
   assert.equal(evaluateGameAccess('monopoly', { userTier: 'vip_pro' }).allowed, true);
 
   // Exercise modes division: 2 basic -> 6 advanced

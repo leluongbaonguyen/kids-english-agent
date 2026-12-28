@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Play, Pause, Square, Repeat, Music, Mic, Volume2, VolumeX, Sparkles } from 'lucide-react';
-import { ALPHABET_SONGS, VOICE_STYLE_PROFILES, alphabetSongPlayer } from '../utils/alphabetSongPlayer.js';
+import { ALPHABET_SONGS, VOICE_STYLE_PROFILES, FLAGSHIP_3_BABY_SONGS, alphabetSongPlayer } from '../utils/alphabetSongPlayer.js';
 
 const SONG_LIST_BY_LANG = {
   vi: ['vi_abc', 'vi_tones'],
@@ -49,6 +49,47 @@ export default function AlphabetSongStudioBar({ lang = 'vi', onActiveStepChange 
       data-alphabet-song-studio="true"
       className="studio-surface rounded-3xl p-3.5 sm:p-4 space-y-3 border border-pink-300/50"
     >
+      {/* Row 0: 3 Flagship Baby-Cute Alphabet Songs (VI · EN · ZH — 1-Tap Instant Play!) */}
+      <div
+        data-flagship-3-baby-songs="true"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+      >
+        {FLAGSHIP_3_BABY_SONGS.map((track) => {
+          const isCurrentTrack = snap.songId === track.id;
+          return (
+            <button
+              key={track.id}
+              type="button"
+              data-flagship-song-btn={track.id}
+              onClick={() => {
+                alphabetSongPlayer.setVoiceStyle('baby_cute');
+                if (isCurrentTrack && snap.playing) {
+                  alphabetSongPlayer.pause();
+                } else {
+                  alphabetSongPlayer.setSong(track.id, true);
+                }
+              }}
+              className={`px-3 py-2 rounded-2xl border text-left flex items-center justify-between gap-2 cursor-pointer transition ${
+                isCurrentTrack && snap.playing
+                  ? 'rose-btn-primary shadow-md ring-1 ring-amber-200/80'
+                  : isCurrentTrack
+                    ? 'bg-pink-500/22 border-pink-300 text-white'
+                    : 'bg-[#1a1033]/75 border-pink-300/30 text-pink-100 hover:border-pink-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-base shrink-0">{track.icon}</span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-black text-white truncate">{track.shortTitle}</div>
+                  <div className="text-[9.5px] text-pink-200/90 truncate">🍼 {track.tag}</div>
+                </div>
+              </div>
+              <span className="text-xs font-black shrink-0">{isCurrentTrack && snap.playing ? '⏸' : '▶'}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Row 1: Header + Song Track Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">

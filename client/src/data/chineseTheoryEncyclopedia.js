@@ -6,11 +6,13 @@ import {
   CHINESE_CHENGYU_LIST,
   CHINESE_THEORY_QUIZ_BANK
 } from './chineseTheoryPart3.js';
+import { CHINESE_THEORY_PART_4 } from './chineseTheoryPart4.js';
 
 export const CHINESE_THEORY_DOMAINS = [
   ...CHINESE_THEORY_PART_1,
   ...CHINESE_THEORY_PART_2,
-  ...CHINESE_THEORY_PART_3
+  ...CHINESE_THEORY_PART_3,
+  ...CHINESE_THEORY_PART_4
 ];
 
 export {

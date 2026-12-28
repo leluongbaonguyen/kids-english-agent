@@ -61,9 +61,83 @@ function shuffleWithCorrect(rng, options, correctIdx) {
 }
 
 // =========================================================================
-// 1. AUTHENTIC CAMBRIDGE-STYLE IELTS READING PASSAGE BANK (6 REAL PASSAGES)
+// 1. AUTHENTIC CAMBRIDGE-STYLE IELTS READING PASSAGE BANK (8 REAL PASSAGES — UPDATED 2026)
 // =========================================================================
 const IELTS_READING_PASSAGES = [
+  {
+    title: 'Adaptive AI Tutors and Metacognitive Independence in Modern Classrooms',
+    passage: [
+      'A. Over the past three academic cycles, adaptive artificial intelligence tutors have moved from experimental research labs into mainstream bilingual schools. Rather than delivering identical worksheets to thirty learners simultaneously, modern diagnostic engines track response latency, phonetic precision, and error recurrence to calibrate each prompt in real time.',
+      'B. Longitudinal classroom trials in Helsinki and Singapore reveal an instructive contrast. Students who used AI assistants strictly as Socratic hints—requiring them to explain their reasoning before revealing corrections—outperformed control peers by 22 percent on delayed retention assessments. Conversely, cohorts permitted to request instant complete answers exhibited rapid short-term completion rates but markedly weaker autonomous problem solving three weeks later.',
+      'C. Educational psychologists therefore contend that the decisive factor is not algorithmic sophistication alone, but pedagogical friction. Designing deliberate pauses, self-explanation prompts, and peer review checkpoints preserves learner agency while capturing the personalisation benefits of digital tutoring.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Students who received immediate full answers from AI tutors achieved stronger long-term independent problem-solving results.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn B khẳng định nhóm nhận đáp án trọn gói ngay lập tức có năng lực tự giải quyết vấn đề sau 3 tuần yếu hơn rõ rệt ("markedly weaker autonomous problem solving") → FALSE.',
+        examTipVi: 'Chú ý từ tương phản "Conversely" báo hiệu kết quả đảo ngược giữa hai nhóm thực nghiệm.'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE · Main Idea (Band 8.0+)',
+        promptEn: 'What do educational psychologists identify as the key element for effective AI tutoring in Paragraph C?',
+        options: [
+          { id: 'A', text: 'Purposeful pedagogical friction that encourages active learner reflection' },
+          { id: 'B', text: 'Eliminating human teachers from bilingual classroom settings' },
+          { id: 'C', text: 'Maximising the speed at which students complete digital worksheets' },
+          { id: 'D', text: 'Restricting adaptive software solely to university laboratories' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn C nhấn mạnh "pedagogical friction" (độ ma sát sư phạm có chủ đích qua câu hỏi tự giải thích & điểm dừng) giữ vững tính chủ động của người học.',
+        examTipVi: 'Tìm cấu trúc nhấn mạnh "not X alone, but Y" — đáp án đúng nằm ngay sau "but".'
+      }
+    ]
+  },
+  {
+    title: 'Vertical Hydroponic Farms and Resilient Metropolitan Food Chains',
+    passage: [
+      'A. Conventional leafy greens frequently travel more than two thousand kilometres in refrigerated freight before reaching urban supermarkets, losing up to thirty percent of their vitamin C content and generating substantial cold-chain emissions. Vertical hydroponic farms repurpose idle city warehouses into stacked growing towers nourished by recirculated mineral water.',
+      'B. Because closed-loop misting recaptures transpired moisture, vertical facilities use roughly ninety-two percent less freshwater than open-field agriculture and operate without chemical herbicides. Nevertheless, high-intensity LED arrays remain electricity-hungry, meaning environmental gains depend heavily on coupling farms with off-peak solar or wind power.',
+      'C. Agronomists increasingly view vertical farming not as a replacement for staple grain fields—wheat, rice, and maize still require sunlight across vast acreage—but as a high-reliability urban buffer supplying fresh herbs and greens year-round during extreme weather disruptions.'
+    ].join('\n\n'),
+    questions: [
+      {
+        type: 'tfng',
+        section: 'READING PASSAGE · TRUE / FALSE / NOT GIVEN',
+        promptEn: 'Statement: Agronomists expect indoor vertical farms to replace outdoor fields for growing staple crops such as rice and wheat.',
+        options: [
+          { id: 'A', text: 'TRUE — if the statement agrees with the information' },
+          { id: 'B', text: 'FALSE — if the statement contradicts the information' },
+          { id: 'C', text: 'NOT GIVEN — if there is no information on this' }
+        ],
+        correctIndex: 1,
+        explanation: 'Đoạn C nêu rõ các nhà nông học xem nông trại thẳng đứng KHÔNG thay thế cánh đồng ngũ cốc chủ lực ("not as a replacement for staple grain fields") → FALSE.',
+        examTipVi: 'Các từ tuyệt đối như "replace" thường là tín hiệu kiểm tra mệnh đề phủ định trong bài.'
+      },
+      {
+        type: 'mcq',
+        section: 'READING PASSAGE · Cause & Constraint',
+        promptEn: 'According to Paragraph B, what determines whether vertical farms deliver genuine climate benefits?',
+        options: [
+          { id: 'A', text: 'Whether their LED lighting systems are powered by renewable electricity' },
+          { id: 'B', text: 'Whether they apply synthetic herbicides during winter months' },
+          { id: 'C', text: 'Whether produce is shipped over two thousand kilometres by rail' },
+          { id: 'D', text: 'Whether open-field farmers stop cultivating leafy herbs' }
+        ],
+        correctIndex: 0,
+        explanation: 'Đoạn B chỉ rõ hệ thống đèn LED tiêu thụ nhiều điện nên lợi ích khí hậu phụ thuộc vào việc kết nối với điện mặt trời hoặc điện gió ngoài giờ cao điểm.',
+        examTipVi: 'Cụm "meaning ... depend heavily on" trực tiếp chỉ ra điều kiện quyết định.'
+      }
+    ]
+  },
   {
     title: 'Urban Microclimates and the Rise of Vegetated Rooftops',
     passage: [

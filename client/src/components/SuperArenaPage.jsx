@@ -1077,7 +1077,7 @@ export default function SuperArenaPage() {
                         ⚡ {grandTotalBankCount.toLocaleString()}+ Bài
                       </span>
                       <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-fuchsia-400/20 border border-fuchsia-300/45 text-[10px] font-black text-fuchsia-100 whitespace-nowrap">
-                        🎮 {BRAIN_GAMES.length} Siêu Game 3D
+                        🔓 Mở Full {BRAIN_GAMES.length}/{BRAIN_GAMES.length} Siêu Game 3D
                       </span>
                       {canAccessSystemOps && (
                         <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/45 text-[10px] font-black text-cyan-100 whitespace-nowrap">

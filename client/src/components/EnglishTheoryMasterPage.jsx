@@ -25,6 +25,10 @@ import {
   buildSuperDetailedTheoryLecture,
   cleanTheoryTextForVietnameseTts
 } from '../utils/theorySpeechBuilder.js';
+import {
+  isGlobalAutoReadEnabled,
+  triggerAutoRead
+} from '../services/globalAutoReadEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
@@ -74,6 +78,21 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
   React.useEffect(() => () => {
     stopSpeaking();
   }, []);
+
+  // Full-System Auto-Read: automatically pronounce active domain's flagship English example when switching domains
+  const autoReadMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!autoReadMountedRef.current) {
+      autoReadMountedRef.current = true;
+      return;
+    }
+    if (!isGlobalAutoReadEnabled()) return;
+    const dom = ENGLISH_THEORY_DOMAINS.find((d) => d.id === selectedDomainId);
+    const firstEx = dom?.topics?.[0]?.examples?.[0]?.en;
+    if (firstEx) {
+      triggerAutoRead(firstEx, { lang: 'en', slow: slowSpeech, delayMs: 260, source: 'en_theory' });
+    }
+  }, [selectedDomainId, slowSpeech]);
 
   // Quiz Lab State
   const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);

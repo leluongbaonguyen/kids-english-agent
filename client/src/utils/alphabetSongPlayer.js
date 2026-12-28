@@ -29,18 +29,18 @@ export const VOICE_STYLE_PROFILES = Object.freeze([
   {
     id: 'baby_cute',
     icon: '🍼',
-    label: 'Bé Bông Siêu Cute',
+    label: 'Bé Bông Siêu Cute (Studio)',
     shortLabel: 'Giọng Em Bé',
-    pitch: 1.52,
-    rateMul: 0.96,
-    desc: 'Giọng em bé trong trẻo, cao ngọt siêu dễ thương kèm chuông lấp lánh'
+    pitch: 1.60,
+    rateMul: 0.94,
+    desc: 'Giọng em bé siêu dễ thương trong trẻo, cao ngọt kèm hòa âm hộp nhạc Celesta & Marimba lấp lánh'
   },
   {
     id: 'teacher_warm',
     icon: '👩‍🏫',
     label: 'Cô Giáo Dịu Dàng',
     shortLabel: 'Cô Giáo',
-    pitch: 1.18,
+    pitch: 1.20,
     rateMul: 0.92,
     desc: 'Giọng cô giáo ấm áp, tròn vành rõ chữ cho bé tập đọc theo'
   },
@@ -53,6 +53,16 @@ export const VOICE_STYLE_PROFILES = Object.freeze([
     rateMul: 0.95,
     desc: 'Giọng chuẩn học thuật tiêu chuẩn quốc tế'
   }
+]);
+
+/**
+ * 3 Flagship Baby-Cute Alphabet Songs (VI 29 Chữ · EN 26 ABC · ZH Pinyin)
+ * Featured directly as 1-tap flagship cards at the top of AlphabetSongStudioBar!
+ */
+export const FLAGSHIP_3_BABY_SONGS = Object.freeze([
+  { id: 'vi_abc', lang: 'vi', icon: '🇻🇳', shortTitle: 'Bài 1: 29 Chữ Cái Việt', tag: 'Giọng Em Bé Cute' },
+  { id: 'en_abc', lang: 'en', icon: '🇬🇧', shortTitle: 'Bài 2: ABC Tiếng Anh', tag: 'Twinkle Studio' },
+  { id: 'zh_initials', lang: 'zh', icon: '🇨🇳', shortTitle: 'Bài 3: Pinyin Tiếng Trung', tag: 'Ngũ Cung Đáng Yêu' }
 ]);
 
 const NOTE_FREQ = {
@@ -414,11 +424,14 @@ class AlphabetSongPlayer {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const bell = ctx.createOscillator();
+    const shimmer = ctx.createOscillator();
     const gain = ctx.createGain();
     const bellGain = ctx.createGain();
+    const shimmerGain = ctx.createGain();
 
     osc.type = type;
     bell.type = 'sine';
+    shimmer.type = 'sine';
     const vol = Math.max(0.01, Math.min(0.85, this.volume)) * gainPeak;
 
     if (Array.isArray(toneGlide) && toneGlide.length === 3) {
@@ -427,28 +440,67 @@ class AlphabetSongPlayer {
       osc.frequency.exponentialRampToValueAtTime(Math.max(80, toneGlide[2]), now + durationSec * 0.9);
       bell.frequency.setValueAtTime(toneGlide[0] * 2, now);
       bell.frequency.exponentialRampToValueAtTime(Math.max(120, toneGlide[2] * 2), now + durationSec * 0.9);
+      shimmer.frequency.setValueAtTime(toneGlide[0] * 3, now);
+      shimmer.frequency.exponentialRampToValueAtTime(Math.max(160, toneGlide[2] * 3), now + durationSec * 0.7);
     } else {
       osc.frequency.setValueAtTime(freq, now);
       bell.frequency.setValueAtTime(freq * 2, now);
+      shimmer.frequency.setValueAtTime(freq * 3, now);
     }
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.14, durationSec * 0.95));
+    gain.gain.linearRampToValueAtTime(vol, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.45), now + Math.max(0.12, durationSec * 0.45));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.16, durationSec * 0.96));
 
     bellGain.gain.setValueAtTime(0.0001, now);
-    bellGain.gain.linearRampToValueAtTime(vol * 0.28, now + 0.015);
+    bellGain.gain.linearRampToValueAtTime(vol * 0.34, now + 0.012);
     bellGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.1, durationSec * 0.55));
+
+    shimmerGain.gain.setValueAtTime(0.0001, now);
+    shimmerGain.gain.linearRampToValueAtTime(vol * (this.voiceStyle === 'baby_cute' ? 0.14 : 0.06), now + 0.01);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, durationSec * 0.36));
 
     osc.connect(gain);
     bell.connect(bellGain);
+    shimmer.connect(shimmerGain);
     bellGain.connect(gain);
+    shimmerGain.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start(now);
     bell.start(now);
-    osc.stop(now + durationSec + 0.05);
-    bell.stop(now + durationSec + 0.05);
+    shimmer.start(now);
+    osc.stop(now + durationSec + 0.06);
+    bell.stop(now + durationSec + 0.06);
+    shimmer.stop(now + durationSec + 0.06);
+  }
+
+  playCuteShaker() {
+    const ctx = this.ensureCtx();
+    if (!ctx || this.volume <= 0) return;
+    try {
+      const now = ctx.currentTime;
+      const sampleRate = ctx.sampleRate || 44100;
+      const len = Math.floor(sampleRate * 0.045);
+      const buf = ctx.createBuffer(1, len, sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 5200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(Math.max(0.005, this.volume) * 0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
+    } catch {}
   }
 
   playCuteWoodblock() {
@@ -617,6 +669,8 @@ class AlphabetSongPlayer {
       }
       if (this.stepIndex % 2 === 0 && !step.toneGlide) {
         this.playCuteWoodblock();
+      } else if (!step.toneGlide) {
+        this.playCuteShaker();
       }
     }
 

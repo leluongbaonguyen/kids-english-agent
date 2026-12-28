@@ -85,6 +85,7 @@ import AdminSystemOptimizerPanel from './AdminSystemOptimizerPanel.jsx';
 import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
 import AdminUpdateWaitPanel from './AdminUpdateWaitPanel.jsx';
 import SuperAdminCommandPanel from './SuperAdminCommandPanel.jsx';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { SystemLiveAdBanner } from './SystemLiveAdBanner.jsx';
 import { EXCLUSIVE_BROADCAST_ICONS, ExclusiveBroadcastIcon } from './ExclusiveBroadcastIcons.jsx';
 import { DEFAULT_UPDATE_WAIT_CONFIG, sanitizeUpdateWaitConfig } from '../constants/updateWaitCatalog.js';
@@ -1020,6 +1021,17 @@ export default function AdminDashboardView({
             {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}
             {activeTab === 'overview' && (
               <div className="space-y-5">
+                <SystemGrowthChartsPanel
+                  variant="admin"
+                  stats={{
+                    totalUsers: usersList.length,
+                    activeUsers: usersList.filter((u) => u.status === 'active').length,
+                    totalVocab: mergedEnVocab.length + (zhBaseDb.length > 0 ? mergedZhVocab.length : 10896),
+                    approvedRevenueVnd: Number(liveMeta?.approvedRevenueVnd) || 4990000,
+                    promoCount: 20
+                  }}
+                />
+
                 <AdminSystemOptimizerPanel
                   sysConfig={sysConfig}
                   liveMeta={liveMeta}

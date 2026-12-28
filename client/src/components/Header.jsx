@@ -4,6 +4,11 @@ import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { useZoomClassroom } from '../contexts/ZoomClassroomContext.jsx';
 import { openCuteCursorPicker } from '../services/cuteCursorEngine.js';
 import {
+  getAutoReadSnapshot,
+  subscribeGlobalAutoRead,
+  toggleGlobalAutoRead
+} from '../services/globalAutoReadEngine.js';
+import {
   SYSTEM_FONT_PRESETS,
   applyTypographyPresetToDocument,
   getActiveFontPreset,
@@ -223,6 +228,7 @@ export const Header = memo(function Header({
     getSavedUserVisualConfig(getLiveSystemSnapshot()?.systemConfig?.kawaiiBackdropId)
   );
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  const [autoReadSnap, setAutoReadSnap] = useState(() => getAutoReadSnapshot());
   const liveMotif = useActiveLayoutMotif();
   const activeTierMeta = getTierMeta(subState?.tier || 'basic');
 
@@ -236,6 +242,7 @@ export const Header = memo(function Header({
     const unsubDensity = subscribeUiDensity((mode) => setUiDensity(mode));
     const unsubVisual = subscribeVisualStudio((v) => setVisualCfg(v));
     const unsubSub = subscribeSubscriptionState((s) => setSubState(s));
+    const unsubAutoRead = subscribeGlobalAutoRead(setAutoReadSnap);
     return () => {
       unsubFold();
       unsubTimer();
@@ -245,6 +252,7 @@ export const Header = memo(function Header({
       unsubDensity();
       unsubVisual();
       unsubSub();
+      unsubAutoRead();
     };
   }, []);
 
@@ -521,6 +529,37 @@ export const Header = memo(function Header({
             >
               <span>{activeTierMeta.icon}</span>
               <span>{activeTierMeta.name}</span>
+            </button>
+
+            {/* 0.72. Full-System Auto-Read Toggle (Learning Audio Helper — Visible to ALL Learners!) */}
+            <button
+              type="button"
+              data-header-autoread-btn="true"
+              aria-pressed={Boolean(autoReadSnap.enabled)}
+              onClick={() => {
+                const next = toggleGlobalAutoRead();
+                addToast?.(
+                  next ? '🔊 Đã bật Đọc Tự Động toàn hệ thống!' : '🔇 Đã tạm tắt Đọc Tự Động.',
+                  'info'
+                );
+              }}
+              className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                autoReadSnap.enabled
+                  ? 'bg-emerald-500/20 border-emerald-300/60 text-emerald-100 hover:bg-emerald-500/30'
+                  : 'bg-[#1b1033]/70 border-pink-300/35 text-slate-300 hover:text-white'
+              }`}
+              title={
+                autoReadSnap.enabled
+                  ? 'Đọc Tự Động toàn hệ thống ĐANG BẬT (tự đọc từ vựng, chữ cái, lý thuyết, đề thi) — bấm để tắt'
+                  : 'Bấm để bật Đọc Tự Động toàn hệ thống'
+              }
+            >
+              {autoReadSnap.enabled ? (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              )}
+              <span className="hidden lg:inline">{autoReadSnap.enabled ? 'Tự Đọc' : 'Tắt Đọc'}</span>
             </button>
 
             {/* 0.8. Direct 1-Tap 20 Backdrops & Visual FX Picker Popover (Admin System Setting Only) */}

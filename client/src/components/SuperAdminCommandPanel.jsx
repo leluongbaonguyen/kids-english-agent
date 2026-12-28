@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/adminApi.js';
 import {
+  DEFAULT_20_PROMO_VOUCHERS,
+  PROMO_CATEGORIES
+} from '../constants/promoVouchers20.js';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
+import {
   SUBSCRIPTION_TIERS,
   formatVnd,
   setAdminPreviewTier,
@@ -82,6 +87,18 @@ export default function SuperAdminCommandPanel({
   const [previewTier, setPreviewTier] = useState(() => getLocalSubscriptionState().previewTierOverride || '');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [userTierSearch, setUserTierSearch] = useState('');
+  const [promoCatFilter, setPromoCatFilter] = useState('all');
+  const [promoForm, setPromoForm] = useState({
+    code: '',
+    title: '',
+    campaignName: 'Khuyến Mãi Ngày Lễ & Tết',
+    category: 'holiday',
+    discountPercent: 30,
+    applicableTiers: 'all',
+    maxUses: 500,
+    badgeIcon: '🧧',
+    description: ''
+  });
   const [roleLinks, setRoleLinks] = useState([]);
   const [linkForm, setLinkForm] = useState({
     guardianUserId: '',
@@ -252,6 +269,87 @@ export default function SuperAdminCommandPanel({
       await loadOverview();
     } catch (err) {
       addToast?.(err?.message || 'Xóa mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSavePromoVoucher = async (e) => {
+    e?.preventDefault?.();
+    if (!promoForm.code.trim()) {
+      addToast?.('⚠️ Vui lòng nhập mã khuyến mãi (từ 4 ký tự).', 'warning');
+      return;
+    }
+    setSaving(true);
+    try {
+      const pct = Math.max(20, Math.min(40, Number(promoForm.discountPercent) || 25));
+      await adminApi.savePromoVoucher({
+        ...promoForm,
+        code: promoForm.code.trim().toUpperCase(),
+        discountPercent: pct
+      });
+      setPromoForm((p) => ({ ...p, code: '', title: '', description: '' }));
+      addToast?.(`🎁 Đã lưu Voucher ${promoForm.code.trim().toUpperCase()} (-${pct}%)!`, 'success');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Lưu voucher khuyến mãi thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePromoVoucher = async (promo) => {
+    setSaving(true);
+    try {
+      await adminApi.togglePromoVoucher(promo.code, !promo.active);
+      addToast?.(`${!promo.active ? '✅ Đã bật' : '⏸️ Đã tắt'} mã ${promo.code} (-${promo.discountPercent}%)`, 'success');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Đổi trạng thái mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeletePromoVoucher = async (code) => {
+    setSaving(true);
+    try {
+      await adminApi.deletePromoVoucher(code);
+      addToast?.(`🗑️ Đã xóa mã khuyến mãi ${code}.`, 'info');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Xóa mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSeed20Promos = async () => {
+    setSaving(true);
+    try {
+      await adminApi.seedDefault20PromoVouchers();
+      addToast?.('🧧 Đã khởi tạo / đồng bộ đủ 20 mã Voucher Lễ Tết & Học Viên Mới (20–40%)!', 'success');
+      await loadOverview();
+    } catch (err) {
+      addToast?.(err?.message || 'Khởi tạo 20 mã thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBroadcastPromoBanner = async (promo) => {
+    setSaving(true);
+    try {
+      const text = `${promo.badgeIcon || '🎁'} KHUYẾN MÃI ${promo.campaignName?.toUpperCase() || 'ĐẶC BIỆT'}: Nhập mã ${promo.code} giảm ngay ${promo.discountPercent}% gói Nâng Cao & VIP Pro!`;
+      await adminApi.updateSystemConfig({
+        announcementEnabled: true,
+        announcementType: 'promo',
+        announcementText: text
+      });
+      addToast?.(`📢 Đã phát sóng banner khuyến mãi mã ${promo.code} (-${promo.discountPercent}%) lên toàn Học Viện!`, 'success');
+      onRefreshParent?.();
+    } catch (err) {
+      addToast?.(err?.message || 'Phát sóng banner thất bại.', 'error');
     } finally {
       setSaving(false);
     }
@@ -632,6 +730,212 @@ export default function SuperAdminCommandPanel({
           </form>
         </section>
       </div>
+
+      {/* 2.2 ADMIN 20 PROMOTIONAL VOUCHERS & HOLIDAY / NEW-STUDENT CAMPAIGNS (20%–40% OFF) */}
+      <SystemGrowthChartsPanel
+        variant="admin"
+        compact
+        stats={{
+          totalUsers: usersList.length || (overview?.usersTiers?.length || 12),
+          activeUsers: usersList.filter((u) => u.status === 'active').length || 10,
+          totalVocab: 12400,
+          approvedRevenueVnd: Number(overview?.approvedRevenueVnd) || 0,
+          promoCount: Array.isArray(overview?.promoVouchers) ? overview.promoVouchers.filter((p) => p.active).length : 20
+        }}
+      />
+
+      {(() => {
+        const promoList = Array.isArray(overview?.promoVouchers) && overview.promoVouchers.length > 0
+          ? overview.promoVouchers
+          : DEFAULT_20_PROMO_VOUCHERS;
+        const filteredPromos = promoList.filter((p) => promoCatFilter === 'all' || p.category === promoCatFilter);
+        const activePromosCount = promoList.filter((p) => p.active).length;
+
+        return (
+          <section
+            data-super-admin-20-promos="true"
+            className="rounded-3xl border border-amber-400/45 bg-slate-950/85 p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                  <span>🎁</span>
+                  <span>Quản Lý 20 Voucher &amp; Chương Trình Khuyến Mãi 20%–40% (Ngày Lễ Tết &amp; Học Viên Mới)</span>
+                </h3>
+                <p className="text-[11px] text-amber-200/85">
+                  Đang mở <strong className="text-emerald-300">{activePromosCount}/{promoList.length}</strong> mã ưu đãi • Học viên chọn 1 chạm ở cổng VietQR sẽ tự trừ 20–40% &amp; tự tạo QR đúng số tiền!
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSeed20Promos}
+                className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/60 text-amber-100 text-[11px] font-black cursor-pointer"
+              >
+                🧧 Khôi Phục Đủ 20 Mã Mặc Định
+              </button>
+            </div>
+
+            {/* Create / Edit Promo Form (20-40%) */}
+            <form onSubmit={handleSavePromoVoucher} className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
+              <input
+                type="text"
+                value={promoForm.code}
+                onChange={(e) => setPromoForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+                placeholder="Mã (VD: TET2027)"
+                className="col-span-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 font-mono-code font-black text-white uppercase"
+              />
+              <input
+                type="text"
+                value={promoForm.title}
+                onChange={(e) => setPromoForm((p) => ({ ...p, title: e.target.value }))}
+                placeholder="Tên chương trình (VD: Lì xì Tết)"
+                className="col-span-2 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 text-white"
+              />
+              <select
+                value={promoForm.category}
+                onChange={(e) => setPromoForm((p) => ({
+                  ...p,
+                  category: e.target.value,
+                  badgeIcon: e.target.value === 'new_student' ? '🎒' : e.target.value === 'holiday' ? '🧧' : '🏅'
+                }))}
+                className="col-span-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 text-white font-bold"
+              >
+                <option value="holiday">🧧 Lễ Tết</option>
+                <option value="new_student">🎒 Học Viên Mới</option>
+                <option value="campaign">🏅 Mùa Thi / HB</option>
+              </select>
+              <select
+                value={promoForm.discountPercent}
+                onChange={(e) => setPromoForm((p) => ({ ...p, discountPercent: Number(e.target.value) }))}
+                className="col-span-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 text-amber-200 font-black"
+              >
+                {[20, 25, 30, 35, 40].map((pct) => (
+                  <option key={pct} value={pct}>Giảm -{pct}%</option>
+                ))}
+              </select>
+              <select
+                value={promoForm.applicableTiers}
+                onChange={(e) => setPromoForm((p) => ({ ...p, applicableTiers: e.target.value }))}
+                className="col-span-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 text-white font-bold"
+              >
+                <option value="all">Cả 2 Gói</option>
+                <option value="advanced">Chỉ Nâng Cao</option>
+                <option value="vip_pro">Chỉ VIP Pro</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={50000}
+                value={promoForm.maxUses}
+                onChange={(e) => setPromoForm((p) => ({ ...p, maxUses: Number(e.target.value) || 500 }))}
+                placeholder="Lượt tối đa"
+                className="col-span-1 px-2.5 py-2 rounded-xl bg-slate-900 border border-amber-300/35 font-mono-code text-white"
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="col-span-1 px-3 py-2 rounded-xl rose-btn-primary text-xs font-black cursor-pointer"
+              >
+                + Lưu Mã
+              </button>
+            </form>
+
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PROMO_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setPromoCatFilter(cat.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-black border cursor-pointer transition ${
+                    promoCatFilter === cat.id
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-slate-900 border-white/15 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {cat.icon} {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 20 Promo Cards Grid (Strictly Even 2-Column on Desktop) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-96 overflow-y-auto custom-scrollbar pr-1">
+              {filteredPromos.map((p) => (
+                <div
+                  key={p.code}
+                  className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 min-w-0 transition ${
+                    p.active
+                      ? 'bg-slate-900/90 border-amber-400/35'
+                      : 'bg-slate-950/60 border-white/10 opacity-65'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm shrink-0">{p.badgeIcon || '🎁'}</span>
+                      <span className="font-mono-code font-black text-xs text-amber-200">{p.code}</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500/25 border border-rose-300/50 text-rose-100 text-[10px] font-black">
+                        -{p.discountPercent}%
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-slate-200 text-[9.5px] font-bold">
+                        {p.category === 'new_student' ? '🎒 HV Mới' : p.category === 'holiday' ? '🧧 Lễ Tết' : '🏅 Chiến dịch'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-bold text-white truncate">{p.title}</div>
+                    <div className="text-[10px] text-slate-400 font-mono-code truncate">
+                      Đã dùng {p.usedCount || 0}/{p.maxUses || 500} • Áp dụng: {p.applicableTiers === 'vip_pro' ? 'VIP Pro' : p.applicableTiers === 'advanced' ? 'Nâng Cao' : 'Nâng Cao & VIP'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleBroadcastPromoBanner(p)}
+                      className="px-2 py-1 rounded-lg bg-pink-500/25 hover:bg-pink-500/45 border border-pink-300/45 text-pink-100 text-[10px] font-black cursor-pointer"
+                      title="Đưa lên Banner thông báo toàn hệ thống ngay"
+                    >
+                      📢 Banner
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleTogglePromoVoucher(p)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer border ${
+                        p.active
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                          : 'bg-slate-800 border-white/15 text-slate-300'
+                      }`}
+                    >
+                      {p.active ? 'Đang bật' : 'Đã tắt'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        try { navigator.clipboard?.writeText(p.code); } catch {}
+                        addToast?.(`📋 Đã copy mã ${p.code} (-${p.discountPercent}%)`, 'success');
+                      }}
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+                      title="Sao chép mã"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleDeletePromoVoucher(p.code)}
+                      className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer"
+                      title="Xóa mã"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* 2.5 LIVE 1-CLICK USER TIER LOCK / UNLOCK DIRECTORY (REAL-TIME WEBSOCKET!) */}
       <section

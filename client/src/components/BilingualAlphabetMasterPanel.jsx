@@ -74,21 +74,26 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
     const key = String(step.key || step.label || '');
     setSingingKey(key);
 
-    if (songId === 'vi_abc') {
+    if (songId === 'vi_abc' || songId === 'vi_tones') {
+      setLangTab((cur) => (cur === 'vi' ? cur : 'vi'));
       const hit = VIETNAMESE_ALPHABET_29.find((l) => l.upper === key);
       if (hit) setSelectedVi(hit);
     } else if (songId === 'en_abc' || songId === 'en_phonics') {
+      setLangTab((cur) => (cur === 'en' ? cur : 'en'));
       const hit = ENGLISH_ALPHABET_26.find((l) => l.upper === key);
       if (hit) setSelectedEn(hit);
     } else if (songId === 'zh_initials') {
+      setLangTab((cur) => (cur === 'zh' ? cur : 'zh'));
       setZhSection('initials');
       const hit = CHINESE_PINYIN_INITIALS_23.find((x) => x.sym === key);
       if (hit) setSelectedZh(hit);
     } else if (songId === 'zh_finals') {
+      setLangTab((cur) => (cur === 'zh' ? cur : 'zh'));
       setZhSection('finals');
       const hit = CHINESE_PINYIN_FINALS_24.find((x) => x.sym === key);
       if (hit) setSelectedZh(hit);
     } else if (songId === 'zh_tones') {
+      setLangTab((cur) => (cur === 'zh' ? cur : 'zh'));
       setZhSection('tones');
     }
   }, []);

@@ -28,6 +28,10 @@ import {
   buildSuperDetailedTheoryLecture,
   cleanTheoryTextForVietnameseTts
 } from '../utils/theorySpeechBuilder.js';
+import {
+  isGlobalAutoReadEnabled,
+  triggerAutoRead
+} from '../services/globalAutoReadEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { recordDetailedMistake } from '../services/mistakeNotebookService.js';
 import { loadUiSlice, saveUiSlice, recordUserAction } from '../services/userStateVault.js';
@@ -83,6 +87,21 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
   React.useEffect(() => () => {
     stopSpeaking();
   }, []);
+
+  // Full-System Auto-Read: automatically pronounce active domain's flagship Mandarin example when switching domains
+  const autoReadZhMountedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!autoReadZhMountedRef.current) {
+      autoReadZhMountedRef.current = true;
+      return;
+    }
+    if (!isGlobalAutoReadEnabled()) return;
+    const dom = CHINESE_THEORY_DOMAINS.find((d) => d.id === selectedDomainId);
+    const firstEx = dom?.topics?.[0]?.examples?.[0]?.zh;
+    if (firstEx) {
+      triggerAutoRead(firstEx, { lang: 'zh', slow: slowSpeech, delayMs: 260, source: 'zh_theory' });
+    }
+  }, [selectedDomainId, slowSpeech]);
 
   // Quiz state
   const [quizIdx, setQuizIdx] = useState(() => Number(initialUi.quizIdx) || 0);

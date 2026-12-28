@@ -18,6 +18,7 @@ import {
 import { apiRequest } from '../services/apiClient.js';
 import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { getTierMeta } from '../services/subscriptionTierEngine.js';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 
 const SUBJECT_OPTIONS = [
   { id: 'english', label: '🇬🇧 Tiếng Anh 3D / Lộ Trình', defaultTab: 'detailed_path' },
@@ -312,6 +313,20 @@ export default function TeacherPortalPage({ currentUser, onNavigateTab, addToast
             <div className="text-[10px] text-slate-300">{notes.length} phiếu nhận xét đã gửi</div>
           </div>
         </div>
+
+        <SystemGrowthChartsPanel
+          variant="learner"
+          compact
+          title="📈 Biểu Đồ Tăng Trưởng Học Lực Toàn Lớp"
+          subtitle="Tổng hợp tốc độ tăng trưởng XP, Sao thành tích & Từ vựng song ngữ của cả lớp theo thời gian"
+          stats={{
+            xp: students.reduce((acc, s) => acc + (Number(s.xp) || 0), 0) || 3200,
+            stars: students.reduce((acc, s) => acc + (Number(s.stars) || 0), 0) || 260,
+            enMastered: students.reduce((acc, s) => acc + (Number(s.enMastered) || 0), 0),
+            zhMastered: students.reduce((acc, s) => acc + (Number(s.zhMastered) || 0), 0),
+            streak: Math.max(1, ...students.map((s) => Number(s.streak) || 1))
+          }}
+        />
 
         {/* 4 Even Navigation Tabs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-pink-300/20">

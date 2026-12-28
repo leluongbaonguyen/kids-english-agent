@@ -923,6 +923,25 @@ export class SystemAdminDO extends DurableObject {
         created_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS promo_vouchers (
+        code TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        campaign_name TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'holiday',
+        discount_percent INTEGER NOT NULL DEFAULT 25,
+        applicable_tiers TEXT NOT NULL DEFAULT 'all',
+        max_uses INTEGER NOT NULL DEFAULT 500,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        badge_icon TEXT NOT NULL DEFAULT '🎁',
+        description TEXT NOT NULL DEFAULT '',
+        expires_at TEXT DEFAULT NULL,
+        updated_by TEXT NOT NULL DEFAULT 'SuperAdmin',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_promo_vouchers_active ON promo_vouchers(active, category);
+
       CREATE TABLE IF NOT EXISTS retention_purge_runs (
         id TEXT PRIMARY KEY,
         ran_at TEXT NOT NULL,
@@ -7621,6 +7640,8 @@ export class SystemAdminDO extends DurableObject {
       expiresAt: sub.expires_at || null,
       daysRemaining,
       walletBalance: Number(sub.wallet_balance) || 0,
+      isNewStudent: this._isUserNewStudentForPromo(user.id),
+      promoVouchers: this.listPromoVouchers(false),
       aiUsage,
       orders,
       billingConfig: this.getBillingConfig()
@@ -7707,7 +7728,7 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
-  purchaseTierWithWallet(user, rawTargetTier) {
+  purchaseTierWithWallet(user, rawTargetTier, rawPromoCode = '') {
     const sql = this.ctx.storage.sql;
     const targetTier = this._sanitizeTier(rawTargetTier);
     if (targetTier === 'basic') {
@@ -7724,7 +7745,13 @@ export class SystemAdminDO extends DurableObject {
       const advPrice = Number(cfg.pricesVnd?.advanced) || 199000;
       prorationCredit = Math.min(Math.round(advPrice * Math.min(1, remMs / (advDays * 86400000)) * 0.85), Math.round(fullPrice * 0.45));
     }
-    const netPrice = Math.max(0, fullPrice - prorationCredit);
+    const baseNet = Math.max(0, fullPrice - prorationCredit);
+    let promoEval = { ok: true, applied: false, code: '', discountPercent: 0, discountVnd: 0, finalPriceVnd: baseNet };
+    if (String(rawPromoCode || '').trim()) {
+      promoEval = this.validatePromoVoucher(user, rawPromoCode, targetTier, baseNet);
+      if (!promoEval.ok) return promoEval;
+    }
+    const netPrice = promoEval.finalPriceVnd;
     const wallet = Number(sub.wallet_balance) || 0;
     if (wallet < netPrice) {
       return {
@@ -7734,11 +7761,18 @@ export class SystemAdminDO extends DurableObject {
       };
     }
 
+    if (promoEval.applied && promoEval.code) {
+      sql.exec('UPDATE promo_vouchers SET used_count = used_count + 1 WHERE code = ?', promoEval.code);
+    }
+
     const remainingWallet = Math.max(0, wallet - netPrice);
     const now = new Date().toISOString();
     const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
     const orderCode = `KA-WAL-${rand}`;
     const id = `ord_${Date.now()}_${rand}`;
+    const promoNote = promoEval.applied
+      ? ` · Mã ${promoEval.code} (-${promoEval.discountPercent}% = -${promoEval.discountVnd.toLocaleString('vi-VN')}đ)`
+      : '';
     sql.exec(
       `INSERT INTO topup_orders (id, order_code, user_id, username, display_name, target_tier, amount_vnd, payment_method, transfer_note, status, reviewed_by, reviewed_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'wallet', ?, 'approved', 'AutoWallet', ?, ?)`,
@@ -7749,7 +7783,7 @@ export class SystemAdminDO extends DurableObject {
       String(user.displayName || user.name || user.username || ''),
       targetTier,
       netPrice,
-      `Thanh toán tức thì bằng số dư ví (ưu đãi khấu trừ ${prorationCredit.toLocaleString('vi-VN')}đ)`,
+      `Thanh toán tức thì bằng ví (khấu trừ ${prorationCredit.toLocaleString('vi-VN')}đ${promoNote})`,
       now,
       now
     );
@@ -7763,8 +7797,9 @@ export class SystemAdminDO extends DurableObject {
       orderCode,
       paidVnd: netPrice,
       prorationCreditVnd: prorationCredit,
+      promoApplied: promoEval.applied ? { code: promoEval.code, discountPercent: promoEval.discountPercent, discountVnd: promoEval.discountVnd } : null,
       subscription: subRes,
-      message: `🎉 Thanh toán thành công bằng ví! Đã mở khóa ngay ${targetTier === 'vip_pro' ? '👑 Gói VIP Pro' : '💎 Gói Nâng Cao'}.`
+      message: `🎉 Thanh toán thành công bằng ví${promoEval.applied ? ` (giảm ${promoEval.discountPercent}% mã ${promoEval.code})` : ''}! Đã mở khóa ngay ${targetTier === 'vip_pro' ? '👑 Gói VIP Pro' : '💎 Gói Nâng Cao'}.`
     };
   }
 
@@ -7775,13 +7810,24 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 400, error: 'Gói Cơ Bản đã miễn phí sẵn.' };
     }
     const cfg = this.getBillingConfig();
-    const amountVnd = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    const baseAmountVnd = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    let promoEval = { ok: true, applied: false, code: '', discountPercent: 0, discountVnd: 0, finalPriceVnd: baseAmountVnd };
+    if (String(payload.promoCode || '').trim()) {
+      promoEval = this.validatePromoVoucher(user, payload.promoCode, targetTier, baseAmountVnd);
+      if (!promoEval.ok) return promoEval;
+    }
+    const amountVnd = promoEval.finalPriceVnd;
+    if (promoEval.applied && promoEval.code) {
+      sql.exec('UPDATE promo_vouchers SET used_count = used_count + 1 WHERE code = ?', promoEval.code);
+    }
     const now = new Date().toISOString();
     const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
     const orderCode = `KA-${targetTier === 'vip_pro' ? 'VIP' : 'ADV'}-${rand}`;
     const id = `ord_${Date.now()}_${rand}`;
     const paymentMethod = String(payload.paymentMethod || 'vietqr').slice(0, 32);
-    const transferNote = String(payload.transferNote || '').trim().slice(0, 220);
+    const baseNote = String(payload.transferNote || '').trim();
+    const promoTag = promoEval.applied ? ` [Voucher ${promoEval.code} -${promoEval.discountPercent}%]` : '';
+    const transferNote = `${baseNote}${promoTag}`.trim().slice(0, 220);
 
     sql.exec(
       `INSERT INTO topup_orders (id, order_code, user_id, username, display_name, target_tier, amount_vnd, payment_method, transfer_note, status, created_at)
@@ -7797,7 +7843,7 @@ export class SystemAdminDO extends DurableObject {
       transferNote,
       now
     );
-    this._recordAudit('BILLING.ORDER_CREATED', 'BILLING', id, `Tạo đơn nạp ${orderCode} (${targetTier}, ${amountVnd}đ)`, user.username || user.id);
+    this._recordAudit('BILLING.ORDER_CREATED', 'BILLING', id, `Tạo đơn nạp ${orderCode} (${targetTier}, ${amountVnd}đ${promoTag})`, user.username || user.id);
     return {
       ok: true,
       order: {
@@ -7805,6 +7851,8 @@ export class SystemAdminDO extends DurableObject {
         orderCode,
         targetTier,
         amountVnd,
+        promoCode: promoEval.applied ? promoEval.code : '',
+        discountPercent: promoEval.applied ? promoEval.discountPercent : 0,
         paymentMethod,
         transferNote,
         status: 'pending',
@@ -7960,6 +8008,191 @@ export class SystemAdminDO extends DurableObject {
       tier: subRes.tier,
       expiresAt: subRes.expiresAt,
       message: `Kích hoạt thành công gói ${v.target_tier === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'}!`
+    };
+  }
+
+  _ensureDefault20PromoVouchersSeeded() {
+    const sql = this.ctx.storage.sql;
+    try {
+      const cnt = Number(sql.exec('SELECT COUNT(*) AS c FROM promo_vouchers').toArray()[0]?.c || 0);
+      if (cnt > 0) return;
+      this.seedDefault20PromoVouchers('SystemSeed');
+    } catch {}
+  }
+
+  seedDefault20PromoVouchers(actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    const defaults = [
+      ['TET2026', 'Lì Xì Tết Nguyên Đán — Giảm 40%', 'Tết Nguyên Đán Đại Cát', 'holiday', 40, 'all', 500, '🧧', 'Ưu đãi lớn nhất năm mừng Xuân Mới — giảm trực tiếp 40% gói Nâng Cao & VIP Pro.'],
+      ['NEWSTUDENT30', 'Chào Học Viên Mới — Giảm 30%', 'Ưu Đãi Học Viên Mới', 'new_student', 30, 'all', 1000, '🎒', 'Quà chào mừng đặc biệt dành riêng cho học viên mới nâng cấp lần đầu.'],
+      ['WELCOME25', 'Quà Nhập Học Song Ngữ — Giảm 25%', 'Ưu Đãi Học Viên Mới', 'new_student', 25, 'all', 1000, '🌸', 'Áp dụng tức thì cho tài khoản học viên mới đăng ký trong 30 ngày đầu.'],
+      ['FIRSTVIP35', 'Lần Đầu Lên VIP Pro — Giảm 35%', 'Ưu Đãi Học Viên Mới VIP', 'new_student', 35, 'vip_pro', 500, '👑', 'Giảm sâu 35% cho học viên mới kích hoạt trọn năm Gói VIP Pro.'],
+      ['THIEUNHI16', 'Quốc Tế Thiếu Nhi 1/6 — Giảm 35%', 'Lễ Quốc Tế Thiếu Nhi 1/6', 'holiday', 35, 'all', 500, '🎈', 'Quà tặng học tập ý nghĩa nhân ngày Quốc tế Thiếu nhi 1/6.'],
+      ['TRUNGTHU30', 'Tết Trung Thu Rước Đèn — Giảm 30%', 'Tết Trung Thu Đoàn Viên', 'holiday', 30, 'all', 500, '🏮', 'Rước đèn phá cỗ cùng Bé Bông — ưu đãi 30% toàn bộ gói học.'],
+      ['TRIAN2011', 'Ngày Nhà Giáo Việt Nam 20/11 — Giảm 35%', 'Tri Ân 20/11', 'holiday', 35, 'all', 500, '💐', 'Chương trình tri ân Thầy Cô 20/11 — tặng ngay 35% học phí.'],
+      ['PHUNU83', 'Quốc Tế Phụ Nữ 8/3 — Giảm 25%', 'Lễ Quốc Tế Phụ Nữ 8/3', 'holiday', 25, 'all', 400, '🌷', 'Mừng ngày 8/3 — ưu đãi 25% dành tặng Mẹ & Bé cùng học song ngữ.'],
+      ['PHUNU2010', 'Phụ Nữ Việt Nam 20/10 — Giảm 25%', 'Ngày Phụ Nữ VN 20/10', 'holiday', 25, 'all', 400, '🌺', 'Quà tặng tri ân Phụ nữ Việt Nam 20/10 — giảm 25%.'],
+      ['NOEL30', 'Giáng Sinh An Lành — Giảm 30%', 'Lễ Giáng Sinh Noel', 'holiday', 30, 'all', 500, '🎄', 'Ông già Noel tặng mã giảm 30% mở khóa 4.400+ đề & 10.896 từ vựng.'],
+      ['BLACKFRIDAY40', 'Siêu Sale Black Friday — Giảm 40%', 'Siêu Hội Black Friday', 'holiday', 40, 'all', 300, '⚡', 'Mức giảm kịch trần 40% nhân sự kiện Black Friday toàn cầu.'],
+      ['GIAIPHONG304', 'Đại Lễ 30/4 – 1/5 — Giảm 30%', 'Kỳ Nghỉ Lễ 30/4 – 1/5', 'holiday', 30, 'all', 500, '🇻🇳', 'Chào mừng Đại lễ 30/4 & Quốc tế Lao động 1/5 — giảm 30%.'],
+      ['QUOCKHANH29', 'Mừng Quốc Khánh 2/9 — Giảm 35%', 'Quốc Khánh 2/9', 'holiday', 35, 'all', 500, '🎆', 'Mừng Tết Độc Lập 2/9 — ưu đãi đặc biệt 35% toàn Học Viện.'],
+      ['KHAIGIANG25', 'Mùa Tựu Trường Khai Giảng — Giảm 25%', 'Back To School Khai Giảng', 'holiday', 25, 'all', 600, '📚', 'Khởi đầu năm học mới bứt phá điểm 10 Anh – Trung ưu đãi 25%.'],
+      ['HERUCRO25', 'Hè Rực Rỡ Bứt Phá — Giảm 25%', 'Trại Hè Song Ngữ', 'holiday', 25, 'all', 600, '☀️', 'Tận dụng 3 tháng hè làm chủ tiếng Anh 3D & HSK 3.0 ưu đãi 25%.'],
+      ['HSKPRO20', 'Mùa Thi HSK 3.0 — Giảm 20%', 'Luyện Thi HSK 1–9', 'campaign', 20, 'all', 800, '🀄', 'Tiếp sức sĩ tử chinh phục chứng chỉ HSK 1–9 CTI 3.0 mới nhất.'],
+      ['IELTSPRO20', 'Chinh Phục IELTS · TOEIC · VSTEP — Giảm 20%', 'Mùa Thi Chứng Chỉ Anh Ngữ', 'campaign', 20, 'all', 800, '🏆', 'Ưu đãi 20% dành cho học viên luyện 2.000 đề IELTS, TOEIC, VSTEP & Cambridge.'],
+      ['GIAIDINH30', 'Ưu Đãi Gia Đình Anh Em Cùng Học — Giảm 30%', 'Gói Gia Đình Đồng Hành', 'campaign', 30, 'all', 500, '👨‍👩‍👧', 'Giảm 30% khi phụ huynh đăng ký cho gia đình học chung.'],
+      ['SINHNHAT35', 'Quà Sinh Nhật Học Viên — Giảm 35%', 'Chúc Mừng Sinh Nhật Bé', 'campaign', 35, 'all', 400, '🎂', 'Món quà tri thức giảm 35% mừng tháng sinh nhật học viên.'],
+      ['HOCGIOI40', 'Học Bổng Học Sinh Giỏi — Giảm 40%', 'Học Bổng Tài Năng Trẻ', 'campaign', 40, 'vip_pro', 300, '🏅', 'Học bổng giảm 40% Gói VIP Pro cho học sinh giỏi, chuỗi học xuất sắc.']
+    ];
+    for (const row of defaults) {
+      sql.exec(
+        `INSERT OR IGNORE INTO promo_vouchers
+         (code, title, campaign_name, category, discount_percent, applicable_tiers, max_uses, used_count, active, badge_icon, description, expires_at, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?, NULL, ?, ?)`,
+        row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], String(actor), now
+      );
+    }
+    if (actor !== 'SystemSeed') {
+      this._recordAudit('BILLING.PROMOS_SEEDED', 'BILLING', '20_DEFAULTS', 'Khởi tạo/khôi phục 20 mã khuyến mãi Lễ Tết & Học viên mới (20-40%)', actor);
+    }
+    return { ok: true, promoVouchers: this.listPromoVouchers(true) };
+  }
+
+  _isUserNewStudentForPromo(userId) {
+    try {
+      const approved = Number(
+        this.ctx.storage.sql
+          .exec("SELECT COUNT(*) AS c FROM topup_orders WHERE user_id = ? AND status = 'approved'", String(userId || ''))
+          .toArray()[0]?.c || 0
+      );
+      return approved === 0;
+    } catch {
+      return true;
+    }
+  }
+
+  listPromoVouchers(includeInactive = true) {
+    this._ensureDefault20PromoVouchersSeeded();
+    const sql = this.ctx.storage.sql;
+    const rows = includeInactive
+      ? sql.exec('SELECT * FROM promo_vouchers ORDER BY active DESC, discount_percent DESC, code ASC LIMIT 100').toArray()
+      : sql.exec('SELECT * FROM promo_vouchers WHERE active = 1 ORDER BY discount_percent DESC, code ASC LIMIT 100').toArray();
+    return rows.map((p) => ({
+      code: p.code,
+      title: p.title,
+      campaignName: p.campaign_name || '',
+      category: p.category || 'holiday',
+      discountPercent: Math.max(20, Math.min(40, Number(p.discount_percent) || 20)),
+      applicableTiers: p.applicable_tiers || 'all',
+      maxUses: Number(p.max_uses) || 500,
+      usedCount: Number(p.used_count) || 0,
+      active: Boolean(p.active),
+      badgeIcon: p.badge_icon || '🎁',
+      description: p.description || '',
+      expiresAt: p.expires_at || null,
+      updatedBy: p.updated_by || 'SuperAdmin',
+      updatedAt: p.updated_at
+    }));
+  }
+
+  upsertPromoVoucher(payload = {}, actor = 'SuperAdmin') {
+    this._ensureDefault20PromoVouchersSeeded();
+    const sql = this.ctx.storage.sql;
+    const code = String(payload.code || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 32);
+    if (code.length < 4) return { ok: false, status: 400, error: 'Mã voucher khuyến mãi phải từ 4 ký tự.' };
+    const discountPercent = Math.max(20, Math.min(40, Math.round(Number(payload.discountPercent) || 25)));
+    const category = ['holiday', 'new_student', 'campaign'].includes(String(payload.category || ''))
+      ? String(payload.category)
+      : 'holiday';
+    const applicableTiers = ['all', 'advanced', 'vip_pro'].includes(String(payload.applicableTiers || ''))
+      ? String(payload.applicableTiers)
+      : 'all';
+    const maxUses = Math.max(1, Math.min(50000, Number(payload.maxUses) || 500));
+    const title = String(payload.title || `Ưu đãi ${code} — Giảm ${discountPercent}%`).trim().slice(0, 120);
+    const campaignName = String(payload.campaignName || (category === 'new_student' ? 'Ưu Đãi Học Viên Mới' : 'Khuyến Mãi Lễ Tết')).trim().slice(0, 90);
+    const badgeIcon = String(payload.badgeIcon || (category === 'new_student' ? '🎒' : '🧧')).slice(0, 8);
+    const description = String(payload.description || '').trim().slice(0, 240);
+    const active = payload.active === false ? 0 : 1;
+    const expiresAt = payload.expiresAt ? String(payload.expiresAt).slice(0, 40) : null;
+    const now = new Date().toISOString();
+
+    const existing = sql.exec('SELECT used_count FROM promo_vouchers WHERE code = ? LIMIT 1', code).toArray()[0];
+    const usedCount = Number(existing?.used_count) || 0;
+    sql.exec(
+      `INSERT OR REPLACE INTO promo_vouchers
+       (code, title, campaign_name, category, discount_percent, applicable_tiers, max_uses, used_count, active, badge_icon, description, expires_at, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      code, title, campaignName, category, discountPercent, applicableTiers, maxUses, usedCount, active, badgeIcon, description, expiresAt, String(actor), now
+    );
+    this._recordAudit('BILLING.PROMO_SAVED', 'BILLING', code, `Lưu mã khuyến mãi ${code} (-${discountPercent}%, ${category})`, actor);
+    return { ok: true, promoVouchers: this.listPromoVouchers(true) };
+  }
+
+  togglePromoVoucher(rawCode, active, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const code = String(rawCode || '').trim().toUpperCase();
+    const val = active ? 1 : 0;
+    sql.exec('UPDATE promo_vouchers SET active = ?, updated_by = ?, updated_at = ? WHERE code = ?', val, String(actor), new Date().toISOString(), code);
+    this._recordAudit('BILLING.PROMO_TOGGLED', 'BILLING', code, `${val ? 'Bật' : 'Tắt'} mã khuyến mãi ${code}`, actor);
+    return { ok: true, code, active: Boolean(val), promoVouchers: this.listPromoVouchers(true) };
+  }
+
+  deletePromoVoucher(rawCode, actor = 'SuperAdmin') {
+    const sql = this.ctx.storage.sql;
+    const code = String(rawCode || '').trim().toUpperCase();
+    sql.exec('DELETE FROM promo_vouchers WHERE code = ?', code);
+    this._recordAudit('BILLING.PROMO_DELETED', 'BILLING', code, `Xóa mã khuyến mãi ${code}`, actor);
+    return { ok: true, code, promoVouchers: this.listPromoVouchers(true) };
+  }
+
+  validatePromoVoucher(user, rawCode, rawTargetTier = 'vip_pro', baseAmountOverride = null) {
+    this._ensureDefault20PromoVouchersSeeded();
+    const sql = this.ctx.storage.sql;
+    const code = String(rawCode || '').trim().toUpperCase();
+    const targetTier = this._sanitizeTier(rawTargetTier);
+    const cfg = this.getBillingConfig();
+    const base = baseAmountOverride !== null
+      ? Math.max(0, Math.round(Number(baseAmountOverride) || 0))
+      : Math.max(0, Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000));
+    if (!code) return { ok: false, status: 400, error: 'Vui lòng nhập mã khuyến mãi.' };
+    const row = sql.exec('SELECT * FROM promo_vouchers WHERE code = ? LIMIT 1', code).toArray()[0];
+    if (!row || !row.active) {
+      return { ok: false, status: 404, error: `Mã khuyến mãi ${code} không tồn tại hoặc đang tạm khóa.` };
+    }
+    if (Number(row.used_count) >= Number(row.max_uses)) {
+      return { ok: false, status: 409, error: `Mã ${code} đã hết lượt sử dụng.` };
+    }
+    if (row.expires_at && Date.parse(row.expires_at) < Date.now()) {
+      return { ok: false, status: 410, error: `Mã ${code} đã hết hạn áp dụng.` };
+    }
+    if (row.category === 'new_student' && user?.role !== 'admin' && !this._isUserNewStudentForPromo(user?.id)) {
+      return { ok: false, status: 403, error: `Mã ${code} chỉ áp dụng cho Học Viên Mới lần đầu nâng cấp gói.` };
+    }
+    if (row.applicable_tiers !== 'all' && row.applicable_tiers !== targetTier) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Mã ${code} chỉ áp dụng cho gói ${row.applicable_tiers === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'}.`
+      };
+    }
+    const discountPercent = Math.max(20, Math.min(40, Number(row.discount_percent) || 20));
+    const discountVnd = Math.round((base * discountPercent) / 100);
+    const finalPriceVnd = Math.max(0, base - discountVnd);
+    return {
+      ok: true,
+      applied: true,
+      code,
+      title: row.title,
+      category: row.category,
+      discountPercent,
+      discountVnd,
+      basePriceVnd: base,
+      finalPriceVnd
     };
   }
 
@@ -8187,6 +8420,8 @@ export class SystemAdminDO extends DurableObject {
       .filter((o) => o.status === 'approved')
       .reduce((acc, o) => acc + o.amountVnd, 0);
 
+    const promoVouchers = this.listPromoVouchers(true);
+
     return {
       ok: true,
       billingConfig,
@@ -8196,6 +8431,7 @@ export class SystemAdminDO extends DurableObject {
       pendingOrdersCount: orders.filter((o) => o.status === 'pending').length,
       orders,
       vouchers,
+      promoVouchers,
       ephemeralCounts,
       protectedCoreCounts,
       purgeHistory

@@ -2653,6 +2653,38 @@ export default {
           return replyAdmin(await adminStub.deleteVoucherCode(code.value, actorName), 200);
         }
 
+        // Super Admin: 20 Promotional Discount Vouchers (20%-40% for Holidays, Tet & New Students)
+        if (subPath === 'billing/promos' && method === 'GET') {
+          return replyAdmin({ ok: true, promoVouchers: await adminStub.listPromoVouchers(true) }, 200);
+        }
+        if (subPath === 'billing/promos' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.upsertPromoVoucher(body || {}, actorName);
+          invalidateUserBillingEdgeCache();
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+        if (subPath === 'billing/promos/seed-defaults' && method === 'POST') {
+          const result = await adminStub.seedDefault20PromoVouchers(actorName);
+          invalidateUserBillingEdgeCache();
+          return replyAdmin(result, 200);
+        }
+        if (subPath.startsWith('billing/promos/') && subPath.endsWith('/toggle') && method === 'PATCH') {
+          const rawCode = subPath.slice('billing/promos/'.length, -'/toggle'.length);
+          const code = safeDecodeUriComponent(rawCode);
+          if (!code.ok || !code.value) return replyAdmin({ ok: false, error: 'Invalid promo code' }, 400);
+          const body = await safeReadBody(request, 1024);
+          const result = await adminStub.togglePromoVoucher(code.value, Boolean(body?.active), actorName);
+          invalidateUserBillingEdgeCache();
+          return replyAdmin(result, 200);
+        }
+        if (subPath.startsWith('billing/promos/') && method === 'DELETE') {
+          const code = safeDecodeUriComponent(subPath.slice('billing/promos/'.length));
+          if (!code.ok || !code.value) return replyAdmin({ ok: false, error: 'Invalid promo code' }, 400);
+          const result = await adminStub.deletePromoVoucher(code.value, actorName);
+          invalidateUserBillingEdgeCache();
+          return replyAdmin(result, 200);
+        }
+
         if (subPath.startsWith('billing/users/') && method === 'PUT') {
           const targetUid = safeDecodeUriComponent(subPath.slice('billing/users/'.length));
           if (!targetUid.ok || !targetUid.value) return replyAdmin({ ok: false, error: 'Invalid user id' }, 400);
@@ -4694,6 +4726,17 @@ export default {
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
+    if (url.pathname === '/api/v1/billing/promos/validate' && method === 'POST') {
+      const rl = checkRateLimit(request, 'billing_promo_validate', 30, 60_000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thử mã quá nhanh, vui lòng chờ.' }, 429, reqHeaders);
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
+      const body = await safeReadBody(request, 2048);
+      const res = await getAdminStub().validatePromoVoucher(user, body?.code || '', body?.targetTier || 'vip_pro');
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
     if (url.pathname === '/api/v1/billing/purchase-wallet' && method === 'POST') {
       const rl = checkRateLimit(request, 'billing_wallet_buy', 12, 60_000);
       if (!rl.allowed) return jsonResponse({ ok: false, error: 'Thao tác quá nhanh, vui lòng chờ.' }, 429, reqHeaders);
@@ -4701,7 +4744,7 @@ export default {
       const user = await verifyTokenCached(getAdminStub, token);
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
-      const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '');
+      const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '', body?.promoCode || '');
       invalidateUserBillingEdgeCache(user.id);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }

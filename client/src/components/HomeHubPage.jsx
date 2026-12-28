@@ -42,6 +42,8 @@ import FoldableSection from './FoldableSection.jsx';
 import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import MobileNativeHomeApp from './MobileNativeHomeApp.jsx';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
+import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import {
   getAutopilotConfig,
   isAutopilotFeatureActive,
@@ -345,7 +347,14 @@ export default function HomeHubPage({
   }, [vocabDatabase, currentPair]);
 
   const handleNextSpotlight = useCallback(() => {
-    setSpotlightIndex((prev) => (prev + 1) % BILINGUAL_SPOTLIGHT_PAIRS.length);
+    setSpotlightIndex((prev) => {
+      const nextIdx = (prev + 1) % BILINGUAL_SPOTLIGHT_PAIRS.length;
+      const nextPair = BILINGUAL_SPOTLIGHT_PAIRS[nextIdx];
+      if (nextPair?.enKey) {
+        triggerAutoRead(nextPair.enKey, { lang: 'en', delayMs: 120, source: 'home_spotlight' });
+      }
+      return nextIdx;
+    });
   }, []);
 
   const rankInfo = liveSnap.rankInfo || {
@@ -1330,6 +1339,19 @@ export default function HomeHubPage({
       </div>
         )}
       </div>
+
+      {/* SYSTEM-WIDE LEARNER GROWTH TRAJECTORY CHART */}
+      <SystemGrowthChartsPanel
+        variant="learner"
+        compact
+        stats={{
+          xp: rankInfo.xp,
+          stars: effectiveStars,
+          enMastered: masteredEnCount,
+          zhMastered: masteredZhCount,
+          streak: effectiveStreak
+        }}
+      />
       </div>
     </div>
   );

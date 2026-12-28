@@ -20,6 +20,7 @@ import {
   openSubscriptionUpgradeModal
 } from '../services/subscriptionTierEngine.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
+import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 
 function unwrapResp(raw) {
   if (raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object') {
@@ -250,6 +251,20 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
                   </div>
                 </div>
               </div>
+
+              <SystemGrowthChartsPanel
+                variant="learner"
+                compact
+                title={`📈 Biểu Đồ Tăng Trưởng Của Bé ${activeChild.displayName}`}
+                subtitle="Theo dõi đà tiến bộ XP, Sao thưởng, Từ vựng Anh–Trung & Kỷ luật học hằng ngày"
+                stats={{
+                  xp: activeChild.xp,
+                  stars: activeChild.stars,
+                  enMastered: activeChild.enMastered,
+                  zhMastered: activeChild.zhMastered,
+                  streak: activeChild.streak
+                }}
+              />
 
               <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
                 <h2 className="text-sm font-black text-white">👧 Hồ Sơ Học Tập Bé {activeChild.displayName}</h2>
