@@ -450,7 +450,6 @@ function SystemVerticalSidebarInner({
         desc: updateState.hasUpdate ? 'Đã có gói mới sẵn sàng cài đặt' : 'Đồng bộ gói giao diện mới nhất',
         badge: updateState.hasUpdate ? 'Mới!' : null,
         badgeTone: 'emerald',
-        systemOpsOnly: true,
         run: () => window.dispatchEvent(new CustomEvent('kids-open-app-update'))
       },
       {
@@ -478,6 +477,7 @@ function SystemVerticalSidebarInner({
         iconColor: 'text-indigo-300',
         label: isFullscreen ? 'Thu Nhỏ Màn Hình' : 'Chế Độ Toàn Màn Hình',
         desc: 'Tối ưu không gian học rộng tối đa',
+        systemOpsOnly: true,
         run: () => onToggleFullscreen?.()
       },
       {
@@ -609,7 +609,7 @@ function SystemVerticalSidebarInner({
           {!isCompactRail && (
             <div className="min-w-0">
               <div className="text-[13.5px] font-black font-heading text-white leading-tight truncate system-vsidebar-title">
-                Menu Hệ Thống
+                {canAccessSystemOps ? 'Menu Hệ Thống' : 'Menu Học Tập'}
               </div>
               <div className="text-[9.5px] font-bold text-pink-200/85 leading-tight mt-0.5 whitespace-nowrap system-vsidebar-subtitle">
                 {totalVisibleFunctions} chức năng
@@ -981,10 +981,10 @@ function SystemVerticalSidebarInner({
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="h-6 w-6 rounded-lg border border-emerald-400/35 bg-emerald-500/15 flex items-center justify-center text-[13px] leading-none shrink-0">
-                        🛡️
+                        {canAccessSystemOps ? '🛡️' : '🔄'}
                       </span>
                       <span className="system-vsidebar-group-title text-[11px] font-black tracking-wide text-slate-100 truncate">
-                        Hệ Thống &amp; Bảo Mật
+                        {canAccessSystemOps ? 'Hệ Thống & Bảo Mật' : 'Hồ Sơ & Cập Nhật'}
                       </span>
                     </span>
                     <span className="flex items-center gap-1 shrink-0">

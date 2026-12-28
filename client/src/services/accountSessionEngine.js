@@ -226,18 +226,26 @@ export function isCurrentUserMinhAnhPlanner() {
 }
 
 /**
- * Fail-closed gate for ALL system-operations UI controls
- * (Auto-Sleep, Autopilot, Cloud Vault, Session Guard, App Update, RAM Reclaim, Manual Sync, Child Lock).
- * Visible ONLY on Admin accounts and the Nguyễn Ngọc Minh Anh account.
- * Hidden on ALL other student accounts and ALL parent accounts.
+ * Strict Admin-only fail-closed gate for ALL system-level settings & operations UI
+ * (20 Backdrops, Theme Mode, Cloud-Glass, Density, Vietnamese Fonts, 30 Cursors,
+ *  Autopilot 8/8, Auto-Sleep/Eco, Cloud Vault, Session Guard, RAM Reclaim,
+ *  Child Lock, System Fold, Fullscreen, Root AI Diagnostics, Manual Sync).
+ *
+ * Visible STRICTLY ONLY on Admin accounts (`role === 'admin'`).
+ * Hidden on ALL student accounts (including `minh_anh`), ALL teacher accounts,
+ * and ALL parent accounts.
+ *
+ * NOTE: App Update (`AppUpdateModal` / `UpdateCountdownPill` / `sys_update`) is
+ * deliberately EXEMPT and stays accessible to ALL users so learners always receive
+ * the latest builds.
  */
 export function canAccessSystemOperations(userObj = null) {
   if (!userObj || typeof userObj !== 'object') return false;
   const role = String(userObj.role || '').trim().toLowerCase();
-  if (role === 'admin') return true;
-  if (role === 'parent') return false;
-  return isMinhAnhPlannerAccount(userObj);
+  return role === 'admin';
 }
+
+export const isStrictAdminSystemSettings = canAccessSystemOperations;
 
 export function isCurrentUserSystemOpsAllowed() {
   if (!hasWindow()) return false;

@@ -322,10 +322,10 @@ export function AppLauncherDrawer({
             </div>
           )}
 
-          {/* System Controls & Utilities (Strictly balanced zero-orphan even grid) */}
+          {/* System Controls & Utilities (Strictly Admin-only for System Settings; Update ALWAYS visible!) */}
           <div className="rounded-2xl border border-purple-400/25 bg-slate-950/60 p-2.5 sm:p-3 space-y-2">
             <h3 className="text-[11px] font-black text-purple-200 tracking-wide text-left px-1">
-              ⚙️ Tiện Ích &amp; Cài Đặt Hệ Thống
+              {canAccessSystemOps ? '⚙️ Tiện Ích & Cài Đặt Hệ Thống' : '✨ Tiện Ích Học Tập & Cập Nhật'}
             </h3>
             <div data-even-mobile="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
@@ -352,9 +352,10 @@ export function AppLauncherDrawer({
                 <span className="truncate">Nhạc Chill</span>
               </button>
 
-              {canAccessSystemOps && onOpenAppUpdate && (
+              {onOpenAppUpdate && (
                 <button
                   type="button"
+                  data-launcher-update-btn="true"
                   onClick={() => {
                     onClose();
                     onOpenAppUpdate();

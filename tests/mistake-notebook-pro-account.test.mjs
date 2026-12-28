@@ -171,7 +171,7 @@ test('AccountProfileAnalytics heals stale placeholder profile data & computes tr
     assert.equal(resolved.profile.email, 'minhanh@kidsenglish.edu.vn', 'Must heal stale hocvien_moi email');
     assert.equal(resolved.profile.phone, '', 'Must strip fake 0900 000 000 phone');
     assert.equal(resolved.profile.birthday, '', 'Must strip invalid future birthday');
-    assert.equal(resolved.canAccessSystemOps, true);
+    assert.equal(resolved.canAccessSystemOps, false, 'Student accounts must not expose system-ops controls (Admin only)');
 
     const report = computeComprehensiveAccountReport({
       currentActor: 'minh_anh',

@@ -110,7 +110,8 @@ import {
   checkInAccountAttendance,
   isMinhAnhPlannerAccount,
   canAccessSystemOperations,
-  isCurrentUserMinhAnhPlanner
+  isCurrentUserMinhAnhPlanner,
+  isCurrentUserSystemOpsAllowed
 } from './services/accountSessionEngine.js';
 
 const UserVaultStatusModal = lazyWithRetry(() => import('./components/UserVaultStatusModal.jsx'));
@@ -395,7 +396,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     };
     window.addEventListener('kids-open-study-clock', onOpenClock);
     window.addEventListener('kids-study-timer-remote-sync', onRemoteTimerSync);
-    const onOpenCursorPicker = () => setCursorPickerOpen(true);
+    const onOpenCursorPicker = () => {
+      if (!isCurrentUserSystemOpsAllowed()) return;
+      setCursorPickerOpen(true);
+    };
     const onOpenMistakeNotebook = (ev) => {
       const d = ev?.detail || {};
       setGlobalMistakeNotebook({
@@ -1847,7 +1851,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   addToast={addToast}
                 />
               )}
-              {cursorPickerOpen && (
+              {canAccessSystemOps && cursorPickerOpen && (
                 <CuteCursorPickerModal
                   isOpen={cursorPickerOpen}
                   onClose={() => setCursorPickerOpen(false)}

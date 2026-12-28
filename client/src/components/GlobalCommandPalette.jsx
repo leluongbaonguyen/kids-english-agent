@@ -188,6 +188,15 @@ export default function GlobalCommandPalette({
     },
     {
       kind: 'action',
+      id: 'act_update',
+      icon: '🔄',
+      title: 'Kiểm Tra & Cập Nhật Ứng Dụng Mới Nhất',
+      subtitle: 'Tải đồng bộ phiên bản giao diện, bài học & đề thi mới nhất',
+      badge: 'Cập Nhật',
+      run: () => window.dispatchEvent(new CustomEvent('kids-open-app-update'))
+    },
+    {
+      kind: 'action',
       id: 'act_vault',
       icon: '🛡️',
       title: 'Trung Tâm Sao Lưu & Vault Trạng Thái',
@@ -301,7 +310,11 @@ export default function GlobalCommandPalette({
                 executeItem(allItems[selectedIdx]);
               }
             }}
-            placeholder="Tìm phân hệ, từ vựng Anh/Trung HSK, giao diện, cài đặt..."
+            placeholder={
+              canAccessSystemOps
+                ? 'Tìm phân hệ, từ vựng Anh/Trung HSK, giao diện, cài đặt...'
+                : 'Tìm phân hệ, từ vựng Anh/Trung HSK, bài học, cập nhật...'
+            }
             className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none font-semibold"
           />
           {loadingVocab && (

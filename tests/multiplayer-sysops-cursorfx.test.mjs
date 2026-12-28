@@ -12,23 +12,22 @@ function readRel(relPath) {
   return fs.readFileSync(path.join(rootDir, relPath), 'utf8');
 }
 
-test('canAccessSystemOperations allows ONLY Admin & Nguyễn Ngọc Minh Anh, and hides for ALL other students & parents', () => {
-  // Allowed: Admin accounts
+test('canAccessSystemOperations allows ONLY Admin accounts and hides ALL system settings for ALL students, teachers & parents', () => {
+  // Allowed: Admin accounts ONLY
   assert.equal(canAccessSystemOperations({ role: 'admin', username: 'bao_nguyen', email: 'baonguyen@kidsenglish.edu.vn' }), true);
   assert.equal(canAccessSystemOperations({ role: 'admin', username: 'ops_admin', email: 'ops@kidsenglish.edu.vn' }), true);
 
-  // Allowed: Nguyễn Ngọc Minh Anh student account
-  assert.equal(canAccessSystemOperations({ role: 'student', username: 'minh_anh' }), true);
-  assert.equal(canAccessSystemOperations({ role: 'student', email: 'minhanh@kidsenglish.edu.vn' }), true);
-  assert.equal(canAccessSystemOperations({ role: 'student', displayName: 'Nguyễn Ngọc Minh Anh' }), true);
-  assert.equal(canAccessSystemOperations({ role: 'student', displayName: 'Bé Nguyễn Ngọc Minh Anh' }), true);
-
-  // Denied: ALL other student accounts
+  // Denied: ALL student accounts (including minh_anh — system settings hidden except Update)
+  assert.equal(canAccessSystemOperations({ role: 'student', username: 'minh_anh' }), false);
+  assert.equal(canAccessSystemOperations({ role: 'student', email: 'minhanh@kidsenglish.edu.vn' }), false);
+  assert.equal(canAccessSystemOperations({ role: 'student', displayName: 'Nguyễn Ngọc Minh Anh' }), false);
+  assert.equal(canAccessSystemOperations({ role: 'student', displayName: 'Bé Nguyễn Ngọc Minh Anh' }), false);
   assert.equal(canAccessSystemOperations({ role: 'student', username: 'gia_bao', displayName: 'Gia Bảo' }), false);
   assert.equal(canAccessSystemOperations({ role: 'student', username: 'student_01', email: 'hocvien@kidsenglish.edu.vn' }), false);
   assert.equal(canAccessSystemOperations({ role: 'student', displayName: 'Minh Anh' }), false);
 
-  // Denied: ALL parent accounts (including name spoof attempts)
+  // Denied: ALL teacher & parent accounts (including name spoof attempts)
+  assert.equal(canAccessSystemOperations({ role: 'teacher', username: 'co_lan', email: 'teacher@kidsenglish.edu.vn' }), false);
   assert.equal(canAccessSystemOperations({ role: 'parent', username: 'parent_user', email: 'parent@kidsenglish.edu.vn' }), false);
   assert.equal(canAccessSystemOperations({ role: 'parent', displayName: 'Nguyễn Ngọc Minh Anh', username: 'minh_anh' }), false);
 

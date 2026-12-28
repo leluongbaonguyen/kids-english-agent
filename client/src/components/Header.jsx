@@ -309,6 +309,7 @@ export const Header = memo(function Header({
     const openLauncher = () => setIsLauncherOpen(true);
     const openUpdate = () => setIsUpdateModalOpen(true);
     const openBackdropStudio = () => {
+      if (!canAccessSystemOps) return;
       setIsToolsFolderOpen(false);
       setIsQuickAudioOpen(false);
       setIsBackdropPopoverOpen(true);
@@ -522,144 +523,146 @@ export const Header = memo(function Header({
               <span>{activeTierMeta.name}</span>
             </button>
 
-            {/* 0.8. Direct 1-Tap 20 Backdrops & Visual FX Picker Popover */}
-            <div className="relative">
-              <button
-                type="button"
-                data-header-quick-backdrop-btn="true"
-                aria-expanded={isBackdropPopoverOpen}
-                onClick={() => {
-                  setIsToolsFolderOpen(false);
-                  setIsQuickAudioOpen(false);
-                  setIsBackdropPopoverOpen((prev) => !prev);
-                }}
-                className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                  isBackdropPopoverOpen
-                    ? 'rose-btn-primary'
-                    : 'bg-[#1b1033]/70 border-pink-300/45 text-pink-100 hover:text-white hover:border-pink-300/80'
-                }`}
-                title="Chọn ngay 1 trong 20 Bộ Nền Nghệ Thuật & Hiệu Ứng Toàn Hệ Thống"
-              >
-                <span>🎨</span>
-                <span className="hidden lg:inline">20 Nền</span>
-              </button>
+            {/* 0.8. Direct 1-Tap 20 Backdrops & Visual FX Picker Popover (Admin System Setting Only) */}
+            {canAccessSystemOps && (
+              <div className="relative">
+                <button
+                  type="button"
+                  data-header-quick-backdrop-btn="true"
+                  aria-expanded={isBackdropPopoverOpen}
+                  onClick={() => {
+                    setIsToolsFolderOpen(false);
+                    setIsQuickAudioOpen(false);
+                    setIsBackdropPopoverOpen((prev) => !prev);
+                  }}
+                  className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
+                    isBackdropPopoverOpen
+                      ? 'rose-btn-primary'
+                      : 'bg-[#1b1033]/70 border-pink-300/45 text-pink-100 hover:text-white hover:border-pink-300/80'
+                  }`}
+                  title="Chọn ngay 1 trong 20 Bộ Nền Nghệ Thuật & Hiệu Ứng Toàn Hệ Thống"
+                >
+                  <span>🎨</span>
+                  <span className="hidden lg:inline">20 Nền</span>
+                </button>
 
-              {isBackdropPopoverOpen && (
-                <>
-                  <div className="fixed inset-0 z-40 bg-slate-950/45 sm:bg-transparent" onClick={() => setIsBackdropPopoverOpen(false)} />
-                  <div
-                    data-header-backdrop-popover="true"
-                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[360px] max-w-[96vw] max-h-[80dvh] overflow-y-auto custom-scrollbar mx-auto z-[95] rounded-2xl sm:rounded-3xl bg-[#150c2b]/96 border border-pink-300/55 shadow-2xl p-3.5 space-y-3 animate-fadeIn"
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-pink-300/20">
-                      <span className="text-xs font-black text-pink-100 flex items-center gap-1.5">
-                        <span>🎨</span>
-                        <span>20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsBackdropPopoverOpen(false)}
-                        className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-pink-100 cursor-pointer"
-                      >
-                        Đóng
-                      </button>
-                    </div>
+                {isBackdropPopoverOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40 bg-slate-950/45 sm:bg-transparent" onClick={() => setIsBackdropPopoverOpen(false)} />
+                    <div
+                      data-header-backdrop-popover="true"
+                      className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[360px] max-w-[96vw] max-h-[80dvh] overflow-y-auto custom-scrollbar mx-auto z-[95] rounded-2xl sm:rounded-3xl bg-[#150c2b]/96 border border-pink-300/55 shadow-2xl p-3.5 space-y-3 animate-fadeIn"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-pink-300/20">
+                        <span className="text-xs font-black text-pink-100 flex items-center gap-1.5">
+                          <span>🎨</span>
+                          <span>20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsBackdropPopoverOpen(false)}
+                          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-pink-100 cursor-pointer"
+                        >
+                          Đóng
+                        </button>
+                      </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-[10px] font-bold text-pink-200/85">✨ Chế độ Hiệu Ứng Vào &amp; Lấp Lánh:</div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {VISUAL_FX_MODES.map((m) => {
-                          const active = visualCfg.fxMode === m.id;
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold text-pink-200/85">✨ Chế độ Hiệu Ứng Vào &amp; Lấp Lánh:</div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {VISUAL_FX_MODES.map((m) => {
+                            const active = visualCfg.fxMode === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                title={m.desc}
+                                onClick={() => {
+                                  const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
+                                  setVisualCfg(applied);
+                                  addToast?.(`${m.icon} Hiệu ứng toàn hệ thống: "${m.label}"!`, 'success');
+                                }}
+                                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
+                                  active
+                                    ? 'rose-btn-primary'
+                                    : 'bg-[#1f133b]/80 border-pink-300/25 text-pink-100 hover:border-pink-300/60'
+                                }`}
+                              >
+                                {m.icon} {m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {BACKDROP_CLARITY_MODES.map((cm) => {
+                          const active = visualCfg.backdropClarity === cm.id;
                           return (
                             <button
-                              key={m.id}
+                              key={cm.id}
                               type="button"
-                              title={m.desc}
+                              title={cm.desc}
                               onClick={() => {
-                                const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
+                                const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
                                 setVisualCfg(applied);
-                                addToast?.(`${m.icon} Hiệu ứng toàn hệ thống: "${m.label}"!`, 'success');
+                                addToast?.(`${cm.icon} Đã bật "${cm.label}"!`, 'success');
                               }}
                               className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
                                 active
-                                  ? 'rose-btn-primary'
-                                  : 'bg-[#1f133b]/80 border-pink-300/25 text-pink-100 hover:border-pink-300/60'
+                                  ? 'bg-pink-500/30 border-pink-300 text-white'
+                                  : 'bg-[#1f133b]/80 border-pink-300/20 text-pink-100/80 hover:border-pink-300/50'
                               }`}
                             >
-                              {m.icon} {m.label}
+                              {cm.icon} {cm.label}
                             </button>
                           );
                         })}
                       </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {BACKDROP_CLARITY_MODES.map((cm) => {
-                        const active = visualCfg.backdropClarity === cm.id;
-                        return (
-                          <button
-                            key={cm.id}
-                            type="button"
-                            title={cm.desc}
-                            onClick={() => {
-                              const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
-                              setVisualCfg(applied);
-                              addToast?.(`${cm.icon} Đã bật "${cm.label}"!`, 'success');
-                            }}
-                            className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
-                              active
-                                ? 'bg-pink-500/30 border-pink-300 text-white'
-                                : 'bg-[#1f133b]/80 border-pink-300/20 text-pink-100/80 hover:border-pink-300/50'
-                            }`}
-                          >
-                            {cm.icon} {cm.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] font-bold text-pink-200/85">
-                        <span>🌌 Chọn 1 trong 20 Bộ Nền (áp dụng tức thì):</span>
-                        <span className="text-pink-300 font-black">20/20 mở sẵn</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
-                        {KAWAII_BACKDROPS_CATALOG.map((bg) => {
-                          const active = visualCfg.effectiveBackdropId === bg.id;
-                          return (
-                            <button
-                              key={bg.id}
-                              type="button"
-                              onClick={() => {
-                                const applied = applyVisualStudioToDocument(
-                                  { userBackdropId: bg.id, backdropClarity: 'crisp' },
-                                  { persistUser: true }
-                                );
-                                setVisualCfg(applied);
-                                addToast?.(`${bg.icon} Đã đổi nền sang "${bg.name}"!`, 'success');
-                              }}
-                              className={`px-2.5 py-2 rounded-xl text-[10.5px] font-bold border text-left flex items-center gap-2 cursor-pointer truncate transition ${
-                                active
-                                  ? 'bg-pink-500/30 border-pink-300 text-white shadow'
-                                  : 'bg-[#1f133b]/75 border-pink-300/20 text-pink-100/90 hover:border-pink-300/60 hover:text-white'
-                              }`}
-                            >
-                              <span
-                                className="h-4 w-4 rounded-full shrink-0 border border-white/70 shadow-sm"
-                                style={{ background: bg.previewSwatch || '#f472b6' }}
-                              />
-                              <span className="truncate">
-                                #{String(bg.number).padStart(2, '0')} {bg.name}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold text-pink-200/85">
+                          <span>🌌 Chọn 1 trong 20 Bộ Nền (áp dụng tức thì):</span>
+                          <span className="text-pink-300 font-black">20/20 mở sẵn</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
+                          {KAWAII_BACKDROPS_CATALOG.map((bg) => {
+                            const active = visualCfg.effectiveBackdropId === bg.id;
+                            return (
+                              <button
+                                key={bg.id}
+                                type="button"
+                                onClick={() => {
+                                  const applied = applyVisualStudioToDocument(
+                                    { userBackdropId: bg.id, backdropClarity: 'crisp' },
+                                    { persistUser: true }
+                                  );
+                                  setVisualCfg(applied);
+                                  addToast?.(`${bg.icon} Đã đổi nền sang "${bg.name}"!`, 'success');
+                                }}
+                                className={`px-2.5 py-2 rounded-xl text-[10.5px] font-bold border text-left flex items-center gap-2 cursor-pointer truncate transition ${
+                                  active
+                                    ? 'bg-pink-500/30 border-pink-300 text-white shadow'
+                                    : 'bg-[#1f133b]/75 border-pink-300/20 text-pink-100/90 hover:border-pink-300/60 hover:text-white'
+                                }`}
+                              >
+                                <span
+                                  className="h-4 w-4 rounded-full shrink-0 border border-white/70 shadow-sm"
+                                  style={{ background: bg.previewSwatch || '#f472b6' }}
+                                />
+                                <span className="truncate">
+                                  #{String(bg.number).padStart(2, '0')} {bg.name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* 0.9. Live Zoom Classroom Button (Shown inline on sm+; tucked inside Tiện Ích on narrow phones for ultra-clean top bar!) */}
             <button
@@ -773,10 +776,12 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 3.8. 1-Click Dual Theme Switcher (Desktop/Tablet inline; tucked cleanly in Tiện Ích on phones!) */}
-            <div className="hidden sm:inline-flex">
-              <ThemeModeToggle variant="pill" addToast={addToast} />
-            </div>
+            {/* 3.8. 1-Click Dual Theme Switcher (Admin System Setting Only — hidden on student accounts!) */}
+            {canAccessSystemOps && (
+              <div className="hidden sm:inline-flex">
+                <ThemeModeToggle variant="pill" addToast={addToast} />
+              </div>
+            )}
 
             {/* 4. Collapsible Popover: "Tiện Ích" (Clean 36×36 icon on phones, labeled pill on sm+) */}
             <div className="relative">
@@ -793,14 +798,18 @@ export const Header = memo(function Header({
                     ? 'rose-btn-primary shadow-md'
                     : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80'
                 }`}
-                title="Mở bảng Tiện Ích Nhanh (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)"
+                title={
+                  canAccessSystemOps
+                    ? 'Mở bảng Tiện Ích & Cài Đặt Hệ Thống (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)'
+                    : 'Mở bảng Tiện Ích Học Tập & Cập Nhật (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Cập nhật App)'
+                }
                 aria-label="Mở tiện ích nhanh"
               >
                 <SlidersHorizontal className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-white' : 'text-pink-300'}`} />
                 <span className="hidden sm:inline">Tiện Ích</span>
                 <ChevronDown className={`hidden sm:inline h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
-                {((canAccessSystemOps && (updateState.hasUpdate || isChildLocked)) || aiReminderCount > 0) && (
-                  <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${canAccessSystemOps && isChildLocked ? 'bg-amber-400' : canAccessSystemOps && updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                {(updateState.hasUpdate || (canAccessSystemOps && isChildLocked) || aiReminderCount > 0) && (
+                  <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${canAccessSystemOps && isChildLocked ? 'bg-amber-400' : updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                 )}
               </button>
 
@@ -814,14 +823,14 @@ export const Header = memo(function Header({
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                       <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                        <span>{canAccessSystemOps ? 'Tiện Ích Nhanh (6 Mục)' : 'Tiện Ích Học Tập (4 Mục)'}</span>
+                        <span>{canAccessSystemOps ? 'Tiện Ích & Cài Đặt Hệ Thống' : 'Tiện Ích Học Tập & Cập Nhật'}</span>
                       </span>
                       <span className="text-[10px] font-bold text-slate-400">
                         {activeRateDisplay.toFixed(1)}x • {activeVolDisplay}%
                       </span>
                     </div>
 
-                    {/* Mobile-Only Quick Access Row (Zoom, Chat Chung & Sáng/Tối tucked cleanly off the tiny top bar!) */}
+                    {/* Mobile-Only Quick Access Row (Zoom & Chat Chung; Theme toggle strictly Admin-only!) */}
                     <div className="grid grid-cols-2 sm:hidden gap-1.5">
                       <button
                         type="button"
@@ -846,9 +855,11 @@ export const Header = memo(function Header({
                         <MessageCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                         <span>Chat Chung{chatUnreadCount > 0 ? ` (${chatUnreadCount})` : ''}</span>
                       </button>
-                      <div className="col-span-2 flex justify-center">
-                        <ThemeModeToggle variant="pill" addToast={addToast} />
-                      </div>
+                      {canAccessSystemOps && (
+                        <div className="col-span-2 flex justify-center">
+                          <ThemeModeToggle variant="pill" addToast={addToast} />
+                        </div>
+                      )}
                     </div>
 
                     <div data-even-mobile="true" className="grid grid-cols-2 gap-2">
@@ -903,6 +914,28 @@ export const Header = memo(function Header({
                         </div>
                       </button>
 
+                      {/* ALWAYS VISIBLE FOR ALL LEARNERS & ADMIN: App Update! */}
+                      <button
+                        type="button"
+                        data-header-update-btn="true"
+                        aria-label="Cập nhật phiên bản mới nhất"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          setIsUpdateModalOpen(true);
+                        }}
+                        className={`min-h-[48px] p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
+                          updateState.hasUpdate
+                            ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
+                            : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
+                        }`}
+                      >
+                        <DownloadCloud className="h-4 w-4 text-emerald-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-black text-white truncate">{updateState.hasUpdate ? 'Có Bản Mới!' : 'Cập Nhật'}</div>
+                          <div className="text-[9.5px] text-slate-300 truncate">Đồng bộ App</div>
+                        </div>
+                      </button>
+
                       {canAccessSystemOps && (
                         <>
                           <button
@@ -928,26 +961,6 @@ export const Header = memo(function Header({
                             <div className="min-w-0">
                               <div className="text-[11px] font-black text-white truncate">{compactFold ? 'Mở Đủ Mục' : 'Thu Gọn Hết'}</div>
                               <div className="text-[9.5px] text-slate-300 truncate">Toàn trang</div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-label="Cập nhật phiên bản mới nhất"
-                            onClick={() => {
-                              setIsToolsFolderOpen(false);
-                              setIsUpdateModalOpen(true);
-                            }}
-                            className={`min-h-[48px] p-2.5 rounded-2xl border text-left flex items-center gap-2 cursor-pointer transition ${
-                              updateState.hasUpdate
-                                ? 'bg-emerald-500/25 border-emerald-300/65 text-emerald-100'
-                                : 'bg-slate-900/90 hover:bg-emerald-500/15 border-emerald-300/30 text-white'
-                            }`}
-                          >
-                            <DownloadCloud className="h-4 w-4 text-emerald-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-black text-white truncate">{updateState.hasUpdate ? 'Có Bản Mới!' : 'Cập Nhật'}</div>
-                              <div className="text-[9.5px] text-slate-300 truncate">Đồng bộ App</div>
                             </div>
                           </button>
 
@@ -979,39 +992,6 @@ export const Header = memo(function Header({
                               <div className={`text-[9.5px] truncate ${isChildLocked ? 'text-slate-800' : 'text-slate-300'}`}>
                                 Bảo vệ phiên
                               </div>
-                            </div>
-                          </button>
-                        </>
-                      )}
-                      {!canAccessSystemOps && (
-                        <>
-                          <button
-                            type="button"
-                            data-header-cursor-picker-btn="true"
-                            onClick={() => {
-                              setIsToolsFolderOpen(false);
-                              openCuteCursorPicker();
-                            }}
-                            className="hidden sm:flex min-h-[48px] p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left items-center gap-2 cursor-pointer transition"
-                          >
-                            <MousePointer2 className="h-4 w-4 text-pink-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-black text-white truncate">30 Con Trỏ</div>
-                              <div className="text-[9.5px] text-pink-200 truncate">Vector Cute HD</div>
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsToolsFolderOpen(false);
-                              window.dispatchEvent(new CustomEvent('kids-toggle-bgm-player'));
-                            }}
-                            className="flex sm:hidden min-h-[48px] p-2.5 rounded-2xl bg-gradient-to-r from-pink-500/25 to-amber-500/20 border border-pink-300/45 text-left items-center gap-2 cursor-pointer transition"
-                          >
-                            <Sparkles className="h-4 w-4 text-pink-300 shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-[11px] font-black text-white truncate">Nhạc Chill</div>
-                              <div className="text-[9.5px] text-pink-200 truncate">Tập trung học</div>
                             </div>
                           </button>
                         </>
@@ -1127,279 +1107,284 @@ export const Header = memo(function Header({
                       </div>
                     )}
 
-                    {/* Eye-Friendly Compact vs Full Layout Density Switcher (All Users) */}
-                    <div
-                      data-header-density-toggle="true"
-                      className="rounded-2xl bg-slate-950/85 border border-emerald-300/35 p-2 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-black text-emerald-200">
-                          🫧 Tỷ Lệ Giao Diện Toàn Hệ Thống
-                        </span>
-                        <span className="text-[9.5px] text-slate-300 font-bold">Vừa tầm mắt</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {UI_DENSITY_OPTIONS.map((opt) => {
-                          const active = uiDensity === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              title={opt.desc}
-                              onClick={() => {
-                                const applied = applyUiDensityToDocument(opt.id, { persistUser: true });
-                                setUiDensity(applied);
-                                addToast?.(`${opt.icon} Đã chuyển giao diện sang "${opt.fullLabel}"!`, 'success');
-                              }}
-                              className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-center transition cursor-pointer truncate ${
-                                active
-                                  ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/30 border-emerald-300 text-white'
-                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-emerald-300/45 hover:text-white'
-                              }`}
-                            >
-                              {opt.icon} {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* System-Wide Translucent Silk-Frost Glass • Luminous Cloud-Veins • Theme-Synced Borders (All Users) */}
-                    <div
-                      data-header-cloud-glass-studio="true"
-                      className="rounded-2xl bg-slate-950/85 border border-cyan-300/35 p-2.5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-black text-cyan-200">
-                          ☁️ Trong Suốt • Vân Mây • Viền Chủ Đề
-                        </span>
-                        <span className="text-[9.5px] text-emerald-300 font-bold">60 FPS</span>
-                      </div>
-
-                      {/* 1. Độ Trong Suốt Nền Lụa */}
-                      <div className="space-y-1">
-                        <div className="text-[9.5px] font-bold text-slate-300">Độ trong suốt nền lụa toàn hệ thống:</div>
-                        <div className="flex items-center gap-1">
-                          {GLASS_LEVEL_OPTIONS.map((opt) => {
-                            const active = cloudGlassCfg.glassLevel === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                title={opt.desc}
-                                onClick={() => {
-                                  const applied = applyCloudGlassConfigToDocument(
-                                    { ...cloudGlassCfg, glassLevel: opt.id },
-                                    { persistUser: true }
-                                  );
-                                  setCloudGlassCfg(applied);
-                                  addToast?.(`${opt.icon} Đã bật nền "${opt.fullLabel}" toàn hệ thống!`, 'success');
-                                }}
-                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
-                                  active
-                                    ? 'bg-gradient-to-r from-cyan-500/35 to-pink-500/30 border-cyan-300 text-white'
-                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-cyan-300/45 hover:text-white'
-                                }`}
-                              >
-                                {opt.icon} {opt.label}
-                              </button>
-                            );
-                          })}
+                    {/* Admin-Only System Display Studios: Density, Cloud-Glass, 20 Backdrops (100% Hidden for Students!) */}
+                    {canAccessSystemOps && (
+                      <>
+                        {/* Eye-Friendly Compact vs Full Layout Density Switcher */}
+                        <div
+                          data-header-density-toggle="true"
+                          className="rounded-2xl bg-slate-950/85 border border-emerald-300/35 p-2 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black text-emerald-200">
+                              🫧 Tỷ Lệ Giao Diện Toàn Hệ Thống
+                            </span>
+                            <span className="text-[9.5px] text-slate-300 font-bold">Vừa tầm mắt</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {UI_DENSITY_OPTIONS.map((opt) => {
+                              const active = uiDensity === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  title={opt.desc}
+                                  onClick={() => {
+                                    const applied = applyUiDensityToDocument(opt.id, { persistUser: true });
+                                    setUiDensity(applied);
+                                    addToast?.(`${opt.icon} Đã chuyển giao diện sang "${opt.fullLabel}"!`, 'success');
+                                  }}
+                                  className={`px-2 py-1.5 rounded-xl text-[10px] font-black border text-center transition cursor-pointer truncate ${
+                                    active
+                                      ? 'bg-gradient-to-r from-emerald-500/35 to-cyan-500/30 border-emerald-300 text-white'
+                                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-emerald-300/45 hover:text-white'
+                                  }`}
+                                >
+                                  {opt.icon} {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
 
-                      {/* 2. Họa Tiết Vân Mây Tường Vân */}
-                      <div className="space-y-1">
-                        <div className="text-[9.5px] font-bold text-slate-300">Vân mây tường vân trên mọi khung:</div>
-                        <div className="flex items-center gap-1">
-                          {CLOUD_VEIN_OPTIONS.map((opt) => {
-                            const active = cloudGlassCfg.cloudVeinLevel === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                title={opt.desc}
-                                onClick={() => {
-                                  const applied = applyCloudGlassConfigToDocument(
-                                    { ...cloudGlassCfg, cloudVeinLevel: opt.id },
-                                    { persistUser: true }
-                                  );
-                                  setCloudGlassCfg(applied);
-                                  addToast?.(`${opt.icon} Đã chuyển vân mây: "${opt.fullLabel}"!`, 'success');
-                                }}
-                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
-                                  active
-                                    ? 'bg-gradient-to-r from-pink-500/35 to-purple-500/30 border-pink-300 text-white'
-                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
-                                }`}
-                              >
-                                {opt.icon} {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
+                        {/* System-Wide Translucent Silk-Frost Glass • Luminous Cloud-Veins • Theme-Synced Borders */}
+                        <div
+                          data-header-cloud-glass-studio="true"
+                          className="rounded-2xl bg-slate-950/85 border border-cyan-300/35 p-2.5 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black text-cyan-200">
+                              ☁️ Trong Suốt • Vân Mây • Viền Chủ Đề
+                            </span>
+                            <span className="text-[9.5px] text-emerald-300 font-bold">60 FPS</span>
+                          </div>
 
-                      {/* 3. Viền 4 Cạnh Theo Chủ Đề */}
-                      <div className="space-y-1">
-                        <div className="text-[9.5px] font-bold text-slate-300">Viền 4 cạnh theo chủ đề ({liveMotif?.name}):</div>
-                        <div className="flex items-center gap-1">
-                          {THEME_BORDER_SYNC_OPTIONS.map((opt) => {
-                            const active = cloudGlassCfg.themeBorderSync === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                title={opt.desc}
-                                onClick={() => {
-                                  const applied = applyCloudGlassConfigToDocument(
-                                    { ...cloudGlassCfg, themeBorderSync: opt.id },
-                                    { persistUser: true }
-                                  );
-                                  setCloudGlassCfg(applied);
-                                  addToast?.(`${opt.icon} Đã bật chế độ viền "${opt.fullLabel}"!`, 'success');
-                                }}
-                                className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
-                                  active
-                                    ? 'bg-gradient-to-r from-amber-500/35 to-rose-500/30 border-amber-300 text-white'
-                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-amber-300/45 hover:text-white'
-                                }`}
-                              >
-                                {opt.icon} {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* 4. Đổi nhanh 4 Chủ Đề Linh Vật (Strictly Even 2x2 Grid) */}
-                      <div className="space-y-1">
-                        <div className="text-[9.5px] font-bold text-slate-300">Thử nhanh linh vật chủ đề:</div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {LAYOUT_MOTIFS_CATALOG.slice(0, 4).map((m) => {
-                            const active = liveMotif?.id === m.id;
-                            return (
-                              <button
-                                key={m.id}
-                                type="button"
-                                onClick={() => {
-                                  applyLayoutMotifToDocument(m.id, true);
-                                  addToast?.(`${m.icon} Đã chuyển linh vật sang "${m.name}"!`, 'success');
-                                }}
-                                className={`px-2 py-1 rounded-xl text-[9.5px] font-bold border text-left flex items-center gap-1.5 cursor-pointer truncate transition ${
-                                  active
-                                    ? 'bg-pink-500/20 border-pink-300 text-white'
-                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
-                                }`}
-                              >
-                                <span
-                                  className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/50"
-                                  style={{ background: `linear-gradient(135deg, ${m.accentA}, ${m.accentB})` }}
-                                />
-                                <span className="truncate">{m.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 20 Kawaii Backdrops + Entrance & Sparkle Effects Studio (100% Unlocked for All Users!) */}
-                    <div
-                      data-header-20-backdrops-studio="true"
-                      className="rounded-2xl bg-slate-950/85 border border-pink-400/40 p-2.5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-black text-pink-200">
-                          🎨 20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng
-                        </span>
-                        <span className="text-[9.5px] font-black text-rose-300">20/20 Sẵn sàng</span>
-                      </div>
-
-                      {/* Hiệu Ứng Vào & Chuyển Động */}
-                      <div className="flex items-center gap-1">
-                        {VISUAL_FX_MODES.map((m) => {
-                          const active = visualCfg.fxMode === m.id;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              title={m.desc}
-                              onClick={() => {
-                                const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
-                                setVisualCfg(applied);
-                                addToast?.(`${m.icon} Đã chuyển hiệu ứng toàn hệ thống sang "${m.label}"!`, 'success');
-                              }}
-                              className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
-                                active
-                                  ? 'bg-pink-500/30 border-pink-300 text-white'
-                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45'
-                              }`}
-                            >
-                              {m.icon} {m.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Độ nét 20 nền */}
-                      <div className="flex items-center gap-1">
-                        {BACKDROP_CLARITY_MODES.map((cm) => {
-                          const active = visualCfg.backdropClarity === cm.id;
-                          return (
-                            <button
-                              key={cm.id}
-                              type="button"
-                              title={cm.desc}
-                              onClick={() => {
-                                const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
-                                setVisualCfg(applied);
-                                addToast?.(`${cm.icon} Đã bật chế độ "${cm.label}"!`, 'success');
-                              }}
-                              className={`flex-1 px-2 py-1 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
-                                active
-                                  ? 'bg-rose-500/28 border-rose-300 text-white'
-                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-rose-300/45'
-                              }`}
-                            >
-                              {cm.icon} {cm.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* All 20 Kawaii Backdrops Live Picker */}
-                      <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-0.5">
-                        {KAWAII_BACKDROPS_CATALOG.map((bg) => {
-                          const active = visualCfg.effectiveBackdropId === bg.id;
-                          return (
-                            <button
-                              key={bg.id}
-                              type="button"
-                              onClick={() => {
-                                const applied = applyVisualStudioToDocument(
-                                  { userBackdropId: bg.id, backdropClarity: 'crisp' },
-                                  { persistUser: true }
+                          {/* 1. Độ Trong Suốt Nền Lụa */}
+                          <div className="space-y-1">
+                            <div className="text-[9.5px] font-bold text-slate-300">Độ trong suốt nền lụa toàn hệ thống:</div>
+                            <div className="flex items-center gap-1">
+                              {GLASS_LEVEL_OPTIONS.map((opt) => {
+                                const active = cloudGlassCfg.glassLevel === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    title={opt.desc}
+                                    onClick={() => {
+                                      const applied = applyCloudGlassConfigToDocument(
+                                        { ...cloudGlassCfg, glassLevel: opt.id },
+                                        { persistUser: true }
+                                      );
+                                      setCloudGlassCfg(applied);
+                                      addToast?.(`${opt.icon} Đã bật nền "${opt.fullLabel}" toàn hệ thống!`, 'success');
+                                    }}
+                                    className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                      active
+                                        ? 'bg-gradient-to-r from-cyan-500/35 to-pink-500/30 border-cyan-300 text-white'
+                                        : 'bg-slate-900 border-white/10 text-slate-300 hover:border-cyan-300/45 hover:text-white'
+                                    }`}
+                                  >
+                                    {opt.icon} {opt.label}
+                                  </button>
                                 );
-                                setVisualCfg(applied);
-                                addToast?.(`${bg.icon} Đã đổi sang nền "${bg.name}"!`, 'success');
-                              }}
-                              className={`px-2 py-1.5 rounded-xl text-[9.5px] font-bold border text-left flex items-center gap-1.5 cursor-pointer truncate transition ${
-                                active
-                                  ? 'bg-pink-500/25 border-pink-300 text-white'
-                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
-                              }`}
-                            >
-                              <span
-                                className="h-3 w-3 rounded-full shrink-0 border border-white/60"
-                                style={{ background: bg.previewSwatch || '#f472b6' }}
-                              />
-                              <span className="truncate">{bg.name}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                              })}
+                            </div>
+                          </div>
+
+                          {/* 2. Họa Tiết Vân Mây Tường Vân */}
+                          <div className="space-y-1">
+                            <div className="text-[9.5px] font-bold text-slate-300">Vân mây tường vân trên mọi khung:</div>
+                            <div className="flex items-center gap-1">
+                              {CLOUD_VEIN_OPTIONS.map((opt) => {
+                                const active = cloudGlassCfg.cloudVeinLevel === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    title={opt.desc}
+                                    onClick={() => {
+                                      const applied = applyCloudGlassConfigToDocument(
+                                        { ...cloudGlassCfg, cloudVeinLevel: opt.id },
+                                        { persistUser: true }
+                                      );
+                                      setCloudGlassCfg(applied);
+                                      addToast?.(`${opt.icon} Đã chuyển vân mây: "${opt.fullLabel}"!`, 'success');
+                                    }}
+                                    className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                      active
+                                        ? 'bg-gradient-to-r from-pink-500/35 to-purple-500/30 border-pink-300 text-white'
+                                        : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
+                                    }`}
+                                  >
+                                    {opt.icon} {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* 3. Viền 4 Cạnh Theo Chủ Đề */}
+                          <div className="space-y-1">
+                            <div className="text-[9.5px] font-bold text-slate-300">Viền 4 cạnh theo chủ đề ({liveMotif?.name}):</div>
+                            <div className="flex items-center gap-1">
+                              {THEME_BORDER_SYNC_OPTIONS.map((opt) => {
+                                const active = cloudGlassCfg.themeBorderSync === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    title={opt.desc}
+                                    onClick={() => {
+                                      const applied = applyCloudGlassConfigToDocument(
+                                        { ...cloudGlassCfg, themeBorderSync: opt.id },
+                                        { persistUser: true }
+                                      );
+                                      setCloudGlassCfg(applied);
+                                      addToast?.(`${opt.icon} Đã bật chế độ viền "${opt.fullLabel}"!`, 'success');
+                                    }}
+                                    className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                      active
+                                        ? 'bg-gradient-to-r from-amber-500/35 to-rose-500/30 border-amber-300 text-white'
+                                        : 'bg-slate-900 border-white/10 text-slate-300 hover:border-amber-300/45 hover:text-white'
+                                    }`}
+                                  >
+                                    {opt.icon} {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* 4. Đổi nhanh 4 Chủ Đề Linh Vật (Strictly Even 2x2 Grid) */}
+                          <div className="space-y-1">
+                            <div className="text-[9.5px] font-bold text-slate-300">Thử nhanh linh vật chủ đề:</div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {LAYOUT_MOTIFS_CATALOG.slice(0, 4).map((m) => {
+                                const active = liveMotif?.id === m.id;
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => {
+                                      applyLayoutMotifToDocument(m.id, true);
+                                      addToast?.(`${m.icon} Đã chuyển linh vật sang "${m.name}"!`, 'success');
+                                    }}
+                                    className={`px-2 py-1 rounded-xl text-[9.5px] font-bold border text-left flex items-center gap-1.5 cursor-pointer truncate transition ${
+                                      active
+                                        ? 'bg-pink-500/20 border-pink-300 text-white'
+                                        : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
+                                    }`}
+                                  >
+                                    <span
+                                      className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/50"
+                                      style={{ background: `linear-gradient(135deg, ${m.accentA}, ${m.accentB})` }}
+                                    />
+                                    <span className="truncate">{m.name}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 20 Kawaii Backdrops + Entrance & Sparkle Effects Studio */}
+                        <div
+                          data-header-20-backdrops-studio="true"
+                          className="rounded-2xl bg-slate-950/85 border border-pink-400/40 p-2.5 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black text-pink-200">
+                              🎨 20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng
+                            </span>
+                            <span className="text-[9.5px] font-black text-rose-300">20/20 Sẵn sàng</span>
+                          </div>
+
+                          {/* Hiệu Ứng Vào & Chuyển Động */}
+                          <div className="flex items-center gap-1">
+                            {VISUAL_FX_MODES.map((m) => {
+                              const active = visualCfg.fxMode === m.id;
+                              return (
+                                <button
+                                  key={m.id}
+                                  type="button"
+                                  title={m.desc}
+                                  onClick={() => {
+                                    const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
+                                    setVisualCfg(applied);
+                                    addToast?.(`${m.icon} Đã chuyển hiệu ứng toàn hệ thống sang "${m.label}"!`, 'success');
+                                  }}
+                                  className={`flex-1 px-1.5 py-1.5 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                    active
+                                      ? 'bg-pink-500/30 border-pink-300 text-white'
+                                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45'
+                                  }`}
+                                >
+                                  {m.icon} {m.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* Độ nét 20 nền */}
+                          <div className="flex items-center gap-1">
+                            {BACKDROP_CLARITY_MODES.map((cm) => {
+                              const active = visualCfg.backdropClarity === cm.id;
+                              return (
+                                <button
+                                  key={cm.id}
+                                  type="button"
+                                  title={cm.desc}
+                                  onClick={() => {
+                                    const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
+                                    setVisualCfg(applied);
+                                    addToast?.(`${cm.icon} Đã bật chế độ "${cm.label}"!`, 'success');
+                                  }}
+                                  className={`flex-1 px-2 py-1 rounded-xl text-[9.5px] font-black border text-center transition cursor-pointer truncate ${
+                                    active
+                                      ? 'bg-rose-500/28 border-rose-300 text-white'
+                                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-rose-300/45'
+                                  }`}
+                                >
+                                  {cm.icon} {cm.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {/* All 20 Kawaii Backdrops Live Picker */}
+                          <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-0.5">
+                            {KAWAII_BACKDROPS_CATALOG.map((bg) => {
+                              const active = visualCfg.effectiveBackdropId === bg.id;
+                              return (
+                                <button
+                                  key={bg.id}
+                                  type="button"
+                                  onClick={() => {
+                                    const applied = applyVisualStudioToDocument(
+                                      { userBackdropId: bg.id, backdropClarity: 'crisp' },
+                                      { persistUser: true }
+                                    );
+                                    setVisualCfg(applied);
+                                    addToast?.(`${bg.icon} Đã đổi sang nền "${bg.name}"!`, 'success');
+                                  }}
+                                  className={`px-2 py-1.5 rounded-xl text-[9.5px] font-bold border text-left flex items-center gap-1.5 cursor-pointer truncate transition ${
+                                    active
+                                      ? 'bg-pink-500/25 border-pink-300 text-white'
+                                      : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/45 hover:text-white'
+                                  }`}
+                                >
+                                  <span
+                                    className="h-3 w-3 rounded-full shrink-0 border border-white/60"
+                                    style={{ background: bg.previewSwatch || '#f472b6' }}
+                                  />
+                                  <span className="truncate">{bg.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
 
                     {/* 3-Tier Subscription Plan & Upgrade CTA */}
                     <button
@@ -1417,42 +1402,44 @@ export const Header = memo(function Header({
                       </span>
                     </button>
 
-                    {/* Quick 6-Style Luxury Vietnamese Typography Switcher (All Users) */}
-                    <div
-                      data-header-font-studio="true"
-                      className="rounded-2xl bg-slate-950/85 border border-pink-300/30 p-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-pink-200">
-                          🖋️ Phông Chữ Tiếng Việt Siêu Đẹp
-                        </span>
-                        <span className="text-[9.5px] text-amber-200/90 font-semibold">6 bộ chuẩn dấu</span>
+                    {/* Quick 6-Style Luxury Vietnamese Typography Switcher (Admin System Setting Only!) */}
+                    {canAccessSystemOps && (
+                      <div
+                        data-header-font-studio="true"
+                        className="rounded-2xl bg-slate-950/85 border border-pink-300/30 p-2.5 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-pink-200">
+                            🖋️ Phông Chữ Tiếng Việt Siêu Đẹp
+                          </span>
+                          <span className="text-[9.5px] text-amber-200/90 font-semibold">6 bộ chuẩn dấu</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {SYSTEM_FONT_PRESETS.map((fp) => {
+                            const selected = activeFontPreset === fp.id;
+                            return (
+                              <button
+                                key={fp.id}
+                                type="button"
+                                title={fp.desc}
+                                onClick={() => {
+                                  const applied = applyTypographyPresetToDocument(fp.id, { persistUser: true });
+                                  setActiveFontPreset(applied);
+                                  addToast?.(`🖋️ Đã đổi phông chữ sang "${fp.name}"!`, 'success');
+                                }}
+                                className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border text-left transition cursor-pointer truncate ${
+                                  selected
+                                    ? 'bg-gradient-to-r from-pink-500/30 to-indigo-500/30 border-amber-300/70 text-white'
+                                    : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/40 hover:text-white'
+                                }`}
+                              >
+                                {fp.icon} {fp.name}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {SYSTEM_FONT_PRESETS.map((fp) => {
-                          const selected = activeFontPreset === fp.id;
-                          return (
-                            <button
-                              key={fp.id}
-                              type="button"
-                              title={fp.desc}
-                              onClick={() => {
-                                const applied = applyTypographyPresetToDocument(fp.id, { persistUser: true });
-                                setActiveFontPreset(applied);
-                                addToast?.(`🖋️ Đã đổi phông chữ sang "${fp.name}"!`, 'success');
-                              }}
-                              className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border text-left transition cursor-pointer truncate ${
-                                selected
-                                  ? 'bg-gradient-to-r from-pink-500/30 to-indigo-500/30 border-amber-300/70 text-white'
-                                  : 'bg-slate-900 border-white/10 text-slate-300 hover:border-pink-300/40 hover:text-white'
-                              }`}
-                            >
-                              {fp.icon} {fp.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    )}
 
                     <button
                       type="button"

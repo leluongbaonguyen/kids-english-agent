@@ -26,7 +26,9 @@ import {
   ATTENDANCE_UPDATED_EVENT,
   ACCOUNT_SWITCHED_EVENT,
   isMinhAnhPlannerAccount,
-  isCurrentUserMinhAnhPlanner
+  isCurrentUserMinhAnhPlanner,
+  canAccessSystemOperations,
+  isCurrentUserSystemOpsAllowed
 } from '../services/accountSessionEngine.js';
 import { recordUserAction } from '../services/userStateVault.js';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from '../services/liveSystemConfig.js';
@@ -178,6 +180,9 @@ export default function HomeHubPage({
       : currentUser
         ? isMinhAnhPlannerAccount(currentUser)
         : isCurrentUserMinhAnhPlanner();
+  const canAccessSystemOps = currentUser
+    ? canAccessSystemOperations(currentUser)
+    : isCurrentUserSystemOpsAllowed();
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [showAttendanceDays, setShowAttendanceDays] = useState(false);
   const [showQuestsPanel, setShowQuestsPanel] = useState(false);
@@ -600,6 +605,7 @@ export default function HomeHubPage({
           dailyQuests={dailyQuests}
           gardenAlert={gardenAlert}
           canUseDailyPlanner={canUseDailyPlanner}
+          canAccessSystemOps={canAccessSystemOps}
           onDailyCheckIn={handleDailyCheckIn}
           onClaimQuest={handleClaimQuest}
           onNavigateTab={onNavigateTab}
@@ -761,27 +767,29 @@ export default function HomeHubPage({
               </div>
             </div>
 
-            {/* Direct 1-Tap 20 Backdrops Switcher + 3-Tier Plan Quick Strip */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                data-home-quick-backdrop-btn="true"
-                onClick={() => window.dispatchEvent(new CustomEvent('kids-open-backdrop-studio'))}
-                className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-pink-500/18 border border-pink-300/40 text-left flex items-center justify-between gap-2 cursor-pointer transition"
-                title="Mở bảng chọn 20 Bộ Nền Nghệ Thuật & Hiệu Ứng"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-4 h-4 rounded-full shrink-0 border border-white/70"
-                    style={{ background: homeActiveBackdrop?.previewSwatch || '#f472b6' }}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[10.5px] font-black text-white truncate">🎨 20 Nền &amp; Hiệu Ứng</div>
-                    <div className="text-[9.5px] text-pink-200/85 truncate">{homeActiveBackdrop?.name}</div>
+            {/* Direct 1-Tap 20 Backdrops Switcher (Admin Only) + 3-Tier Plan Quick Strip */}
+            <div className={`grid ${canAccessSystemOps ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+              {canAccessSystemOps && (
+                <button
+                  type="button"
+                  data-home-quick-backdrop-btn="true"
+                  onClick={() => window.dispatchEvent(new CustomEvent('kids-open-backdrop-studio'))}
+                  className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-pink-500/18 border border-pink-300/40 text-left flex items-center justify-between gap-2 cursor-pointer transition"
+                  title="Mở bảng chọn 20 Bộ Nền Nghệ Thuật & Hiệu Ứng"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-4 h-4 rounded-full shrink-0 border border-white/70"
+                      style={{ background: homeActiveBackdrop?.previewSwatch || '#f472b6' }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[10.5px] font-black text-white truncate">🎨 20 Nền &amp; Hiệu Ứng</div>
+                      <div className="text-[9.5px] text-pink-200/85 truncate">{homeActiveBackdrop?.name}</div>
+                    </div>
                   </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-pink-300 shrink-0" />
-              </button>
+                  <ArrowRight className="w-3.5 h-3.5 text-pink-300 shrink-0" />
+                </button>
+              )}
 
               <button
                 type="button"
