@@ -16,6 +16,7 @@ import {
   snoozeReminder,
   getAiLiveContext
 } from '../services/aiCoachHub.js';
+import { getExamDndState, subscribeExamDnd } from '../services/examFocusDndEngine.js';
 
 // True On-Demand Lazy Drawer with stale-chunk auto-recovery
 const GlobalAiCopilotDrawer = lazyWithRetry(() => import('./GlobalAiCopilotDrawer.jsx'));
@@ -42,6 +43,7 @@ export default function GlobalAiCopilotWidget({
   const [urgentCount, setUrgentCount] = useState(0);
   const [hasLiveContext, setHasLiveContext] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
   const [isOrbHidden, setIsOrbHidden] = useState(() => {
     try {
       return localStorage.getItem(BUBBLE_HIDDEN_KEY) === '1';
@@ -49,6 +51,19 @@ export default function GlobalAiCopilotWidget({
       return false;
     }
   });
+
+  useEffect(() => {
+    const syncDnd = (st) => {
+      const active = Boolean(st?.active && st?.hideFloatingChrome !== false);
+      setExamDndActive(active);
+      if (active) {
+        setActiveNudge(null);
+        setIsOpen(false);
+      }
+    };
+    syncDnd(getExamDndState());
+    return subscribeExamDnd(syncDnd);
+  }, []);
 
   const toggleFloatingOrb = useCallback((nextHidden) => {
     const val = typeof nextHidden === 'boolean' ? nextHidden : !isOrbHidden;
@@ -222,7 +237,7 @@ export default function GlobalAiCopilotWidget({
 
   const ui = (
     <>
-      {!isOpen && !isOrbHidden && (
+      {!isOpen && !isOrbHidden && !examDndActive && (
         <div
           ref={aiFloat.containerRef}
           data-ai-copilot-fab="true"

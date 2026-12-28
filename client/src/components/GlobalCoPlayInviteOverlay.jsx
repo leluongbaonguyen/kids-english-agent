@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Gamepad2, Eye, X, Vote, CheckCircle2, Sparkles } from 'lucide-react';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
+import { getExamDndState, subscribeExamDnd } from '../services/examFocusDndEngine.js';
 
 export const COPLAY_AUTOLAUNCH_EVENT = 'kids-coplay-autolaunch';
 const PENDING_LAUNCH_KEY = '__kidsCoPlayPendingLaunch';
@@ -46,7 +47,11 @@ export function consumePendingCoPlayAutoLaunch() {
  */
 export default function GlobalCoPlayInviteOverlay({ onNavigateTab }) {
   const room = useCoStudyRoom();
-  if (!room || !room.isInRoom) return null;
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
+
+  useEffect(() => subscribeExamDnd((st) => setExamDndActive(Boolean(st?.active))), []);
+
+  if (examDndActive || !room || !room.isInRoom) return null;
 
   const {
     roomState,

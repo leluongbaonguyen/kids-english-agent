@@ -24,14 +24,14 @@ export const ExamAutoFlowBar = memo(function ExamAutoFlowBar({
   paperMode = false
 }) {
   const wrapCls = paperMode
-    ? 'bg-[#FAF3E3] border-[#D4BC8B] text-[#1A120B]'
-    : 'bg-[#171224] border-[#594626] text-[#F5ECD9]';
+    ? 'bg-[#fdf4fa] border-pink-200 text-[#1f122b]'
+    : 'bg-[#17102c]/70 border-pink-300/30 text-pink-50';
 
   const pillOff = paperMode
-    ? 'bg-white text-[#5C4936] border-[#D4BC8B] hover:border-[#8B1E24]'
-    : 'bg-[#0F0C18] text-slate-300 border-white/15 hover:border-amber-400/60';
+    ? 'bg-white text-slate-600 border-pink-200 hover:border-pink-400'
+    : 'bg-white/5 text-slate-200 border-white/15 hover:border-pink-300/60';
 
-  const pillOn = 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A]/80 shadow-sm';
+  const pillOn = 'exam-hall-pill-active text-white border-pink-200/60 shadow-sm';
 
   return (
     <div
@@ -81,7 +81,7 @@ export const ExamAutoFlowBar = memo(function ExamAutoFlowBar({
 
       {autoAdvance && (
         <div className="flex items-center gap-1 shrink-0">
-          <span className={`hidden sm:inline text-[10.5px] font-bold mr-1 ${paperMode ? 'text-[#6A533E]' : 'text-amber-200/80'}`}>
+          <span className={`hidden sm:inline text-[10.5px] font-bold mr-1 ${paperMode ? 'text-pink-700' : 'text-pink-200/85'}`}>
             Nhịp chuyển:
           </span>
           {DELAY_OPTIONS.map((opt) => {
@@ -93,7 +93,7 @@ export const ExamAutoFlowBar = memo(function ExamAutoFlowBar({
                 onClick={() => onChangeDelayMs?.(opt.ms)}
                 className={`px-2 py-1 rounded-md border font-mono text-[10.5px] cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#F5D38A] text-[#3B171D] border-[#C99B3B]'
+                    ? 'exam-hall-pill-active text-white border-pink-200/60'
                     : pillOff
                 }`}
               >

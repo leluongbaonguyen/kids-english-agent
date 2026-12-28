@@ -155,12 +155,12 @@ function renderPhotographicScene(visual, isZoomed, paperMode) {
   return (
     <figure
       data-zero-crop-photo="true"
-      className={`rounded-xl overflow-hidden border ${
-        paperMode ? 'border-[#D4BC8B] bg-[#100D16]' : 'border-[#594626] bg-[#090710]'
+      className={`rounded-2xl overflow-hidden border ${
+        paperMode ? 'border-pink-200 bg-[#140d24]' : 'border-pink-300/35 bg-[#120b22]'
       } ${isZoomed ? 'w-full' : 'w-full max-w-[540px] mx-auto'}`}
     >
       {/* Pure 100% Uncropped 16:9 Photograph Frame — ZERO text overlay on top of image! */}
-      <div className="w-full aspect-video bg-[#090710] flex items-center justify-center overflow-hidden">
+      <div className={`exam-photo-frame w-full aspect-video bg-[#0f091d] flex items-center justify-center overflow-hidden ${isZoomed ? '' : 'max-h-[185px] sm:max-h-[250px]'}`}>
         <img
           src={photoUrl}
           alt={caption}
@@ -180,19 +180,19 @@ function renderPhotographicScene(visual, isZoomed, paperMode) {
       {/* Dedicated Caption Strip Strictly BELOW the Image */}
       {(visual.badge || visual.priceTag || caption) && (
         <figcaption
-          className={`px-3 py-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${
+          className={`px-2.5 py-1.5 border-t flex flex-wrap items-center justify-between gap-1.5 text-xs ${
             paperMode
-              ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#1A120B]'
-              : 'bg-[#171222] border-[#4B3A20] text-[#F5ECD9]'
+              ? 'bg-[#fdf4fa] border-pink-200 text-[#24132f]'
+              : 'bg-[#1a102f]/90 border-pink-300/25 text-pink-50'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             {visual.badge && (
-              <span className="px-2 py-0.5 rounded bg-[#8B1E24] text-[#FFF8E7] text-[10px] font-black tracking-wide shrink-0 border border-[#F5D38A]/40">
+              <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500 to-fuchsia-600 text-white text-[9.5px] font-black tracking-wide shrink-0">
                 {visual.badge}
               </span>
             )}
-            <span className="text-[11.5px] font-bold truncate" title={caption}>
+            <span className="text-[11px] font-bold truncate" title={caption}>
               {caption}
             </span>
           </div>
@@ -203,7 +203,7 @@ function renderPhotographicScene(visual, isZoomed, paperMode) {
               </span>
             )}
             {visual.priceTag && (
-              <span className="px-2 py-0.5 rounded bg-[#F5D38A] text-[#3B171D] text-[11px] font-black font-mono shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-pink-400/25 text-pink-200 border border-pink-300/40 text-[10.5px] font-black font-mono shrink-0">
                 {visual.priceTag}
               </span>
             )}

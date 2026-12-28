@@ -4,6 +4,7 @@ import { registerSubsystem, markSubsystemActive } from '../services/resourceLife
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { useFreeFloatingPosition } from '../hooks/useFreeFloatingPosition.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import { getExamDndState, subscribeExamDnd } from '../services/examFocusDndEngine.js';
 
 const DEFAULT_CUTE_TRACKS = [
   // === 🇬🇧 ENGLISH CHILL & LOFI STUDY TRACKS ===
@@ -192,10 +193,35 @@ export function BackgroundMusicPlayer({ currentActor, addToast }) {
   const [volume, setVolume] = useState(0.35);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeechDucking, setIsSpeechDucking] = useState(false);
-  const effectiveVolume = isMuted ? 0 : isSpeechDucking ? Math.max(0.03, volume * 0.18) : volume;
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
+  const wasPlayingBeforeExamDndRef = useRef(false);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const effectiveVolume = (isMuted || examDndActive) ? 0 : isSpeechDucking ? Math.max(0.03, volume * 0.18) : volume;
   const effectiveVolumeRef = useRef(effectiveVolume);
   effectiveVolumeRef.current = effectiveVolume;
   const duckRestoreTimerRef = useRef(null);
+
+  useEffect(() => {
+    const applyDnd = (state) => {
+      const active = Boolean(state?.active && state?.silenceBgm !== false);
+      setExamDndActive(active);
+      if (active) {
+        setShowWidget(false);
+        setShowPlaylist(false);
+        if (isPlayingRef.current) {
+          wasPlayingBeforeExamDndRef.current = true;
+          setIsPlaying(false);
+          releaseBgmHardware(false);
+        }
+      } else if (wasPlayingBeforeExamDndRef.current) {
+        wasPlayingBeforeExamDndRef.current = false;
+        setIsPlaying(true);
+      }
+    };
+    applyDnd(getExamDndState());
+    return subscribeExamDnd(applyDnd);
+  }, []);
 
   useEffect(() => {
     const onSpeechState = (e) => {

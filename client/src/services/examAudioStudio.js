@@ -23,6 +23,7 @@ import {
   resetAudioSubsystemsAndHeal,
   unlockAudioOutputForGesture
 } from './nativeSpeechEngine.js';
+import { stopCrystalAudioPlayback } from './examCrystalAudioEngine.js';
 
 let cueAudioCtx = null;
 
@@ -384,6 +385,7 @@ export async function healAndReplayExamAudio(params = {}) {
 }
 
 export function stopExamStudioAudio() {
+  stopCrystalAudioPlayback();
   stopSpeaking();
 }
 

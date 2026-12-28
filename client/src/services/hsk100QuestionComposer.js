@@ -1116,7 +1116,7 @@ export async function expandHskExamTo100(baseExam, options = {}) {
   ].slice(0, HSK_TARGET_QUESTIONS);
   const sectionTimers = buildOfficialHskSectionTimers(lv, finalQuestions);
 
-  return auditAndDeduplicateExam(assignUniqueVisualsToExam({
+  let audited = auditAndDeduplicateExam(assignUniqueVisualsToExam({
     ...baseExam,
     durationMinutes: Math.round(sectionTimers.totalSec / 60),
     officialDurationMinutes: bp.officialDurationMin,
@@ -1125,4 +1125,37 @@ export async function expandHskExamTo100(baseExam, options = {}) {
     is100Expanded: true,
     questions: finalQuestions
   }, 'zh'), 'zh');
+
+  // If strict zero-duplicate guard removed any near-duplicate item, top back up cleanly to EXACT 100 unique questions!
+  if (audited.questions.length < HSK_TARGET_QUESTIONS && fallbackCursor < fullShuffledCombined.length) {
+    const extraQs = [...audited.questions];
+    while (extraQs.length < HSK_TARGET_QUESTIONS && fallbackCursor < fullShuffledCombined.length) {
+      const w = fullShuffledCombined[fallbackCursor++];
+      if (usedWordNos.has(w.n)) continue;
+      const q =
+        focusSkill === 'listening'
+          ? buildWordListeningDialogueMcq(w, distractorPool, rng, `${idPrefix}-top`, listenSeq++)
+          : focusSkill === 'writing'
+          ? buildWritingSentenceBuildPrompt(w, `${idPrefix}-top`, extraQs.length + 1)
+          : focusSkill === 'translation'
+          ? buildHsk79TranslationItem(w, `${idPrefix}-top`, trSeq++)
+          : focusSkill === 'speaking'
+          ? buildSpeakingDialoguePrompt(w, `${idPrefix}-top`, extraQs.length + 1)
+          : buildReadingDialogueComprehensionMcq(w, distractorPool, rng, `${idPrefix}-top`, readSeq++);
+      if (q) {
+        usedWordNos.add(w.n);
+        extraQs.push(q);
+      }
+    }
+    const nextTimers = buildOfficialHskSectionTimers(lv, extraQs.slice(0, HSK_TARGET_QUESTIONS));
+    audited = auditAndDeduplicateExam(assignUniqueVisualsToExam({
+      ...audited,
+      durationMinutes: Math.round(nextTimers.totalSec / 60),
+      sectionTimers: nextTimers,
+      totalQuestions: Math.min(HSK_TARGET_QUESTIONS, extraQs.length),
+      questions: extraQs.slice(0, HSK_TARGET_QUESTIONS)
+    }, 'zh'), 'zh');
+  }
+
+  return audited;
 }

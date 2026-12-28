@@ -74,28 +74,28 @@ export const CoVietCornerFrame = memo(function CoVietCornerFrame({
   className = '',
   dataAttr = {}
 }) {
-  const cornerColor = paperMode ? '#B8862B' : '#D4A84B';
+  const cornerColor = paperMode ? '#ec4899' : '#f472b6';
   return (
     <div
       {...dataAttr}
       data-coviet-paper={paperMode ? 'giay-do' : 'muc-dem'}
-      className={`relative box-border rounded-2xl border-2 p-[1px] overflow-x-clip transition-colors ${
+      className={`relative box-border rounded-2xl border p-[1px] overflow-x-clip transition-colors ${
         paperMode
-          ? 'bg-[#FFFDF7] border-[#C9A45A] text-[#1A120B] shadow-sm'
-          : 'bg-[#14111B] border-[#8A6D35] text-[#FAF3E3] shadow-md'
+          ? 'bg-[#FFFBFD] border-pink-300/60 text-[#1f122b] shadow-sm'
+          : 'bg-[#160f2c]/80 border-pink-400/45 text-[#fdf7fb] shadow-md'
       } ${className}`}
     >
-      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 left-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
-        <path d="M1 15 V1 H15 M4 12 V4 H12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 left-2 w-3 h-3 opacity-60" viewBox="0 0 16 16">
+        <path d="M1 15 V1 H15" fill="none" stroke={cornerColor} strokeWidth="1.4" strokeLinecap="round" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 right-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
-        <path d="M1 1 H15 V15 M4 4 H12 V12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute top-2 right-2 w-3 h-3 opacity-60" viewBox="0 0 16 16">
+        <path d="M1 1 H15 V15" fill="none" stroke={cornerColor} strokeWidth="1.4" strokeLinecap="round" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 left-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
-        <path d="M1 1 V15 H15 M4 4 V12 H12" fill="none" stroke={cornerColor} strokeWidth="1.25" />
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 left-2 w-3 h-3 opacity-60" viewBox="0 0 16 16">
+        <path d="M1 1 V15 H15" fill="none" stroke={cornerColor} strokeWidth="1.4" strokeLinecap="round" />
       </svg>
-      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 right-2 w-3.5 h-3.5 opacity-80" viewBox="0 0 16 16">
-        <path d="M1 15 H15 V1 M4 12 H12 V4" fill="none" stroke={cornerColor} strokeWidth="1.25" />
+      <svg aria-hidden="true" className="pointer-events-none z-10 absolute bottom-2 right-2 w-3 h-3 opacity-60" viewBox="0 0 16 16">
+        <path d="M1 15 H15 V1" fill="none" stroke={cornerColor} strokeWidth="1.4" strokeLinecap="round" />
       </svg>
       <div className="relative rounded-[14px] overflow-x-clip">
         {children}
@@ -186,14 +186,14 @@ export const CoVietLiveTimerStrip = memo(function CoVietLiveTimerStrip({
         </div>
       </div>
 
-      <div className={`h-1 rounded-full overflow-hidden ${paperMode ? 'bg-[#E8D9B8]' : 'bg-slate-800'}`}>
+      <div className={`h-1 rounded-full overflow-hidden ${paperMode ? 'bg-pink-100' : 'bg-white/10'}`}>
         <div
           className={`h-full rounded-full transition-all duration-300 ${
             isSectionCritical
-              ? 'bg-rose-600'
+              ? 'bg-rose-500'
               : isSectionLow
-              ? 'bg-amber-500'
-              : 'bg-gradient-to-r from-[#8B1E24] via-[#B8862B] to-[#166534]'
+              ? 'bg-amber-400'
+              : 'bg-gradient-to-r from-pink-400 via-fuchsia-400 to-emerald-400'
           }`}
           style={{ width: `${isStrict ? secRatio : Math.max(4, answeredPct)}%` }}
         />
@@ -319,23 +319,23 @@ export const CoVietExamDraftBanner = memo(function CoVietExamDraftBanner({ draft
   return (
     <div
       data-exam-draft-banner="true"
-      className="rounded-2xl border-2 border-[#C99B3B] bg-[#FFFDF7] text-[#1A120B] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg"
+      className="rounded-2xl border border-pink-400/55 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-lg"
     >
       <div className="space-y-0.5 min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <CoVietRedSeal text="LƯU TỰ ĐỘNG" sub="CHƯA NỘP" />
-          <span className="text-xs font-extrabold text-[#8B1E24]">
-            Phát hiện bài thi đang làm dở ({draft.answeredCount}/{draft.totalQuestions} câu · Còn {formatExamClock(draft.secondsLeft)})
+          <span className="text-xs font-extrabold text-pink-300">
+            Bài thi đang làm dở ({draft.answeredCount}/{draft.totalQuestions} câu · Còn {formatExamClock(draft.secondsLeft)})
           </span>
         </div>
-        <div className="text-sm font-extrabold text-[#1A120B] truncate">{draft.examTitle}</div>
+        <div className="text-sm font-extrabold truncate">{draft.examTitle}</div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={onResume}
-          className="px-3.5 py-2 rounded-xl bg-[#8B1E24] hover:bg-[#6F1319] text-[#FFF8E7] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow"
+          className="exam-hall-play-btn px-3.5 py-2 rounded-xl text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           <span>Tiếp Tục Câu #{(draft.currentQIdx || 0) + 1}</span>
@@ -343,7 +343,7 @@ export const CoVietExamDraftBanner = memo(function CoVietExamDraftBanner({ draft
         <button
           type="button"
           onClick={onDiscard}
-          className="px-3 py-2 rounded-xl bg-[#FAF3E3] hover:bg-[#EFE2C6] border border-[#D4BC8B] text-[#5A4532] text-xs font-bold flex items-center gap-1 cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-bold flex items-center gap-1 cursor-pointer"
         >
           <Trash2 className="h-3.5 w-3.5" />
           <span>Hủy nháp</span>
@@ -406,21 +406,21 @@ export const CoVietDifficultyLadderBar = memo(function CoVietDifficultyLadderBar
   return (
     <div
       data-difficulty-ladder="true"
-      className="rounded-2xl border border-[#C99B3B]/45 bg-[#120D1D] p-3.5 sm:p-4 space-y-3 shadow-lg"
+      className="rounded-2xl border border-pink-400/40 bg-[#18102c]/75 p-3 sm:p-3.5 space-y-2.5 shadow-lg"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Flame className="h-4 w-4 text-[#F5D38A]" />
-          <span className="text-xs sm:text-sm font-black text-[#FFF8E7] uppercase tracking-wide">
-            Thang Độ Khó 8 Cấp (Từ Cơ Bản → Địa Ngục → Thiên Ngân Hà → Siêu Cấp Vũ Trụ)
+        <div className="flex items-center gap-1.5">
+          <Flame className="h-4 w-4 text-pink-300" />
+          <span className="text-xs sm:text-sm font-black uppercase tracking-wide">
+            Thang Độ Khó 8 Cấp (Cơ Bản → Địa Ngục → Thiên Ngân Hà → Vũ Trụ)
           </span>
         </div>
-        <span className={`px-2.5 py-0.5 rounded-md border text-[11px] font-black ${activeMeta.badgeCls}`}>
-          {activeMeta.emoji} Đang chọn: {activeMeta.nameVi} ({Math.round(activeMeta.timeMultiplier * 100)}% giờ · {activeMeta.audioRate}x)
+        <span className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-black ${activeMeta.badgeCls}`}>
+          {activeMeta.emoji} {activeMeta.nameVi} ({Math.round(activeMeta.timeMultiplier * 100)}% giờ · {activeMeta.audioRate}x)
         </span>
       </div>
 
-      <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         {EXAM_DIFFICULTY_TIERS.map((tier) => {
           const isCur = tier.id === activeMeta.id;
           return (
@@ -428,17 +428,17 @@ export const CoVietDifficultyLadderBar = memo(function CoVietDifficultyLadderBar
               key={tier.id}
               type="button"
               onClick={() => onSelect?.(tier.id)}
-              className={`p-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
+              className={`p-2 rounded-xl border text-left cursor-pointer transition-colors ${
                 isCur
                   ? `${tier.activeCls} shadow-lg`
-                  : 'bg-[#191328] text-slate-200 border-white/10 hover:border-[#C99B3B]/70'
+                  : 'bg-white/5 border-pink-300/20 hover:border-pink-300/65'
               }`}
             >
-              <div className="flex items-center justify-between gap-1 text-xs font-black">
+              <div className="flex items-center justify-between gap-1 text-[11.5px] font-black">
                 <span className="truncate">{tier.emoji} {tier.shortLabel}</span>
-                <span className="font-mono text-[10px] opacity-85">LV{tier.rank}</span>
+                <span className="font-mono text-[9.5px] opacity-80">LV{tier.rank}</span>
               </div>
-              <div className={`text-[10px] font-bold mt-0.5 truncate ${isCur ? 'text-white/90' : 'text-slate-400'}`}>
+              <div className={`text-[9.5px] font-bold mt-0.5 truncate ${isCur ? 'text-white/90' : 'opacity-70'}`}>
                 {tier.cefrLabel}
               </div>
             </button>
@@ -446,8 +446,8 @@ export const CoVietDifficultyLadderBar = memo(function CoVietDifficultyLadderBar
         })}
       </div>
 
-      <div className="px-3 py-2 rounded-xl bg-black/35 border border-[#C99B3B]/30 text-[11.5px] text-amber-100/95 font-semibold leading-relaxed">
-        <strong className="text-[#F5D38A]">{activeMeta.emoji} {activeMeta.code}:</strong> {activeMeta.summaryVi}
+      <div className="px-3 py-1.5 rounded-xl bg-black/20 border border-pink-300/25 text-[11px] font-semibold leading-relaxed">
+        <strong className="text-pink-300">{activeMeta.emoji} {activeMeta.code}:</strong> {activeMeta.summaryVi}
       </div>
     </div>
   );

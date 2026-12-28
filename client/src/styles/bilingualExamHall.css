@@ -1,0 +1,336 @@
+/* ============================================================================
+   BILINGUAL EXAM HALL ULTRA-PRO · THEME-SYNCED · DND FOCUS · CRYSTAL AUDIO (v122)
+   ----------------------------------------------------------------------------
+   1. SYNCS 100% OF ENGLISH (IELTS/TOEIC/VSTEP/CAMBRIDGE) & HSK 1-9 EXAM ROOMS
+      WITH ACTIVE SYSTEM THEME (COSMIC VELVET-ROSE GLASS & SOFT DAYLIGHT PEARL)
+   2. ELIMINATES LEGACY CLASHING DARK-BURGUNDY / MUDDY BROWN BACKGROUNDS
+   3. EXAM DO-NOT-DISTURB MODE (`html[data-exam-dnd="true"]`):
+      - HIDES FLOATING AI ORB, MOBILE BOTTOM BAR, TOP HEADER, SIDEBAR, AD BAR
+        & CO-PLAY INVITES SO 100% OF SCREEN FOCUSES ON THE EXAM QUESTION!
+   4. ZERO `backdrop-filter` — LOCKED 60 FPS ON EVERY MOBILE & LEGACY DEVICE
+   ============================================================================ */
+
+:root {
+  --exam-surface-bg: linear-gradient(148deg, rgba(28, 15, 50, 0.78) 0%, rgba(18, 11, 36, 0.82) 55%, rgba(34, 14, 48, 0.78) 100%);
+  --exam-surface-soft: rgba(24, 14, 44, 0.68);
+  --exam-surface-deep: rgba(15, 9, 30, 0.76);
+  --exam-header-bg: linear-gradient(105deg, rgba(38, 16, 62, 0.92) 0%, rgba(25, 13, 48, 0.94) 50%, rgba(48, 16, 56, 0.92) 100%);
+  --exam-border: var(--rose-border, rgba(244, 114, 182, 0.44));
+  --exam-border-strong: var(--rose-border-strong, rgba(244, 114, 182, 0.76));
+  --exam-ink: #fdf7fb;
+  --exam-ink-muted: #e7c6dc;
+  --exam-accent-grad: linear-gradient(135deg, #ec4899 0%, #db2777 52%, #9333ea 100%);
+  --exam-accent-soft: rgba(244, 114, 182, 0.20);
+  --exam-accent-text: #fbcfe8;
+}
+
+html[data-theme="daylight"] {
+  --exam-surface-bg: linear-gradient(150deg, rgba(255, 250, 253, 0.92) 0%, rgba(253, 244, 250, 0.90) 55%, rgba(255, 247, 252, 0.92) 100%);
+  --exam-surface-soft: rgba(255, 249, 252, 0.88);
+  --exam-surface-deep: rgba(250, 238, 246, 0.86);
+  --exam-header-bg: linear-gradient(105deg, rgba(255, 245, 251, 0.96) 0%, rgba(253, 236, 247, 0.96) 52%, rgba(255, 242, 249, 0.96) 100%);
+  --exam-border: rgba(236, 72, 153, 0.34);
+  --exam-border-strong: rgba(219, 39, 119, 0.62);
+  --exam-ink: #1f122b;
+  --exam-ink-muted: #6b4668;
+  --exam-accent-soft: rgba(236, 72, 153, 0.12);
+  --exam-accent-text: #be185d;
+}
+
+/* ============================================================================
+   1. EXAM DO-NOT-DISTURB MODE (KHÔNG LÀM PHIỀN KHI THI)
+      Cleanly clears ALL overlapping chrome & distractions during active exam!
+   ============================================================================ */
+html[data-exam-dnd="true"] {
+  --mob-exam-sticky-top: 6px !important;
+}
+
+html[data-exam-dnd="true"] header.mobile-top-header,
+html[data-exam-dnd="true"] .mobile-bottom-bar,
+html[data-exam-dnd="true"] .system-vsidebar,
+html[data-exam-dnd="true"] nav[aria-label="Đường dẫn trang hiện tại"],
+html[data-exam-dnd="true"] [data-live-ad-banner="true"],
+html[data-exam-dnd="true"] [data-ai-copilot-fab="true"],
+html[data-exam-dnd="true"] [data-global-coplay-overlay="true"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html[data-exam-dnd="true"] main.app-main-scroll-pad {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px) !important;
+}
+
+/* ============================================================================
+   2. UNIFIED SYSTEM-SYNCED EXAM HALL SURFACES (ENGLISH + HSK)
+   ============================================================================ */
+[data-exam-hall-root="true"] {
+  color: var(--exam-ink);
+}
+
+/* Compact Cute Sticky Exam Header — Syncs with System Theme (Zero Muddy Red!) */
+[data-exam-sticky-bar="true"] {
+  background: var(--exam-header-bg) !important;
+  border: 1.5px solid var(--exam-border-strong) !important;
+  color: var(--exam-ink) !important;
+  box-shadow: 0 12px 28px -12px rgba(236, 72, 153, 0.30), inset 0 1px 0 rgba(255, 245, 251, 0.18) !important;
+}
+
+html[data-theme="daylight"] [data-exam-sticky-bar="true"] .exam-header-title,
+html[data-theme="daylight"] [data-exam-sticky-bar="true"] .exam-header-btn {
+  color: #1f122b !important;
+}
+
+html[data-theme="daylight"] [data-exam-sticky-bar="true"] .exam-header-btn {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(236, 72, 153, 0.34) !important;
+}
+
+/* Hero Banner, Lobby & Difficulty Ladder — Translucent Velvet-Rose Sync */
+[data-exam-hero-banner="true"],
+[data-exam-lobby-card="true"],
+[data-difficulty-ladder="true"] {
+  background: var(--exam-surface-bg) !important;
+  border: 1.5px solid var(--exam-border) !important;
+  color: var(--exam-ink) !important;
+  box-shadow: 0 14px 32px -14px rgba(236, 72, 153, 0.24), inset 0 1px 0 rgba(255, 245, 251, 0.16) !important;
+}
+
+/* Main Exam Question Sheet (Dark System-Synced vs Clean Rose-Ivory Paper) */
+[data-coviet-paper="muc-dem"] {
+  background: var(--exam-surface-bg) !important;
+  border: 1.5px solid var(--exam-border) !important;
+  color: var(--exam-ink) !important;
+  box-shadow: 0 14px 30px -14px rgba(236, 72, 153, 0.22), inset 0 1px 0 rgba(255, 245, 251, 0.14) !important;
+}
+
+[data-coviet-paper="giay-do"] {
+  background: linear-gradient(160deg, #fffbfd 0%, #fdf5fa 100%) !important;
+  border: 1.5px solid rgba(236, 72, 153, 0.38) !important;
+  color: #1e1229 !important;
+  box-shadow: 0 12px 26px -12px rgba(219, 39, 119, 0.16) !important;
+}
+
+/* Exam Cards in Catalogs (English & HSK) */
+[data-exam-card="true"] {
+  background: var(--exam-surface-soft) !important;
+  border: 1px solid var(--exam-border) !important;
+  color: var(--exam-ink) !important;
+  box-shadow: 0 10px 24px -12px rgba(236, 72, 153, 0.18), inset 0 1px 0 rgba(255, 245, 251, 0.12) !important;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+[data-exam-card="true"]:hover {
+  border-color: var(--exam-border-strong) !important;
+  box-shadow: 0 14px 30px -10px rgba(236, 72, 153, 0.30) !important;
+  transform: translateY(-2px);
+}
+
+/* Chronometer Strip & Auto-Flow Strip — Compact & Theme-Synced */
+[data-coviet-live-timer="true"],
+[data-exam-autoflow-bar="true"],
+[data-exam-draft-banner="true"] {
+  background: var(--exam-surface-soft) !important;
+  border: 1px solid var(--exam-border) !important;
+  color: var(--exam-ink) !important;
+}
+
+[data-coviet-paper="giay-do"] [data-coviet-live-timer="true"],
+[data-coviet-paper="giay-do"] [data-exam-autoflow-bar="true"] {
+  background: #fdf4f9 !important;
+  border-color: rgba(236, 72, 153, 0.28) !important;
+  color: #1f122b !important;
+}
+
+/* Subtle Rose-Pink Hairline Accent replacing heavy gold meander strip */
+[data-coviet-meander="true"] {
+  height: 3px !important;
+  background: linear-gradient(90deg, transparent 0%, rgba(244, 114, 182, 0.65) 28%, rgba(253, 242, 248, 0.88) 50%, rgba(192, 132, 252, 0.65) 72%, transparent 100%) !important;
+}
+
+[data-coviet-meander="true"] svg {
+  opacity: 0.22;
+}
+
+/* Cute Luminous Rose-Plum Badge replacing heavy dark-red heritage seal */
+[data-coviet-seal="true"] {
+  background: var(--exam-accent-grad) !important;
+  border: 1px solid rgba(253, 242, 248, 0.45) !important;
+  border-radius: 9999px !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -4px rgba(236, 72, 153, 0.55) !important;
+  letter-spacing: 0.04em !important;
+}
+
+/* ============================================================================
+   3. CRYSTAL-CLEAR STUDIO AUDIO DECK & CUTE EQUALIZER
+   ============================================================================ */
+.exam-audio-deck-synced {
+  background: var(--exam-surface-deep) !important;
+  border-color: var(--exam-border) !important;
+  color: var(--exam-ink) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 251, 0.10);
+}
+
+.exam-audio-deck-paper {
+  background: #fdf4fa !important;
+  border-color: rgba(236, 72, 153, 0.30) !important;
+  color: #1f122b !important;
+}
+
+.exam-audio-icon-badge {
+  background: var(--exam-accent-grad) !important;
+  border-color: rgba(253, 242, 248, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.exam-hall-play-btn {
+  background: var(--exam-accent-grad) !important;
+  border-color: rgba(253, 242, 248, 0.45) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -6px rgba(236, 72, 153, 0.60) !important;
+}
+
+.exam-hall-play-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.exam-hall-pill-active,
+.exam-hall-speed-active {
+  background: var(--exam-accent-grad) !important;
+  color: #ffffff !important;
+}
+
+.exam-audio-progress-fill {
+  background: linear-gradient(90deg, #f472b6 0%, #c084fc 55%, #38bdf8 100%) !important;
+}
+
+/* Cute 4-bar studio audio wave (pure CSS transform, pauses cleanly on lite/calm) */
+.exam-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.exam-eq-bars i {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #f472b6, #34d399);
+  transform-origin: bottom center;
+  animation: examEqPulse 0.72s ease-in-out infinite alternate;
+}
+
+.exam-eq-bars i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.exam-eq-bars i:nth-child(3) {
+  animation-delay: 0.34s;
+}
+
+.exam-eq-bars i:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+@keyframes examEqPulse {
+  0% {
+    transform: scaleY(0.28);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+html[data-perf-tier="lite"] .exam-eq-bars i,
+html[data-visual-fx="calm"] .exam-eq-bars i {
+  animation: none !important;
+  transform: scaleY(0.75);
+}
+
+/* ============================================================================
+   4. EXAM DND FOCUS PILL & COMPACT MOBILE FIT
+   ============================================================================ */
+.exam-dnd-pill-on {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.26) 0%, rgba(236, 72, 153, 0.24) 100%) !important;
+  border-color: rgba(110, 231, 183, 0.65) !important;
+  color: #d1fae5 !important;
+}
+
+html[data-theme="daylight"] .exam-dnd-pill-on {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(236, 72, 153, 0.16) 100%) !important;
+  border-color: rgba(5, 150, 105, 0.55) !important;
+  color: #065f46 !important;
+}
+
+.exam-dnd-pill-off {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--exam-border) !important;
+  color: var(--exam-ink-muted) !important;
+}
+
+/* Theme-Synced Question Panel & Answer Option Cards */
+.exam-q-surface-dark {
+  background: rgba(22, 14, 42, 0.66) !important;
+  border-color: var(--exam-border) !important;
+  color: #fdf7fb !important;
+}
+
+html[data-theme="daylight"] .exam-q-surface-dark {
+  background: rgba(255, 252, 254, 0.94) !important;
+  border-color: rgba(236, 72, 153, 0.30) !important;
+  color: #1f122b !important;
+}
+
+.exam-opt-idle-dark {
+  background: rgba(28, 17, 50, 0.62) !important;
+  border-color: rgba(244, 114, 182, 0.32) !important;
+  color: #fdf7fb !important;
+}
+
+.exam-opt-idle-dark:hover:not(:disabled) {
+  border-color: rgba(244, 114, 182, 0.78) !important;
+  background: rgba(46, 23, 76, 0.74) !important;
+}
+
+html[data-theme="daylight"] .exam-opt-idle-dark {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(236, 72, 153, 0.28) !important;
+  color: #1f122b !important;
+}
+
+html[data-theme="daylight"] .exam-opt-idle-dark:hover:not(:disabled) {
+  background: #fdf2f8 !important;
+  border-color: rgba(219, 39, 119, 0.65) !important;
+}
+
+.exam-opt-selected-dark {
+  background: rgba(236, 72, 153, 0.22) !important;
+  border-color: #f472b6 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="daylight"] .exam-opt-selected-dark {
+  background: #fce7f3 !important;
+  border-color: #db2777 !important;
+  color: #1f122b !important;
+}
+
+/* Compact Mobile Exam Hall Polish: keeps Photo + Audio + Question + Options visible without bloat */
+@media (max-width: 639px) {
+  [data-exam-hall-root="true"] [data-zero-crop-photo="true"] .exam-photo-frame {
+    max-height: 176px;
+  }
+
+  [data-exam-hall-root="true"] [data-coviet-live-timer="true"] {
+    padding: 6px 10px !important;
+  }
+
+  [data-exam-hall-root="true"] [data-exam-autoflow-bar="true"] {
+    padding: 6px 8px !important;
+  }
+}

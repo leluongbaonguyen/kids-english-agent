@@ -318,14 +318,14 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
   // Viewport-Fitted Split Cockpit: put photo/chart/passage/dialogue in Left 50% pane so ALL 4 options fit on ONE screen!
   const hasLeftPane = Boolean(hasPassage || resolvedVisual || shouldShowDialogueCard);
 
-  // Official Cổ Việt Giấy Dó Paper vs Classic Dark Ink Tokens (High-Contrast Prominent Ink)
+  // Theme-Synced Velvet-Rose Glass vs Clean Rose-Ivory Paper Tokens
   const panelCls = paperMode
-    ? 'bg-[#FFFDF8] border-[#D4BC8B] text-[#1A120B]'
-    : 'bg-[#171321] border-[#594626] text-[#FAF3E3]';
+    ? 'bg-[#FFFBFD] border-pink-200 text-[#1f122b]'
+    : 'exam-q-surface-dark border-pink-300/35 text-[#fdf7fb]';
   const subPanelCls = paperMode
-    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#261B12]'
-    : 'bg-[#120F1A] border-[#3F311B] text-slate-100';
-  const mutedText = paperMode ? 'text-[#6A533E]' : 'text-amber-200/80';
+    ? 'bg-[#fdf4fa] border-pink-200 text-[#2b1739]'
+    : 'bg-[#140d26]/75 border-pink-300/25 text-slate-100';
+  const mutedText = paperMode ? 'text-pink-700' : 'text-pink-200/85';
 
   return (
     <div
@@ -492,23 +492,23 @@ export const HskCbtQuestionBody = memo(function HskCbtQuestionBody({
               const optVi = typeof opt === 'object' ? (opt?.vi || '') : '';
               const letter = (typeof opt === 'object' && opt?.id) ? opt.id : String.fromCharCode(65 + oIdx);
               let cls = paperMode
-                ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
-                : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
+                ? 'border-pink-200 bg-white hover:border-pink-400 hover:bg-pink-50/70 text-[#1f122b]'
+                : 'exam-opt-idle-dark border-pink-300/30';
               let badgeCls = paperMode
-                ? 'bg-[#FAF3E3] border-[#C99B3B] text-[#7A1C22]'
-                : 'bg-[#262035] border-[#7A5E2B] text-amber-200';
+                ? 'bg-pink-50 border-pink-300 text-pink-700'
+                : 'bg-pink-500/15 border-pink-300/45 text-pink-200';
 
               if (submitted || (examMode === 'practice' && answer !== undefined && answer !== null)) {
                 if (isCorrect) {
-                  cls = paperMode ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
-                  badgeCls = 'bg-emerald-700 border-emerald-800 text-white';
+                  cls = paperMode ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-emerald-400 bg-emerald-950/65 text-emerald-50';
+                  badgeCls = 'bg-emerald-600 border-emerald-500 text-white';
                 } else if (isSelected && !isCorrect) {
-                  cls = paperMode ? 'border-rose-700 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
-                  badgeCls = 'bg-rose-700 border-rose-800 text-white';
+                  cls = paperMode ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-rose-400 bg-rose-950/65 text-rose-50';
+                  badgeCls = 'bg-rose-600 border-rose-500 text-white';
                 }
               } else if (isSelected) {
-                cls = paperMode ? 'border-[#8B1E24] bg-[#FDF1E8] text-[#1A120B] ring-2 ring-[#C99B3B]/60' : 'border-amber-400 bg-amber-500/20 text-white ring-2 ring-amber-400/40';
-                badgeCls = 'bg-[#8B1E24] border-[#6F1319] text-[#FFF8E7]';
+                cls = paperMode ? 'border-pink-500 bg-pink-50 text-[#1f122b] ring-2 ring-pink-300/60' : 'exam-opt-selected-dark ring-2 ring-pink-400/50';
+                badgeCls = 'exam-hall-pill-active border-pink-200 text-white';
               }
 
               return (

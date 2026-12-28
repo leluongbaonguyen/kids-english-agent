@@ -83,7 +83,19 @@ export function auditAndDeduplicateExam(examObj, lang = 'en') {
     const basePrompt = String(
       rawQ.promptEn || rawQ.promptZh || rawQ.prompt || rawQ.audioText || ''
     ).trim();
-    const passageAnchor = String(rawQ.passageTitle || '').trim();
+    const passageAnchor = String(
+      rawQ.passageTitle ||
+      rawQ.passageEn ||
+      rawQ.passageZh ||
+      rawQ.audioText ||
+      (Array.isArray(rawQ.tokens) && rawQ.tokens.length > 0 ? rawQ.tokens.join(' ') : '') ||
+      (rawQ.type === 'error_spot' && Array.isArray(rawQ.options)
+        ? rawQ.options.map((o) => (typeof o === 'string' ? o : (o?.text || ''))).join(' ')
+        : '') ||
+      (Array.isArray(rawQ.audioTurns) ? rawQ.audioTurns.map((t) => t?.text || '').join(' ') : '') ||
+      (Array.isArray(rawQ.dialogueTurns) ? rawQ.dialogueTurns.map((t) => t?.zh || '').join(' ') : '') ||
+      ''
+    ).trim().slice(0, 140);
     const promptKey = normalizeExamFingerprint(`${rawQ.skill || ''}|${passageAnchor}|${basePrompt}`);
 
     if (promptKey && seenPrompts.has(promptKey)) {
@@ -155,7 +167,20 @@ export function verifyBatchZeroDuplicates(examsList = []) {
 
     const stemSet = new Set();
     for (const q of audited.questions || []) {
-      const k = normalizeExamFingerprint(`${q.skill || ''}|${q.passageTitle || ''}|${q.promptEn || q.promptZh || q.prompt || ''}`);
+      const pAnc = String(
+        q.passageTitle ||
+        q.passageEn ||
+        q.passageZh ||
+        q.audioText ||
+        (Array.isArray(q.tokens) && q.tokens.length > 0 ? q.tokens.join(' ') : '') ||
+        (q.type === 'error_spot' && Array.isArray(q.options)
+          ? q.options.map((o) => (typeof o === 'string' ? o : (o?.text || ''))).join(' ')
+          : '') ||
+        (Array.isArray(q.audioTurns) ? q.audioTurns.map((t) => t?.text || '').join(' ') : '') ||
+        (Array.isArray(q.dialogueTurns) ? q.dialogueTurns.map((t) => t?.zh || '').join(' ') : '') ||
+        ''
+      ).trim().slice(0, 140);
+      const k = normalizeExamFingerprint(`${q.skill || ''}|${pAnc}|${q.promptEn || q.promptZh || q.prompt || ''}`);
       if (k && stemSet.has(k)) totalInExamDuplicates += 1;
       if (k) stemSet.add(k);
     }

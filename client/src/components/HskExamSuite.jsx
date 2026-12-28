@@ -21,7 +21,10 @@ import {
   FileDown,
   KeyRound,
   LayoutGrid,
-  X
+  X,
+  BellOff,
+  Bell,
+  SlidersHorizontal
 } from 'lucide-react';
 import { HSK_EXAMS_DATABASE, HSK_EXAMS_STATS } from '../constants/hskExamsDatabase.js';
 import {
@@ -96,6 +99,13 @@ import {
   isAutopilotFeatureActive,
   saveAutopilotResume
 } from '../services/systemAutopilotEngine.js';
+import {
+  enterExamSession,
+  exitExamSession,
+  toggleExamDndMode,
+  getExamDndState,
+  subscribeExamDnd
+} from '../services/examFocusDndEngine.js';
 
 const STORAGE_RESULTS_KEY = 'kids_hsk_exam_results_v1';
 const LEGACY_EXAMS_PER_PAGE = 16;
@@ -254,6 +264,8 @@ export default function HskExamSuite({
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('hsk'));
   const [sheetFilter, setSheetFilter] = useState('all'); // 'all' | 'unanswered' | 'flagged'
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [mobileDisplayToolsOpen, setMobileDisplayToolsOpen] = useState(false);
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
   const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
   const [autoReadFeedback, setAutoReadFeedback] = useState(true);
   const [autoAdvanceState, setAutoAdvanceState] = useState(null);
@@ -364,14 +376,30 @@ export default function HskExamSuite({
         if (saved) setResultsMap(JSON.parse(saved));
       } catch { }
     };
+    const unsubDnd = subscribeExamDnd((st) => setExamDndActive(Boolean(st?.active)));
     window.addEventListener(HSK_CBT_EVENT, syncState);
     window.addEventListener('kids-vault-restored', syncState);
     return () => {
+      unsubDnd();
+      exitExamSession();
       window.removeEventListener(HSK_CBT_EVENT, syncState);
       window.removeEventListener('kids-vault-restored', syncState);
       stopSpeaking();
     };
   }, []);
+
+  // Automatically engage Exam Do-Not-Disturb Focus Mode while actively taking an HSK exam
+  useEffect(() => {
+    if (activeExam && !submitted) {
+      enterExamSession({
+        examTitle: activeExam.title || `HSK ${activeExam.level}`,
+        examLang: 'zh',
+        examMode
+      });
+    } else {
+      exitExamSession();
+    }
+  }, [activeExam, submitted, examMode]);
 
   const bestCbtById = useMemo(() => getBestScoreByExamId(cbtHistory), [cbtHistory]);
   const passedLegacyCount = useMemo(
@@ -1031,29 +1059,33 @@ export default function HskExamSuite({
     const bp = getTierBlueprint(exam.level);
 
     return (
-      <CoVietCornerFrame paperMode={paperMode} className="max-w-4xl mx-auto shadow-2xl">
+      <div data-exam-hall-root="true">
+      <CoVietCornerFrame paperMode={paperMode} dataAttr={{ 'data-exam-lobby-card': 'true' }} className="max-w-4xl mx-auto shadow-2xl">
         <CoVietMeanderStrip tone="gold" />
-        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-[#6B141A] via-[#8B1E24] to-[#561116] text-[#FFF8E7] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-pink-300/30 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <CoVietRedSeal text="VĂN MIẾU" sub={bp.code} />
+            <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-pink-500 to-fuchsia-600 text-white flex items-center justify-center text-lg shadow shrink-0">🐼</span>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-widest text-[#F5D38A]">
-                Phòng Chờ Khảo Thí CTI HSK 3.0 · {bp.cefr}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <CoVietRedSeal text="PHÒNG THI HSK" sub={bp.code} />
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-pink-300">
+                  CTI 3.0 · {bp.cefr}
+                </span>
               </div>
-              <div className="text-base sm:text-lg font-serif font-extrabold text-white">{exam.title}</div>
+              <div className="text-sm sm:text-base font-extrabold mt-0.5">{exam.title}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setPreExamPrompt(null)}
-            className="h-9 px-3.5 rounded-xl bg-black/30 hover:bg-black/50 border border-[#F5D38A]/45 text-xs font-extrabold text-[#FFF8E7] cursor-pointer"
+            className="h-8 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-extrabold cursor-pointer"
           >
             ← Quay lại kho đề
           </button>
         </div>
         <CoVietMeanderStrip tone="gold" />
 
-        <div className={`p-5 sm:p-6 space-y-5 ${paperMode ? 'text-[#2B231D]' : 'bg-[#141020] text-[#FAF3E3]'}`}>
+        <div className="p-4 sm:p-5 space-y-4">
           <div className="space-y-1">
             <p className={`text-xs sm:text-sm font-bold ${paperMode ? 'text-[#7A1C22]' : 'text-[#F5D38A]'}`}>{exam.subtitle}</p>
             {exam.officialRef && <p className={`text-xs ${paperMode ? 'text-[#6A5745]' : 'text-slate-300'}`}>{exam.officialRef}</p>}
@@ -1193,6 +1225,7 @@ export default function HskExamSuite({
         </div>
         <CoVietMeanderStrip tone="gold" />
       </CoVietCornerFrame>
+      </div>
     );
   }
 
@@ -1228,107 +1261,154 @@ export default function HskExamSuite({
     });
 
     return (
-      <div className="space-y-4">
-        {/* Sticky Cổ Việt Heritage × Official CTI HSK CBT Top Exam Bar (Clears fixed mobile header!) */}
-        <div className="sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl border-2 border-[#C99B3B] bg-gradient-to-r from-[#5D1015] via-[#7E1A20] to-[#3B171D] overflow-hidden shadow-xl text-[#FFF8E7]">
+      <div data-exam-hall-root="true" className="space-y-2.5 sm:space-y-3">
+        {/* Compact Cute Theme-Synced Sticky HSK Exam Top Bar + 1-Tap Do-Not-Disturb Toggle */}
+        <div
+          data-exam-sticky-bar="true"
+          className="sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl overflow-hidden shadow-xl"
+        >
           <CoVietMeanderStrip tone="gold" />
-          <div className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  stopSpeaking();
-                  setActiveExam(null);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-black/25 hover:bg-black/45 border border-[#F5D38A]/35 text-[#FFF8E7] text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Kho Đề</span>
-              </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <CoVietRedSeal text={`汉语水平考试 · ${bp.code}`} sub="CỔ VIỆT CBT" />
-                  {activeExam.difficultyMeta && (
-                    <span className={`px-2 py-0.5 rounded border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
-                      {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
-                    </span>
-                  )}
-                  <span className="text-[11px] font-bold text-[#F5D38A]">
-                    {examMode === 'exam' ? 'Phòng Thi Thời Gian Thật CTI 3.0' : 'Chế Độ Luyện Tập Hội Thoại'}
-                  </span>
-                </div>
-                <h3 className="text-xs sm:text-sm font-serif font-extrabold text-[#FFFDF7] truncate max-w-[260px] sm:max-w-lg mt-0.5">
-                  {activeExam.title}
-                </h3>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {/* Cổ Việt Giấy Dó vs Mực Đêm toggle */}
-              <button
-                type="button"
-                onClick={() => setPaperMode((v) => !v)}
-                className="px-2.5 py-1.5 rounded-lg bg-black/25 hover:bg-black/45 border border-[#F5D38A]/40 text-[#FFF8E7] text-[11px] font-bold cursor-pointer"
-                title="Chuyển giữa Giấy Dó Cổ Việt và Mực Đêm Cổ Điển"
-              >
-                {paperMode ? 'Giấy Dó Cổ Việt' : 'Mực Đêm Cổ Điển'}
-              </button>
-
-              {/* Font size buttons */}
-              <div className="flex items-center rounded-lg bg-black/25 border border-[#F5D38A]/35 overflow-hidden text-[11px] font-bold">
-                {['sm', 'md', 'lg'].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setFontScale(sz)}
-                    className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-[#F5D38A] text-[#3B171D]' : 'text-[#FFF8E7] hover:bg-white/10'}`}
-                  >
-                    {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
-                  </button>
-                ))}
-              </div>
-
-              {/* Pinyin hint toggle (locked off in strict HSK 3-9 CBT exam mode) */}
-              <button
-                type="button"
-                disabled={strictLockPinyin}
-                onClick={() => setShowPinyinHint((v) => !v)}
-                title={strictLockPinyin ? 'Chuẩn thi thật HSK 3–9 ẩn Pinyin trong giờ thi' : 'Bật/Tắt gợi ý Pinyin'}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${showPinyinHint && !strictLockPinyin
-                  ? 'bg-[#F5D38A]/20 text-[#FFF8E7] border-[#F5D38A]/55'
-                  : 'bg-black/25 text-slate-300 border-white/15'
-                  }`}
-              >
-                {strictLockPinyin ? 'Ẩn Pinyin (CBT)' : (showPinyinHint ? 'Hiện Pinyin' : 'Ẩn Pinyin')}
-              </button>
-
-              {/* Clock */}
-              {!submitted && (
-                <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${examMode === 'exam' && secondsLeft <= 60
-                  ? 'bg-rose-600 border-white text-white'
-                  : 'bg-black/45 border-[#F5D38A]/50 text-[#F5D38A]'
-                  }`}>
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
-                </div>
-              )}
-
-              {!submitted && (
+          <div className="px-2.5 py-2 sm:px-3.5 sm:py-2.5 space-y-1.5">
+            {/* Row 1: Back · Cute Panda Emblem + Compact Title · Clock · Submit */}
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => {
-                    if (answeredCount < questions.length && !confirmSubmitWarn) {
-                      setConfirmSubmitWarn(true);
-                      return;
-                    }
-                    handleSubmitExam();
+                    stopSpeaking();
+                    exitExamSession();
+                    setActiveExam(null);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#F5D38A] hover:bg-[#FCE2A6] text-[#5D1015] text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                  className="exam-header-btn h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
                 >
-                  <Award className="h-3.5 w-3.5" />
-                  <span>交卷 · Nộp Bài ({answeredCount}/{questions.length})</span>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Kho Đề</span>
                 </button>
-              )}
+                <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-pink-500 to-fuchsia-600 text-white flex items-center justify-center text-sm shrink-0 shadow-sm" aria-hidden="true">
+                  🐼
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <CoVietRedSeal text={`汉语水平考试 · ${bp.code}`} sub="CBT" />
+                    {activeExam.difficultyMeta && (
+                      <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
+                        {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="exam-header-title text-[11.5px] sm:text-xs font-extrabold truncate mt-0.5">
+                    {activeExam.title}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!submitted && (
+                  <div className={`h-8 px-2.5 rounded-xl border font-mono font-black text-xs flex items-center gap-1 ${
+                    examMode === 'exam' && secondsLeft <= 60
+                      ? 'bg-rose-600 border-white text-white'
+                      : 'bg-black/30 border-pink-300/40 text-pink-200'
+                  }`}>
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
+                  </div>
+                )}
+
+                {!submitted && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (answeredCount < questions.length && !confirmSubmitWarn) {
+                        setConfirmSubmitWarn(true);
+                        return;
+                      }
+                      handleSubmitExam();
+                    }}
+                    className="exam-hall-play-btn h-8 px-2.5 sm:px-3.5 rounded-xl text-white text-[11.5px] font-black cursor-pointer shadow flex items-center gap-1"
+                  >
+                    <Award className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">交卷 · Nộp Bài</span>
+                    <span className="sm:hidden">Nộp</span>
+                    <span className="font-mono">({answeredCount}/{questions.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: Compact Cute Focus DND Pill + Display Controls */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {!submitted && (
+                  <button
+                    type="button"
+                    data-exam-dnd-toggle="true"
+                    data-dnd-active={examDndActive ? 'true' : 'false'}
+                    onClick={() => {
+                      const next = toggleExamDndMode();
+                      addToast?.(
+                        next.active
+                          ? '🔕 Đã BẬT chế độ Không Làm Phiền khi thi (ẩn thanh điều hướng, AI nổi & tạm dừng nhạc nền).'
+                          : '🔔 Đã TẮT chế độ Không Làm Phiền — hiện lại thanh hệ thống.',
+                        'info'
+                      );
+                    }}
+                    className={`h-7 px-2.5 rounded-full border text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      examDndActive ? 'exam-dnd-pill-on' : 'exam-dnd-pill-off'
+                    }`}
+                    title="Bật/Tắt chế độ Không Làm Phiền khi thi"
+                  >
+                    {examDndActive ? <BellOff className="h-3 w-3 shrink-0" /> : <Bell className="h-3 w-3 shrink-0" />}
+                    <span>{examDndActive ? 'Không Làm Phiền: BẬT' : 'Không Làm Phiền: TẮT'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setMobileDisplayToolsOpen((v) => !v)}
+                  className="sm:hidden exam-header-btn h-7 px-2 rounded-full border border-pink-300/35 bg-white/10 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>Cỡ chữ &amp; Pinyin</span>
+                </button>
+              </div>
+
+              <div className={`${mobileDisplayToolsOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 flex-wrap`}>
+                <button
+                  type="button"
+                  onClick={() => setPaperMode((v) => !v)}
+                  className="exam-header-btn h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-pink-300/35 text-[10.5px] font-bold cursor-pointer"
+                  title="Chuyển giữa nền Đồng Bộ Hệ Thống và Giấy Đọc Sáng"
+                >
+                  {paperMode ? '🌸 Giấy Sáng' : '✨ Đồng Bộ Hệ Thống'}
+                </button>
+
+                <div className="flex items-center h-7 rounded-full bg-black/25 border border-pink-300/30 overflow-hidden text-[10.5px] font-bold">
+                  {['sm', 'md', 'lg'].map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setFontScale(sz)}
+                      className={`h-full px-2 cursor-pointer ${fontScale === sz ? 'exam-hall-pill-active text-white' : 'text-pink-100 hover:bg-white/10'}`}
+                    >
+                      {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={strictLockPinyin}
+                  onClick={() => setShowPinyinHint((v) => !v)}
+                  title={strictLockPinyin ? 'Chuẩn thi thật HSK 3–9 ẩn Pinyin trong giờ thi' : 'Bật/Tắt gợi ý Pinyin'}
+                  className={`h-7 px-2.5 rounded-full text-[10.5px] font-bold border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    showPinyinHint && !strictLockPinyin
+                      ? 'bg-pink-500/25 text-pink-100 border-pink-300/55'
+                      : 'bg-white/10 text-slate-300 border-white/15'
+                  }`}
+                >
+                  {strictLockPinyin ? 'Ẩn Pinyin (CBT)' : (showPinyinHint ? 'Hiện Pinyin' : 'Ẩn Pinyin')}
+                </button>
+              </div>
             </div>
           </div>
           <CoVietMeanderStrip tone="gold" />
@@ -1462,10 +1542,10 @@ export default function HskExamSuite({
                       setCurrentQIdx(grp.firstIdx);
                     }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold shrink-0 cursor-pointer flex items-center gap-1.5 transition ${active
-                      ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#C99B3B] shadow'
+                      ? 'exam-hall-pill-active text-white border-pink-200/70 shadow'
                       : paperMode
-                      ? 'bg-[#FAF3E3] text-[#4A3B2C] border-[#D8C49B] hover:border-[#8B1E24]'
-                      : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'
+                      ? 'bg-pink-50 text-pink-900 border-pink-200 hover:border-pink-400'
+                      : 'bg-white/8 text-pink-100 border-pink-300/25 hover:border-pink-300/60'
                       }`}
                   >
                     <span>{sm.icon} {sm.label}</span>
@@ -1506,9 +1586,9 @@ export default function HskExamSuite({
               {/* Main Cổ Việt Giấy Dó CTI Exam Paper Sheet */}
               <CoVietCornerFrame
                 paperMode={paperMode}
-                dataAttr={{ 'data-hsk-question-card': 'true' }}
                 className="p-3 sm:p-4 space-y-3 min-w-0"
               >
+                <div data-hsk-question-card="true">
                 <HskCbtQuestionBody
                   question={currentQ}
                   qIdx={currentQIdx}
@@ -1532,6 +1612,7 @@ export default function HskExamSuite({
                   paperMode={paperMode}
                   autoPlayAudio={Boolean(autopilotCfg.masterEnabled && autopilotCfg.autoSpeak)}
                 />
+                </div>
 
                 {/* Live Auto-Advance Countdown Banner */}
                 <ExamAutoAdvanceBanner
@@ -1594,7 +1675,7 @@ export default function HskExamSuite({
                         stopSpeaking();
                         setCurrentQIdx((i) => Math.min(questions.length - 1, i + 1));
                       }}
-                      className="px-4 py-2 rounded-lg bg-[#8B1E24] hover:bg-[#70161b] text-white text-xs font-extrabold cursor-pointer flex items-center gap-1"
+                      className="exam-hall-play-btn px-4 py-2 rounded-xl text-white text-xs font-extrabold cursor-pointer flex items-center gap-1"
                     >
                       <span className="hidden sm:inline">下一题 · Câu Tiếp Theo</span>
                       <span className="sm:hidden">Câu Tiếp</span>
@@ -1778,8 +1859,8 @@ export default function HskExamSuite({
 
                 return (
                   <>
-                    <aside className={`hidden xl:block rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
-                      paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                    <aside className={`hidden xl:block rounded-2xl border p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                      paperMode ? 'bg-[#FFFBFD] border-pink-200 text-[#1f122b]' : 'exam-q-surface-dark border-pink-300/35 text-pink-50'
                     }`}>
                       {paletteInner}
                     </aside>
@@ -1791,12 +1872,12 @@ export default function HskExamSuite({
                       >
                         <div
                           data-mobile-exam-palette="true"
-                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#C99B3B] p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
-                            paperMode ? 'bg-[#FFFDF7] text-[#1A120B]' : 'bg-[#15121C] text-[#F7F1E3]'
+                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-pink-400/60 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
+                            paperMode ? 'bg-[#FFFBFD] text-[#1f122b]' : 'bg-[#170f2e] text-pink-50'
                           }`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="mx-auto w-12 h-1 rounded-full bg-amber-400/50" />
+                          <div className="mx-auto w-12 h-1 rounded-full bg-pink-400/60" />
                           {paletteInner}
                         </div>
                       </div>
@@ -1817,7 +1898,7 @@ export default function HskExamSuite({
   const activeTierBp = cbtLevelFilter === 'all' ? null : getTierBlueprint(Number(cbtLevelFilter));
 
   return (
-    <div className="space-y-5">
+    <div data-exam-hall-root="true" className="space-y-4">
       {/* Auto-Saved Unfinished Exam Recovery Banner */}
       <CoVietExamDraftBanner
         draft={savedDraft}
@@ -1828,10 +1909,10 @@ export default function HskExamSuite({
         }}
       />
 
-      {/* Top Cổ Việt × CTI 3.0 Hero Banner */}
-      <div className="rounded-[24px] overflow-hidden border-2 border-[#C99B3B]/65 bg-gradient-to-br from-[#1d0f18] via-[#2b1420] to-[#171224] shadow-xl">
+      {/* Top Theme-Synced Cute Pro HSK 1–9 Hero Banner */}
+      <div data-exam-hero-banner="true" className="uni-ornate-frame rounded-[24px] overflow-hidden shadow-xl">
         <CoVietMeanderStrip tone="gold" />
-        <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               <CoVietRedSeal text="VĂN MIẾU · CTI 3.0" sub="HSK 1–9" />
@@ -1938,7 +2019,7 @@ export default function HskExamSuite({
       {/* 4 Strictly EVEN Sub-Hub Switcher Tabs */}
       <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[
-          { id: 'cbt', icon: '🏛️', label: 'Đề Chuẩn CTI 1–9 (14 Đề)' },
+          { id: 'cbt', icon: '🐼', label: 'Đề Chuẩn CTI 1–9 (14 Đề)' },
           { id: 'super1200', icon: '👑', label: `Siêu Kho 1,200 Đề (100/Phần)` },
           { id: 'legacy100', icon: '📚', label: `Kho 100 Đề HSK 2–3 (${passedLegacyCount}/100)` },
           { id: 'records', icon: '📊', label: `Lịch Sử & Sổ Sai (${cbtHistory.length}/${wrongBook.length})` }
@@ -1947,9 +2028,9 @@ export default function HskExamSuite({
             key={t.id}
             type="button"
             onClick={() => setHubTab(t.id)}
-            className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${hubTab === t.id
-              ? 'bg-[#8B1E24] text-[#FFF8E7] border-[#F5D38A] shadow-lg'
-              : 'bg-[#161224] text-slate-200 border-white/15 hover:border-[#C99B3B] hover:text-white'
+            className={`px-3 py-2.5 rounded-2xl text-xs font-extrabold border cursor-pointer transition-colors flex items-center justify-center gap-1.5 text-center ${hubTab === t.id
+              ? 'exam-hall-pill-active text-white border-pink-200/70 shadow-lg'
+              : 'bg-white/8 text-pink-50 border-pink-300/25 hover:border-pink-300/65 hover:text-white'
               }`}
           >
             <span>{t.icon}</span>

@@ -28,7 +28,10 @@ import {
   FileDown,
   KeyRound,
   LayoutGrid,
-  X
+  X,
+  BellOff,
+  Bell,
+  SlidersHorizontal
 } from 'lucide-react';
 import {
   ENGLISH_TRACK_META,
@@ -108,41 +111,48 @@ import {
   evaluateCapabilityAccess,
   openSubscriptionUpgradeModal
 } from '../services/subscriptionTierEngine.js';
+import {
+  enterExamSession,
+  exitExamSession,
+  toggleExamDndMode,
+  getExamDndState,
+  subscribeExamDnd
+} from '../services/examFocusDndEngine.js';
 
 const EXAMS_PER_PAGE = 16; // Strict multiple of 2 & 4 (zero orphan rows!)
 
 const TRACK_EXAM_CHROME = {
   ielts: {
-    barBg: 'bg-[#1E293B] border-slate-700',
-    brandBadge: 'bg-[#BE123C] text-white',
+    barBg: 'bg-[#1f1238] border-pink-400/50',
+    brandBadge: 'exam-hall-pill-active text-white',
     brandText: 'IELTS · COMPUTER-DELIVERED TEST',
-    accentBtn: 'bg-[#BE123C] hover:bg-[#9F1239] text-white',
-    activeChip: 'bg-[#BE123C] text-white border-[#BE123C]',
-    certHeader: 'from-[#1E293B] to-[#334155]'
+    accentBtn: 'exam-hall-play-btn text-white',
+    activeChip: 'exam-hall-pill-active text-white border-pink-300/70',
+    certHeader: 'from-[#281346] to-[#441752]'
   },
   toeic: {
-    barBg: 'bg-[#0F294A] border-[#1E3A5F]',
-    brandBadge: 'bg-[#0284C7] text-white',
+    barBg: 'bg-[#19153b] border-pink-400/50',
+    brandBadge: 'bg-gradient-to-r from-sky-500 to-fuchsia-500 text-white',
     brandText: 'ETS TOEIC® · LISTENING & READING CBT',
-    accentBtn: 'bg-[#0F294A] hover:bg-[#1E3A5F] text-white',
-    activeChip: 'bg-[#0F294A] text-white border-[#0F294A]',
-    certHeader: 'from-[#0F294A] to-[#1E3A8A]'
+    accentBtn: 'exam-hall-play-btn text-white',
+    activeChip: 'exam-hall-pill-active text-white border-pink-300/70',
+    certHeader: 'from-[#1a1842] to-[#3c1957]'
   },
   vstep: {
-    barBg: 'bg-[#0B3B69] border-[#155E95]',
-    brandBadge: 'bg-[#047857] text-white',
+    barBg: 'bg-[#171738] border-pink-400/50',
+    brandBadge: 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white',
     brandText: 'MOET VSTEP.3-5 · BÀI THI TIẾNG ANH 6 BẬC',
-    accentBtn: 'bg-[#0B3B69] hover:bg-[#092d52] text-white',
-    activeChip: 'bg-[#0B3B69] text-white border-[#0B3B69]',
-    certHeader: 'from-[#0B3B69] to-[#065F46]'
+    accentBtn: 'exam-hall-play-btn text-white',
+    activeChip: 'exam-hall-pill-active text-white border-pink-300/70',
+    certHeader: 'from-[#172042] to-[#2c1a4d]'
   },
   cambridge: {
-    barBg: 'bg-[#3b0764] border-fuchsia-700',
-    brandBadge: 'bg-[#be185d] text-white',
+    barBg: 'bg-[#261142] border-pink-400/50',
+    brandBadge: 'exam-hall-pill-active text-white',
     brandText: 'CAMBRIDGE ENGLISH · HSG & CHUYÊN ANH CBT',
-    accentBtn: 'bg-[#be185d] hover:bg-[#9d174d] text-white',
-    activeChip: 'bg-[#be185d] text-white border-[#be185d]',
-    certHeader: 'from-[#4a044e] to-[#831843]'
+    accentBtn: 'exam-hall-play-btn text-white',
+    activeChip: 'exam-hall-pill-active text-white border-pink-300/70',
+    certHeader: 'from-[#33134c] to-[#5a1756]'
   }
 };
 
@@ -192,7 +202,7 @@ const EnglishExamCard = memo(function EnglishExamCard({ exam, best, trackMeta, o
           <button
             type="button"
             onClick={() => onSelect(exam, 'exam')}
-            className="px-2.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+            className="exam-hall-play-btn px-2.5 py-2 rounded-xl text-white text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             <span>Thi Thử</span>
@@ -200,7 +210,7 @@ const EnglishExamCard = memo(function EnglishExamCard({ exam, best, trackMeta, o
           <button
             type="button"
             onClick={() => onSelect(exam, 'practice')}
-            className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+            className="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
           >
             <BookOpen className="h-3.5 w-3.5" />
             <span>Luyện Tập</span>
@@ -456,11 +466,11 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
   const hasLeftPane = Boolean(question.passageEn || resolvedEnVisual);
 
   const panelCls = paperMode
-    ? 'bg-[#FFFDF8] border-[#D4BC8B] text-[#1A120B]'
-    : 'bg-[#171321] border-[#594626] text-[#FAF3E3]';
+    ? 'bg-[#FFFBFD] border-pink-200 text-[#1f122b]'
+    : 'exam-q-surface-dark border-pink-300/35 text-[#fdf7fb]';
   const subPanelCls = paperMode
-    ? 'bg-[#FAF3E3] border-[#DFC99E] text-[#261B12]'
-    : 'bg-[#120F1A] border-[#3F311B] text-slate-100';
+    ? 'bg-[#fdf4fa] border-pink-200 text-[#2b1739]'
+    : 'bg-[#140d26]/75 border-pink-300/25 text-slate-100';
 
   return (
     <div
@@ -581,23 +591,23 @@ const EnglishQuestionBody = memo(function EnglishQuestionBody({
               const optText = typeof opt === 'string' ? opt : (opt?.text || opt?.label || '');
               const letter = (typeof opt === 'object' && opt?.id) ? opt.id : String.fromCharCode(65 + oIdx);
               let cls = paperMode
-                ? 'border-[#D4BC8B] bg-white hover:border-[#8B1E24] hover:bg-[#FAF3E3] text-[#1A120B]'
-                : 'border-[#4A3B28] bg-[#1B1726] hover:border-amber-400 text-[#FAF3E3]';
+                ? 'border-pink-200 bg-white hover:border-pink-400 hover:bg-pink-50/70 text-[#1f122b]'
+                : 'exam-opt-idle-dark border-pink-300/30';
               let badgeCls = paperMode
-                ? 'bg-[#FAF3E3] border-[#C99B3B] text-[#7A1C22]'
-                : 'bg-[#262035] border-[#7A5E2B] text-amber-200';
+                ? 'bg-pink-50 border-pink-300 text-pink-700'
+                : 'bg-pink-500/15 border-pink-300/45 text-pink-200';
 
               if (submitted || (examMode === 'practice' && answer !== undefined && answer !== null)) {
                 if (isCorrect) {
-                  cls = paperMode ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : 'border-emerald-500 bg-emerald-950/60 text-emerald-100';
-                  badgeCls = 'bg-emerald-700 border-emerald-800 text-white';
+                  cls = paperMode ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-emerald-400 bg-emerald-950/65 text-emerald-50';
+                  badgeCls = 'bg-emerald-600 border-emerald-500 text-white';
                 } else if (isSelected && !isCorrect) {
-                  cls = paperMode ? 'border-rose-700 bg-rose-50 text-rose-950' : 'border-rose-500 bg-rose-950/60 text-rose-100';
-                  badgeCls = 'bg-rose-700 border-rose-800 text-white';
+                  cls = paperMode ? 'border-rose-600 bg-rose-50 text-rose-950' : 'border-rose-400 bg-rose-950/65 text-rose-50';
+                  badgeCls = 'bg-rose-600 border-rose-500 text-white';
                 }
               } else if (isSelected) {
-                cls = paperMode ? 'border-[#8B1E24] bg-[#FDF1E8] text-[#1A120B] ring-2 ring-[#C99B3B]/60' : 'border-amber-400 bg-amber-500/20 text-white ring-2 ring-amber-400/40';
-                badgeCls = 'bg-[#8B1E24] border-[#6F1319] text-[#FFF8E7]';
+                cls = paperMode ? 'border-pink-500 bg-pink-50 text-[#1f122b] ring-2 ring-pink-300/60' : 'exam-opt-selected-dark ring-2 ring-pink-400/50';
+                badgeCls = 'exam-hall-pill-active border-pink-200 text-white';
               }
 
               return (
@@ -1048,6 +1058,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [savedDraft, setSavedDraft] = useState(() => loadExamDraft('english'));
   const [sheetFilter, setSheetFilter] = useState('all');
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [mobileDisplayToolsOpen, setMobileDisplayToolsOpen] = useState(false);
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
   const [selectedDifficulty, setSelectedDifficulty] = useState(DEFAULT_EXAM_DIFFICULTY);
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   useEffect(() => subscribeSubscriptionState(setSubState), []);
@@ -1099,14 +1111,30 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       setHistory(loadEnglishCbtHistory());
       setWrongBook(loadEnglishWrongBook());
     };
+    const unsubDnd = subscribeExamDnd((st) => setExamDndActive(Boolean(st?.active)));
     window.addEventListener(ENGLISH_CBT_EVENT, sync);
     window.addEventListener('kids-vault-restored', sync);
     return () => {
+      unsubDnd();
+      exitExamSession();
       window.removeEventListener(ENGLISH_CBT_EVENT, sync);
       window.removeEventListener('kids-vault-restored', sync);
       stopSpeaking();
     };
   }, []);
+
+  // Automatically engage Exam Do-Not-Disturb Focus Mode while actively taking an English exam
+  useEffect(() => {
+    if (activeExam && !submitted) {
+      enterExamSession({
+        examTitle: activeExam.title || String(activeExam.track || 'IELTS').toUpperCase(),
+        examLang: 'en',
+        examMode
+      });
+    } else {
+      exitExamSession();
+    }
+  }, [activeExam, submitted, examMode]);
 
   const bestByExamId = useMemo(() => getBestEnglishScoreById(history), [history]);
   const activeTrack = hubTab === 'toeic' || hubTab === 'vstep' ? hubTab : 'ielts';
@@ -1639,24 +1667,29 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     const chrome = TRACK_EXAM_CHROME[meta.track] || TRACK_EXAM_CHROME.ielts;
     return (
       <div
+        data-exam-hall-root="true"
+        data-exam-lobby-card="true"
         data-coviet-paper="dark"
-        className="max-w-4xl mx-auto rounded-2xl border-2 border-[#C99B3B]/60 bg-[#141020] text-[#FAF3E3] overflow-hidden shadow-2xl"
+        className="max-w-4xl mx-auto rounded-2xl overflow-hidden shadow-2xl"
       >
-        <div className={`px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-2 border-b border-[#C99B3B]/35 ${chrome.barBg}`}>
-          <div>
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#F5D38A]">{chrome.brandText}</div>
-            <div className="text-base sm:text-lg font-black text-white mt-0.5">Candidate Instructions &amp; Room Check</div>
+        <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-pink-300/30">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-pink-500 to-fuchsia-600 text-white flex items-center justify-center text-lg shadow shrink-0">🦉</span>
+            <div>
+              <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-pink-300">{chrome.brandText}</div>
+              <div className="text-sm sm:text-base font-black mt-0.5">Candidate Instructions &amp; Room Check</div>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setPreExamLobby(null)}
-            className="h-9 px-3.5 rounded-xl bg-black/35 hover:bg-black/55 border border-white/25 text-xs font-extrabold text-white cursor-pointer"
+            className="h-8 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-extrabold cursor-pointer"
           >
             ← Quay lại kho đề
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 space-y-5 bg-[#141020]">
+        <div className="p-4 sm:p-5 space-y-4">
           <div className="space-y-1.5">
             <h2 className="text-lg sm:text-xl font-black text-[#F5D38A] leading-snug">{meta.title}</h2>
             <p className="text-xs sm:text-sm text-slate-200 font-medium">{meta.subtitle}</p>
@@ -1839,90 +1872,144 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
     });
 
     return (
-      <div className="space-y-4">
-        {/* Official Examination Header Chrome (Clears fixed mobile header!) */}
-        <div className={`sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl border-2 border-[#C99B3B] overflow-hidden shadow-xl text-white ${chrome.barBg}`}>
+      <div data-exam-hall-root="true" className="space-y-2.5 sm:space-y-3">
+        {/* Compact Cute Theme-Synced Sticky English Exam Top Bar + 1-Tap Do-Not-Disturb Toggle */}
+        <div
+          data-exam-sticky-bar="true"
+          className={`sticky top-[var(--mob-exam-sticky-top)] md:top-2 z-30 rounded-2xl overflow-hidden shadow-xl ${chrome.barBg}`}
+        >
           <CoVietMeanderStrip tone="gold" />
-          <div className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => { stopSpeaking(); setActiveExam(null); }}
-                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-[#F5D38A]/35 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Kho Đề</span>
-              </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${chrome.brandBadge}`}>
-                    {chrome.brandText}
-                  </span>
-                  <CoVietRedSeal text="CỔ VIỆT CBT" />
-                  {activeExam.difficultyMeta && (
-                    <span className={`px-2 py-0.5 rounded border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
-                      {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
-                    </span>
-                  )}
-                  <span className="text-[11px] font-semibold text-[#F5D38A]">
-                    {examMode === 'exam' ? 'Official Timed CBT' : 'Practice Mode'}
-                  </span>
-                </div>
-                <h3 className="text-xs sm:text-sm font-serif font-extrabold text-white truncate max-w-[260px] sm:max-w-lg mt-0.5">
-                  {activeExam.title}
-                </h3>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setPaperMode((v) => !v)}
-                className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-[#F5D38A]/35 text-white text-[11px] font-bold cursor-pointer"
-              >
-                {paperMode ? 'Giấy Dó Cổ Việt' : 'Mực Đêm Cổ Điển'}
-              </button>
-
-              <div className="flex items-center rounded-lg bg-black/25 border border-[#F5D38A]/30 overflow-hidden text-[11px] font-bold">
-                {['sm', 'md', 'lg'].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setFontScale(sz)}
-                    className={`px-2 py-1.5 cursor-pointer ${fontScale === sz ? 'bg-[#F5D38A] text-slate-900' : 'text-slate-200 hover:text-white'}`}
-                  >
-                    {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
-                  </button>
-                ))}
-              </div>
-
-              {!submitted && (
-                <div className={`px-3 py-1.5 rounded-lg border font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 ${
-                  examMode === 'exam' && secondsLeft <= 120
-                    ? 'bg-rose-600 border-white text-white'
-                    : 'bg-black/35 border-[#F5D38A]/45 text-[#F5D38A]'
-                }`}>
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
-                </div>
-              )}
-
-              {!submitted && (
+          <div className="px-2.5 py-2 sm:px-3.5 sm:py-2.5 space-y-1.5">
+            {/* Row 1: Back · Cute Owl Emblem + Compact Title · Clock · Submit */}
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => {
-                    if (answeredCount < questions.length && !confirmWarn) {
-                      setConfirmWarn(true);
-                      return;
-                    }
-                    handleSubmitExam();
+                    stopSpeaking();
+                    exitExamSession();
+                    setActiveExam(null);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg bg-[#F5D38A] hover:bg-[#FCE2A6] text-slate-950 text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                  className="exam-header-btn h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/35 text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
                 >
-                  <Award className="h-3.5 w-3.5" />
-                  <span>Submit ({answeredCount}/{questions.length})</span>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Kho Đề</span>
                 </button>
-              )}
+                <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-pink-500 to-violet-600 text-white flex items-center justify-center text-sm shrink-0 shadow-sm" aria-hidden="true">
+                  🦉
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider truncate max-w-[190px] sm:max-w-none ${chrome.brandBadge}`}>
+                      {chrome.brandText}
+                    </span>
+                    <span className="hidden md:inline-flex">
+                      <CoVietRedSeal text="CBT HD" />
+                    </span>
+                    {activeExam.difficultyMeta && (
+                      <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full border text-[10px] font-black ${activeExam.difficultyMeta.badgeCls}`}>
+                        {activeExam.difficultyMeta.emoji} {activeExam.difficultyMeta.shortLabel}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="exam-header-title text-[11.5px] sm:text-xs font-extrabold truncate mt-0.5">
+                    {activeExam.title}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!submitted && (
+                  <div className={`h-8 px-2.5 rounded-xl border font-mono font-black text-xs flex items-center gap-1 ${
+                    examMode === 'exam' && secondsLeft <= 120
+                      ? 'bg-rose-600 border-white text-white'
+                      : 'bg-black/30 border-pink-300/40 text-pink-200'
+                  }`}>
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>{examMode === 'exam' ? formatTimer(secondsLeft) : formatTimer(elapsedSec)}</span>
+                  </div>
+                )}
+
+                {!submitted && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (answeredCount < questions.length && !confirmWarn) {
+                        setConfirmWarn(true);
+                        return;
+                      }
+                      handleSubmitExam();
+                    }}
+                    className="exam-hall-play-btn h-8 px-2.5 sm:px-3.5 rounded-xl text-white text-[11.5px] font-black cursor-pointer shadow flex items-center gap-1"
+                  >
+                    <Award className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Submit</span>
+                    <span className="sm:hidden">Nộp</span>
+                    <span className="font-mono">({answeredCount}/{questions.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: Compact Cute Focus DND Pill + Display Controls */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {!submitted && (
+                  <button
+                    type="button"
+                    data-exam-dnd-toggle="true"
+                    data-dnd-active={examDndActive ? 'true' : 'false'}
+                    onClick={() => {
+                      const next = toggleExamDndMode();
+                      addToast?.(
+                        next.active
+                          ? '🔕 Đã BẬT chế độ Không Làm Phiền khi thi (ẩn thanh điều hướng, AI nổi & tạm dừng nhạc nền).'
+                          : '🔔 Đã TẮT chế độ Không Làm Phiền — hiện lại thanh hệ thống.',
+                        'info'
+                      );
+                    }}
+                    className={`h-7 px-2.5 rounded-full border text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      examDndActive ? 'exam-dnd-pill-on' : 'exam-dnd-pill-off'
+                    }`}
+                    title="Bật/Tắt chế độ Không Làm Phiền khi thi"
+                  >
+                    {examDndActive ? <BellOff className="h-3 w-3 shrink-0" /> : <Bell className="h-3 w-3 shrink-0" />}
+                    <span>{examDndActive ? 'Không Làm Phiền: BẬT' : 'Không Làm Phiền: TẮT'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setMobileDisplayToolsOpen((v) => !v)}
+                  className="sm:hidden exam-header-btn h-7 px-2 rounded-full border border-pink-300/35 bg-white/10 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>Giao diện &amp; Chữ</span>
+                </button>
+              </div>
+
+              <div className={`${mobileDisplayToolsOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 flex-wrap`}>
+                <button
+                  type="button"
+                  onClick={() => setPaperMode((v) => !v)}
+                  className="exam-header-btn h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-pink-300/35 text-[10.5px] font-bold cursor-pointer"
+                >
+                  {paperMode ? '🌸 Giấy Sáng' : '✨ Đồng Bộ Hệ Thống'}
+                </button>
+
+                <div className="flex items-center h-7 rounded-full bg-black/25 border border-pink-300/30 overflow-hidden text-[10.5px] font-bold">
+                  {['sm', 'md', 'lg'].map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setFontScale(sz)}
+                      className={`h-full px-2 cursor-pointer ${fontScale === sz ? 'exam-hall-pill-active text-white' : 'text-pink-100 hover:bg-white/10'}`}
+                    >
+                      {sz === 'sm' ? 'A-' : sz === 'md' ? 'A' : 'A+'}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
           <CoVietMeanderStrip tone="gold" />
@@ -2320,8 +2407,8 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
 
                 return (
                   <>
-                    <aside className={`hidden xl:block rounded-2xl border-2 p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
-                      paperMode ? 'bg-[#FFFDF7] border-[#D4BC8B] text-[#1A120B]' : 'bg-[#15121C] border-[#594626] text-[#F7F1E3]'
+                    <aside className={`hidden xl:block rounded-2xl border p-3.5 space-y-2.5 xl:sticky xl:top-20 shadow-sm ${
+                      paperMode ? 'bg-[#FFFBFD] border-pink-200 text-[#1f122b]' : 'exam-q-surface-dark border-pink-300/35 text-pink-50'
                     }`}>
                       {paletteInner}
                     </aside>
@@ -2333,12 +2420,12 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
                       >
                         <div
                           data-mobile-exam-palette="true"
-                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-[#C99B3B] p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
-                            paperMode ? 'bg-[#FFFDF7] text-[#1A120B]' : 'bg-[#15121C] text-[#F7F1E3]'
+                          className={`w-full max-h-[82dvh] overflow-y-auto rounded-t-3xl border-t-2 border-pink-400/60 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] space-y-3 shadow-2xl ${
+                            paperMode ? 'bg-[#FFFBFD] text-[#1f122b]' : 'bg-[#170f2e] text-pink-50'
                           }`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="mx-auto w-12 h-1 rounded-full bg-amber-400/50" />
+                          <div className="mx-auto w-12 h-1 rounded-full bg-pink-400/60" />
                           {paletteInner}
                         </div>
                       </div>
@@ -2357,7 +2444,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   // EXECUTIVE PRESTIGE 1,500-EXAM INTERNATIONAL ENGLISH HUB
   // =========================================================================
   return (
-    <div className="space-y-5">
+    <div data-exam-hall-root="true" className="space-y-4">
       <CoVietExamDraftBanner
         draft={savedDraft}
         onResume={handleResumeEnglishDraft}
@@ -2368,25 +2455,25 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       />
 
       {/* Mobile Ultra-Slim 1-Row Unified Exam Bar (Hides giant CoViet Hero, 4 KPIs, Difficulty & Photo Cards until tapped!) */}
-      <div className="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-[#C99B3B]/50 bg-slate-950/35">
+      <div className="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-2xl border border-pink-300/40 bg-[#1a1030]/75">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-sm shrink-0">🏛️</span>
-          <span className="text-[11.5px] font-black text-white truncate">3,400 Đề IELTS·TOEIC·VSTEP·Cambridge</span>
+          <span className="text-sm shrink-0">🦉</span>
+          <span className="text-[11.5px] font-black truncate">3,400 Đề IELTS·TOEIC·VSTEP·Cambridge</span>
         </div>
         <button
           type="button"
           data-mobile-exam-more-tabs="true"
           onClick={() => setMobileExamExtrasOpen((v) => !v)}
-          className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/45 text-[10px] font-black text-amber-200 shrink-0 cursor-pointer whitespace-nowrap"
+          className="px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/45 text-[10px] font-black text-pink-200 shrink-0 cursor-pointer whitespace-nowrap"
         >
           {mobileExamExtrasOpen ? '▲ Ẩn' : '▾ Mở rộng'}
         </button>
       </div>
 
-      <div className={`${mobileExamExtrasOpen ? 'space-y-2.5' : 'hidden sm:block sm:space-y-5'}`}>
-      <div className="rounded-3xl overflow-hidden border-2 border-[#C99B3B]/65 bg-gradient-to-br from-[#0e1525] via-[#131b2e] to-[#231521] shadow-xl">
+      <div className={`${mobileExamExtrasOpen ? 'space-y-2.5' : 'hidden sm:block sm:space-y-4'}`}>
+      <div data-exam-hero-banner="true" className="rounded-3xl overflow-hidden shadow-xl">
         <CoVietMeanderStrip tone="gold" />
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               <CoVietRedSeal text="KHẢO THÍ QUỐC TẾ" sub="CỔ VIỆT CBT" />

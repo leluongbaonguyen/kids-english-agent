@@ -1,6 +1,11 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, AlertTriangle, Info, AlertCircle, Check, X } from 'lucide-react';
+import {
+  getExamDndState,
+  subscribeExamDnd,
+  shouldAllowToastInExamDnd
+} from '../services/examFocusDndEngine.js';
 
 /**
  * Compacts verbose notification strings cleanly into crisp 1-line app toasts
@@ -20,6 +25,9 @@ export function formatCompactToastMessage(raw = '') {
 
 export function ToastContainer({ toasts, onDismiss }) {
   const [completedIds, setCompletedIds] = useState({});
+  const [examDndActive, setExamDndActive] = useState(() => getExamDndState().active);
+
+  useEffect(() => subscribeExamDnd((st) => setExamDndActive(Boolean(st?.active))), []);
 
   const handleMarkComplete = useCallback(
     (e, toastId) => {
@@ -38,7 +46,11 @@ export function ToastContainer({ toasts, onDismiss }) {
     [onDismiss]
   );
 
-  if (!toasts || toasts.length === 0) return null;
+  const visibleToasts = examDndActive
+    ? (toasts || []).filter((t) => shouldAllowToastInExamDnd(t))
+    : (toasts || []);
+
+  if (!visibleToasts || visibleToasts.length === 0) return null;
 
   const content = (
     <div
@@ -49,7 +61,7 @@ export function ToastContainer({ toasts, onDismiss }) {
       data-compact-toast-stack="true"
       className="fixed top-[calc(env(safe-area-inset-top,0px)+62px)] md:top-[76px] left-1/2 -translate-x-1/2 z-[999980] flex flex-col items-center gap-1.5 w-[min(calc(100vw-20px),440px)] pointer-events-none font-sans select-none"
     >
-      {toasts.map((toast) => {
+      {visibleToasts.map((toast) => {
         const isDone = Boolean(completedIds[toast.id]);
         const isSuccess = toast.type === 'success' || isDone;
         const isError = !isDone && toast.type === 'error';
