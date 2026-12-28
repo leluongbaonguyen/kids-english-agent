@@ -37,11 +37,14 @@ export const DEFAULT_BILLING_CONFIG = Object.freeze({
   hskAutoUnlockThresholdPct: 75,
   autoPurge24hEnabled: true,
   purgeMaxAgeHours: 24,
-  bankName: 'MB Bank (Ngân Hàng Quân Đội)',
-  bankCode: 'MB',
-  bankAccountNumber: '0999888666',
-  bankAccountName: 'KIDS ACADEMY PRO EDUCATION',
+  bankName: 'Techcombank (Ngân Hàng TMCP Kỹ Thương VN)',
+  bankCode: 'TCB',
+  bankBin: '970407',
+  bankAccountNumber: '1904200446',
+  bankAccountName: 'LE LUONG BAO NGUYEN',
   supportZalo: '0999.888.666',
+  qrEnabled: true,
+  qrTemplate: 'compact2',
   pricesVnd: {
     basic: 0,
     advanced: 199000,
@@ -190,21 +193,25 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
 ]);
 
 /**
- * Complete 12-Row Full-System Comparison Matrix (displayed in Upgrade Modal, Guide & Super Admin)
+ * Complete 16-Row Full-System Commercial Comparison Matrix (100% platform coverage — ZERO unmonetized loopholes!)
  */
 export const SYSTEM_FEATURE_MATRIX = Object.freeze([
-  { id: 'en_courses', icon: '🇬🇧', area: 'Khóa học Tiếng Anh 3D', basic: 'L1–L2 (Mở từ L1)', advanced: 'L1–L4 + 4 Kho Bổ Trợ', vip_pro: 'Full L1–L6 (A0→C2) + Poster' },
-  { id: 'zh_hsk', icon: '🇨🇳', area: 'Từ điển & Giáo trình HSK 3.0', basic: 'HSK 1–2 (30 bài đầu)', advanced: 'HSK 1–5 (70 bài 3.0)', vip_pro: 'Full HSK 1–9 + Du học CSC' },
-  { id: 'theory_writing', icon: '📚', area: 'Lý thuyết, Tập viết & Nối–Bỏ từ', basic: '44 IPA & Pinyin cơ bản', advanced: 'Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: 'Full + Chấm khẩu hình AI' },
-  { id: 'exercises_modes', icon: '📝', area: '6 Dạng Siêu Bài Tập', basic: '2 dạng nền tảng', advanced: 'Đủ 6/6 dạng bài tập', vip_pro: 'Đủ 6/6 + Ngân hàng +2.000 học thuật' },
-  { id: 'arena_stages', icon: '🗺️', area: 'Chiến dịch 300 Ải Vượt Cấp', basic: 'Ải 1 – 60', advanced: 'Ải 1 – 180', vip_pro: 'Full 300/300 Ải' },
-  { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D', basic: '3 Game (Lật thẻ, Khủng long, Pet)', advanced: '7 Game (+ Vườn 600, PvZ, Tháp, Mê cung)', vip_pro: 'Full 10 Game (+ Cờ Tỉ Phú, Kho Báu, IQ Show)' },
-  { id: 'exams_suite', icon: '🏛️', area: 'Đề thi IELTS · TOEIC · VSTEP · HSK', basic: '20 đề/kỳ · HSK 1–2 (2 mức khó)', advanced: '500 đề/kỳ · HSK 1–5 (4 mức khó)', vip_pro: 'Full 3.700+ đề · HSK 1–9 (8 mức Địa ngục)' },
-  { id: 'word_export', icon: '📄', area: 'Xuất đề thi & đáp án Word (.docx)', basic: '🔒 Khóa', advanced: '✅ Mở khóa', vip_pro: '✅ Không giới hạn' },
+  { id: 'alphabet_songs', icon: '🔤', area: 'Bảng Chữ Cái Việt–Anh–Trung & 7 Bài Hát Cute', basic: '✅ Miễn phí trọn bộ (Phễu mở đầu)', advanced: '✅ Trọn bộ + Giọng Em Bé', vip_pro: '✅ Trọn bộ + Chấm phát âm AI' },
+  { id: 'en_courses', icon: '🇬🇧', area: 'Khóa học Tiếng Anh 3D & 140 Units', basic: 'L1–L2 (Mở từ Cấp 1)', advanced: 'L1–L4 + 4 Kho Bổ Trợ + 4 Khóa Riêng', vip_pro: 'Full L1–L6 (A0→C2) + 8 Khóa Độc Quyền' },
+  { id: 'posters_3d', icon: '🎨', area: '18 Poster Từ Vựng Minh Họa 3D', basic: '3 Poster đầu (#1–#3)', advanced: '10 Poster (#1–#10)', vip_pro: 'Full 18/18 Poster + AI Chuyển Tranh' },
+  { id: 'zh_hsk', icon: '🇨🇳', area: 'Từ điển & Giáo trình HSK 3.0 (10.896 từ)', basic: 'HSK 1–2 (30 bài đầu)', advanced: 'HSK 1–5 (70 bài 3.0)', vip_pro: 'Full HSK 1–9 + Hồ Sơ Du Học CSC' },
+  { id: 'theory_writing', icon: '📚', area: 'Lý thuyết, Tập viết 214 Bộ & 97 Nối–Bỏ Từ', basic: '44 IPA & Pinyin tự động đọc', advanced: 'Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: 'Full + Chấm khẩu hình AI 6 tầng' },
+  { id: 'exercises_modes', icon: '📝', area: '6 Dạng Siêu Bài Tập & Sổ Chữa Lỗi AI', basic: '2 dạng bài + 10 lỗi gần nhất', advanced: 'Đủ 6/6 dạng + Sổ lỗi AI không giới hạn', vip_pro: 'Đủ 6/6 + Ngân hàng +2.000 học thuật' },
+  { id: 'arena_stages', icon: '🗺️', area: 'Chiến dịch 300 Ải Vượt Cấp', basic: 'Ải 1 – 60', advanced: 'Ải 1 – 180', vip_pro: 'Full 300/300 Ải Chiến Dịch' },
+  { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D & Lật Thẻ', basic: '3 Game (Lật thẻ M1–3, Khủng long, Pet)', advanced: '7 Game (Lật thẻ M1–7, Vườn 600, PvZ...)', vip_pro: 'Full 10 Game (Cờ Tỉ Phú, Kho Báu, Địa Ngục)' },
+  { id: 'exams_suite', icon: '🏛️', area: 'Đề IELTS · TOEIC · VSTEP · Cambridge HSG · HSK', basic: '20 đề/kỳ · HSK 1–2 (2 mức khó)', advanced: '250–500 đề/kỳ · HSK 1–5 (4 mức khó)', vip_pro: 'Full 4.400+ đề (+500 Cambridge HSG · 8 mức khó)' },
+  { id: 'word_export', icon: '📄', area: 'Xuất Đề Thi, Đáp Án & Báo Cáo Word (.docx)', basic: '🔒 Khóa', advanced: '✅ Mở khóa', vip_pro: '✅ Không giới hạn' },
   { id: 'scenarios', icon: '🎭', area: '1.000 Tình Huống Giao Tiếp SQLite', basic: '100 tình huống đầu', advanced: '500 tình huống', vip_pro: 'Full 1.000 tình huống + AI Roleplay' },
-  { id: 'videos_translator', icon: '🎬', area: 'Học viện Video & Dịch Phụ Đề AI', basic: '15 Video HD', advanced: '50 Video HD', vip_pro: '100 Video HD + Dịch Video Whisper AI' },
-  { id: 'multiplayer_zoom', icon: '🎥', area: 'Học Đôi 2–6 Máy & Lớp Zoom', basic: '🔒 Khóa', advanced: '✅ Phòng Học & Chơi 2–6 Máy', vip_pro: '✅ Phòng 2–6 Máy + Lớp Học Zoom Live' },
-  { id: 'ai_tutor', icon: '🤖', area: 'Gia Sư Siêu AI Song Ngữ', basic: '30 lượt hỏi / ngày', advanced: '200 lượt hỏi / ngày', vip_pro: '👑 Không giới hạn lượt hỏi 24/7' }
+  { id: 'videos_translator', icon: '🎬', area: 'Học Viện 100 Video HD & Dịch Video AI', basic: '15 Video HD', advanced: '50 Video HD', vip_pro: '100 Video HD + Dịch Video Whisper AI' },
+  { id: 'multiplayer_zoom', icon: '🎥', area: 'Học Đôi 2–6 Máy (P2P) & Lớp Zoom Live', basic: '🔒 Khóa', advanced: '✅ Phòng Học & Chơi 2–6 Máy', vip_pro: '✅ Phòng 2–6 Máy + Lớp Học Zoom Live' },
+  { id: 'ai_tutor', icon: '🤖', area: 'Gia Sư Siêu AI Song Ngữ Omni', basic: '30 lượt hỏi / ngày', advanced: '200 lượt hỏi / ngày', vip_pro: '👑 Không giới hạn lượt hỏi 24/7' },
+  { id: 'study_planner', icon: '📅', area: 'Đồng Hồ 3D Pomodoro & Lịch Học Thông Minh', basic: 'Chế độ chuẩn', advanced: 'Nhạc tập trung + Báo cáo tuần', vip_pro: 'Full + Đồng bộ Phụ Huynh & Giáo Viên' },
+  { id: 'portals_rbac', icon: '🏫', area: 'Cổng Giáo Viên · Cổng Phụ Huynh · VietQR', basic: 'Theo dõi cơ bản', advanced: 'Giao bài · Nhận xét · Kiểm soát giờ học', vip_pro: 'Full Báo Cáo Lớp + Xuất Word + Ưu tiên' }
 ]);
 
 /**
@@ -1033,6 +1040,38 @@ export const EXCLUSIVE_TIER_COURSES = Object.freeze([
     badge: 'Độc Quyền VIP Pro'
   }
 ]);
+
+export function evaluatePosterPageAccess(pageNumber = 1, { userTier = 'basic', isAdmin = false, lockPaidTiers = true } = {}) {
+  const page = Math.max(1, Number(pageNumber) || 1);
+  if (isAdmin || !lockPaidTiers) return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), summaryText: '' };
+  const requiredTier = page <= 3 ? 'basic' : page <= 10 ? 'advanced' : 'vip_pro';
+  const allowed = hasTierAccess(userTier, requiredTier, false);
+  const tierMeta = getTierMeta(requiredTier);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? ''
+      : `🔒 Poster trang #${page} thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nâng cấp gói để mở trọn 18 Poster 3D!`
+  };
+}
+
+export function evaluateMemoryLevelAccess(levelIndex = 1, { userTier = 'basic', isAdmin = false, lockPaidTiers = true } = {}) {
+  const lv = Math.max(1, Number(levelIndex) || 1);
+  if (isAdmin || !lockPaidTiers) return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), summaryText: '' };
+  const requiredTier = lv <= 3 ? 'basic' : lv <= 7 ? 'advanced' : 'vip_pro';
+  const allowed = hasTierAccess(userTier, requiredTier, false);
+  const tierMeta = getTierMeta(requiredTier);
+  return {
+    allowed,
+    requiredTier,
+    tierMeta,
+    summaryText: allowed
+      ? ''
+      : `🔒 Lật Thẻ 3D Màn #${lv} thuộc ${tierMeta.icon} Gói ${tierMeta.name} — Nâng cấp để mở đủ 10 màn & đấu PvP!`
+  };
+}
 
 export function evaluateExclusiveCourseAccess(courseOrId, { userTier = 'basic', isAdmin = false } = {}) {
   const course =

@@ -14,7 +14,7 @@
  *    - 5 Thanh điệu & 4 Quy tắc Biến điệu vàng (3+3, 不, 一, 儿化)
  * 3. Phòng Luyện Cặp Âm Hay Nhầm (Minimal Pairs) & Mini-Quiz Thử Tai Nghe Song Ngữ thưởng ⭐!
  */
-import { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry.js';
 import {
   Volume2,
@@ -26,7 +26,10 @@ import {
   ChevronDown,
   ChevronUp,
   Headphones,
-  RotateCw
+  RotateCw,
+  Play,
+  Pause,
+  Square
 } from 'lucide-react';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import FoldableSection from './FoldableSection.jsx';
@@ -57,6 +60,16 @@ import { buildPhoneticRuleVietnameseScript } from '../utils/theorySpeechBuilder.
 import GlobalSpeechControlBar from './GlobalSpeechControlBar.jsx';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
+import { speakWithCuteVoice } from '../utils/alphabetSongPlayer.js';
+import {
+  getLocalSubscriptionState,
+  subscribeSubscriptionState,
+  getEffectiveUserTier,
+  isAdminUnrestricted,
+  evaluateCapabilityAccess,
+  openSubscriptionUpgradeModal
+} from '../services/subscriptionTierEngine.js';
+import TierLockedGateOverlay from './TierLockedGateOverlay.jsx';
 
 const ConnectedSpeechMasterStudio = lazyWithRetry(() => import('./ConnectedSpeechMasterStudio.jsx'));
 const BilingualAlphabetMasterPanel = lazyWithRetry(() => import('./BilingualAlphabetMasterPanel.jsx'));
@@ -132,6 +145,29 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
 
   const [slowMode, setSlowMode] = useState(false);
   const [showAudioControls, setShowAudioControls] = useState(false);
+  const [cuteVoiceOn, setCuteVoiceOn] = useState(false);
+  const [subState, setSubState] = useState(() => getLocalSubscriptionState());
+  const currentUserObj = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  }, []);
+  const effectiveTier = getEffectiveUserTier(currentUserObj);
+  const isAdminUser = isAdminUnrestricted(currentUserObj);
+  useEffect(() => subscribeSubscriptionState(setSubState), []);
+  const connectedSpeechAccess = useMemo(
+    () => evaluateCapabilityAccess('connected_speech', { userTier: effectiveTier, isAdmin: isAdminUser, lockPaidTiers: subState?.billingConfig?.lockPaidTiers !== false }),
+    [effectiveTier, isAdminUser, subState?.billingConfig?.lockPaidTiers]
+  );
+
+  // ── Auto-Read Phonetics Chart Engine (44 English IPA + Chinese Pinyin Initials/Finals/4-Tones) ──
+  const [autoReadState, setAutoReadState] = useState({ running: false, kind: '', idx: 0, total: 0, label: '' });
+  const autoReadTimerRef = useRef(null);
+  const stopPhoneticAutoRead = useCallback(() => {
+    if (autoReadTimerRef.current) clearTimeout(autoReadTimerRef.current);
+    autoReadTimerRef.current = null;
+    setAutoReadState({ running: false, kind: '', idx: 0, total: 0, label: '' });
+    try { window.speechSynthesis?.cancel(); } catch {}
+  }, []);
+  useEffect(() => () => { if (autoReadTimerRef.current) clearTimeout(autoReadTimerRef.current); }, []);
 
   // ── English IPA State ──
   const [enCategory, setEnCategory] = useState('all'); // 'all' | 'monophthong' | 'diphthong' | 'consonant'
@@ -211,18 +247,106 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
   // ── Speech Helpers ──
   const playEnSample = useCallback((wordText) => {
     if (!wordText) return;
+    if (cuteVoiceOn) {
+      speakWithCuteVoice(wordText, { lang: 'en', voiceStyle: 'baby_cute', slow: slowMode });
+      return;
+    }
     speakWord(wordText, { slow: slowMode, delayMs: 0 });
-  }, [slowMode]);
+  }, [slowMode, cuteVoiceOn]);
 
   const playZhSyllableOrWord = useCallback((textToSpeak, fallbackLabel = '') => {
     const clean = String(textToSpeak || '').trim();
     if (!clean) return;
+    if (cuteVoiceOn) {
+      speakWithCuteVoice(clean, { lang: 'zh', voiceStyle: 'baby_cute', slow: slowMode });
+      return;
+    }
     speakChineseWord(clean, fallbackLabel, {
       slow: slowMode,
       zhMode: 'natural',
       delayMs: 0
     });
-  }, [slowMode]);
+  }, [slowMode, cuteVoiceOn]);
+
+  const startAutoReadEnglishIpa = useCallback((soundList) => {
+    const list = Array.isArray(soundList) && soundList.length > 0 ? soundList : ALL_ENGLISH_IPA_SOUNDS;
+    stopPhoneticAutoRead();
+    let idx = 0;
+    const step = () => {
+      if (idx >= list.length) {
+        stopPhoneticAutoRead();
+        addToast?.(`🎉 Đã tự động đọc xong trọn bộ ${list.length} âm IPA Tiếng Anh!`, 'success');
+        return;
+      }
+      const sound = list[idx];
+      setSelectedIpa(sound);
+      setAutoReadState({
+        running: true,
+        kind: 'en_ipa',
+        idx: idx + 1,
+        total: list.length,
+        label: `${sound.symbol} — ${sound.sampleWord?.word || ''} (${sound.sampleWord?.meaning || ''})`
+      });
+      const sampleText = sound.examples?.length
+        ? `${sound.sampleWord.word}. ${sound.examples[0].word}`
+        : sound.sampleWord?.word || '';
+      playEnSample(sampleText);
+      idx += 1;
+      autoReadTimerRef.current = setTimeout(step, slowMode ? 2800 : 2100);
+    };
+    step();
+  }, [stopPhoneticAutoRead, playEnSample, slowMode, addToast]);
+
+  const startAutoReadChinesePinyin = useCallback((mode = 'initials') => {
+    stopPhoneticAutoRead();
+    if (mode === '4tones') {
+      const tones = [1, 2, 3, 4];
+      let idx = 0;
+      const step = () => {
+        if (idx >= tones.length) {
+          stopPhoneticAutoRead();
+          return;
+        }
+        const t = tones[idx];
+        setActiveTone(t);
+        const built = buildPinyinSyllableWithTone(builderInit, builderFinal, t);
+        if (built) {
+          setSelectedSyllableCell(built);
+          const hit = EXACT_PINYIN_SAMPLES.get(built.marked.toLowerCase()) || PLAIN_PINYIN_SAMPLES.get(built.plain.toLowerCase());
+          playZhSyllableOrWord(hit?.hanzi || built.marked);
+          setAutoReadState({ running: true, kind: 'zh_tones', idx: idx + 1, total: 4, label: `Thanh ${t}: ${built.marked}` });
+        }
+        idx += 1;
+        autoReadTimerRef.current = setTimeout(step, slowMode ? 2200 : 1650);
+      };
+      step();
+      return;
+    }
+
+    const list = mode === 'finals' ? PINYIN_FINALS_LIST : PINYIN_INITIALS_LIST;
+    let idx = 0;
+    const step = () => {
+      if (idx >= list.length) {
+        stopPhoneticAutoRead();
+        addToast?.(`🎉 Đã tự động đọc xong ${list.length} âm Pinyin!`, 'success');
+        return;
+      }
+      const item = list[idx];
+      if (mode === 'finals') setSelectedFinal(item);
+      else setSelectedInitial(item);
+      setAutoReadState({
+        running: true,
+        kind: mode === 'finals' ? 'zh_finals' : 'zh_initials',
+        idx: idx + 1,
+        total: list.length,
+        label: `${item.symbol} (${item.sampleHanzi || item.samplePinyin || ''})`
+      });
+      playZhSyllableOrWord(item.sampleHanzi || item.samplePinyin || item.symbol);
+      idx += 1;
+      autoReadTimerRef.current = setTimeout(step, slowMode ? 2400 : 1750);
+    };
+    step();
+  }, [stopPhoneticAutoRead, builderInit, builderFinal, playZhSyllableOrWord, slowMode, addToast]);
 
   const handleSelectSyllable = useCallback((initId, finId, toneNum) => {
     const built = buildPinyinSyllableWithTone(initId, finId, toneNum);
@@ -394,6 +518,20 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           <div className="flex items-center justify-center gap-2 flex-wrap shrink-0">
             <button
               type="button"
+              onClick={() => setCuteVoiceOn((v) => !v)}
+              className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
+                cuteVoiceOn
+                  ? 'rose-btn-primary'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+              }`}
+              title="Bật giọng em bé siêu cute cho bảng phiên âm"
+            >
+              <span>🍼</span>
+              <span>{cuteVoiceOn ? 'Giọng Em Bé: BẬT' : 'Giọng Em Bé'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSlowMode((s) => !s)}
               className={`px-3.5 py-2 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition touch-anchor-btn whitespace-nowrap ${
                 slowMode
@@ -562,10 +700,10 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             </span>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-black leading-snug truncate">
-                Bảng Chữ Cái Tiếng Anh (26 A–Z · 12 Tổ Hợp) &amp; Tiếng Trung (23 Thanh · 24 Vận · 37 Chú Âm · 8 Nét)
+                Bảng Chữ Cái Việt (29) · Anh (26 A–Z) · Trung (Pinyin · 37 Chú Âm · 8 Nét) &amp; 7 Bài Hát Bé Bông
               </div>
               <div className="text-[10.5px] opacity-90 truncate">
-                Tự động đọc lần lượt A→Z &amp; Pinyin • Khẩu hình chi tiết • Quiz nhận diện mặt chữ (+2⭐)
+                Giọng em bé siêu cute • Karaoke theo từng chữ • 6 dấu Việt &amp; 5 thanh Trung • Quiz 3 ngôn ngữ (+2⭐)
               </div>
             </div>
           </div>
@@ -591,18 +729,26 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
-      {/* TAB 0: CONNECTED SPEECH & CONVERSATIONAL ELLIPSIS STUDIO (v104)        */}
-      {/* ══════════════════════════════════════════════════════════════════════ */}
+      {/* TAB 0: CONNECTED SPEECH & CONVERSATIONAL ELLIPSIS STUDIO (v104 + 3-Tier Commercial Lock) */}
       {activeChart === 'connected' && (
-        <Suspense
-          fallback={
-            <div className="p-8 rounded-3xl bg-slate-900/90 border border-white/10 text-center text-xs font-bold text-cyan-200">
-              ✨ Đang mở Kho Nối Từ • Nuốt Âm &amp; Bỏ Từ Giao Tiếp (Anh–Trung)...
-            </div>
-          }
-        >
-          <ConnectedSpeechMasterStudio addToast={addToast} onNavigateTab={onNavigateTab} />
-        </Suspense>
+        connectedSpeechAccess.allowed ? (
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl bg-slate-900/90 border border-white/10 text-center text-xs font-bold text-cyan-200">
+                ✨ Đang mở Kho Nối Từ • Nuốt Âm &amp; Bỏ Từ Giao Tiếp (Anh–Trung)...
+              </div>
+            }
+          >
+            <ConnectedSpeechMasterStudio addToast={addToast} onNavigateTab={onNavigateTab} />
+          </Suspense>
+        ) : (
+          <TierLockedGateOverlay
+            requiredTier="advanced"
+            title="Kho 97 Mẫu Nối Từ · Nuốt Âm & Bỏ Từ Giao Tiếp"
+            summaryText={connectedSpeechAccess.summaryText}
+            onBack={() => setActiveChart('en')}
+          />
+        )
       )}
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
@@ -610,6 +756,51 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {activeChart === 'en' && (
         <div className="space-y-5 animate-fadeIn">
+          {/* Auto-Read Studio Bar for 44 IPA */}
+          <div
+            data-phonetic-autoread-bar="en"
+            className="studio-surface rounded-3xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border border-pink-300/45"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
+                <span>🔊 Tự Động Đọc Trọn Bảng 44 Âm IPA</span>
+                {autoReadState.running && autoReadState.kind === 'en_ipa' && (
+                  <span className="px-2 py-0.5 rounded-full bg-pink-500/30 border border-pink-300 text-[10px] font-mono-code text-pink-100">
+                    {autoReadState.idx}/{autoReadState.total}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-pink-200/90 truncate">
+                {autoReadState.running && autoReadState.kind === 'en_ipa'
+                  ? `Đang đọc: ${autoReadState.label}`
+                  : 'Tự đọc lần lượt từng ký hiệu IPA + từ mẫu + tự động mở thẻ khẩu hình miệng'}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              {autoReadState.running && autoReadState.kind === 'en_ipa' ? (
+                <button
+                  type="button"
+                  onClick={stopPhoneticAutoRead}
+                  className="px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  <span>Dừng Đọc</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-autoread-ipa-all="true"
+                    onClick={() => startAutoReadEnglishIpa(filteredEn)}
+                    className="rose-btn-primary px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Đọc Tự Động ({filteredEn.length} âm)</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
           {/* Search & Filter Toolbar */}
           <div className="rounded-3xl bg-slate-950/90 border border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-lg">
             <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
@@ -1002,6 +1193,67 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {activeChart === 'zh' && (
         <div className="space-y-5 animate-fadeIn">
+          {/* Auto-Read Studio Bar for Chinese Pinyin */}
+          <div
+            data-phonetic-autoread-bar="zh"
+            className="studio-surface rounded-3xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 border border-pink-300/45"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
+                <span>🔊 Tự Động Đọc Bảng Pinyin Tiếng Trung</span>
+                {autoReadState.running && autoReadState.kind.startsWith('zh_') && (
+                  <span className="px-2 py-0.5 rounded-full bg-pink-500/30 border border-pink-300 text-[10px] font-mono-code text-pink-100">
+                    {autoReadState.idx}/{autoReadState.total}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-pink-200/90 truncate">
+                {autoReadState.running && autoReadState.kind.startsWith('zh_')
+                  ? `Đang đọc: ${autoReadState.label}`
+                  : 'Chọn đọc tự động 21 Thanh mẫu, 36 Vận mẫu hoặc chạy liền 4 Thanh điệu (ā → á → ǎ → à)'}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              {autoReadState.running && autoReadState.kind.startsWith('zh_') ? (
+                <button
+                  type="button"
+                  onClick={stopPhoneticAutoRead}
+                  className="px-3.5 py-2 rounded-xl bg-rose-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  <span>Dừng Đọc</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-autoread-pinyin-initials="true"
+                    onClick={() => { setZhSection('initials_finals'); startAutoReadChinesePinyin('initials'); }}
+                    className="rose-btn-primary px-3 py-1.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>21 Thanh Mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setZhSection('initials_finals'); startAutoReadChinesePinyin('finals'); }}
+                    className="rose-btn-soft px-3 py-1.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>36 Vận Mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setZhSection('matrix'); startAutoReadChinesePinyin('4tones'); }}
+                    className="rose-btn-soft px-3 py-1.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>Đọc 4 Thanh Điệu</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
           {/* Sub-section Switcher (EXACT 2×2 on mobile / 4×1 on desktop) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-2 rounded-[22px] sm:rounded-3xl bg-slate-950/95 border border-white/[0.08]">
             {[

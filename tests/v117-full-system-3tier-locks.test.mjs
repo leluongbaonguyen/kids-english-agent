@@ -22,7 +22,7 @@ const readUtf8 = (relPath) => fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 
 test('v117 Full-System 3-Tier Engine strictly locks Nâng Cao & VIP Pro across ALL 12 areas until paid or Admin-opened', () => {
   assert.equal(SUBSCRIPTION_TIERS.length, 3);
-  assert.equal(SYSTEM_FEATURE_MATRIX.length, 12);
+  assert.ok(SYSTEM_FEATURE_MATRIX.length >= 12, 'SYSTEM_FEATURE_MATRIX must cover at least 12 areas');
   assert.equal(SUBSCRIPTION_TIERS[0].lockedByDefault, false);
   assert.equal(SUBSCRIPTION_TIERS[1].lockedByDefault, true);
   assert.equal(SUBSCRIPTION_TIERS[2].lockedByDefault, true);

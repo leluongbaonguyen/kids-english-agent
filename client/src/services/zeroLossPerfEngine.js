@@ -92,32 +92,28 @@ export function installZeroLossPerfEngine({ getActiveTab } = {}) {
   let lastScrollY = window.scrollY || 0;
   const onFastScroll = (ev) => {
     const now = performance.now();
-    // Ignore tiny scroll jitter (<14px on window scroll) to avoid unnecessary root attribute churn
+    // Ignore tiny scroll jitter (<24px) and avoid mutating root <html> attributes during active scroll
+    // (root attribute churn forces full-document style recalculation across thousands of nodes!).
     if (ev?.target === document || ev?.target === window) {
       const curY = window.scrollY || 0;
-      if (!isFastScrolling && Math.abs(curY - lastScrollY) < 14) {
+      if (!isFastScrolling && Math.abs(curY - lastScrollY) < 24) {
         return;
       }
       lastScrollY = curY;
     }
-    if (now - lastScrollSignal < 60 && isFastScrolling) {
+    if (now - lastScrollSignal < 80 && isFastScrolling) {
       if (scrollResetTimer) window.clearTimeout(scrollResetTimer);
       scrollResetTimer = window.setTimeout(() => {
         isFastScrolling = false;
-        root.removeAttribute('data-fast-scrolling');
-      }, 220);
+      }, 180);
       return;
     }
     lastScrollSignal = now;
-    if (!isFastScrolling) {
-      isFastScrolling = true;
-      root.setAttribute('data-fast-scrolling', 'true');
-    }
+    isFastScrolling = true;
     if (scrollResetTimer) window.clearTimeout(scrollResetTimer);
     scrollResetTimer = window.setTimeout(() => {
       isFastScrolling = false;
-      root.removeAttribute('data-fast-scrolling');
-    }, 220);
+    }, 180);
   };
 
   const onReclaimRequest = () => {

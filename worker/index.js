@@ -154,6 +154,9 @@ const EDGE_VAPID_TTL_MS = 3600000;
 const EDGE_ZOOM_ROOMS_TTL_MS = 12000;
 const EDGE_CHAT_LIST_TTL_MS = 3000;
 const EDGE_SCENARIO_THEMES_TTL_MS = 20000;
+const EDGE_BILLING_ME_TTL_MS = 20000;
+const EDGE_PORTAL_TTL_MS = 15000;
+const EDGE_USER_CACHE_MAX_ENTRIES = 4096;
 
 const edgeBootstrapCache = {
   data: null,
@@ -186,6 +189,74 @@ const edgeZoomRoomsCache = new Map(); // 'host'|'student' -> { data, expiresAt, 
 const edgeCommunityChatCache = new Map(); // `${channel}:${limit}` -> { data, expiresAt, inflight }
 const edgeTtsInflight = new Map(); // hashHex -> Promise<{ audioBytes, contentType, modelTag, speakerTag, zhNativeActor } | null>
 const edgeScenarioThemesCache = new Map(); // userId -> { data, expiresAt, inflight }
+const edgeBillingMeCache = new Map(); // userId -> { data, expiresAt, inflight }
+const edgePortalOverviewCache = new Map(); // `${role}:${userId}` -> { data, expiresAt, inflight }
+
+function invalidateUserBillingEdgeCache(userId = null) {
+  if (!userId) {
+    edgeBillingMeCache.clear();
+    return;
+  }
+  edgeBillingMeCache.delete(String(userId));
+}
+
+function invalidatePortalEdgeCache(keyOrPrefix = '') {
+  if (!keyOrPrefix) {
+    edgePortalOverviewCache.clear();
+    return;
+  }
+  for (const k of edgePortalOverviewCache.keys()) {
+    if (k.startsWith(keyOrPrefix)) edgePortalOverviewCache.delete(k);
+  }
+}
+
+async function getCoalescedUserBillingMe(getAdminStub, user) {
+  const uid = String(user?.id || '');
+  if (!uid) return null;
+  const now = Date.now();
+  const entry = edgeBillingMeCache.get(uid);
+  if (entry?.data && now < entry.expiresAt) return entry.data;
+  if (entry?.inflight) return entry.inflight;
+  if (edgeBillingMeCache.size >= EDGE_USER_CACHE_MAX_ENTRIES) {
+    const oldest = edgeBillingMeCache.keys().next().value;
+    if (oldest) edgeBillingMeCache.delete(oldest);
+  }
+  const job = (async () => {
+    const data = await getAdminStub().getUserBillingOverview(user);
+    edgeBillingMeCache.set(uid, { data, expiresAt: Date.now() + EDGE_BILLING_ME_TTL_MS, inflight: null });
+    return data;
+  })();
+  edgeBillingMeCache.set(uid, { data: entry?.data || null, expiresAt: entry?.expiresAt || 0, inflight: job });
+  try {
+    return await job;
+  } catch (err) {
+    edgeBillingMeCache.delete(uid);
+    throw err;
+  }
+}
+
+async function getCoalescedPortalOverview(cacheKey, fetcher) {
+  const now = Date.now();
+  const entry = edgePortalOverviewCache.get(cacheKey);
+  if (entry?.data && now < entry.expiresAt) return entry.data;
+  if (entry?.inflight) return entry.inflight;
+  if (edgePortalOverviewCache.size >= EDGE_USER_CACHE_MAX_ENTRIES) {
+    const oldest = edgePortalOverviewCache.keys().next().value;
+    if (oldest) edgePortalOverviewCache.delete(oldest);
+  }
+  const job = (async () => {
+    const data = await fetcher();
+    edgePortalOverviewCache.set(cacheKey, { data, expiresAt: Date.now() + EDGE_PORTAL_TTL_MS, inflight: null });
+    return data;
+  })();
+  edgePortalOverviewCache.set(cacheKey, { data: entry?.data || null, expiresAt: entry?.expiresAt || 0, inflight: job });
+  try {
+    return await job;
+  } catch (err) {
+    edgePortalOverviewCache.delete(cacheKey);
+    throw err;
+  }
+}
 
 async function hashBearerTokenForCache(token) {
   const bytes = new TextEncoder().encode(String(token || ''));
@@ -2546,6 +2617,8 @@ export default {
         if (subPath === 'billing/config' && method === 'PUT') {
           const body = await safeReadBody(request, 16384);
           const result = await adminStub.updateBillingConfig(body || {}, actorName);
+          invalidateUserBillingEdgeCache();
+          invalidatePortalEdgeCache('parent:');
           return replyAdmin(result, result.ok ? 200 : 400);
         }
 
@@ -2556,11 +2629,14 @@ export default {
           if (!orderId.ok || !orderId.value) return replyAdmin({ ok: false, error: 'Invalid order id' }, 400);
           if (action === 'approve') {
             const result = await adminStub.approveTopUpOrder(orderId.value, actorName);
+            invalidateUserBillingEdgeCache();
+            invalidatePortalEdgeCache('parent:');
             return replyAdmin(result, result.ok ? 200 : (result.status || 400));
           }
           if (action === 'reject') {
             const body = await safeReadBody(request, 4096);
             const result = await adminStub.rejectTopUpOrder(orderId.value, body?.reason || '', actorName);
+            invalidateUserBillingEdgeCache();
             return replyAdmin(result, result.ok ? 200 : (result.status || 400));
           }
         }
@@ -2582,7 +2658,27 @@ export default {
           if (!targetUid.ok || !targetUid.value) return replyAdmin({ ok: false, error: 'Invalid user id' }, 400);
           const body = await safeReadBody(request, 4096);
           const result = await adminStub.setUserSubscription(targetUid.value, body || {}, actorName);
+          invalidateUserBillingEdgeCache(targetUid.value);
+          invalidatePortalEdgeCache('parent:');
           return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+
+        // Admin Role-Student Links (Assign students to Teachers & Parents)
+        if (subPath === 'role-links' && method === 'GET') {
+          return replyAdmin({ ok: true, links: await adminStub.listRoleStudentLinks() }, 200);
+        }
+        if (subPath === 'role-links' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.upsertRoleStudentLink(body || {}, actorName);
+          invalidatePortalEdgeCache();
+          return replyAdmin(result, result.ok ? 200 : (result.status || 400));
+        }
+        if (subPath.startsWith('role-links/') && method === 'DELETE') {
+          const linkId = safeDecodeUriComponent(subPath.slice('role-links/'.length));
+          if (!linkId.ok || !linkId.value) return replyAdmin({ ok: false, error: 'Invalid link id' }, 400);
+          const result = await adminStub.deleteRoleStudentLink(linkId.value, actorName);
+          invalidatePortalEdgeCache();
+          return replyAdmin(result, 200);
         }
 
         if (subPath === 'retention/purge-now' && method === 'POST') {
@@ -4565,13 +4661,13 @@ export default {
       return jsonResponse(res, res.ok ? 200 : (res.status || 400), reqHeaders);
     }
 
-    // 6.45 Authenticated Learner 3-Tier Subscription, Top-Up & Sequential Auto-Unlock API
+    // 6.45 Authenticated Learner 3-Tier Subscription, Top-Up & Sequential Auto-Unlock API (2,000-User Edge-Cached!)
     if (url.pathname === '/api/v1/billing/me' && method === 'GET') {
       const token = extractBearerToken(request);
       const user = await verifyTokenCached(getAdminStub, token);
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
-      const res = await getAdminStub().getUserBillingOverview(user);
-      return jsonResponse({ ok: true, data: res }, 200, reqHeaders);
+      const res = await getCoalescedUserBillingMe(getAdminStub, user);
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=10' });
     }
 
     if (url.pathname === '/api/v1/billing/orders' && method === 'POST') {
@@ -4582,6 +4678,7 @@ export default {
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 4096);
       const res = await getAdminStub().createTopUpOrder(user, body || {});
+      invalidateUserBillingEdgeCache(user.id);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
@@ -4593,6 +4690,7 @@ export default {
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
       const res = await getAdminStub().redeemVoucherCode(user, body?.code || '');
+      invalidateUserBillingEdgeCache(user.id);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
@@ -4604,6 +4702,7 @@ export default {
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
       const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '');
+      invalidateUserBillingEdgeCache(user.id);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
@@ -4613,6 +4712,81 @@ export default {
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
       const res = await getAdminStub().autoUnlockProgressionLevel(user, body || {});
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    // 6.46 Role-Exact Teacher Portal APIs (Strict teacher/admin RBAC)
+    if (url.pathname === '/api/v1/teacher/overview' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      if (!['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Chỉ Giáo Viên hoặc Siêu Admin mới được truy cập.' }, 403, reqHeaders);
+      }
+      const res = await getCoalescedPortalOverview(`teacher:${user.id}`, () => getAdminStub().getTeacherPortalOverview(user));
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=10' });
+    }
+
+    if (url.pathname === '/api/v1/teacher/assignments' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().createTeacherAssignment(user, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/teacher/assignments/') && (method === 'PUT' || method === 'DELETE')) {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const asgId = safeDecodeUriComponent(url.pathname.slice('/api/v1/teacher/assignments/'.length));
+      if (!asgId.ok || !asgId.value) return jsonResponse({ ok: false, error: 'Invalid id' }, 400, reqHeaders);
+      const res = method === 'DELETE'
+        ? await getAdminStub().deleteTeacherAssignment(user, asgId.value)
+        : await getAdminStub().gradeTeacherAssignment(user, asgId.value, await safeReadBody(request, 4096));
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/teacher/notes' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().createTeacherStudentNote(user, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    // 6.47 Role-Exact Parent Portal APIs (Strict parent/admin RBAC)
+    if (url.pathname === '/api/v1/parent/overview' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      if (!['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Chỉ Phụ Huynh hoặc Siêu Admin mới được truy cập.' }, 403, reqHeaders);
+      }
+      const res = await getCoalescedPortalOverview(`parent:${user.id}`, () => getAdminStub().getParentPortalOverview(user));
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=10' });
+    }
+
+    if (url.pathname === '/api/v1/parent/controls' && method === 'PUT') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 4096);
+      const res = await getAdminStub().saveParentChildControls(user, body || {});
+      invalidatePortalEdgeCache(`parent:${user.id}`);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 

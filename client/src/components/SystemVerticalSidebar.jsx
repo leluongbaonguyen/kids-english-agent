@@ -92,6 +92,8 @@ export const SIDEBAR_ROUTE_GROUPS = [
     iconBgCls: 'bg-pink-500/15 border-pink-400/30',
     items: [
       { id: 'home', icon: '🏠', label: 'Trung Tâm Học Tập', desc: 'Tổng quan tiến độ học tập' },
+      { id: 'teacher_portal', icon: '👩‍🏫', label: 'Cổng Giáo Viên', desc: 'Lớp học, giao & chấm bài, nhận xét & Zoom', badge: 'GV', allowedRoles: ['teacher', 'admin'] },
+      { id: 'parent_portal', icon: '👨‍👩‍👧', label: 'Cổng Phụ Huynh', desc: 'Tiến độ con, giờ học, giáo viên & VietQR', badge: 'PH', allowedRoles: ['parent', 'admin'] },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch & Lịch Học', desc: 'Lịch trình, dinh dưỡng & chuông nhắc', minhAnhOnly: true },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' }
     ]
@@ -104,7 +106,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
     iconBgCls: 'bg-cyan-500/15 border-cyan-400/30',
     items: [
       { id: 'flashcards', icon: '📚', label: 'Kho Từ Vựng Anh 3D', desc: '1,500+ từ minh họa, IPA & phát âm' },
-      { id: 'english_exams', icon: '🏛️', label: '1,500 Đề IELTS·TOEIC·VSTEP', desc: '500 IELTS · 500 TOEIC/Topic · 500 VSTEP', badge: '1,500' },
+      { id: 'english_exams', icon: '🏛️', label: '2,000 Đề IELTS·TOEIC·VSTEP·Cam', desc: '500 IELTS · 500 TOEIC · 500 VSTEP · +500 Cambridge HSG', badge: '2,000' },
       { id: 'exam_guide', icon: '📘', label: 'Cẩm Nang & Quy Tắc Đề Thi', desc: 'Hướng dẫn cấu trúc HSK·IELTS·TOEIC·VSTEP', badge: 'NEW' },
       { id: 'english_theory', icon: '📖', label: 'Lý Thuyết Tiếng Anh', desc: 'Bách khoa ngữ pháp A0–C2 & IELTS' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan 50 từ/trang' },
@@ -509,8 +511,13 @@ function SystemVerticalSidebarInner({
   const normalizedQuery = useMemo(() => normalizeSearchText(searchQuery), [searchQuery]);
 
   const filteredRouteGroups = useMemo(() => {
+    const userRole = String(currentUser?.role || 'student').toLowerCase();
     return SIDEBAR_ROUTE_GROUPS.map((group) => {
-      const scoped = group.items.filter((item) => !item.minhAnhOnly || canUseDailyPlanner);
+      const scoped = group.items.filter((item) => {
+        if (item.minhAnhOnly && !canUseDailyPlanner) return false;
+        if (Array.isArray(item.allowedRoles) && !item.allowedRoles.includes(userRole)) return false;
+        return true;
+      });
       const matched = normalizedQuery
         ? scoped.filter(
             (item) =>

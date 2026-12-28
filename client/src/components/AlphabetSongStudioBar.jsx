@@ -1,10 +1,21 @@
 import { useState, useEffect } from 'react';
 import { Play, Pause, Square, Repeat, Music, Mic, Volume2, VolumeX, Sparkles } from 'lucide-react';
-import { ALPHABET_SONGS, alphabetSongPlayer } from '../utils/alphabetSongPlayer.js';
+import { ALPHABET_SONGS, VOICE_STYLE_PROFILES, alphabetSongPlayer } from '../utils/alphabetSongPlayer.js';
 
 const SONG_LIST_BY_LANG = {
+  vi: ['vi_abc', 'vi_tones'],
   en: ['en_abc', 'en_phonics'],
   zh: ['zh_initials', 'zh_finals', 'zh_tones']
+};
+
+const SONG_SHORT_NAMES = {
+  vi_abc: '29 Chữ Việt',
+  vi_tones: '6 Dấu Thanh',
+  en_abc: 'ABC Twinkle',
+  en_phonics: 'Phonics A→Z',
+  zh_initials: '23 Thanh Mẫu',
+  zh_finals: '24 Vận Mẫu',
+  zh_tones: '5 Thanh Điệu'
 };
 
 const TEMPO_PRESETS = [
@@ -14,7 +25,7 @@ const TEMPO_PRESETS = [
   { value: 1.2, label: '1.2× Vui' }
 ];
 
-export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange, onSongComplete }) {
+export default function AlphabetSongStudioBar({ lang = 'vi', onActiveStepChange }) {
   const [snap, setSnap] = useState(() => alphabetSongPlayer.getSnapshot());
 
   useEffect(() => {
@@ -28,20 +39,15 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
     });
   }, [lang, onActiveStepChange]);
 
-  useEffect(() => {
-    if (!snap.playing && snap.stepIndex === 0 && onSongComplete) {
-      // handled cleanly inside player
-    }
-  }, [snap.playing, snap.stepIndex, onSongComplete]);
-
   const songIds = SONG_LIST_BY_LANG[lang] || SONG_LIST_BY_LANG.en;
   const currentSong = ALPHABET_SONGS[snap.songId] || ALPHABET_SONGS[songIds[0]];
+  const activeVoice = VOICE_STYLE_PROFILES.find((v) => v.id === snap.voiceStyle) || VOICE_STYLE_PROFILES[0];
   const progressPct = snap.totalSteps > 0 ? Math.round(((snap.stepIndex + (snap.playing ? 1 : 0)) / snap.totalSteps) * 100) : 0;
 
   return (
     <section
       data-alphabet-song-studio="true"
-      className="studio-surface rounded-3xl p-3.5 sm:p-4 space-y-3 border border-pink-300/45"
+      className="studio-surface rounded-3xl p-3.5 sm:p-4 space-y-3 border border-pink-300/50"
     >
       {/* Row 1: Header + Song Track Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
@@ -52,7 +58,7 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-pink-200">
               <Sparkles className="w-3 h-3 text-pink-300" />
-              <span>Phòng Nhạc &amp; Karaoke Bảng Chữ Cái</span>
+              <span>Phòng Nhạc Em Bé Siêu Cute · {activeVoice.icon} {activeVoice.label}</span>
             </div>
             <h3 className="text-xs sm:text-sm font-black text-white leading-tight truncate">
               {currentSong.title}
@@ -76,34 +82,34 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
                     : 'bg-[#1a1033]/80 border-pink-300/30 text-pink-100 hover:border-pink-200'
                 }`}
               >
-                {s.icon} {id === 'en_abc' ? 'ABC Twinkle' : id === 'en_phonics' ? 'Phonics A→Z' : id === 'zh_initials' ? '23 Thanh Mẫu' : id === 'zh_finals' ? '24 Vận Mẫu' : '5 Thanh Điệu'}
+                {s.icon} {SONG_SHORT_NAMES[id] || id}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Row 2: Live Karaoke Display Bar */}
-      <div className="rounded-2xl px-3.5 py-2.5 bg-[#120b24]/85 border border-pink-300/30 space-y-2">
+      {/* Row 2: Live Cute Karaoke Display Bar */}
+      <div className="rounded-2xl px-3.5 py-2.5 bg-[#120b24]/88 border border-pink-300/35 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
-              className={`min-w-[44px] h-10 px-2 rounded-xl flex items-center justify-center text-base sm:text-lg font-black font-heading shrink-0 transition ${
-                snap.playing ? 'rose-btn-primary' : 'bg-white/10 text-pink-200 border border-pink-300/30'
+              className={`min-w-[46px] h-11 px-2.5 rounded-2xl flex items-center justify-center text-base sm:text-xl font-black font-heading shrink-0 transition ${
+                snap.playing ? 'rose-btn-primary ring-2 ring-amber-200/80' : 'bg-white/10 text-pink-200 border border-pink-300/30'
               }`}
             >
               {snap.currentStep?.label || currentSong.icon}
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-black text-white truncate">
+              <div className="text-xs sm:text-sm font-black text-white truncate">
                 {snap.playing
-                  ? snap.currentStep?.subLabel || 'Đang hát...'
+                  ? snap.currentStep?.subLabel || 'Bé Bông đang hát...'
                   : `${currentSong.subtitle} — bấm Phát để cùng hát!`}
               </div>
               <div className="text-[10px] text-pink-200/85 font-mono-code">
                 {snap.playing
-                  ? `Đang hát nhịp ${Math.min(snap.stepIndex + 1, snap.totalSteps)}/${snap.totalSteps} • ${Math.round(currentSong.bpm * snap.tempo)} BPM`
-                  : `${snap.totalSteps} nhịp nhạc • Tổng hợp Web Audio 44.1kHz (chạy cả khi Offline)`}
+                  ? `🎶 Nhịp ${Math.min(snap.stepIndex + 1, snap.totalSteps)}/${snap.totalSteps} • ${Math.round(currentSong.bpm * snap.tempo)} BPM • ${activeVoice.icon} ${activeVoice.shortLabel}`
+                  : `${snap.totalSteps} nhịp nhạc Hộp Nhạc + Kalimba • Chạy mượt kể cả khi Offline`}
               </div>
             </div>
           </div>
@@ -127,7 +133,7 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
                 className="px-3.5 py-2 rounded-xl rose-btn-primary text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>Phát Bài Hát</span>
+                <span>Phát Bài Hát Cute</span>
               </button>
             )}
             <button
@@ -151,39 +157,55 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
           </div>
         </div>
 
-        {/* Smooth Progress Bar */}
         <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-fuchsia-400 transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-pink-400 via-rose-400 to-amber-300 transition-all duration-300"
             style={{ width: `${snap.playing ? Math.max(4, progressPct) : 0}%` }}
           />
         </div>
       </div>
 
-      {/* Row 3: Mode Switcher, Tempo, Volume & Clickable Verse Chips */}
+      {/* Row 3: Cute Voice Profile Selector + Mode + Tempo */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'both', label: '🎵 Nhạc + Hát', icon: Music },
-            { id: 'voice', label: '🎤 Chỉ Giọng Đọc', icon: Mic },
-            { id: 'melody', label: '🎹 Karaoke Nhạc Nền', icon: Volume2 }
-          ].map((m) => (
+          {VOICE_STYLE_PROFILES.map((v) => (
             <button
-              key={m.id}
+              key={v.id}
               type="button"
-              onClick={() => alphabetSongPlayer.setMode(m.id)}
+              data-voice-style-btn={v.id}
+              onClick={() => alphabetSongPlayer.setVoiceStyle(v.id)}
+              title={v.desc}
               className={`px-2.5 py-1 rounded-xl font-black border cursor-pointer transition whitespace-nowrap ${
-                snap.mode === m.id
-                  ? 'bg-pink-500/35 border-pink-200 text-white'
+                snap.voiceStyle === v.id
+                  ? 'bg-gradient-to-r from-pink-500/45 to-amber-400/35 border-pink-200 text-white'
                   : 'bg-white/5 border-white/15 text-pink-100/85 hover:border-pink-300/50'
               }`}
             >
-              {m.label}
+              {v.icon} {v.shortLabel}
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'both', label: '🎵 Nhạc + Hát' },
+            { id: 'voice', label: '🎤 Chỉ Giọng' },
+            { id: 'melody', label: '🎹 Karaoke' }
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => alphabetSongPlayer.setMode(m.id)}
+              className={`px-2 py-1 rounded-lg font-black border cursor-pointer whitespace-nowrap ${
+                snap.mode === m.id
+                  ? 'bg-pink-500/35 border-pink-200 text-white'
+                  : 'bg-white/5 border-white/15 text-pink-100/80'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+
           {TEMPO_PRESETS.map((t) => (
             <button
               key={t.value}
@@ -212,7 +234,7 @@ export default function AlphabetSongStudioBar({ lang = 'en', onActiveStepChange,
 
       {/* Row 4: Jump to Verse Pills */}
       <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-pink-300/20">
-        <span className="text-[10px] font-black text-pink-200 uppercase mr-1">Chạm đoạn để hát:</span>
+        <span className="text-[10px] font-black text-pink-200 uppercase mr-1">Chạm đoạn để Bé hát:</span>
         {currentSong.verses.map((v) => {
           const isActiveVerse = snap.playing && snap.currentStep?.verseId === v.id;
           return (

@@ -17,10 +17,19 @@ import {
   Bot,
   Lock,
   Wallet,
-  Table2
+  Table2,
+  Download,
+  ShieldCheck
 } from 'lucide-react';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 import { buildQrSvgDataUri } from '../utils/qrCodeGenerator.js';
+import {
+  DEFAULT_ADMIN_BANK,
+  resolveVietnamBank,
+  formatAccountNumberDisplay,
+  buildVietQrEmvPayload,
+  verifyVietQrEmvPayload
+} from '../utils/vietQrEmvGenerator.js';
 import {
   SUBSCRIPTION_TIERS,
   SYSTEM_FEATURE_MATRIX,
@@ -92,14 +101,50 @@ export default function SubscriptionUpgradeModal({
     createdOrder?.orderCode ||
     `KA-${selectedTier === 'vip_pro' ? 'VIP' : 'ADV'}-${String(currentUser?.username || 'USER').toUpperCase().slice(0, 8)}`;
 
-  const qrSvgUri = useMemo(() => {
-    const payload = `VIETQR|${cfg.bankCode || 'MB'}|${cfg.bankAccountNumber || '0999888666'}|${payable.netPriceVnd}|${previewTransferCode}`;
+  const resolvedBank = useMemo(
+    () =>
+      resolveVietnamBank({
+        bankBin: cfg.bankBin,
+        bankCode: cfg.bankCode,
+        bankName: cfg.bankName
+      }),
+    [cfg.bankBin, cfg.bankCode, cfg.bankName]
+  );
+
+  const activeAccountNumber = cfg.bankAccountNumber || DEFAULT_ADMIN_BANK.bankAccountNumber;
+  const activeAccountName = cfg.bankAccountName || DEFAULT_ADMIN_BANK.bankAccountName;
+
+  const vietQrData = useMemo(() => {
+    const emvPayload = buildVietQrEmvPayload({
+      bankBin: cfg.bankBin || resolvedBank.bin,
+      bankCode: cfg.bankCode || resolvedBank.code,
+      bankName: cfg.bankName || resolvedBank.fullName,
+      accountNumber: activeAccountNumber,
+      amount: payable.netPriceVnd,
+      addInfo: previewTransferCode
+    });
+    const verification = verifyVietQrEmvPayload(emvPayload);
+    let svgUri = '';
     try {
-      return buildQrSvgDataUri(payload, { dark: '#18102b', light: '#ffffff', quiet: 2 });
+      svgUri = buildQrSvgDataUri(emvPayload, { dark: '#0b0b0f', light: '#ffffff', quiet: 4 });
+    } catch {}
+    return { emvPayload, verification, svgUri };
+  }, [cfg.bankBin, cfg.bankCode, cfg.bankName, resolvedBank.bin, resolvedBank.code, resolvedBank.fullName, activeAccountNumber, payable.netPriceVnd, previewTransferCode]);
+
+  const handleDownloadQrSvg = () => {
+    if (!vietQrData.svgUri) return;
+    try {
+      const a = document.createElement('a');
+      a.href = vietQrData.svgUri;
+      a.download = `VietQR-${resolvedBank.code}-${previewTransferCode}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      addToast?.('📥 Đã tải ảnh mã VietQR NAPAS 247 chuẩn ngân hàng!', 'success');
     } catch {
-      return '';
+      addToast?.('Không thể tải ảnh QR lúc này.', 'error');
     }
-  }, [cfg.bankCode, cfg.bankAccountNumber, payable.netPriceVnd, previewTransferCode]);
+  };
 
   if (!isOpen) return null;
 
@@ -213,7 +258,7 @@ export default function SubscriptionUpgradeModal({
                 }`}
               >
                 <Table2 className="w-3 h-3" />
-                <span>Ma Trận 12 Phân Hệ</span>
+                <span>Ma Trận 16 Phân Hệ</span>
               </button>
             </div>
 
@@ -440,30 +485,73 @@ export default function SubscriptionUpgradeModal({
                   )}
 
                   <div className="flex flex-col sm:flex-row items-center gap-3.5">
-                    {qrSvgUri && (
-                      <div className="p-2 rounded-2xl bg-white shrink-0 border-2 border-pink-300">
-                        <img src={qrSvgUri} alt="Mã QR chuyển khoản" className="w-32 h-32 block" />
+                    {vietQrData.svgUri && cfg.qrEnabled !== false && (
+                      <div
+                        data-vietqr-emv-card="true"
+                        className="w-44 rounded-2xl bg-white p-2.5 shrink-0 border-2 border-pink-300 shadow-lg text-center space-y-1.5"
+                      >
+                        <div className="flex items-center justify-center gap-1 text-[10.5px] font-black tracking-wide uppercase" style={{ color: resolvedBank.color }}>
+                          <span>{resolvedBank.shortName}</span>
+                        </div>
+                        <img
+                          src={vietQrData.svgUri}
+                          alt={`Mã VietQR NAPAS 247 ${resolvedBank.shortName}`}
+                          className="w-36 h-36 mx-auto block rounded-lg"
+                        />
+                        <div className="flex items-center justify-center gap-1.5 text-[9px] font-black">
+                          <span className="text-rose-600 tracking-tight">VIETQR</span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-sky-700 italic">napas 247</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleDownloadQrSvg}
+                          className="w-full py-1 rounded-lg bg-slate-100 hover:bg-pink-50 text-slate-800 text-[9.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer transition"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Tải mã QR</span>
+                        </button>
                       </div>
                     )}
                     <div className="flex-1 w-full space-y-1.5 text-[11px]">
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold">
+                        <span className="inline-flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>Chuẩn EMVCo · NAPAS 247 (Tự điền số tiền &amp; nội dung)</span>
+                        </span>
+                        <span className="font-mono-code text-[9.5px] text-emerald-300 shrink-0">
+                          CRC {vietQrData.verification?.crc || 'OK'}
+                        </span>
+                      </div>
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
                         <span className="text-slate-300">Ngân hàng:</span>
-                        <span className="font-black text-white truncate">{cfg.bankName || 'MB Bank'}</span>
+                        <span className="font-black text-white truncate">{cfg.bankName || resolvedBank.fullName}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
                         <span className="text-slate-300">Số TK:</span>
                         <button
                           type="button"
-                          onClick={() => copyText(cfg.bankAccountNumber || '0999888666', 'Số tài khoản')}
+                          onClick={() => copyText(activeAccountNumber, 'Số tài khoản')}
                           className="font-black font-mono-code text-pink-200 inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <span>{cfg.bankAccountNumber || '0999888666'}</span>
+                          <span>{formatAccountNumberDisplay(activeAccountNumber)}</span>
                           <Copy className="w-3 h-3" />
                         </button>
                       </div>
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
                         <span className="text-slate-300">Chủ TK:</span>
-                        <span className="font-black text-white truncate">{cfg.bankAccountName || 'KIDS ACADEMY PRO'}</span>
+                        <span className="font-black text-white truncate">{activeAccountName}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10">
+                        <span className="text-slate-300">Số tiền:</span>
+                        <button
+                          type="button"
+                          onClick={() => copyText(String(payable.netPriceVnd), 'Số tiền chuyển khoản')}
+                          className="font-black font-mono-code text-emerald-300 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>{formatVnd(payable.netPriceVnd)}</span>
+                          <Copy className="w-3 h-3" />
+                        </button>
                       </div>
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-pink-500/15 border border-pink-300/40">
                         <span className="text-pink-200">Nội dung CK:</span>

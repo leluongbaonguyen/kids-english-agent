@@ -863,8 +863,8 @@ export default function HomeHubPage({
               🔤
             </span>
             <div className="min-w-0">
-              <div className="text-[12px] font-black text-white leading-tight truncate">Bảng Chữ Cái Anh – Trung Chi Tiết</div>
-              <div className="text-[10px] text-pink-200/90 truncate">26 A–Z · 12 tổ hợp · Pinyin · 37 Chú âm · 8 Nét</div>
+              <div className="text-[12px] font-black text-white leading-tight truncate">Bảng Chữ Cái Việt–Anh–Trung &amp; 7 Bài Hát Cute</div>
+              <div className="text-[10px] text-pink-200/90 truncate">29 Việt · 26 A–Z · Pinyin · 37 Chú âm · Giọng Em Bé</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
@@ -904,8 +904,8 @@ export default function HomeHubPage({
             🏛️
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-black text-white leading-tight truncate">1,500 Đề Anh</div>
-            <div className="text-[10px] text-pink-200/85 truncate">IELTS · TOEIC · VSTEP</div>
+            <div className="text-[12px] font-black text-white leading-tight truncate">2,000 Đề Anh</div>
+            <div className="text-[10px] text-pink-200/85 truncate">IELTS · TOEIC · VSTEP · Cam</div>
           </div>
         </button>
 

@@ -31,14 +31,22 @@ html[data-zero-loss-turbo="on"] body {
   text-rendering: auto;
 }
 
-/* 3. Off-Screen Paint Skipping (`content-visibility: auto`) */
+/* 3. Off-Screen Paint Skipping (`content-visibility: auto`) — Maximum Visual Quality at Locked 60+ FPS */
 html[data-zero-loss-turbo="on"] .vocab-card-perf,
 html[data-zero-loss-turbo="on"] [data-exam-card="true"],
 html[data-zero-loss-turbo="on"] [data-scenario-card="true"],
-html[data-zero-loss-turbo="on"] [data-motif-card] {
+html[data-zero-loss-turbo="on"] [data-motif-card],
+html[data-zero-loss-turbo="on"] [data-exclusive-course],
+html[data-zero-loss-turbo="on"] [data-roadmap-track] {
   content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
+  contain-intrinsic-size: auto 240px;
   contain: layout style paint;
+}
+
+html[data-zero-loss-turbo="on"] [data-bilingual-alphabet-panel] section,
+html[data-zero-loss-turbo="on"] [data-teacher-portal] section,
+html[data-zero-loss-turbo="on"] [data-parent-portal] section {
+  contain: layout style;
 }
 
 html[data-zero-loss-turbo="on"] main section[class*="rounded-3xl"],

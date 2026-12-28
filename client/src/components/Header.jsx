@@ -472,6 +472,40 @@ export const Header = memo(function Header({
               </button>
             )}
 
+            {/* 0.65. Role-Specific Portal Shortcut (Teacher / Parent / Admin) */}
+            {(currentUser?.role === 'teacher' || currentUser?.role === 'admin') && (
+              <button
+                type="button"
+                data-header-teacher-portal-btn="true"
+                onClick={() => navigateSafe('teacher_portal', 'Mở Cổng Giáo Viên')}
+                className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
+                  activeTab === 'teacher_portal'
+                    ? 'rose-btn-primary'
+                    : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:border-pink-300/80'
+                }`}
+                title="Mở Cổng Chuyên Môn Giáo Viên"
+              >
+                <span>👩‍🏫</span>
+                <span className="hidden xl:inline">Giáo Viên</span>
+              </button>
+            )}
+            {(currentUser?.role === 'parent' || currentUser?.role === 'admin') && (
+              <button
+                type="button"
+                data-header-parent-portal-btn="true"
+                onClick={() => navigateSafe('parent_portal', 'Mở Cổng Phụ Huynh')}
+                className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
+                  activeTab === 'parent_portal'
+                    ? 'rose-btn-primary'
+                    : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:border-pink-300/80'
+                }`}
+                title="Mở Cổng Theo Dõi Phụ Huynh"
+              >
+                <span>👨‍👩‍👧</span>
+                <span className="hidden xl:inline">Phụ Huynh</span>
+              </button>
+            )}
+
             {/* 0.7. Direct 1-Tap 3-Tier Subscription Badge (Cơ Bản · Nâng Cao · VIP Pro) */}
             <button
               type="button"

@@ -238,6 +238,11 @@ export const adminApi = {
       method: 'POST',
       body: JSON.stringify({ maxAgeHours })
     }),
+  listRoleStudentLinks: () => adminRequest('/role-links', { method: 'GET' }),
+  saveRoleStudentLink: (payload) =>
+    adminRequest('/role-links', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteRoleStudentLink: (linkId) =>
+    adminRequest(`/role-links/${encodeURIComponent(linkId)}`, { method: 'DELETE' }),
 
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {

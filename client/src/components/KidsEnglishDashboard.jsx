@@ -75,7 +75,9 @@ import {
   subscribeSubscriptionState,
   getEffectiveUserTier,
   isAdminUnrestricted,
-  evaluateModuleRouteAccess
+  evaluateModuleRouteAccess,
+  evaluatePosterPageAccess,
+  openSubscriptionUpgradeModal
 } from '../services/subscriptionTierEngine.js';
 import { TierLockedGateOverlay } from './TierLockedGateOverlay.jsx';
 
@@ -108,6 +110,8 @@ const DailyScenariosStudioPage = lazyWithRetry(() => import('./DailyScenariosStu
 const SuperArenaPage = lazyWithRetry(() => import('./SuperArenaPage.jsx'));
 const VocabDeepExamplesPanel = lazyWithRetry(() => import('./VocabDeepExamplesPanel.jsx'));
 const BilingualDictionaryModal = lazyWithRetry(() => import('./BilingualDictionaryModal.jsx'));
+const TeacherPortalPage = lazyWithRetry(() => import('./TeacherPortalPage.jsx'));
+const ParentPortalPage = lazyWithRetry(() => import('./ParentPortalPage.jsx'));
 
 const TabSuspenseFallback = <DashboardTabSkeleton />;
 
@@ -3371,6 +3375,27 @@ export function KidsEnglishDashboard({
           </Suspense>
         )}
 
+        {activeTab === 'teacher_portal' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <TeacherPortalPage
+              currentUser={currentUser}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === 'parent_portal' && (
+          <Suspense fallback={TabSuspenseFallback}>
+            <ParentPortalPage
+              currentUser={currentUser}
+              onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
+              onOpenCertificateModal={() => setShowParentDashboard(true)}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
+
 
 
 
@@ -3448,7 +3473,22 @@ export function KidsEnglishDashboard({
                       value={activePosterPage}
                       onChange={(e) => {
                         const val = e.target.value;
-                        setActivePosterPage(val === 'all' ? 'all' : Number(val));
+                        if (val === 'all') {
+                          const acc = evaluatePosterPageAccess(18, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                          if (!acc.allowed) {
+                            openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
+                            return;
+                          }
+                          setActivePosterPage('all');
+                          return;
+                        }
+                        const num = Number(val);
+                        const acc = evaluatePosterPageAccess(num, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                        if (!acc.allowed) {
+                          openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
+                          return;
+                        }
+                        setActivePosterPage(num);
                       }}
                       className="flex-1 min-w-0 md:w-64 h-10 rounded-xl border border-pink-500/50 bg-slate-900 px-2.5 text-xs font-bold text-pink-300 focus:border-pink-400 focus:outline-none cursor-pointer shadow-inner truncate"
                     >
@@ -3465,7 +3505,15 @@ export function KidsEnglishDashboard({
                       disabled={typeof activePosterPage === 'number' && activePosterPage >= posterPages.length}
                       onClick={() => {
                         const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
-                        if (currentPg < posterPages.length) setActivePosterPage(currentPg + 1);
+                        const nextPg = currentPg + 1;
+                        if (nextPg <= posterPages.length) {
+                          const acc = evaluatePosterPageAccess(nextPg, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                          if (!acc.allowed) {
+                            openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
+                            return;
+                          }
+                          setActivePosterPage(nextPg);
+                        }
                       }}
                       className="h-10 w-9 sm:w-auto sm:px-3 rounded-xl text-xs font-black bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-500 hover:to-pink-500 border border-purple-300/40 transition flex items-center justify-center shrink-0 cursor-pointer shadow-md active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
                       title="Chuyển sang trang tiếp theo"

@@ -24,6 +24,15 @@ import {
   getLocalSubscriptionState
 } from '../services/subscriptionTierEngine.js';
 import { runClientEphemeral24hPurge } from '../services/ephemeralDataPurgeService.js';
+import { buildQrSvgDataUri } from '../utils/qrCodeGenerator.js';
+import {
+  VIETNAM_BANKS_CATALOG,
+  DEFAULT_ADMIN_BANK,
+  resolveVietnamBank,
+  formatAccountNumberDisplay,
+  buildVietQrEmvPayload,
+  verifyVietQrEmvPayload
+} from '../utils/vietQrEmvGenerator.js';
 
 const EPHEMERAL_LABELS = {
   community_chat_messages: '💬 Tin nhắn Chat chung (>24h, giữ tin ghim)',
@@ -73,6 +82,14 @@ export default function SuperAdminCommandPanel({
   const [previewTier, setPreviewTier] = useState(() => getLocalSubscriptionState().previewTierOverride || '');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [userTierSearch, setUserTierSearch] = useState('');
+  const [roleLinks, setRoleLinks] = useState([]);
+  const [linkForm, setLinkForm] = useState({
+    guardianUserId: '',
+    guardianRole: 'teacher',
+    studentUserId: '',
+    className: 'Lớp Song Ngữ 3D',
+    relationLabel: 'Phụ huynh'
+  });
 
   const handleQuickTierAction = async (userRow, nextTier, extra = {}) => {
     setSaving(true);
@@ -97,15 +114,47 @@ export default function SuperAdminCommandPanel({
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.getSuperOverview();
+      const [res, linksRes] = await Promise.all([
+        adminApi.getSuperOverview(),
+        adminApi.listRoleStudentLinks().catch(() => ({ links: [] }))
+      ]);
       setOverview(res);
       setConfigForm(res?.billingConfig || null);
+      if (Array.isArray(linksRes?.links)) setRoleLinks(linksRes.links);
     } catch (err) {
       addToast?.(err?.message || 'Không thể tải dữ liệu Siêu Admin.', 'error');
     } finally {
       setLoading(false);
     }
   }, [addToast]);
+
+  const handleCreateRoleLink = async (e) => {
+    e.preventDefault();
+    if (!linkForm.guardianUserId || !linkForm.studentUserId) return;
+    setSaving(true);
+    try {
+      const res = await adminApi.saveRoleStudentLink(linkForm);
+      if (Array.isArray(res?.links)) setRoleLinks(res.links);
+      addToast?.('✅ Đã phân công liên kết Giáo Viên / Phụ Huynh ↔ Học Viên!', 'success');
+    } catch (err) {
+      addToast?.(err?.message || 'Không thể lưu liên kết.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRoleLink = async (linkId) => {
+    setSaving(true);
+    try {
+      const res = await adminApi.deleteRoleStudentLink(linkId);
+      if (Array.isArray(res?.links)) setRoleLinks(res.links);
+      addToast?.('🗑️ Đã gỡ liên kết phân công.', 'info');
+    } catch (err) {
+      addToast?.(err?.message || 'Gỡ liên kết thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     loadOverview();
@@ -685,6 +734,113 @@ export default function SuperAdminCommandPanel({
         </div>
       </section>
 
+      {/* 2.8 ADMIN ROLE-STUDENT LINKING MANAGER (TEACHER & PARENT SCOPING) */}
+      <section
+        data-super-admin-role-links="true"
+        className="rounded-3xl border border-pink-400/40 bg-slate-950/80 p-4 sm:p-5 space-y-3"
+      >
+        <div>
+          <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+            <span>🏫</span>
+            <span>Phân Công Học Viên Cho Giáo Viên &amp; Phụ Huynh ({roleLinks.length})</span>
+          </h3>
+          <p className="text-[11px] text-pink-200/85">
+            Phân quyền chuẩn theo vai trò: Giáo Viên chỉ quản lý học viên trong lớp được phân công; Phụ Huynh chỉ xem tiến độ &amp; nhận xét của con mình.
+          </p>
+        </div>
+
+        <form onSubmit={handleCreateRoleLink} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+          <select
+            value={linkForm.guardianRole}
+            onChange={(e) => setLinkForm((p) => ({ ...p, guardianRole: e.target.value }))}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+          >
+            <option value="teacher">👩‍🏫 Phân cho Giáo Viên</option>
+            <option value="parent">👨‍👩‍👧 Gắn với Phụ Huynh</option>
+          </select>
+
+          <select
+            required
+            value={linkForm.guardianUserId}
+            onChange={(e) => setLinkForm((p) => ({ ...p, guardianUserId: e.target.value }))}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+          >
+            <option value="">-- Chọn Giáo Viên / Phụ Huynh --</option>
+            {usersList.map((u) => (
+              <option key={u.id} value={u.id}>
+                [{u.role}] {u.displayName || u.name} (@{u.username})
+              </option>
+            ))}
+          </select>
+
+          <select
+            required
+            value={linkForm.studentUserId}
+            onChange={(e) => setLinkForm((p) => ({ ...p, studentUserId: e.target.value }))}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-bold"
+          >
+            <option value="">-- Chọn Học Viên --</option>
+            {usersList.filter((u) => u.role === 'student' || u.role !== 'admin').map((u) => (
+              <option key={u.id} value={u.id}>
+                👨‍🎓 {u.displayName || u.name} (@{u.username})
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={linkForm.guardianRole === 'teacher' ? linkForm.className : linkForm.relationLabel}
+            onChange={(e) =>
+              setLinkForm((p) =>
+                p.guardianRole === 'teacher'
+                  ? { ...p, className: e.target.value }
+                  : { ...p, relationLabel: e.target.value }
+              )
+            }
+            placeholder={linkForm.guardianRole === 'teacher' ? 'Tên lớp (VD: IELTS K1)' : 'Quan hệ (VD: Mẹ / Bố)'}
+            className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white"
+          />
+
+          <button
+            type="submit"
+            disabled={saving || !linkForm.guardianUserId || !linkForm.studentUserId}
+            className="px-4 py-2 rounded-xl rose-btn-primary text-xs font-black cursor-pointer disabled:opacity-50"
+          >
+            + Lưu Phân Công
+          </button>
+        </form>
+
+        {roleLinks.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+            {roleLinks.map((lnk) => (
+              <div
+                key={lnk.id}
+                className="px-3 py-2 rounded-xl bg-slate-900/80 border border-pink-300/20 flex items-center justify-between gap-2 text-[11px]"
+              >
+                <div className="min-w-0 truncate">
+                  <span className="font-black text-pink-200">
+                    {lnk.guardianRole === 'teacher' ? '👩‍🏫 GV' : '👨‍👩‍👧 PH'} {lnk.guardianName || lnk.guardianUsername}
+                  </span>
+                  <span className="text-slate-400 mx-1.5">→</span>
+                  <span className="font-black text-white">👨‍🎓 {lnk.studentName || lnk.studentUsername}</span>
+                  {(lnk.className || lnk.relationLabel) && (
+                    <span className="text-slate-400 ml-1.5">({lnk.className || lnk.relationLabel})</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteRoleLink(lnk.id)}
+                  className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 cursor-pointer shrink-0"
+                  title="Gỡ liên kết"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* 3. AUTOMATIC 24-HOUR PERMANENT EPHEMERAL DATA PURGE ENGINE */}
       <section
         data-super-admin-retention-24h="true"
@@ -758,16 +914,38 @@ export default function SuperAdminCommandPanel({
         )}
       </section>
 
-      {/* 4. GLOBAL BILLING, STRICT LEVEL-1 PROGRESSION LOCK & VIETQR CONFIG */}
-      {configForm && (
+      {/* 4. GLOBAL BILLING, STRICT LEVEL-1 PROGRESSION LOCK & LIVE VIETQR ADMIN STUDIO */}
+      {configForm && (() => {
+        const previewBank = resolveVietnamBank({
+          bankBin: configForm.bankBin,
+          bankCode: configForm.bankCode,
+          bankName: configForm.bankName
+        });
+        const adminQrAmount = Number(configForm.pricesVnd?.vip_pro ?? 499000) || 499000;
+        const adminQrPayload = buildVietQrEmvPayload({
+          bankBin: configForm.bankBin || previewBank.bin,
+          bankCode: configForm.bankCode || previewBank.code,
+          bankName: configForm.bankName || previewBank.fullName,
+          accountNumber: configForm.bankAccountNumber || DEFAULT_ADMIN_BANK.bankAccountNumber,
+          amount: adminQrAmount,
+          addInfo: 'KA-VIP-TEST'
+        });
+        const adminQrCheck = verifyVietQrEmvPayload(adminQrPayload);
+        let adminQrSvg = '';
+        try {
+          adminQrSvg = buildQrSvgDataUri(adminQrPayload, { dark: '#0b0b0f', light: '#ffffff', quiet: 4 });
+        } catch {}
+
+        return (
         <form
           onSubmit={handleSaveConfig}
-          className="rounded-3xl border border-pink-400/35 bg-slate-950/80 p-4 sm:p-5 space-y-4"
+          data-admin-vietqr-studio="true"
+          className="rounded-3xl border border-pink-400/45 bg-slate-950/85 p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-white flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-pink-300" />
-              <span>Cấu Hình Giá 3 Gói · Ngân Hàng VietQR · Luật Khóa Cấp 1 &amp; Tự Dọn 24h</span>
+              <span>Quản Lý Toàn Bộ VietQR Nhận Tiền · Giá 3 Gói · Luật Khóa Cấp 1 &amp; Tự Dọn 24h</span>
             </h3>
             <button
               type="button"
@@ -780,92 +958,176 @@ export default function SuperAdminCommandPanel({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Giá Gói Nâng Cao (VNĐ)</span>
-              <input
-                type="number"
-                value={configForm.pricesVnd?.advanced ?? 199000}
-                onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, advanced: Number(e.target.value) || 0 } }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Giá Gói VIP Pro (VNĐ)</span>
-              <input
-                type="number"
-                value={configForm.pricesVnd?.vip_pro ?? 499000}
-                onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, vip_pro: Number(e.target.value) || 0 } }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Ngưỡng % Tự Mở Cấp Anh</span>
-              <input
-                type="number"
-                min={40}
-                max={100}
-                value={configForm.enAutoUnlockThresholdPct ?? 80}
-                onChange={(e) => setConfigForm((p) => ({ ...p, enAutoUnlockThresholdPct: Number(e.target.value) || 80 }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Ngưỡng % Tự Mở HSK</span>
-              <input
-                type="number"
-                min={40}
-                max={100}
-                value={configForm.hskAutoUnlockThresholdPct ?? 75}
-                onChange={(e) => setConfigForm((p) => ({ ...p, hskAutoUnlockThresholdPct: Number(e.target.value) || 75 }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
-              />
-            </label>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+            <div className="xl:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label className="space-y-1 block sm:col-span-2 lg:col-span-2">
+                <span className="text-pink-200 font-bold">🏦 Chọn Ngân Hàng Chuẩn NAPAS 247 (25 Ngân Hàng VN)</span>
+                <select
+                  value={previewBank.bin}
+                  onChange={(e) => {
+                    const picked = VIETNAM_BANKS_CATALOG.find((b) => b.bin === e.target.value) || VIETNAM_BANKS_CATALOG[0];
+                    setConfigForm((p) => ({
+                      ...p,
+                      bankBin: picked.bin,
+                      bankCode: picked.code,
+                      bankName: picked.fullName
+                    }));
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/40 text-white font-bold"
+                >
+                  {VIETNAM_BANKS_CATALOG.map((b) => (
+                    <option key={b.bin} value={b.bin}>
+                      {b.shortName} ({b.code}) — BIN {b.bin}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Tên Ngân Hàng VietQR</span>
-              <input
-                type="text"
-                value={configForm.bankName || ''}
-                onChange={(e) => setConfigForm((p) => ({ ...p, bankName: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Số Tài Khoản Nhận Nạp</span>
-              <input
-                type="text"
-                value={configForm.bankAccountNumber || ''}
-                onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountNumber: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
-              />
-            </label>
-            <label className="space-y-1 block">
-              <span className="text-slate-300 font-bold">Chủ Tài Khoản</span>
-              <input
-                type="text"
-                value={configForm.bankAccountName || ''}
-                onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountName: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white"
-              />
-            </label>
-            <div className="flex flex-col justify-center gap-1.5 pt-2">
-              <label className="flex items-center gap-2 cursor-pointer text-pink-100 font-bold">
+              <label className="space-y-1 block">
+                <span className="text-slate-300 font-bold">Mã BIN NAPAS</span>
                 <input
-                  type="checkbox"
-                  checked={configForm.strictSequentialLock !== false}
-                  onChange={(e) => setConfigForm((p) => ({ ...p, strictSequentialLock: e.target.checked }))}
+                  type="text"
+                  value={configForm.bankBin || previewBank.bin}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, bankBin: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-emerald-300 font-mono-code font-bold"
                 />
-                <span>Khóa tuần tự từ Cấp 1</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer text-emerald-200 font-bold">
+
+              <label className="space-y-1 block">
+                <span className="text-pink-200 font-bold">💳 Số Tài Khoản Nhận Tiền</span>
                 <input
-                  type="checkbox"
-                  checked={configForm.autoPurge24hEnabled !== false}
-                  onChange={(e) => setConfigForm((p) => ({ ...p, autoPurge24hEnabled: e.target.checked }))}
+                  type="text"
+                  value={configForm.bankAccountNumber || ''}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountNumber: e.target.value.replace(/[^A-Za-z0-9]/g, '') }))}
+                  placeholder="VD: 1904200446"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/40 text-white font-mono-code font-black"
                 />
-                <span>Tự xóa rác sau 24 giờ</span>
               </label>
+
+              <label className="space-y-1 block">
+                <span className="text-pink-200 font-bold">👤 Chủ Tài Khoản (Không dấu)</span>
+                <input
+                  type="text"
+                  value={configForm.bankAccountName || ''}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, bankAccountName: e.target.value.toUpperCase() }))}
+                  placeholder="VD: LE LUONG BAO NGUYEN"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/40 text-white font-bold uppercase"
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="text-slate-300 font-bold">📞 SĐT Zalo Hỗ Trợ Duyệt</span>
+                <input
+                  type="text"
+                  value={configForm.supportZalo || ''}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, supportZalo: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="text-slate-300 font-bold">Giá Gói Nâng Cao (VNĐ)</span>
+                <input
+                  type="number"
+                  value={configForm.pricesVnd?.advanced ?? 199000}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, advanced: Number(e.target.value) || 0 } }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="text-slate-300 font-bold">Giá Gói VIP Pro (VNĐ)</span>
+                <input
+                  type="number"
+                  value={configForm.pricesVnd?.vip_pro ?? 499000}
+                  onChange={(e) => setConfigForm((p) => ({ ...p, pricesVnd: { ...p.pricesVnd, vip_pro: Number(e.target.value) || 0 } }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+                />
+              </label>
+
+              <label className="space-y-1 block">
+                <span className="text-slate-300 font-bold">Ngưỡng % Mở Anh / HSK</span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="number"
+                    min={40}
+                    max={100}
+                    value={configForm.enAutoUnlockThresholdPct ?? 80}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, enAutoUnlockThresholdPct: Number(e.target.value) || 80 }))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+                    title="% Tiếng Anh"
+                  />
+                  <input
+                    type="number"
+                    min={40}
+                    max={100}
+                    value={configForm.hskAutoUnlockThresholdPct ?? 75}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, hskAutoUnlockThresholdPct: Number(e.target.value) || 75 }))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-pink-300/30 text-white font-mono-code"
+                    title="% Tiếng Trung HSK"
+                  />
+                </div>
+              </label>
+
+              <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-4 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer text-pink-100 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={configForm.lockPaidTiers !== false}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, lockPaidTiers: e.target.checked }))}
+                  />
+                  <span>🔒 Khóa 2 gói trả phí (Thương mại)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-pink-100 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={configForm.strictSequentialLock !== false}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, strictSequentialLock: e.target.checked }))}
+                  />
+                  <span>Khóa tuần tự từ Cấp 1</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-emerald-200 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={configForm.autoPurge24hEnabled !== false}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, autoPurge24hEnabled: e.target.checked }))}
+                  />
+                  <span>Tự xóa rác sau 24 giờ</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-sky-200 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={configForm.qrEnabled !== false}
+                    onChange={(e) => setConfigForm((p) => ({ ...p, qrEnabled: e.target.checked }))}
+                  />
+                  <span>Bật hiển thị VietQR</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Live Scannable VietQR Preview for Admin to Test-Scan Immediately */}
+            <div className="xl:col-span-4 rounded-2xl p-3.5 bg-white text-slate-900 border-2 border-pink-300 flex flex-col items-center text-center gap-2 shadow-xl">
+              <div className="text-xs font-black tracking-wide uppercase" style={{ color: previewBank.color }}>
+                {previewBank.shortName} · Xem Trước Quét Thật
+              </div>
+              <div className="text-[11px] font-black text-slate-800">{configForm.bankAccountName || DEFAULT_ADMIN_BANK.bankAccountName}</div>
+              <div className="text-[11px] font-mono-code font-bold text-slate-600">
+                {formatAccountNumberDisplay(configForm.bankAccountNumber || DEFAULT_ADMIN_BANK.bankAccountNumber)}
+              </div>
+              {adminQrSvg && (
+                <img src={adminQrSvg} alt="Xem trước VietQR thật" className="w-40 h-40 block rounded-lg" />
+              )}
+              <div className="flex items-center justify-center gap-2 text-[10px] font-black">
+                <span className="text-rose-600">VIETQR</span>
+                <span className="text-slate-300">•</span>
+                <span className="text-sky-700 italic">napas 247</span>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] ${adminQrCheck.valid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}`}>
+                  {adminQrCheck.valid ? `✓ CRC ${adminQrCheck.crc}` : 'Lỗi CRC'}
+                </span>
+              </div>
+              <div className="text-[10px] text-slate-500">
+                Thử mở app ngân hàng quét mã này (mẫu {formatVnd(adminQrAmount)}) trước khi bấm Lưu!
+              </div>
             </div>
           </div>
 
@@ -875,10 +1137,11 @@ export default function SuperAdminCommandPanel({
             className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-fuchsia-400 text-slate-950 font-black text-xs flex items-center gap-2 cursor-pointer shadow"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Đang lưu...' : 'Lưu Toàn Bộ Cấu Hình Siêu Admin'}</span>
+            <span>{saving ? 'Đang lưu...' : 'Lưu Toàn Bộ Cấu Hình VietQR & Siêu Admin'}</span>
           </button>
         </form>
-      )}
+        );
+      })()}
     </div>
   );
 }

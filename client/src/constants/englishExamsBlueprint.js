@@ -71,6 +71,25 @@ export const ENGLISH_TRACK_META = {
     accent: 'from-emerald-500 via-teal-500 to-cyan-500',
     badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
     summary: 'Mỗi đề gồm ĐÚNG 100 CÂU KHÁC NHAU chuẩn 3 bậc B1 (4.0–5.5) · B2 (6.0–8.0) · C1 (8.5–10.0): 35 câu Nghe, Đọc hiểu & Ngữ pháp B2–C1, Viết Thư + Luận MOET, Nói 3 phần kèm Sơ đồ tư duy Mind-Map & AI Whisper 5 trục.'
+  },
+  cambridge: {
+    id: 'cambridge',
+    code: 'CAMBRIDGE · HSG',
+    name: 'Cambridge YLE · KET · PET · FCE & Học Sinh Giỏi (500 Đề Mới)',
+    shortName: 'Cambridge & HSG · 500 Đề',
+    authority: 'Cambridge English · Đề Học Sinh Giỏi & Chuyên Anh THPT',
+    totalExams: EXAMS_PER_TRACK,
+    scaleLabel: '80 – 200 (A1 → C1)',
+    officialDurationMin: 120,
+    simDurationMin: 120,
+    sectionDurationsMin: { listening: 30, reading: 45, writing: 30, speaking: 15 },
+    secPerQuestionTarget: 75,
+    strictAudioPlays: 2,
+    skills: ['listening', 'reading', 'writing', 'speaking'],
+    emoji: '🎓',
+    accent: 'from-fuchsia-500 via-pink-500 to-violet-500',
+    badge: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/45',
+    summary: '500 BỘ ĐỀ MỚI NHẤT chuẩn Cambridge Starters · Movers · Flyers · KET (A2) · PET (B1) · FCE (B2) & Tuyển chọn Học Sinh Giỏi / Chuyên Anh THPT — mỗi đề 100 câu độc nhất, đủ 4 kỹ năng & thang điểm Cambridge 80–200.'
   }
 };
 
@@ -178,22 +197,54 @@ const VSTEP_CONTEXTS = [
   'Đề Chuẩn Khung 6 Bậc Việt Nam'
 ];
 
+const CAMBRIDGE_CONTEXTS = [
+  'Cambridge Pre-A1 Starters Official',
+  'Cambridge A1 Movers Official',
+  'Cambridge A2 Flyers Distinction',
+  'Cambridge A2 Key (KET) for Schools',
+  'Cambridge B1 Preliminary (PET) Core',
+  'Cambridge B1 PET High Merit',
+  'Cambridge B2 First (FCE) Academic',
+  'Cambridge B2 FCE Use of English Pro',
+  'Đề Tuyển Sinh Chuyên Anh Lớp 10',
+  'Đề Học Sinh Giỏi Tiếng Anh Cấp Quận',
+  'Đề Học Sinh Giỏi Tiếng Anh Cấp Tỉnh',
+  'Đề Học Sinh Giỏi Quốc Gia Tuyển Chọn',
+  'Olympic Tiếng Anh 30/4 Chuẩn Chuyên',
+  'Đề THPT Quốc Gia Mục Tiêu 9.0+',
+  'Đề Đánh Giá Năng Lực ĐHQG (English)',
+  'Cambridge Listening & Phonetics Lab',
+  'Cambridge Reading Cloze & Sentence Transform',
+  'Cambridge Essay & Story Writing Pro',
+  'Cambridge Interactive Speaking Mock',
+  'Cambridge & HSG Super Championship'
+];
+
 const IELTS_BANDS = ['Band 5.5–6.5', 'Band 6.5–7.5', 'Band 7.0–8.0', 'Band 7.5–8.5', 'Band 8.0–9.0'];
 const TOEIC_TARGETS = ['450–600+', '600–750+', '750–850+', '850–950+', '900–990'];
 const VSTEP_TARGETS = ['B1 (4.0–5.5)', 'B1→B2 (5.5–7.0)', 'B2 (6.0–8.0)', 'B2→C1 (7.5–9.0)', 'C1 (8.5–10.0)'];
+const CAMBRIDGE_TARGETS = ['A1–A2 (100–139)', 'KET A2 (120–140)', 'PET B1 (140–160)', 'FCE B2 (160–180)', 'HSG C1 (180–200)'];
 
-const CATALOG_CACHE = { ielts: null, toeic: null, vstep: null };
+const CATALOG_CACHE = { ielts: null, toeic: null, vstep: null, cambridge: null };
 
 /**
- * Deterministic, zero-duplicate 500-exam catalog per track (1,500 exams total).
+ * Deterministic, zero-duplicate 500-exam catalog per track (2,000 exams total across 4 tracks).
  * 25 topics × 20 contexts = 500 distinct, unique-titled exams per track!
  */
 export function getEnglishExamCatalog(track = 'ielts') {
   const key = ENGLISH_TRACK_META[track] ? track : 'ielts';
   if (CATALOG_CACHE[key]) return CATALOG_CACHE[key];
 
-  const contexts = key === 'ielts' ? IELTS_CONTEXTS : key === 'toeic' ? TOEIC_CONTEXTS : VSTEP_CONTEXTS;
-  const targets = key === 'ielts' ? IELTS_BANDS : key === 'toeic' ? TOEIC_TARGETS : VSTEP_TARGETS;
+  const contexts =
+    key === 'ielts' ? IELTS_CONTEXTS
+    : key === 'toeic' ? TOEIC_CONTEXTS
+    : key === 'cambridge' ? CAMBRIDGE_CONTEXTS
+    : VSTEP_CONTEXTS;
+  const targets =
+    key === 'ielts' ? IELTS_BANDS
+    : key === 'toeic' ? TOEIC_TARGETS
+    : key === 'cambridge' ? CAMBRIDGE_TARGETS
+    : VSTEP_TARGETS;
   const meta = ENGLISH_TRACK_META[key];
   const list = [];
 
@@ -207,6 +258,8 @@ export function getEnglishExamCatalog(track = 'ielts') {
       ? (isGeneral ? 'General Training' : 'Academic')
       : key === 'toeic'
       ? 'ETS 7-Part L&R'
+      : key === 'cambridge'
+      ? (num % 3 === 0 ? 'HSG / Chuyên Anh' : 'Cambridge 4-Skill')
       : 'MOET 4-Skill B1–C1';
 
     const numPad = String(num).padStart(3, '0');
@@ -215,6 +268,8 @@ export function getEnglishExamCatalog(track = 'ielts') {
         ? `IELTS ${isGeneral ? 'GT' : 'AC'} #${numPad}: ${topic.name} — ${ctx}`
         : key === 'toeic'
         ? `TOEIC #${numPad} · ${topic.name} (${ctx})`
+        : key === 'cambridge'
+        ? `CAMBRIDGE · HSG #${numPad}: ${topic.name} — ${ctx}`
         : `VSTEP #${numPad}: ${topic.vi} — ${ctx}`;
 
     const subtitle =
@@ -222,13 +277,15 @@ export function getEnglishExamCatalog(track = 'ielts') {
         ? `${subFormat} · ${topic.vi} · Mục tiêu ${targetBand} · 4 Kỹ năng & Biểu đồ`
         : key === 'toeic'
         ? `Topic: ${topic.vi} · Chuẩn ETS Part 1–7 · Mục tiêu ${targetBand} điểm`
+        : key === 'cambridge'
+        ? `${subFormat} · ${topic.vi} · Thang Cambridge ${targetBand} · 100 câu độc nhất`
         : `Chủ đề: ${topic.name} · Chuẩn MOET B1–C1 · Mục tiêu ${targetBand}`;
 
     list.push({
       id: `${key}-${numPad}`,
       track: key,
       examNumber: num,
-      seed: (key === 'ielts' ? 10000 : key === 'toeic' ? 20000 : 30000) + num * 7919,
+      seed: (key === 'ielts' ? 10000 : key === 'toeic' ? 20000 : key === 'cambridge' ? 40000 : 30000) + num * 7919,
       title,
       subtitle,
       topicId: topic.id,
@@ -254,10 +311,11 @@ export function getAllEnglishExamsSummary() {
     ielts: EXAMS_PER_TRACK,
     toeic: EXAMS_PER_TRACK,
     vstep: EXAMS_PER_TRACK,
-    total: EXAMS_PER_TRACK * 3,
+    cambridge: EXAMS_PER_TRACK,
+    total: EXAMS_PER_TRACK * 4,
     sectionSuperPerSkill: 100,
-    sectionSuperTotal: (4 + 2 + 4) * 100, // 400 IELTS + 200 TOEIC + 400 VSTEP = 1,000
-    grandTotal: EXAMS_PER_TRACK * 3 + 1000,
+    sectionSuperTotal: (4 + 2 + 4 + 4) * 100, // 400 IELTS + 200 TOEIC + 400 VSTEP + 400 Cambridge = 1,400
+    grandTotal: EXAMS_PER_TRACK * 4 + 1400,
     topicsCount: ENGLISH_TOPICS_25.length
   };
 }
@@ -295,6 +353,7 @@ export function getEnglishSectionSuperCatalog(track = 'ielts', skill = 'listenin
     const targetBand =
       tKey === 'ielts' ? IELTS_BANDS[i % IELTS_BANDS.length]
       : tKey === 'toeic' ? TOEIC_TARGETS[i % TOEIC_TARGETS.length]
+      : tKey === 'cambridge' ? CAMBRIDGE_TARGETS[i % CAMBRIDGE_TARGETS.length]
       : VSTEP_TARGETS[i % VSTEP_TARGETS.length];
 
     list.push({
@@ -303,7 +362,7 @@ export function getEnglishSectionSuperCatalog(track = 'ielts', skill = 'listenin
       focusSkill: sKey,
       isSectionSuper: true,
       examNumber: num,
-      seed: (tKey === 'ielts' ? 51000 : tKey === 'toeic' ? 61000 : 71000) + (sKey.charCodeAt(0) * 1009) + num * 7919,
+      seed: (tKey === 'ielts' ? 51000 : tKey === 'toeic' ? 61000 : tKey === 'cambridge' ? 81000 : 71000) + (sKey.charCodeAt(0) * 1009) + num * 7919,
       title: `Siêu Đề ${meta.code} · ${skMeta.label} #${pad}: ${topic.name}`,
       subtitle: `${ser} · 100 câu chuyên sâu ${skMeta.label} · ${topic.vi} · ${durationMin} phút`,
       topicId: topic.id,
@@ -575,6 +634,35 @@ export function computeEnglishExamScore(exam, answers = {}) {
       cefr: cls.cefr,
       verdictLabel: cls.label,
       verdictColor: cls.color,
+      skills
+    };
+  }
+
+  if (track === 'cambridge') {
+    const camScore = Math.round(80 + (normalized100 / 100) * 120);
+    const cefr = camScore >= 180 ? 'C1' : camScore >= 160 ? 'B2' : camScore >= 140 ? 'B1' : camScore >= 120 ? 'A2' : 'A1';
+    const label =
+      camScore >= 180
+        ? 'Xuất Sắc Cambridge C1 / Giải Nhất HSG (180–200)'
+        : camScore >= 160
+        ? 'Đạt Chuẩn FCE B2 / HSG Giỏi (160–179)'
+        : camScore >= 140
+        ? 'Đạt Chuẩn PET B1 (140–159)'
+        : camScore >= 120
+        ? 'Đạt Chuẩn KET A2 (120–139)'
+        : 'Đang Rèn Luyện Starters / Movers (< 120)';
+    return {
+      track,
+      headlineScore: `${camScore} / 200 · ${cefr}`,
+      numericScore: camScore,
+      maxScore: 200,
+      normalized100,
+      totalCorrect,
+      totalQuestions: questions.length,
+      passed: camScore >= 140,
+      cefr,
+      verdictLabel: label,
+      verdictColor: camScore >= 160 ? 'text-emerald-300' : camScore >= 140 ? 'text-cyan-300' : 'text-amber-300',
       skills
     };
   }

@@ -135,6 +135,14 @@ const TRACK_EXAM_CHROME = {
     accentBtn: 'bg-[#0B3B69] hover:bg-[#092d52] text-white',
     activeChip: 'bg-[#0B3B69] text-white border-[#0B3B69]',
     certHeader: 'from-[#0B3B69] to-[#065F46]'
+  },
+  cambridge: {
+    barBg: 'bg-[#3b0764] border-fuchsia-700',
+    brandBadge: 'bg-[#be185d] text-white',
+    brandText: 'CAMBRIDGE ENGLISH · HSG & CHUYÊN ANH CBT',
+    accentBtn: 'bg-[#be185d] hover:bg-[#9d174d] text-white',
+    activeChip: 'bg-[#be185d] text-white border-[#be185d]',
+    certHeader: 'from-[#4a044e] to-[#831843]'
   }
 };
 
@@ -1009,7 +1017,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
   const [hubTab, setHubTab] = useState(() => {
     try {
       const target = sessionStorage.getItem('kids_en_target_track');
-      if (target && ['ielts', 'toeic', 'vstep', 'analytics'].includes(target)) {
+      if (target && ['ielts', 'toeic', 'vstep', 'cambridge', 'analytics'].includes(target)) {
         sessionStorage.removeItem('kids_en_target_track');
         return target;
       }
@@ -2363,7 +2371,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
       <div className="sm:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-[#C99B3B]/50 bg-slate-950/35">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-sm shrink-0">🏛️</span>
-          <span className="text-[11.5px] font-black text-white truncate">2,500 Đề IELTS·TOEIC·VSTEP</span>
+          <span className="text-[11.5px] font-black text-white truncate">3,400 Đề IELTS·TOEIC·VSTEP·Cambridge</span>
         </div>
         <button
           type="button"
@@ -2384,7 +2392,7 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
               <CoVietRedSeal text="KHẢO THÍ QUỐC TẾ" sub="CỔ VIỆT CBT" />
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-200 text-[11px] font-extrabold uppercase tracking-wider">
                 <Globe className="h-3.5 w-3.5" />
-                <span>2,500 Bộ Đề (1,500 Full + 1,000 Siêu Đề Từng Phần)</span>
+                <span>3,400 Bộ Đề (2,000 Full + 1,400 Siêu Đề Từng Phần)</span>
               </span>
               {onNavigateTab && (
                 <button
@@ -2422,10 +2430,10 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
             </div>
 
             <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white leading-tight" style={{ fontFamily: 'var(--font-coviet-serif)' }}>
-              TRUNG TÂM 2,500 BỘ ĐỀ THI QUỐC TẾ: IELTS · TOEIC (TOPIC) · VSTEP
+              TRUNG TÂM 3,400 BỘ ĐỀ THI QUỐC TẾ: IELTS · TOEIC · VSTEP · CAMBRIDGE HSG
             </h1>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Bao gồm <strong className="text-[#F5D38A]">1,500 Đề Tổng Hợp (500 IELTS · 500 TOEIC · 500 VSTEP)</strong> + <strong className="text-emerald-300">1,000 Siêu Đề Chuyên Từng Phần (100 đề/phần Listening · Reading · Writing · Speaking)</strong> — mỗi đề đúng <strong className="text-white">100 câu độc nhất</strong>, đồng hồ thời gian thật từng phần, lưu nháp tự động &amp; giao diện Giấy Dó Cổ Việt vừa màn hình.
+              Bao gồm <strong className="text-[#F5D38A]">2,000 Đề Tổng Hợp (500 IELTS · 500 TOEIC · 500 VSTEP · +500 Cambridge &amp; Học Sinh Giỏi MỚI)</strong> + <strong className="text-emerald-300">1,400 Siêu Đề Chuyên Từng Phần (100 đề/phần)</strong> — mỗi đề đúng <strong className="text-white">100 câu độc nhất</strong>, đồng hồ thời gian thật từng phần, lưu nháp tự động &amp; giao diện Giấy Dó Cổ Việt vừa màn hình.
             </p>
           </div>
 
@@ -2500,33 +2508,49 @@ export default function EnglishProExamSuite({ onNavigateTab, onOpenLongman, addT
         />
       )}
 
-      {/* 4 Even Track Tabs */}
-      <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {[
-          { id: 'ielts', label: 'IELTS Quốc Tế (500 Đề)', sub: 'CD-IELTS · Band 0.0–9.0', activeCls: 'bg-[#BE123C] text-white border-rose-400' },
-          { id: 'toeic', label: 'TOEIC · Topic (500 Đề)', sub: 'ETS 7-Part · 25 Chủ Đề · 990đ', activeCls: 'bg-[#0F294A] text-white border-sky-400' },
-          { id: 'vstep', label: 'VSTEP B1–C1 (500 Đề)', sub: 'Chuẩn Bộ GD&ĐT · Thang 10.0', activeCls: 'bg-[#0B3B69] text-white border-emerald-400' },
-          { id: 'analytics', label: `Lịch Sử & Sổ Sai (${history.length}/${wrongBook.length})`, sub: 'Theo dõi Band/Điểm & ôn lỗi sai', activeCls: 'bg-slate-800 text-white border-amber-400' }
-        ].map((t) => {
-          const active = hubTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setHubTab(t.id)}
-              className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
-                active
-                  ? `${t.activeCls} shadow-lg`
-                  : 'bg-[#121626] text-slate-200 border-slate-700/80 hover:border-slate-500'
-              }`}
-            >
-              <div className="text-xs sm:text-sm font-extrabold truncate">{t.label}</div>
-              <div className={`text-[11px] font-medium mt-0.5 truncate ${active ? 'text-white/85' : 'text-slate-400'}`}>
-                {t.sub}
-              </div>
-            </button>
-          );
-        })}
+      {/* 4 Even International Exam Track Tabs + Dedicated Analytics Button */}
+      <div className="space-y-2">
+        <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {[
+            { id: 'ielts', label: 'IELTS Quốc Tế (500 Đề)', sub: 'CD-IELTS · Band 0.0–9.0', activeCls: 'bg-[#BE123C] text-white border-rose-400' },
+            { id: 'toeic', label: 'TOEIC · Topic (500 Đề)', sub: 'ETS 7-Part · 25 Chủ Đề · 990đ', activeCls: 'bg-[#0F294A] text-white border-sky-400' },
+            { id: 'vstep', label: 'VSTEP B1–C1 (500 Đề)', sub: 'Chuẩn Bộ GD&ĐT · Thang 10.0', activeCls: 'bg-[#0B3B69] text-white border-emerald-400' },
+            { id: 'cambridge', label: '🎓 Cambridge · HSG (+500 Mới)', sub: 'Starters→FCE & Chuyên Anh · 200đ', activeCls: 'bg-[#be185d] text-white border-pink-300' }
+          ].map((t) => {
+            const active = hubTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-exam-track-tab={t.id}
+                onClick={() => setHubTab(t.id)}
+                className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                  active
+                    ? `${t.activeCls} shadow-lg`
+                    : 'bg-[#121626] text-slate-200 border-slate-700/80 hover:border-slate-500'
+                }`}
+              >
+                <div className="text-xs sm:text-sm font-extrabold truncate">{t.label}</div>
+                <div className={`text-[11px] font-medium mt-0.5 truncate ${active ? 'text-white/85' : 'text-slate-400'}`}>
+                  {t.sub}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setHubTab(hubTab === 'analytics' ? 'ielts' : 'analytics')}
+          className={`w-full px-4 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between cursor-pointer transition ${
+            hubTab === 'analytics'
+              ? 'bg-amber-400/20 border-amber-300 text-amber-100'
+              : 'bg-[#121626] border-slate-700/80 text-slate-200 hover:border-amber-400/60'
+          }`}
+        >
+          <span>📊 Lịch Sử Thi &amp; Sổ Câu Sai Cá Nhân ({history.length} lượt thi · {wrongBook.length} câu cần ôn)</span>
+          <span>{hubTab === 'analytics' ? '← Quay về Kho 2,000 Đề' : 'Mở Thống Kê →'}</span>
+        </button>
       </div>
 
       {/* TRACK CATALOG VIEW */}

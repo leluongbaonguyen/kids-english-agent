@@ -117,19 +117,20 @@ test('14 flagship HSK 1–9 CBT exams are enriched with visual artworks, HSK 7�
   assert.equal(h7e2q13.visual.data[1].value2, 57);
 });
 
-test('1,500 English Exams Catalog: exact 500 IELTS + 500 TOEIC/Topic + 500 VSTEP with 0 duplicate IDs or titles', () => {
+test('2,000 English Exams Catalog: exact 500 IELTS + 500 TOEIC/Topic + 500 VSTEP + 500 Cambridge/HSG with 0 duplicate IDs or titles', () => {
   const summary = getAllEnglishExamsSummary();
   assert.equal(EXAMS_PER_TRACK, 500);
   assert.equal(summary.ielts, 500);
   assert.equal(summary.toeic, 500);
   assert.equal(summary.vstep, 500);
-  assert.equal(summary.total, 1500);
+  assert.equal(summary.cambridge, 500);
+  assert.equal(summary.total, 2000);
   assert.equal(ENGLISH_TOPICS_25.length, 25);
 
   const allIds = new Set();
   const allTitles = new Set();
 
-  for (const track of ['ielts', 'toeic', 'vstep']) {
+  for (const track of ['ielts', 'toeic', 'vstep', 'cambridge']) {
     const catalog = getEnglishExamCatalog(track);
     assert.equal(catalog.length, 500, `${track} must contain exact 500 exams`);
     for (const ex of catalog) {
@@ -151,8 +152,8 @@ test('1,500 English Exams Catalog: exact 500 IELTS + 500 TOEIC/Topic + 500 VSTEP
       assert.ok(built1.questions.some((q) => q.audioTurns?.length || q.audioText), `${track} #${sampleIdx + 1} must include audio`);
     }
   }
-  assert.equal(allIds.size, 1500);
-  assert.equal(allTitles.size, 1500);
+  assert.equal(allIds.size, 2000);
+  assert.equal(allTitles.size, 2000);
 });
 
 test('Official IELTS (0–9), TOEIC (10–990) & VSTEP (0–10 B1/B2/C1) scoring formulas work accurately', () => {

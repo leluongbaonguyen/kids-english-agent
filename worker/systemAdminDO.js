@@ -939,6 +939,69 @@ export class SystemAdminDO extends DurableObject {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (user_id, usage_date)
       );
+
+      CREATE INDEX IF NOT EXISTS idx_ai_daily_usage_date ON ai_daily_usage(usage_date, user_id);
+      CREATE INDEX IF NOT EXISTS idx_user_subscriptions_tier ON user_subscriptions(tier);
+
+      CREATE TABLE IF NOT EXISTS role_student_links (
+        id TEXT PRIMARY KEY,
+        guardian_user_id TEXT NOT NULL,
+        guardian_role TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        class_name TEXT DEFAULT '',
+        relation_label TEXT DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_role_links_guardian ON role_student_links(guardian_user_id, guardian_role);
+      CREATE INDEX IF NOT EXISTS idx_role_links_student ON role_student_links(student_user_id);
+
+      CREATE TABLE IF NOT EXISTS teacher_assignments (
+        id TEXT PRIMARY KEY,
+        teacher_user_id TEXT NOT NULL,
+        teacher_name TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        class_name TEXT DEFAULT '',
+        title TEXT NOT NULL,
+        subject TEXT NOT NULL DEFAULT 'english',
+        target_tab TEXT NOT NULL DEFAULT 'english_exams',
+        target_ref TEXT DEFAULT '',
+        instructions TEXT DEFAULT '',
+        due_date TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'assigned',
+        score INTEGER DEFAULT NULL,
+        teacher_feedback TEXT DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_teacher_assign_teacher ON teacher_assignments(teacher_user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_teacher_assign_student ON teacher_assignments(student_user_id, status, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS teacher_student_notes (
+        id TEXT PRIMARY KEY,
+        teacher_user_id TEXT NOT NULL,
+        teacher_name TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'general',
+        strengths TEXT DEFAULT '',
+        improvements TEXT DEFAULT '',
+        next_week_plan TEXT DEFAULT '',
+        visible_to_parent INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_teacher_notes_student ON teacher_student_notes(student_user_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS parent_child_controls (
+        parent_user_id TEXT NOT NULL,
+        student_user_id TEXT NOT NULL,
+        daily_study_goal_min INTEGER NOT NULL DEFAULT 30,
+        daily_game_limit_min INTEGER NOT NULL DEFAULT 25,
+        bedtime_hour INTEGER NOT NULL DEFAULT 21,
+        block_hell_mode INTEGER NOT NULL DEFAULT 0,
+        focus_mode_enabled INTEGER NOT NULL DEFAULT 1,
+        weekly_report_enabled INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (parent_user_id, student_user_id)
+      );
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -1271,10 +1334,12 @@ export class SystemAdminDO extends DurableObject {
     if (typeof this.ctx?.getWebSockets !== 'function') return 0;
     let sent = 0;
     try {
-      const serialized = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
       const sockets = this.ctx.getWebSockets();
+      if (!sockets || sockets.length === 0) return 0;
+      const serialized = typeof payloadObj === 'string' ? payloadObj : JSON.stringify(payloadObj);
       for (let i = 0; i < sockets.length; i += 1) {
         const ws = sockets[i];
+        if (!ws || (typeof ws.readyState === 'number' && ws.readyState !== 1)) continue;
         try {
           ws.send(serialized);
           sent += 1;
@@ -1287,11 +1352,18 @@ export class SystemAdminDO extends DurableObject {
   }
 
   _broadcastSystemConfigUpdate(revision, actor = 'admin') {
+    const now = Date.now();
+    // Coalesce burst config broadcasts within 120ms to protect 2,000+ live WebSocket fan-out
+    if (this._lastConfigBroadcastAt && now - this._lastConfigBroadcastAt < 120 && this._lastConfigBroadcastRev === Number(revision)) {
+      return;
+    }
+    this._lastConfigBroadcastAt = now;
+    this._lastConfigBroadcastRev = Number(revision) || 1;
     this._broadcastAllWebSockets({
       type: 'system_config_updated',
       revision: Number(revision) || 1,
       actor: String(actor || 'admin').slice(0, 64),
-      serverTime: Date.now()
+      serverTime: now
     });
   }
 
@@ -7397,16 +7469,20 @@ export class SystemAdminDO extends DurableObject {
 
   _getDefaultBillingConfig() {
     return {
+      lockPaidTiers: true,
       strictSequentialLock: true,
       enAutoUnlockThresholdPct: 80,
       hskAutoUnlockThresholdPct: 75,
       autoPurge24hEnabled: true,
       purgeMaxAgeHours: 24,
-      bankName: 'MB Bank (Ngân Hàng Quân Đội)',
-      bankCode: 'MB',
-      bankAccountNumber: '0999888666',
-      bankAccountName: 'KIDS ACADEMY PRO EDUCATION',
+      bankName: 'Techcombank (Ngân Hàng TMCP Kỹ Thương VN)',
+      bankCode: 'TCB',
+      bankBin: '970407',
+      bankAccountNumber: '1904200446',
+      bankAccountName: 'LE LUONG BAO NGUYEN',
       supportZalo: '0999.888.666',
+      qrEnabled: true,
+      qrTemplate: 'compact2',
       pricesVnd: { basic: 0, advanced: 199000, vip_pro: 499000 },
       durationDays: { basic: 0, advanced: 90, vip_pro: 365 }
     };
@@ -7417,11 +7493,25 @@ export class SystemAdminDO extends DurableObject {
     const def = this._getDefaultBillingConfig();
     const row = sql.exec("SELECT value_json FROM system_config WHERE key = 'billing_config'").toArray()[0];
     const saved = safeJsonParse(row?.value_json, {});
+    const isLegacyDummyBank =
+      saved &&
+      String(saved.bankAccountNumber || '').replace(/\s+/g, '') === '0999888666' &&
+      String(saved.bankAccountName || '').toUpperCase().includes('KIDS ACADEMY PRO');
+    const mergedSaved = isLegacyDummyBank
+      ? {
+          ...saved,
+          bankName: def.bankName,
+          bankCode: def.bankCode,
+          bankBin: def.bankBin,
+          bankAccountNumber: def.bankAccountNumber,
+          bankAccountName: def.bankAccountName
+        }
+      : saved;
     return {
       ...def,
-      ...(saved && typeof saved === 'object' ? saved : {}),
-      pricesVnd: { ...def.pricesVnd, ...(saved?.pricesVnd || {}) },
-      durationDays: { ...def.durationDays, ...(saved?.durationDays || {}) }
+      ...(mergedSaved && typeof mergedSaved === 'object' ? mergedSaved : {}),
+      pricesVnd: { ...def.pricesVnd, ...(mergedSaved?.pricesVnd || {}) },
+      durationDays: { ...def.durationDays, ...(mergedSaved?.durationDays || {}) }
     };
   }
 
@@ -7430,6 +7520,7 @@ export class SystemAdminDO extends DurableObject {
     const current = this.getBillingConfig();
     const next = {
       ...current,
+      lockPaidTiers: updates.lockPaidTiers !== undefined ? Boolean(updates.lockPaidTiers) : current.lockPaidTiers !== false,
       strictSequentialLock: updates.strictSequentialLock !== undefined ? Boolean(updates.strictSequentialLock) : current.strictSequentialLock,
       enAutoUnlockThresholdPct: updates.enAutoUnlockThresholdPct !== undefined
         ? Math.max(40, Math.min(100, Number(updates.enAutoUnlockThresholdPct) || 80))
@@ -7443,9 +7534,12 @@ export class SystemAdminDO extends DurableObject {
         : current.purgeMaxAgeHours,
       bankName: updates.bankName !== undefined ? String(updates.bankName).trim().slice(0, 100) : current.bankName,
       bankCode: updates.bankCode !== undefined ? String(updates.bankCode).trim().toUpperCase().slice(0, 20) : current.bankCode,
-      bankAccountNumber: updates.bankAccountNumber !== undefined ? String(updates.bankAccountNumber).trim().slice(0, 40) : current.bankAccountNumber,
-      bankAccountName: updates.bankAccountName !== undefined ? String(updates.bankAccountName).trim().slice(0, 100) : current.bankAccountName,
+      bankBin: updates.bankBin !== undefined ? String(updates.bankBin).replace(/\D/g, '').slice(0, 10) : (current.bankBin || '970407'),
+      bankAccountNumber: updates.bankAccountNumber !== undefined ? String(updates.bankAccountNumber).replace(/[^A-Za-z0-9]/g, '').slice(0, 32) : current.bankAccountNumber,
+      bankAccountName: updates.bankAccountName !== undefined ? String(updates.bankAccountName).trim().toUpperCase().slice(0, 100) : current.bankAccountName,
       supportZalo: updates.supportZalo !== undefined ? String(updates.supportZalo).trim().slice(0, 40) : current.supportZalo,
+      qrEnabled: updates.qrEnabled !== undefined ? Boolean(updates.qrEnabled) : current.qrEnabled !== false,
+      qrTemplate: updates.qrTemplate !== undefined ? String(updates.qrTemplate).trim().slice(0, 24) : (current.qrTemplate || 'compact2'),
       pricesVnd: {
         basic: Math.max(0, Number(updates?.pricesVnd?.basic ?? current.pricesVnd.basic) || 0),
         advanced: Math.max(0, Number(updates?.pricesVnd?.advanced ?? current.pricesVnd.advanced) || 199000),
@@ -8106,6 +8200,410 @@ export class SystemAdminDO extends DurableObject {
       protectedCoreCounts,
       purgeHistory
     };
+  }
+
+  // =========================================================================
+  // ROLE-EXACT TEACHER PORTAL, PARENT PORTAL & ADMIN STUDENT-LINKING ENGINE
+  // =========================================================================
+
+  listRoleStudentLinks() {
+    const sql = this.ctx.storage.sql;
+    return sql
+      .exec(`
+        SELECT l.*,
+               g.username AS guardian_username, g.display_name AS guardian_name,
+               s.username AS student_username, s.display_name AS student_name
+        FROM role_student_links l
+        LEFT JOIN users g ON g.id = l.guardian_user_id
+        LEFT JOIN users s ON s.id = l.student_user_id
+        ORDER BY l.created_at DESC LIMIT 300
+      `)
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        guardianUserId: r.guardian_user_id,
+        guardianRole: r.guardian_role,
+        guardianUsername: r.guardian_username || '',
+        guardianName: r.guardian_name || '',
+        studentUserId: r.student_user_id,
+        studentUsername: r.student_username || '',
+        studentName: r.student_name || '',
+        className: r.class_name || '',
+        relationLabel: r.relation_label || '',
+        createdAt: r.created_at
+      }));
+  }
+
+  upsertRoleStudentLink({ guardianUserId, guardianRole, studentUserId, className = '', relationLabel = '' }, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const gId = String(guardianUserId || '').trim();
+    const sId = String(studentUserId || '').trim();
+    const role = ['teacher', 'parent'].includes(String(guardianRole || '').toLowerCase())
+      ? String(guardianRole).toLowerCase()
+      : 'teacher';
+    if (!gId || !sId || gId === sId) {
+      return { ok: false, status: 400, error: 'Thiếu tài khoản Giáo viên/Phụ huynh hoặc Học viên hợp lệ.' };
+    }
+    const existing = sql
+      .exec(
+        'SELECT id FROM role_student_links WHERE guardian_user_id = ? AND guardian_role = ? AND student_user_id = ? LIMIT 1',
+        gId, role, sId
+      )
+      .toArray()[0];
+    const now = new Date().toISOString();
+    const id = existing?.id || randomId('lnk');
+    sql.exec(
+      `INSERT OR REPLACE INTO role_student_links (id, guardian_user_id, guardian_role, student_user_id, class_name, relation_label, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      id, gId, role, sId, String(className || '').trim().slice(0, 60), String(relationLabel || '').trim().slice(0, 40), now
+    );
+    this._recordAudit('ROLE_LINK.UPSERT', 'ROLE_LINK', id, `Gán ${role} ${gId} -> học viên ${sId}`, actor);
+    return { ok: true, id, links: this.listRoleStudentLinks() };
+  }
+
+  deleteRoleStudentLink(linkId, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    sql.exec('DELETE FROM role_student_links WHERE id = ?', String(linkId || ''));
+    this._recordAudit('ROLE_LINK.DELETE', 'ROLE_LINK', String(linkId || ''), 'Gỡ liên kết học viên', actor);
+    return { ok: true, links: this.listRoleStudentLinks() };
+  }
+
+  _resolveScopedStudentsForRole(user, roleKind) {
+    const sql = this.ctx.storage.sql;
+    const links = sql
+      .exec('SELECT * FROM role_student_links WHERE guardian_user_id = ? AND guardian_role = ?', String(user.id), roleKind)
+      .toArray();
+    let studentRows = [];
+    let isExplicitLinkScope = links.length > 0;
+    if (links.length > 0) {
+      const linkMap = new Map(links.map((l) => [String(l.student_user_id), l]));
+      const ids = Array.from(linkMap.keys());
+      const placeholders = ids.map(() => '?').join(',');
+      studentRows = sql
+        .exec(`SELECT * FROM users WHERE id IN (${placeholders}) ORDER BY display_name ASC`, ...ids)
+        .toArray()
+        .map((u) => ({ ...u, _link: linkMap.get(String(u.id)) }));
+    } else if (user.role === 'admin' || roleKind === 'teacher') {
+      // Admin sees all students; newly created teachers without explicit links yet see non-admin learners cleanly
+      studentRows = sql
+        .exec("SELECT * FROM users WHERE role = 'student' ORDER BY last_active_at DESC, created_at DESC LIMIT 80")
+        .toArray();
+    } else if (roleKind === 'parent') {
+      // Parent without explicit link sees learners sharing parent_phone or first student if admin preview
+      const selfRow = sql.exec('SELECT parent_phone FROM users WHERE id = ? LIMIT 1', String(user.id)).toArray()[0];
+      const phone = String(selfRow?.parent_phone || '').trim();
+      if (phone) {
+        studentRows = sql
+          .exec("SELECT * FROM users WHERE role = 'student' AND parent_phone = ? ORDER BY display_name ASC LIMIT 20", phone)
+          .toArray();
+      }
+    }
+    return {
+      isExplicitLinkScope,
+      students: studentRows.map((u) => {
+        const sub = this._getUserSubscriptionRow(u.id, u.role);
+        const prog = safeJsonParse(u.progress_json, {});
+        return {
+          id: u.id,
+          username: u.username,
+          displayName: u.display_name || u.username,
+          age: Number(u.age) || 8,
+          ageGroup: u.age_group || '7-10',
+          className: u._link?.class_name || u.class_name || 'Lớp Song Ngữ 3D',
+          relationLabel: u._link?.relation_label || 'Con yêu',
+          level: u.level || 'L1',
+          stars: Number(u.stars) || 0,
+          streak: Number(u.streak) || 0,
+          enMastered: Number(prog.enMastered || prog.masteredCount || 0),
+          zhMastered: Number(prog.zhMastered || 0),
+          xp: Number(prog.xp || prog.arenaXp || (Number(u.stars) || 0) * 10),
+          tier: this._sanitizeTier(sub.tier),
+          expiresAt: sub.expires_at || null,
+          walletBalance: Number(sub.wallet_balance) || 0,
+          lastActiveAt: u.last_active_at || u.updated_at
+        };
+      })
+    };
+  }
+
+  getTeacherPortalOverview(user) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Giáo Viên hoặc Siêu Admin mới được truy cập Cổng Giáo Viên.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const { students, isExplicitLinkScope } = this._resolveScopedStudentsForRole(user, 'teacher');
+    const assignments = (user.role === 'admin'
+      ? sql.exec('SELECT * FROM teacher_assignments ORDER BY created_at DESC LIMIT 120').toArray()
+      : sql.exec('SELECT * FROM teacher_assignments WHERE teacher_user_id = ? ORDER BY created_at DESC LIMIT 120', String(user.id)).toArray()
+    ).map((a) => ({
+      id: a.id,
+      teacherUserId: a.teacher_user_id,
+      teacherName: a.teacher_name,
+      studentUserId: a.student_user_id,
+      className: a.class_name || '',
+      title: a.title,
+      subject: a.subject,
+      targetTab: a.target_tab,
+      targetRef: a.target_ref || '',
+      instructions: a.instructions || '',
+      dueDate: a.due_date || '',
+      status: a.status,
+      score: a.score === null || a.score === undefined ? null : Number(a.score),
+      teacherFeedback: a.teacher_feedback || '',
+      createdAt: a.created_at,
+      updatedAt: a.updated_at
+    }));
+
+    const notes = (user.role === 'admin'
+      ? sql.exec('SELECT * FROM teacher_student_notes ORDER BY created_at DESC LIMIT 80').toArray()
+      : sql.exec('SELECT * FROM teacher_student_notes WHERE teacher_user_id = ? ORDER BY created_at DESC LIMIT 80', String(user.id)).toArray()
+    ).map((n) => ({
+      id: n.id,
+      teacherName: n.teacher_name,
+      studentUserId: n.student_user_id,
+      category: n.category,
+      strengths: n.strengths || '',
+      improvements: n.improvements || '',
+      nextWeekPlan: n.next_week_plan || '',
+      visibleToParent: Boolean(n.visible_to_parent),
+      createdAt: n.created_at
+    }));
+
+    const completedCount = assignments.filter((a) => a.status === 'completed' || a.status === 'graded').length;
+    const graded = assignments.filter((a) => typeof a.score === 'number');
+    const avgScore = graded.length ? Math.round(graded.reduce((s, a) => s + a.score, 0) / graded.length) : 0;
+
+    return {
+      ok: true,
+      teacher: { id: user.id, name: user.displayName || user.username, role: user.role },
+      isExplicitLinkScope,
+      summary: {
+        studentCount: students.length,
+        assignmentCount: assignments.length,
+        completedCount,
+        completionRatePct: assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0,
+        avgScore
+      },
+      students,
+      assignments,
+      notes
+    };
+  }
+
+  createTeacherAssignment(user, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền giao bài.' };
+    }
+    const title = String(payload.title || '').trim().slice(0, 140);
+    if (!title) return { ok: false, status: 400, error: 'Vui lòng nhập tiêu đề bài tập / đề thi.' };
+    const sql = this.ctx.storage.sql;
+    const now = new Date().toISOString();
+    const targetIds = Array.isArray(payload.studentUserIds) && payload.studentUserIds.length > 0
+      ? payload.studentUserIds.map((x) => String(x))
+      : payload.studentUserId
+        ? [String(payload.studentUserId)]
+        : [];
+    if (!targetIds.length) {
+      return { ok: false, status: 400, error: 'Vui lòng chọn ít nhất 1 học viên để giao bài.' };
+    }
+    const createdIds = [];
+    for (const sid of targetIds.slice(0, 60)) {
+      const id = randomId('asg');
+      sql.exec(
+        `INSERT INTO teacher_assignments
+          (id, teacher_user_id, teacher_name, student_user_id, class_name, title, subject, target_tab, target_ref, instructions, due_date, status, score, teacher_feedback, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', NULL, '', ?, ?)`,
+        id,
+        String(user.id),
+        String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
+        sid,
+        String(payload.className || '').trim().slice(0, 60),
+        title,
+        String(payload.subject || 'english').slice(0, 32),
+        String(payload.targetTab || 'english_exams').slice(0, 48),
+        String(payload.targetRef || '').slice(0, 80),
+        String(payload.instructions || '').trim().slice(0, 500),
+        String(payload.dueDate || '').trim().slice(0, 32),
+        now,
+        now
+      );
+      createdIds.push(id);
+    }
+    return { ok: true, count: createdIds.length, ids: createdIds };
+  }
+
+  gradeTeacherAssignment(user, assignmentId, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền chấm bài.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM teacher_assignments WHERE id = ? LIMIT 1', String(assignmentId || '')).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy bài tập.' };
+    if (user.role !== 'admin' && String(row.teacher_user_id) !== String(user.id)) {
+      return { ok: false, status: 403, error: 'Bạn chỉ được chấm bài do mình giao.' };
+    }
+    const status = ['assigned', 'in_progress', 'completed', 'graded'].includes(String(payload.status || ''))
+      ? String(payload.status)
+      : payload.score !== undefined && payload.score !== '' && payload.score !== null
+        ? 'graded'
+        : row.status;
+    const score =
+      payload.score === '' || payload.score === null || payload.score === undefined
+        ? row.score
+        : Math.max(0, Math.min(100, Math.round(Number(payload.score) || 0)));
+    const feedback = payload.teacherFeedback !== undefined
+      ? String(payload.teacherFeedback).trim().slice(0, 500)
+      : row.teacher_feedback;
+    sql.exec(
+      'UPDATE teacher_assignments SET status = ?, score = ?, teacher_feedback = ?, updated_at = ? WHERE id = ?',
+      status,
+      score,
+      feedback,
+      new Date().toISOString(),
+      row.id
+    );
+    return { ok: true, id: row.id, status, score, teacherFeedback: feedback };
+  }
+
+  deleteTeacherAssignment(user, assignmentId) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền xóa bài.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT teacher_user_id FROM teacher_assignments WHERE id = ? LIMIT 1', String(assignmentId || '')).toArray()[0];
+    if (!row) return { ok: true };
+    if (user.role !== 'admin' && String(row.teacher_user_id) !== String(user.id)) {
+      return { ok: false, status: 403, error: 'Bạn chỉ được xóa bài do mình giao.' };
+    }
+    sql.exec('DELETE FROM teacher_assignments WHERE id = ?', String(assignmentId || ''));
+    return { ok: true };
+  }
+
+  createTeacherStudentNote(user, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền gửi nhận xét.' };
+    }
+    const studentUserId = String(payload.studentUserId || '').trim();
+    if (!studentUserId) return { ok: false, status: 400, error: 'Thiếu học viên cần nhận xét.' };
+    const id = randomId('tnote');
+    this.ctx.storage.sql.exec(
+      `INSERT INTO teacher_student_notes
+        (id, teacher_user_id, teacher_name, student_user_id, category, strengths, improvements, next_week_plan, visible_to_parent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      String(user.id),
+      String(user.displayName || user.username || 'Giáo viên').slice(0, 80),
+      studentUserId,
+      String(payload.category || 'general').slice(0, 32),
+      String(payload.strengths || '').trim().slice(0, 400),
+      String(payload.improvements || '').trim().slice(0, 400),
+      String(payload.nextWeekPlan || '').trim().slice(0, 400),
+      payload.visibleToParent === false ? 0 : 1,
+      new Date().toISOString()
+    );
+    return { ok: true, id };
+  }
+
+  getParentPortalOverview(user) {
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Phụ Huynh hoặc Siêu Admin mới được truy cập Cổng Phụ Huynh.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const { students, isExplicitLinkScope } = this._resolveScopedStudentsForRole(user, 'parent');
+    const children = students.map((child) => {
+      const ctrl = sql
+        .exec('SELECT * FROM parent_child_controls WHERE parent_user_id = ? AND student_user_id = ? LIMIT 1', String(user.id), String(child.id))
+        .toArray()[0];
+      const assignments = sql
+        .exec('SELECT * FROM teacher_assignments WHERE student_user_id = ? ORDER BY created_at DESC LIMIT 20', String(child.id))
+        .toArray()
+        .map((a) => ({
+          id: a.id,
+          teacherName: a.teacher_name,
+          title: a.title,
+          subject: a.subject,
+          dueDate: a.due_date || '',
+          status: a.status,
+          score: a.score === null || a.score === undefined ? null : Number(a.score),
+          teacherFeedback: a.teacher_feedback || '',
+          createdAt: a.created_at
+        }));
+      const teacherNotes = sql
+        .exec('SELECT * FROM teacher_student_notes WHERE student_user_id = ? AND visible_to_parent = 1 ORDER BY created_at DESC LIMIT 12', String(child.id))
+        .toArray()
+        .map((n) => ({
+          id: n.id,
+          teacherName: n.teacher_name,
+          category: n.category,
+          strengths: n.strengths || '',
+          improvements: n.improvements || '',
+          nextWeekPlan: n.next_week_plan || '',
+          createdAt: n.created_at
+        }));
+      const orders = sql
+        .exec('SELECT id, order_code, target_tier, amount_vnd, status, created_at FROM topup_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 10', String(child.id))
+        .toArray()
+        .map((o) => ({
+          id: o.id,
+          orderCode: o.order_code,
+          targetTier: o.target_tier,
+          amountVnd: Number(o.amount_vnd) || 0,
+          status: o.status,
+          createdAt: o.created_at
+        }));
+      return {
+        ...child,
+        controls: {
+          dailyStudyGoalMin: Number(ctrl?.daily_study_goal_min) || 30,
+          dailyGameLimitMin: Number(ctrl?.daily_game_limit_min) || 25,
+          bedtimeHour: Number(ctrl?.bedtime_hour) || 21,
+          blockHellMode: Boolean(ctrl?.block_hell_mode),
+          focusModeEnabled: ctrl ? Boolean(ctrl.focus_mode_enabled) : true,
+          weeklyReportEnabled: ctrl ? Boolean(ctrl.weekly_report_enabled) : true
+        },
+        assignments,
+        teacherNotes,
+        orders
+      };
+    });
+    return {
+      ok: true,
+      parent: { id: user.id, name: user.displayName || user.username, role: user.role },
+      isExplicitLinkScope,
+      billingConfig: this.getBillingConfig(),
+      children
+    };
+  }
+
+  saveParentChildControls(user, payload = {}) {
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Không có quyền cập nhật kiểm soát phụ huynh.' };
+    }
+    const studentUserId = String(payload.studentUserId || '').trim();
+    if (!studentUserId) return { ok: false, status: 400, error: 'Thiếu mã học viên.' };
+    const controls = {
+      dailyStudyGoalMin: Math.max(10, Math.min(240, Number(payload.dailyStudyGoalMin) || 30)),
+      dailyGameLimitMin: Math.max(0, Math.min(180, Number(payload.dailyGameLimitMin) || 25)),
+      bedtimeHour: Math.max(19, Math.min(23, Number(payload.bedtimeHour) || 21)),
+      blockHellMode: Boolean(payload.blockHellMode),
+      focusModeEnabled: payload.focusModeEnabled !== false,
+      weeklyReportEnabled: payload.weeklyReportEnabled !== false
+    };
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO parent_child_controls
+        (parent_user_id, student_user_id, daily_study_goal_min, daily_game_limit_min, bedtime_hour, block_hell_mode, focus_mode_enabled, weekly_report_enabled, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      String(user.id),
+      studentUserId,
+      controls.dailyStudyGoalMin,
+      controls.dailyGameLimitMin,
+      controls.bedtimeHour,
+      controls.blockHellMode ? 1 : 0,
+      controls.focusModeEnabled ? 1 : 0,
+      controls.weeklyReportEnabled ? 1 : 0,
+      new Date().toISOString()
+    );
+    return { ok: true, studentUserId, controls };
   }
 
   async webSocketClose(ws) {

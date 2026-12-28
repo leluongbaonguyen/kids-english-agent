@@ -525,6 +525,36 @@ export default function MobileNativeHomeApp({
         </div>
       </section>
 
+      {/* 3.5 EVEN 2-COLUMN ALPHABET SONGS & EXCLUSIVE 3-TIER COURSES STRIP */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
+            onNavigateTab?.('phonetics');
+          }}
+          className="mob-app-card p-2.5 rounded-[18px] border border-pink-300/45 bg-gradient-to-br from-pink-500/20 to-rose-500/12 text-left flex items-center gap-2 cursor-pointer active:scale-95 transition"
+        >
+          <span className="w-8 h-8 rounded-xl rose-btn-primary text-sm flex items-center justify-center shrink-0">🔤</span>
+          <div className="min-w-0">
+            <div className="text-[11px] font-black text-white leading-tight truncate">Chữ Cái &amp; Hát</div>
+            <div className="text-[9.5px] text-pink-200/90 truncate">Việt·Anh·Trung Cute</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openSubscriptionUpgradeModal({ tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro' })}
+          className="mob-app-card p-2.5 rounded-[18px] border border-fuchsia-300/45 bg-gradient-to-br from-fuchsia-500/20 to-pink-500/12 text-left flex items-center gap-2 cursor-pointer active:scale-95 transition"
+        >
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-fuchsia-400 to-pink-500 text-white text-sm flex items-center justify-center shrink-0 shadow">{tierMeta.icon}</span>
+          <div className="min-w-0">
+            <div className="text-[11px] font-black text-white leading-tight truncate">Gói {tierMeta.name}</div>
+            <div className="text-[9.5px] text-pink-200/90 truncate">Mở khóa VietQR 247</div>
+          </div>
+        </button>
+      </div>
+
       {/* 4. FOUR CORE QUICK UTILITY PILLS (1 CLEAN ROW x 4) */}
       <section data-mobile-native-quickbar="true" className="space-y-2">
         <div className="grid grid-cols-4 gap-2">
@@ -585,8 +615,8 @@ export default function MobileNativeHomeApp({
               onClick={() => onNavigateTab?.('english_exams')}
               className="p-2.5 rounded-2xl bg-amber-500/15 border border-amber-300/40 text-left cursor-pointer active:scale-95"
             >
-              <div className="text-[12px] font-black text-amber-100">🏛️ 1,500 Đề Anh</div>
-              <div className="text-[10px] text-amber-200/80 mt-0.5">IELTS · TOEIC · VSTEP</div>
+              <div className="text-[12px] font-black text-amber-100">🏛️ 2,000 Đề Anh</div>
+              <div className="text-[10px] text-amber-200/80 mt-0.5">IELTS · TOEIC · VSTEP · Cam</div>
             </button>
             <button
               type="button"
