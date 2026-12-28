@@ -100,4 +100,17 @@ assert.match(homeSrc, /data-home-exclusive-courses-shortcut="true"/, 'HomeHubPag
 const sidebarSrc = readText('client/src/components/SystemVerticalSidebar.jsx');
 assert.match(sidebarSrc, /Bảng Chữ Cái/, 'SystemVerticalSidebar must label Alphabet inside phonetics route');
 
-console.log('✅ v118-exclusive-courses-alphabet PASSED: billing unwrap + 10 exclusive courses + complete EN/ZH alphabet studio wired cleanly!');
+// 4. Alphabet Song Player & Layout Overlap Fix verification
+const songSrc = readText('client/src/utils/alphabetSongPlayer.js');
+for (const songId of ['en_abc', 'en_phonics', 'zh_initials', 'zh_finals', 'zh_tones']) {
+  assert.ok(songSrc.includes(`${songId}:`), `alphabetSongPlayer must include song ${songId}`);
+}
+assert.match(songSrc, /AudioContext/, 'alphabetSongPlayer must synthesize Web Audio melody');
+
+const panelSrc = readText('client/src/components/BilingualAlphabetMasterPanel.jsx');
+assert.ok(!panelSrc.includes('sticky top-20'), 'Spotlight card must NOT use sticky top-20 (prevents overlap)');
+assert.ok(!panelSrc.includes('scale-[1.03]'), 'Active grid cell must NOT scale into neighbors');
+assert.match(panelSrc, /pb-24 sm:pb-28/, 'Panel must include bottom clearance for floating AI chat pill');
+assert.match(panelSrc, /AlphabetSongStudioBar/, 'Panel must integrate AlphabetSongStudioBar');
+
+console.log('✅ v118-exclusive-courses-alphabet PASSED: billing unwrap + 10 exclusive courses + complete EN/ZH alphabet studio + songs + zero overlap!');

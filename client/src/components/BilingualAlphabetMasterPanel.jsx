@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { Volume2, Play, Square, Search, Sparkles, CheckCircle2, RotateCw, BookOpen } from 'lucide-react';
+import { Volume2, Play, Square, Search, Sparkles, RotateCw, BookOpen, Music, Headphones } from 'lucide-react';
 import {
   ENGLISH_ALPHABET_26,
   ENGLISH_VOWEL_DIGRAPHS,
@@ -13,6 +13,15 @@ import {
 import { speakWord, speakChineseWord, stopSpeaking } from '../services/nativeSpeechEngine.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playClickSound, playMatchSound, playMismatchSound } from '../utils/gameAudio.js';
+import AlphabetSongStudioBar from './AlphabetSongStudioBar.jsx';
+import { alphabetSongPlayer } from '../utils/alphabetSongPlayer.js';
+
+function getCompactEnGridIpa(item) {
+  if (!item?.nameIpa) return '';
+  if (item.upper === 'W') return '/ˈdʌb.l.juː/';
+  if (item.upper === 'Z') return '/ziː·zed/';
+  return item.nameIpa;
+}
 
 export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }) {
   const [langTab, setLangTab] = useState('en'); // 'en' | 'zh' | 'quiz'
@@ -23,6 +32,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
 
   const [selectedEn, setSelectedEn] = useState(ENGLISH_ALPHABET_26[0]);
   const [selectedZh, setSelectedZh] = useState(CHINESE_PINYIN_INITIALS_23[0]);
+  const [singingKey, setSingingKey] = useState('');
   const [isAutoReading, setIsAutoReading] = useState(false);
   const autoTimerRef = useRef(null);
 
@@ -32,13 +42,40 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
 
   useEffect(() => () => {
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+    alphabetSongPlayer.stop();
   }, []);
 
   const stopAutoRead = useCallback(() => {
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     autoTimerRef.current = null;
     setIsAutoReading(false);
+    setSingingKey('');
+    alphabetSongPlayer.stop();
     stopSpeaking();
+  }, []);
+
+  const handleSongActiveStep = useCallback((step, songId, playing) => {
+    if (!playing || !step) {
+      setSingingKey('');
+      return;
+    }
+    const key = String(step.key || step.label || '');
+    setSingingKey(key);
+
+    if (songId === 'en_abc' || songId === 'en_phonics') {
+      const hit = ENGLISH_ALPHABET_26.find((l) => l.upper === key);
+      if (hit) setSelectedEn(hit);
+    } else if (songId === 'zh_initials') {
+      setZhSection('initials');
+      const hit = CHINESE_PINYIN_INITIALS_23.find((x) => x.sym === key);
+      if (hit) setSelectedZh(hit);
+    } else if (songId === 'zh_finals') {
+      setZhSection('finals');
+      const hit = CHINESE_PINYIN_FINALS_24.find((x) => x.sym === key);
+      if (hit) setSelectedZh(hit);
+    } else if (songId === 'zh_tones') {
+      setZhSection('tones');
+    }
   }, []);
 
   const startAutoReadEn = useCallback(() => {
@@ -46,16 +83,19 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
       stopAutoRead();
       return;
     }
+    alphabetSongPlayer.stop();
     setIsAutoReading(true);
     let idx = 0;
     const step = () => {
       if (idx >= ENGLISH_ALPHABET_26.length) {
         setIsAutoReading(false);
+        setSingingKey('');
         addToast?.('🎉 Đã đọc xong trọn bộ 26 chữ cái Tiếng Anh A–Z!', 'success');
         return;
       }
       const item = ENGLISH_ALPHABET_26[idx];
       setSelectedEn(item);
+      setSingingKey(item.upper);
       speakWord(`${item.upper}. ${item.examples[0].word}`, { slow: slowMode, delayMs: 0 });
       idx += 1;
       autoTimerRef.current = setTimeout(step, slowMode ? 2600 : 1900);
@@ -68,17 +108,20 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
       stopAutoRead();
       return;
     }
+    alphabetSongPlayer.stop();
     setIsAutoReading(true);
     const list = zhSection === 'finals' ? CHINESE_PINYIN_FINALS_24 : CHINESE_PINYIN_INITIALS_23;
     let idx = 0;
     const step = () => {
       if (idx >= list.length) {
         setIsAutoReading(false);
+        setSingingKey('');
         addToast?.('🎉 Đã đọc xong trọn bộ bảng Pinyin!', 'success');
         return;
       }
       const item = list[idx];
       setSelectedZh(item);
+      setSingingKey(item.sym);
       speakChineseWord(item.hanzi, item.meaning, { slow: slowMode, delayMs: 0 });
       idx += 1;
       autoTimerRef.current = setTimeout(step, slowMode ? 2500 : 1800);
@@ -135,35 +178,35 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
     }
   };
 
+  const showFillers = enFilter === 'all' && !searchText.trim() && filteredEn.length === 26;
+
   return (
-    <div data-bilingual-alphabet-panel="true" className="space-y-4 animate-fadeIn">
+    <div data-bilingual-alphabet-panel="true" className="space-y-4 pb-24 sm:pb-28 animate-fadeIn">
       {/* Header & Switcher */}
       <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-pink-500/20 border border-pink-300/50 text-pink-100 text-[10.5px] font-black uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-pink-300" />
               <span>Miễn Phí · Mở Sẵn Cho Mọi Học Viên</span>
             </div>
-            <h2 className="text-base sm:text-xl font-black text-white font-heading">
+            <h2 className="text-base sm:text-xl font-black text-white font-heading leading-snug">
               BẢNG CHỮ CÁI TIẾNG ANH (A–Z) &amp; TIẾNG TRUNG (PINYIN · CHÚ ÂM · 8 NÉT)
             </h2>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setSlowMode((s) => !s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
-                slowMode ? 'rose-btn-primary' : 'bg-white/10 border-pink-300/35 text-pink-100'
-              }`}
-            >
-              🐢 {slowMode ? 'Đọc Chậm: BẬT' : 'Đọc Chuẩn'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSlowMode((s) => !s)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer shrink-0 ${
+              slowMode ? 'rose-btn-primary' : 'bg-white/10 border-pink-300/35 text-pink-100'
+            }`}
+          >
+            🐢 {slowMode ? 'Đọc Chậm: BẬT' : 'Đọc Chuẩn'}
+          </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             data-alphabet-tab-en="true"
@@ -172,7 +215,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
               langTab === 'en' ? 'rose-btn-primary' : 'bg-[#1a1033]/80 border-pink-300/30 text-pink-100'
             }`}
           >
-            🇬🇧 Tiếng Anh (26 A–Z)
+            🇬🇧 Tiếng Anh (26 A–Z + Bài Hát ABC)
           </button>
           <button
             type="button"
@@ -182,7 +225,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
               langTab === 'zh' ? 'rose-btn-primary' : 'bg-[#1a1033]/80 border-pink-300/30 text-pink-100'
             }`}
           >
-            🇨🇳 Tiếng Trung (Pinyin &amp; Chú Âm)
+            🇨🇳 Tiếng Trung (Pinyin + Bài Hát 声母/韵母)
           </button>
           <button
             type="button"
@@ -201,24 +244,26 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
         </div>
       </section>
 
-      {/* ENGLISH ALPHABET (26 A-Z + 12 DIGRAPHS) */}
+      {/* ENGLISH ALPHABET (SONG STUDIO + EVEN 26 A-Z GRID + ALIGNED SPOTLIGHT + 12 DIGRAPHS) */}
       {langTab === 'en' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Left 7 Cols: 26 Letter Interactive Grid */}
-            <section className="lg:col-span-7 studio-surface rounded-3xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="relative flex-1 min-w-[180px]">
+          <AlphabetSongStudioBar lang="en" onActiveStepChange={handleSongActiveStep} />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left 7 Cols: Even 26 Letter Interactive Grid */}
+            <section className="lg:col-span-7 studio-surface rounded-3xl p-4 flex flex-col gap-3 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="relative flex-1 min-w-0">
                   <Search className="w-3.5 h-3.5 text-pink-300 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
                     placeholder="Tìm chữ cái hoặc từ ví dụ..."
-                    className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-950/70 border border-pink-300/35 text-xs text-white placeholder-slate-400"
+                    className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-950/70 border border-pink-300/35 text-xs text-white placeholder-slate-400 outline-none focus:border-pink-300"
                   />
                 </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                   {[
                     { id: 'all', label: 'Tất cả (26)' },
                     { id: 'vowel', label: 'Nguyên âm' },
@@ -228,7 +273,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                       key={f.id}
                       type="button"
                       onClick={() => setEnFilter(f.id)}
-                      className={`px-2.5 py-1 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer whitespace-nowrap ${
                         enFilter === f.id ? 'bg-pink-500/35 border-pink-300 text-white' : 'bg-white/5 border-white/15 text-pink-100/80'
                       }`}
                     >
@@ -238,7 +283,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                   <button
                     type="button"
                     onClick={startAutoReadEn}
-                    className={`px-3 py-1 rounded-xl text-[10.5px] font-black border cursor-pointer inline-flex items-center gap-1 ${
+                    className={`px-3 py-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
                       isAutoReading ? 'bg-rose-500 text-white border-rose-300' : 'rose-btn-soft'
                     }`}
                   >
@@ -248,83 +293,122 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-7 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-7 gap-2 content-start">
                 {filteredEn.map((item) => {
                   const active = selectedEn?.upper === item.upper;
+                  const isSinging = singingKey === item.upper;
                   return (
                     <button
                       key={item.upper}
                       type="button"
+                      data-alphabet-letter-btn={item.upper}
                       onClick={() => {
                         playClickSound();
                         setSelectedEn(item);
                         speakWord(`${item.upper}. ${item.examples[0].word}`, { slow: slowMode, delayMs: 0 });
                       }}
-                      className={`p-2.5 rounded-2xl border text-center cursor-pointer transition active:scale-95 ${
-                        active
-                          ? 'rose-btn-primary scale-[1.03]'
-                          : item.type === 'vowel'
-                            ? 'bg-pink-500/18 border-pink-300/50 text-white hover:border-pink-200'
-                            : 'bg-[#1a1033]/75 border-pink-300/25 text-white hover:border-pink-300/65'
+                      className={`h-[64px] sm:h-[68px] px-1 py-1.5 rounded-2xl border flex flex-col items-center justify-center min-w-0 overflow-hidden cursor-pointer transition ${
+                        isSinging
+                          ? 'rose-btn-primary ring-2 ring-amber-200 border-amber-200'
+                          : active
+                            ? 'rose-btn-primary ring-2 ring-pink-200/90 border-pink-200'
+                            : item.type === 'vowel'
+                              ? 'bg-pink-500/18 border-pink-300/50 text-white hover:border-pink-200'
+                              : 'bg-[#1a1033]/75 border-pink-300/25 text-white hover:border-pink-300/65'
                       }`}
                     >
-                      <div className="text-lg font-black font-heading leading-none">
-                        {item.upper}<span className="text-sm opacity-85 ml-0.5">{item.lower}</span>
+                      <div className="text-base sm:text-lg font-black font-heading leading-none whitespace-nowrap">
+                        {item.upper}<span className="text-xs sm:text-sm opacity-85 ml-0.5">{item.lower}</span>
                       </div>
-                      <div className="text-[9.5px] font-mono-code opacity-90 mt-1">{item.nameIpa}</div>
+                      <div className="text-[8.5px] sm:text-[9px] font-mono-code opacity-90 mt-1 whitespace-nowrap truncate max-w-full leading-tight">
+                        {getCompactEnGridIpa(item)}
+                      </div>
                     </button>
                   );
                 })}
+
+                {/* Fill final 2 slots so desktop 7×4 = 28 cells is 100% symmetrical */}
+                {showFillers && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => alphabetSongPlayer.setSong('en_abc', true)}
+                      className="hidden md:flex h-[68px] px-1.5 py-1.5 rounded-2xl border border-pink-300/45 bg-pink-500/14 hover:bg-pink-500/28 text-pink-100 flex-col items-center justify-center gap-1 cursor-pointer transition"
+                      title="Phát bài hát ABC ngay"
+                    >
+                      <Music className="w-4 h-4 text-pink-200" />
+                      <span className="text-[9px] font-black leading-none whitespace-nowrap">Hát ABC</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopAutoRead();
+                        setLangTab('quiz');
+                        generateAlphabetQuiz('en');
+                      }}
+                      className="hidden md:flex h-[68px] px-1.5 py-1.5 rounded-2xl border border-fuchsia-300/45 bg-fuchsia-500/14 hover:bg-fuchsia-500/28 text-fuchsia-100 flex-col items-center justify-center gap-1 cursor-pointer transition"
+                      title="Mở Quiz nhận diện chữ cái"
+                    >
+                      <Headphones className="w-4 h-4 text-fuchsia-200" />
+                      <span className="text-[9px] font-black leading-none whitespace-nowrap">Quiz +2⭐</span>
+                    </button>
+                  </>
+                )}
               </div>
             </section>
 
-            {/* Right 5 Cols: Rich Spotlight Detail Card */}
+            {/* Right 5 Cols: Top-Aligned Non-Overlapping Spotlight Detail Card */}
             {selectedEn && (
-              <section className="lg:col-span-5 studio-surface rounded-3xl p-4 sm:p-5 space-y-3.5 sticky top-20">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-16 h-16 rounded-2xl rose-btn-primary flex items-center justify-center text-3xl font-black font-heading shrink-0">
-                      {selectedEn.upper}{selectedEn.lower}
+              <section className="lg:col-span-5 studio-surface rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-16 h-16 rounded-2xl rose-btn-primary flex items-center justify-center text-3xl font-black font-heading shrink-0">
+                        {selectedEn.upper}{selectedEn.lower}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-black text-pink-200 uppercase tracking-wide">
+                          Chữ #{selectedEn.order}/26 • {selectedEn.type === 'vowel' ? 'Nguyên âm' : selectedEn.type === 'semi-vowel' ? 'Bán nguyên âm' : 'Phụ âm'}
+                        </div>
+                        <div className="text-base sm:text-lg font-black text-white font-mono-code leading-tight mt-0.5 break-words">
+                          {selectedEn.nameIpa}
+                        </div>
+                        <div className="text-xs font-bold text-pink-200 leading-tight mt-0.5">
+                          “{selectedEn.nameVi}”
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[10.5px] font-black text-pink-200 uppercase">
-                        Chữ #{selectedEn.order}/26 • {selectedEn.type === 'vowel' ? 'Nguyên âm' : selectedEn.type === 'semi-vowel' ? 'Bán nguyên âm' : 'Phụ âm'}
-                      </div>
-                      <div className="text-lg font-black text-white font-mono-code">
-                        {selectedEn.nameIpa} <span className="text-pink-200 text-sm">("{selectedEn.nameVi}")</span>
-                      </div>
+                    <button
+                      type="button"
+                      onClick={() => speakWord(selectedEn.upper, { slow: slowMode, delayMs: 0 })}
+                      className="p-2.5 rounded-xl rose-btn-soft cursor-pointer shrink-0"
+                      title="Nghe phát âm tên chữ"
+                    >
+                      <Volume2 className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-black text-pink-200">🔊 Âm Phonics thường gặp:</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedEn.phonics.map((ph, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => speakWord(ph.word, { slow: slowMode, delayMs: 0 })}
+                          className="px-2.5 py-1 rounded-xl bg-pink-500/18 border border-pink-300/40 text-[11px] font-bold text-white cursor-pointer hover:bg-pink-500/30"
+                        >
+                          {ph.ipa} ({ph.vi}) · {ph.word}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => speakWord(selectedEn.upper, { slow: slowMode, delayMs: 0 })}
-                    className="p-2.5 rounded-xl rose-btn-soft cursor-pointer"
-                    title="Nghe phát âm tên chữ"
-                  >
-                    <Volume2 className="w-5 h-5" />
-                  </button>
-                </div>
 
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-black text-pink-200">🔊 Âm Phonics thường gặp:</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedEn.phonics.map((ph, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => speakWord(ph.word, { slow: slowMode, delayMs: 0 })}
-                        className="px-2.5 py-1 rounded-xl bg-pink-500/18 border border-pink-300/40 text-[11px] font-bold text-white cursor-pointer hover:bg-pink-500/30"
-                      >
-                        {ph.ipa} ({ph.vi}) · {ph.word}
-                      </button>
-                    ))}
+                  <div className="p-3 rounded-2xl bg-white/[0.05] border border-pink-300/25 space-y-1.5 text-xs text-slate-100 leading-relaxed">
+                    <div><strong className="text-pink-200">👄 Khẩu hình miệng:</strong> {selectedEn.mouth}</div>
+                    <div><strong className="text-pink-200">✍️ Cách viết:</strong> {selectedEn.stroke}</div>
+                    <div className="text-rose-200"><strong>⚠️ Lỗi hay mắc:</strong> {selectedEn.trap}</div>
                   </div>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-white/[0.05] border border-pink-300/25 space-y-1.5 text-xs text-slate-100">
-                  <div><strong className="text-pink-200">👄 Khẩu hình miệng:</strong> {selectedEn.mouth}</div>
-                  <div><strong className="text-pink-200">✍️ Cách viết:</strong> {selectedEn.stroke}</div>
-                  <div className="text-rose-200"><strong>⚠️ Lỗi hay mắc:</strong> {selectedEn.trap}</div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -335,10 +419,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                         key={ex.word}
                         type="button"
                         onClick={() => speakWord(ex.word, { slow: slowMode, delayMs: 0 })}
-                        className="p-2 rounded-xl bg-[#1a1033]/80 hover:bg-pink-500/25 border border-pink-300/30 text-center cursor-pointer transition"
+                        className="p-2 rounded-xl bg-[#1a1033]/80 hover:bg-pink-500/25 border border-pink-300/30 text-center cursor-pointer transition min-w-0"
                       >
-                        <div className="text-xs font-black text-white">{ex.word}</div>
-                        <div className="text-[9.5px] font-mono-code text-pink-200">{ex.ipa}</div>
+                        <div className="text-xs font-black text-white truncate">{ex.word}</div>
+                        <div className="text-[9.5px] font-mono-code text-pink-200 truncate">{ex.ipa}</div>
                         <div className="text-[10px] text-slate-300 truncate">{ex.vi}</div>
                       </button>
                     ))}
@@ -351,20 +435,20 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
           {/* 12 Essential English Digraphs */}
           <section className="studio-surface rounded-3xl p-4 space-y-3">
             <h3 className="text-xs sm:text-sm font-black text-white">✨ 12 Tổ Hợp Chữ Cái Ghép Quan Trọng Nhất (Digraphs)</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
               {ENGLISH_VOWEL_DIGRAPHS.map((d) => (
                 <button
                   key={d.pair}
                   type="button"
                   onClick={() => speakWord(d.example, { slow: slowMode, delayMs: 0 })}
-                  className="p-2.5 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/22 border border-pink-300/30 text-left cursor-pointer transition"
+                  className="p-2.5 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/22 border border-pink-300/30 text-left cursor-pointer transition min-w-0"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-white">{d.pair}</span>
-                    <span className="text-[10px] font-mono-code text-pink-200">{d.ipa}</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-sm font-black text-white truncate">{d.pair}</span>
+                    <span className="text-[10px] font-mono-code text-pink-200 shrink-0">{d.ipa}</span>
                   </div>
                   <div className="text-[10px] text-pink-100/85 mt-0.5 truncate">{d.vi}</div>
-                  <div className="text-[10px] text-slate-300 font-bold mt-1">VD: {d.example} ({d.meaning})</div>
+                  <div className="text-[10px] text-slate-300 font-bold mt-1 truncate">VD: {d.example} ({d.meaning})</div>
                 </button>
               ))}
             </div>
@@ -372,9 +456,11 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
         </div>
       )}
 
-      {/* CHINESE ALPHABET: PINYIN 23+24+16 + 5 TONES + 37 ZHUYIN + 8 STROKES */}
+      {/* CHINESE ALPHABET: SONG STUDIO + PINYIN 23+24+16 + 5 TONES + 37 ZHUYIN + 8 STROKES */}
       {langTab === 'zh' && (
         <div className="space-y-4">
+          <AlphabetSongStudioBar lang="zh" onActiveStepChange={handleSongActiveStep} />
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -388,7 +474,7 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => { stopAutoRead(); setZhSection(s.id); }}
+                  onClick={() => { setZhSection(s.id); }}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
                     zhSection === s.id ? 'rose-btn-primary' : 'bg-[#1a1033]/80 border-pink-300/30 text-pink-100'
                   }`}
@@ -410,10 +496,11 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
           </div>
 
           {(zhSection === 'initials' || zhSection === 'finals') && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div className="lg:col-span-8 studio-surface rounded-3xl p-4 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              <div className="lg:col-span-8 studio-surface rounded-3xl p-4 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2 content-start">
                 {(zhSection === 'initials' ? CHINESE_PINYIN_INITIALS_23 : CHINESE_PINYIN_FINALS_24).map((item) => {
                   const active = selectedZh?.sym === item.sym;
+                  const isSinging = singingKey === item.sym;
                   return (
                     <button
                       key={item.sym}
@@ -423,40 +510,44 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                         setSelectedZh(item);
                         speakChineseWord(item.hanzi, item.meaning, { slow: slowMode, delayMs: 0 });
                       }}
-                      className={`p-2.5 rounded-2xl border text-center cursor-pointer transition ${
-                        active ? 'rose-btn-primary' : 'bg-[#1a1033]/75 border-pink-300/30 text-white hover:border-pink-200'
+                      className={`h-[74px] px-1.5 py-2 rounded-2xl border flex flex-col items-center justify-center min-w-0 overflow-hidden cursor-pointer transition ${
+                        isSinging
+                          ? 'rose-btn-primary ring-2 ring-amber-200 border-amber-200'
+                          : active
+                            ? 'rose-btn-primary ring-2 ring-pink-200/90 border-pink-200'
+                            : 'bg-[#1a1033]/75 border-pink-300/30 text-white hover:border-pink-200'
                       }`}
                     >
-                      <div className="text-lg font-black leading-none">{item.sym}</div>
-                      <div className="text-xs text-pink-200 mt-1">{item.hanzi}</div>
-                      <div className="text-[9.5px] opacity-85">{item.ipa}</div>
+                      <div className="text-base font-black leading-none">{item.sym}</div>
+                      <div className="text-xs text-pink-200 mt-1 leading-none">{item.hanzi}</div>
+                      <div className="text-[9px] opacity-85 mt-1 truncate max-w-full leading-none">{item.ipa}</div>
                     </button>
                   );
                 })}
               </div>
 
               {selectedZh && (
-                <section className="lg:col-span-4 studio-surface rounded-3xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="w-14 h-14 rounded-2xl rose-btn-primary flex items-center justify-center text-2xl font-black">
+                <section className="lg:col-span-4 studio-surface rounded-3xl p-4 space-y-3 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-14 h-14 rounded-2xl rose-btn-primary flex items-center justify-center text-2xl font-black shrink-0">
                         {selectedZh.sym}
                       </span>
-                      <div>
-                        <div className="text-[10.5px] font-black text-pink-200">{selectedZh.group}</div>
-                        <div className="text-lg font-black text-white">{selectedZh.hanzi} · {selectedZh.pinyin}</div>
-                        <div className="text-xs text-slate-300">{selectedZh.meaning}</div>
+                      <div className="min-w-0">
+                        <div className="text-[10.5px] font-black text-pink-200 truncate">{selectedZh.group}</div>
+                        <div className="text-lg font-black text-white truncate">{selectedZh.hanzi} · {selectedZh.pinyin}</div>
+                        <div className="text-xs text-slate-300 truncate">{selectedZh.meaning}</div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => speakChineseWord(selectedZh.hanzi, selectedZh.meaning, { slow: slowMode, delayMs: 0 })}
-                      className="p-2.5 rounded-xl rose-btn-soft cursor-pointer"
+                      className="p-2.5 rounded-xl rose-btn-soft cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-5 h-5" />
                     </button>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/[0.05] border border-pink-300/25 space-y-1.5 text-xs text-slate-100">
+                  <div className="p-3 rounded-2xl bg-white/[0.05] border border-pink-300/25 space-y-1.5 text-xs text-slate-100 leading-relaxed">
                     <div><strong className="text-pink-200">IPA Quốc tế:</strong> <span className="font-mono-code">{selectedZh.ipa}</span></div>
                     <div><strong className="text-pink-200">Đọc bồi tiếng Việt:</strong> {selectedZh.vi}</div>
                     {selectedZh.aspirated !== undefined && (
@@ -476,12 +567,12 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                   key={w.syl}
                   type="button"
                   onClick={() => speakChineseWord(w.hanzi, w.meaning, { slow: slowMode, delayMs: 0 })}
-                  className="p-3 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/25 border border-pink-300/35 text-center cursor-pointer transition"
+                  className="p-3 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/25 border border-pink-300/35 text-center cursor-pointer transition min-w-0"
                 >
                   <div className="text-base font-black text-white">{w.syl}</div>
                   <div className="text-lg text-pink-200 mt-0.5">{w.hanzi}</div>
-                  <div className="text-[10px] text-slate-300">{w.meaning}</div>
-                  <div className="text-[9px] text-pink-200/80 mt-0.5">{w.vi}</div>
+                  <div className="text-[10px] text-slate-300 truncate">{w.meaning}</div>
+                  <div className="text-[9px] text-pink-200/80 mt-0.5 truncate">{w.vi}</div>
                 </button>
               ))}
             </section>
@@ -489,25 +580,32 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
 
           {zhSection === 'tones' && (
             <section className="studio-surface rounded-3xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              {CHINESE_TONES_5.map((t) => (
-                <button
-                  key={t.tone}
-                  type="button"
-                  onClick={() => speakChineseWord(t.hanzi, t.meaning, { slow: slowMode, delayMs: 0 })}
-                  className="p-4 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/22 border border-pink-300/35 text-center space-y-2 cursor-pointer transition"
-                >
-                  <div className="text-xs font-black text-pink-200">{t.name}</div>
-                  <svg viewBox="0 0 80 60" className="w-20 h-14 mx-auto">
-                    <line x1="6" y1="14" x2="74" y2="14" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
-                    <line x1="6" y1="34" x2="74" y2="34" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
-                    <line x1="6" y1="52" x2="74" y2="52" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
-                    <path d={t.path} fill="none" stroke="#f472b6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <div className="text-xl font-black text-white">{t.hanzi} · {t.sample}</div>
-                  <div className="text-[11px] font-bold text-pink-100">{t.meaning} ({t.pitch})</div>
-                  <div className="text-[10px] text-slate-300">{t.vi}</div>
-                </button>
-              ))}
+              {CHINESE_TONES_5.map((t) => {
+                const isSinging = singingKey === String(t.tone);
+                return (
+                  <button
+                    key={t.tone}
+                    type="button"
+                    onClick={() => speakChineseWord(t.hanzi, t.meaning, { slow: slowMode, delayMs: 0 })}
+                    className={`p-4 rounded-2xl border text-center space-y-2 cursor-pointer transition ${
+                      isSinging
+                        ? 'bg-pink-500/30 border-amber-200 ring-2 ring-amber-200'
+                        : 'bg-[#1a1033]/75 hover:bg-pink-500/22 border-pink-300/35'
+                    }`}
+                  >
+                    <div className="text-xs font-black text-pink-200">{t.name}</div>
+                    <svg viewBox="0 0 80 60" className="w-20 h-14 mx-auto">
+                      <line x1="6" y1="14" x2="74" y2="14" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
+                      <line x1="6" y1="34" x2="74" y2="34" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
+                      <line x1="6" y1="52" x2="74" y2="52" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
+                      <path d={t.path} fill="none" stroke="#f472b6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <div className="text-xl font-black text-white">{t.hanzi} · {t.sample}</div>
+                    <div className="text-[11px] font-bold text-pink-100">{t.meaning} ({t.pitch})</div>
+                    <div className="text-[10px] text-slate-300">{t.vi}</div>
+                  </button>
+                );
+              })}
             </section>
           )}
 
@@ -522,11 +620,11 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
                     key={item.z}
                     type="button"
                     onClick={() => speakChineseWord(item.hanzi, item.py, { slow: slowMode, delayMs: 0 })}
-                    className="p-2 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/25 border border-pink-300/35 text-center cursor-pointer transition"
+                    className="h-[72px] p-2 rounded-2xl bg-[#1a1033]/75 hover:bg-pink-500/25 border border-pink-300/35 flex flex-col items-center justify-center min-w-0 cursor-pointer transition"
                   >
                     <div className="text-xl font-black text-white leading-none">{item.z}</div>
-                    <div className="text-[10.5px] font-mono-code font-bold text-pink-200 mt-1">{item.py}</div>
-                    <div className="text-[9px] text-slate-300 truncate">{item.vi}</div>
+                    <div className="text-[10.5px] font-mono-code font-bold text-pink-200 mt-1 leading-none">{item.py}</div>
+                    <div className="text-[9px] text-slate-300 truncate max-w-full mt-0.5">{item.vi}</div>
                   </button>
                 ))}
               </div>
