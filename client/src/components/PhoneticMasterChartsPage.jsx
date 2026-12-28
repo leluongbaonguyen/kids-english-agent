@@ -746,7 +746,9 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             requiredTier="advanced"
             title="Kho 97 Mẫu Nối Từ · Nuốt Âm & Bỏ Từ Giao Tiếp"
             summaryText={connectedSpeechAccess.summaryText}
-            onBack={() => setActiveChart('en')}
+            currentTier={effectiveTier}
+            currentUser={currentUserObj}
+            onGoHome={() => setActiveChart('en')}
           />
         )
       )}

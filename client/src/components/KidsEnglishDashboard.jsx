@@ -3378,7 +3378,7 @@ export function KidsEnglishDashboard({
         {activeTab === 'teacher_portal' && (
           <Suspense fallback={TabSuspenseFallback}>
             <TeacherPortalPage
-              currentUser={currentUser}
+              currentUser={currentUserProps}
               onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
               addToast={addToast}
             />
@@ -3388,7 +3388,7 @@ export function KidsEnglishDashboard({
         {activeTab === 'parent_portal' && (
           <Suspense fallback={TabSuspenseFallback}>
             <ParentPortalPage
-              currentUser={currentUser}
+              currentUser={currentUserProps}
               onNavigateTab={isChildLocked ? undefined : (tab) => setActiveTab(tab)}
               onOpenCertificateModal={() => setShowParentDashboard(true)}
               addToast={addToast}
@@ -3474,7 +3474,7 @@ export function KidsEnglishDashboard({
                       onChange={(e) => {
                         const val = e.target.value;
                         if (val === 'all') {
-                          const acc = evaluatePosterPageAccess(18, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                          const acc = evaluatePosterPageAccess(18, { userTier: effectiveUserTier, isAdmin: adminUnrestricted, lockPaidTiers });
                           if (!acc.allowed) {
                             openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
                             return;
@@ -3483,7 +3483,7 @@ export function KidsEnglishDashboard({
                           return;
                         }
                         const num = Number(val);
-                        const acc = evaluatePosterPageAccess(num, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                        const acc = evaluatePosterPageAccess(num, { userTier: effectiveUserTier, isAdmin: adminUnrestricted, lockPaidTiers });
                         if (!acc.allowed) {
                           openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
                           return;
@@ -3507,7 +3507,7 @@ export function KidsEnglishDashboard({
                         const currentPg = typeof activePosterPage === 'number' ? activePosterPage : 1;
                         const nextPg = currentPg + 1;
                         if (nextPg <= posterPages.length) {
-                          const acc = evaluatePosterPageAccess(nextPg, { userTier: effectiveUserTier, isAdmin: adminUnrestrictedTier, lockPaidTiers });
+                          const acc = evaluatePosterPageAccess(nextPg, { userTier: effectiveUserTier, isAdmin: adminUnrestricted, lockPaidTiers });
                           if (!acc.allowed) {
                             openSubscriptionUpgradeModal({ tier: acc.requiredTier, reason: acc.summaryText });
                             return;

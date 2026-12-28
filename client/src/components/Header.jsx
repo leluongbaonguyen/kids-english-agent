@@ -176,6 +176,7 @@ const AppLauncherDrawer = lazyWithRetry(() =>
 export const Header = memo(function Header({
   activeTab,
   setActiveTab,
+  currentUser = null,
   currentActor,
   onSwitchActor,
   onLogout,
@@ -194,7 +195,10 @@ export const Header = memo(function Header({
   addToast
 }) {
   const isMinhAnh = Boolean(canUseDailyPlanner);
-  const learner = useLearnerIdentity(null, currentActor);
+  const resolvedCurrentUser = currentUser || (() => {
+    try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
+  })();
+  const learner = useLearnerIdentity(resolvedCurrentUser, currentActor);
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
@@ -473,7 +477,7 @@ export const Header = memo(function Header({
             )}
 
             {/* 0.65. Role-Specific Portal Shortcut (Teacher / Parent / Admin) */}
-            {(currentUser?.role === 'teacher' || currentUser?.role === 'admin') && (
+            {(resolvedCurrentUser?.role === 'teacher' || resolvedCurrentUser?.role === 'admin') && (
               <button
                 type="button"
                 data-header-teacher-portal-btn="true"
@@ -489,7 +493,7 @@ export const Header = memo(function Header({
                 <span className="hidden xl:inline">Giáo Viên</span>
               </button>
             )}
-            {(currentUser?.role === 'parent' || currentUser?.role === 'admin') && (
+            {(resolvedCurrentUser?.role === 'parent' || resolvedCurrentUser?.role === 'admin') && (
               <button
                 type="button"
                 data-header-parent-portal-btn="true"

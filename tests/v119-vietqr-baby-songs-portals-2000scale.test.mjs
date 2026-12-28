@@ -126,4 +126,14 @@ assert.match(readText('client/src/components/SuperAdminCommandPanel.jsx'), /data
 const zlSrc = readText('client/src/services/zeroLossPerfEngine.js');
 assert.ok(!zlSrc.includes("root.setAttribute('data-fast-scrolling'"), 'zeroLossPerfEngine must NOT thrash root <html> attributes during scroll');
 
+// 5. Regression guard against undefined prop/variable ReferenceErrors in Header & KidsEnglishDashboard
+const headerSrc = readText('client/src/components/Header.jsx');
+assert.match(headerSrc, /currentUser\s*=\s*null/, 'Header must accept currentUser prop safely');
+assert.ok(!headerSrc.includes('currentUser?.role'), 'Header must use resolvedCurrentUser?.role instead of raw currentUser');
+const appSrc = readText('client/src/App.jsx');
+assert.match(appSrc, /<Header\s+[\s\S]{0,120}currentUser=\{currentUser\}/, 'App.jsx must pass currentUser to Header');
+const dashSrc = readText('client/src/components/KidsEnglishDashboard.jsx');
+assert.ok(!dashSrc.includes('adminUnrestrictedTier'), 'KidsEnglishDashboard must use adminUnrestricted (not adminUnrestrictedTier)');
+assert.ok(!dashSrc.includes('currentUser={currentUser}'), 'KidsEnglishDashboard must pass currentUserProps (not undefined currentUser)');
+
 console.log('✅ v119-vietqr-baby-songs-portals-2000scale PASSED: real EMVCo VietQR + 29 VN/7 baby songs + auto-IPA + 500 Cambridge exams + 16-row tier audit + Teacher/Parent RBAC portals + 2,000-user zero-lag architecture!');

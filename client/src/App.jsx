@@ -1650,6 +1650,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               <div className="w-full pointer-events-auto">
                 <SectionErrorBoundary sectionName="Header">
                   <Header
+                    currentUser={currentUser}
                     currentActor={currentActor}
                     onSwitchActor={handleSafeSwitchActor}
                     onLogout={handleSafeLogout}
