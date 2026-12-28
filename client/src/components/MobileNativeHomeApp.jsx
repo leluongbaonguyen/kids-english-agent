@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
+import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
+import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
 import {
   RESTRUCTURED_COURSE_TRACKS,
   LOGICAL_VOCAB_TOPICS,
@@ -384,6 +386,10 @@ export default function MobileNativeHomeApp({
           </button>
         )}
       </section>
+
+      {/* 1.4 NEW YEAR 2027 COUNTDOWN & LÌ XÌ + 50 DISTINCT 2D MASCOTS SHOWCASE */}
+      <NewYear2027GreetingCard compact addToast={addToast} />
+      <Mascot50ShowcaseStrip compact addToast={addToast} />
 
       {/* 1.5 CONTINUOUS DAILY HOMEWORK REMINDER BANNER (SQLite 2,000 Exercises -> Teacher Grading) */}
       <DailyHomeworkReminderBanner compact />

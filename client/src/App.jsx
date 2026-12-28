@@ -7,6 +7,8 @@ import {
   SIDEBAR_MODE_STORAGE_KEY
 } from './components/SystemVerticalSidebar.jsx';
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
+import { NewYear2027FestiveOverlay } from './components/NewYear2027FestiveLayer.jsx';
+import { applyNewYearThemeToDocument } from './services/newYearThemeEngine.js';
 import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
 import { UpdateCountdownPill } from './components/UpdateCountdownPill.jsx';
@@ -2098,6 +2100,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    applyNewYearThemeToDocument();
     errorReporter.init();
     const unsubscribe = errorReporter.subscribe((errorData) => {
       setActiveSystemError(errorData);
@@ -2120,6 +2123,7 @@ export default function App() {
             addToast={addToast}
             onNavigateTab={handleCoStudyNavigate}
           >
+            <NewYear2027FestiveOverlay />
             <Suspense fallback={<AppShellSkeleton />}>
               <MainAppContent
                 toasts={toasts}

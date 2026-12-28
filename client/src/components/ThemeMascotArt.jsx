@@ -14,6 +14,7 @@ import {
   subscribeLiveSystemConfig
 } from '../services/liveSystemConfig.js';
 import { BORDER_ANIM_PREVIEW_EVENT } from '../services/themeBorderEngine.js';
+import { isNewYearThemeEnabled, subscribeNewYearTheme } from '../services/newYearThemeEngine.js';
 import { CosmicMascot2DArt } from './CosmicMascot2DArt.jsx';
 
 export const MASCOT_ART_URLS = Object.freeze(
@@ -82,6 +83,7 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
   animated = true
 }) {
   const [selected50Id, setSelected50Id] = useState(() => getSavedMascot50Id());
+  const [festiveOn, setFestiveOn] = useState(() => isNewYearThemeEnabled());
   const [mascotStyle, setMascotStyle] = useState(
     () => getLiveSystemSnapshot()?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d'
   );
@@ -90,6 +92,7 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
     const unsub50 = subscribeMascot50((m) => {
       if (m?.id) setSelected50Id(m.id);
     });
+    const unsubNy = subscribeNewYearTheme(setFestiveOn);
     const unsub = subscribeLiveSystemConfig((snap) => {
       const nextStyle = snap?.systemConfig?.borderAnimConfig?.mascotStyle || 'realistic_3d';
       setMascotStyle(nextStyle);
@@ -101,6 +104,7 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
     window.addEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
     return () => {
       unsub50();
+      unsubNy();
       unsub();
       window.removeEventListener(BORDER_ANIM_PREVIEW_EVENT, onPreview);
     };
@@ -119,7 +123,12 @@ export const ThemeMascotArt = memo(function ThemeMascotArt({
       data-mascot-50-id={resolvedMascot.id}
       data-mascot-render={mascotStyle === 'crystal_halo' ? 'crystal_halo' : 'cosmic_2d_animated'}
     >
-      <CosmicMascot2DArt mascotId={resolvedMascot.id} size={size} animated={animated} />
+      <CosmicMascot2DArt
+        mascotId={resolvedMascot.id}
+        size={size}
+        animated={animated}
+        festiveAccent={Boolean(festiveOn && Number(size) >= 34)}
+      />
     </span>
   );
 });

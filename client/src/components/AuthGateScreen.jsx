@@ -13,6 +13,7 @@ import {
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
+import { NewYear2027AuthBanner } from './NewYear2027FestiveLayer.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -137,8 +138,9 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
         {/* LOGO & TITLE */}
         <div className="text-center space-y-2.5 flex flex-col items-center">
           <div className="relative flex items-center justify-center w-20 h-20">
-            <ThemeMascotArt motifId={activeMotif.id} size={76} showGlow />
+            <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={76} showGlow />
           </div>
+          <NewYear2027AuthBanner />
           <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] sm:text-[10.5px] font-black tracking-wide">
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
             <span>ĐĂNG NHẬP BẢO MẬT • TỐI ĐA 5 THIẾT BỊ</span>

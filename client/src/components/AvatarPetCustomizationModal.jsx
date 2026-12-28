@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sparkles, Check } from 'lucide-react';
-import { LAYOUT_MOTIFS_CATALOG, applyLayoutMotifToDocument } from '../constants/layoutMotifsCatalog.js';
-import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
+import { X, Sparkles, Check, Search } from 'lucide-react';
+import {
+  COSMIC_MASCOTS_50,
+  MASCOT_50_REALMS,
+  getSavedMascot50Id,
+  setSavedMascot50Id,
+  resolveCosmicMascot50
+} from '../constants/cosmicFairytaleMascots50.js';
+import { isNewYearThemeEnabled } from '../services/newYearThemeEngine.js';
+import { CosmicMascot2DArt } from './CosmicMascot2DArt.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 
 export default function AvatarPetCustomizationModal({
@@ -11,34 +18,45 @@ export default function AvatarPetCustomizationModal({
   totalXP = 420,
   addToast
 }) {
-  const activeMotif = useActiveLayoutMotif();
   const learner = useLearnerIdentity();
-  const [selectedMascotId, setSelectedMascotId] = useState(activeMotif.id);
-  const [equippedHat, setEquippedHat] = useState('👑 Vương Miện');
+  const [selectedMascotId, setSelectedMascotId] = useState(() => getSavedMascot50Id());
+  const [realmFilter, setRealmFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [equippedHat, setEquippedHat] = useState('🧧 Mũ Lân 2027');
   const [dialogueIdx, setDialogueIdx] = useState(0);
+  const festiveOn = isNewYearThemeEnabled();
+
+  const filteredMascots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return COSMIC_MASCOTS_50.filter((m) => {
+      if (realmFilter !== 'all' && m.realm !== realmFilter) return false;
+      if (!q) return true;
+      return `${m.index} ${m.name} ${m.nameEn} ${m.species} ${m.greeting}`.toLowerCase().includes(q);
+    });
+  }, [realmFilter, searchQuery]);
 
   if (!isOpen) return null;
 
-  const chosenMascot = LAYOUT_MOTIFS_CATALOG.find((m) => m.id === selectedMascotId) || activeMotif;
+  const chosenMascot = resolveCosmicMascot50(selectedMascotId);
 
   const hats = [
+    { name: '🧧 Mũ Lân 2027', xpReq: 0, icon: '🧧' },
     { name: '👑 Vương Miện', xpReq: 0, icon: '👑' },
-    { name: '🧢 Mũ Lưỡi Trai', xpReq: 100, icon: '🧢' },
-    { name: '🎩 Mũ Phù Thủy', xpReq: 300, icon: '🎩' },
+    { name: '🎩 Mũ Phù Thủy', xpReq: 200, icon: '🎩' },
     { name: '🎓 Mũ Cử Nhân', xpReq: 500, icon: '🎓' }
   ];
 
   const petDialogue = [
-    `${learner.vocative}! ${chosenMascot.mascotGreeting}`,
-    `Xuất sắc lắm ${learner.vocative}! ${chosenMascot.mascotName} rất tự hào về ${learner.callName}! 🌟`,
-    `${learner.callNameCap} cùng ${chosenMascot.mascotName} ôn thêm 5 từ vựng mới hôm nay nhé! ✨`,
-    `Tích lũy thêm XP để mở khóa phụ kiện hoàng gia cùng ${chosenMascot.mascotName} nha! 🏆`
+    `${learner.vocative}! ${chosenMascot.greeting}`,
+    `Chúc mừng Năm Mới 2027 ${learner.vocative}! ${chosenMascot.name} sẽ đồng hành cùng ${learner.callName} đạt điểm 10! 🎆`,
+    `${learner.callNameCap} cùng ${chosenMascot.name} ôn thêm 5 từ vựng song ngữ hôm nay nhé! ✨`,
+    `Tích lũy thêm XP để mở khóa phụ kiện hoàng gia cùng ${chosenMascot.name} nha! 🏆`
   ];
 
   const handleSelectMascot = (m) => {
     setSelectedMascotId(m.id);
-    applyLayoutMotifToDocument(m.id, true);
-    addToast?.(`✨ Đã đổi linh vật đồng hành sang ${m.mascotEmoji} ${m.mascotName} (${m.name})!`, 'success');
+    setSavedMascot50Id(m.id);
+    addToast?.(`✨ Đã đổi linh vật đồng hành sang #${m.index} ${m.name} (${m.nameEn})!`, 'success');
   };
 
   return createPortal(
@@ -47,19 +65,20 @@ export default function AvatarPetCustomizationModal({
       onClick={onClose}
     >
       <div
-        className="viewport-modal-panel relative w-full max-w-4xl max-h-[90vh] overflow-y-auto my-auto rounded-3xl border-2 border-purple-500/50 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 p-4 sm:p-6 space-y-4 text-white shadow-2xl custom-scrollbar cursor-default"
+        data-avatar-50-mascots-modal="true"
+        className="viewport-modal-panel relative w-full max-w-5xl max-h-[92vh] overflow-y-auto my-auto rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#230b1f] via-[#15091f] to-[#1e0a1a] p-4 sm:p-6 space-y-4 text-white shadow-2xl custom-scrollbar cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3 gap-3">
+        <div className="flex items-center justify-between border-b border-amber-300/25 pb-3 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <ThemeMascotArt motifId={chosenMascot.id} size={50} showGlow />
+            <CosmicMascot2DArt mascotId={chosenMascot.id} size={54} festiveAccent={festiveOn} />
             <div className="min-w-0">
-              <h2 className="text-lg sm:text-2xl font-black font-heading text-white truncate">
-                20 SIÊU LINH VẬT HUYỀN BÍ 3D &amp; ĐỒNG HÀNH
+              <h2 className="text-base sm:text-2xl font-black font-heading text-amber-200 truncate">
+                ✨ 50 SIÊU LINH VẬT 2D ĐỘNG KHÁC BIỆT &amp; ĐỒNG HÀNH
               </h2>
-              <p className="text-xs text-slate-300">
-                Chọn linh vật huyền bí dễ thương đồng hành cùng <strong className="text-amber-300">{learner.callNameCap}</strong> trên toàn hệ thống!
+              <p className="text-xs text-amber-100/80">
+                50 hình dáng, pháp bảo &amp; hiệu ứng hoàn toàn khác nhau — áp dụng tức thì cho <strong className="text-amber-300">{learner.callNameCap}</strong>!
               </p>
             </div>
           </div>
@@ -67,127 +86,131 @@ export default function AvatarPetCustomizationModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-2xl bg-rose-950 border border-rose-500/40 text-rose-300 hover:bg-rose-900 transition cursor-pointer shrink-0"
+            className="p-2 rounded-2xl bg-rose-950 border border-rose-500/45 text-rose-200 hover:bg-rose-900 transition cursor-pointer shrink-0"
+            aria-label="Đóng cửa sổ linh vật"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* ACTIVE MASCOT SPOTLIGHT STAGE */}
-        <div className="tb-animated-frame relative p-5 rounded-3xl border border-purple-400/45 bg-gradient-to-r from-purple-950/90 via-slate-950/95 to-pink-950/90 text-center space-y-3.5 shadow-2xl overflow-hidden">
+        <div className="relative p-4 sm:p-5 rounded-3xl border border-amber-300/45 bg-gradient-to-r from-[#340d22] via-[#1b0b28] to-[#34111b] text-center space-y-3 shadow-2xl overflow-hidden">
           <div
             onClick={() => setDialogueIdx((prev) => (prev + 1) % petDialogue.length)}
-            className="max-w-lg mx-auto p-3 rounded-2xl bg-slate-900/95 border border-purple-400/55 text-xs font-black text-pink-200 shadow-xl cursor-pointer hover:scale-[1.02] transition"
+            className="max-w-xl mx-auto p-3 rounded-2xl bg-slate-950/90 border border-amber-300/50 text-xs font-black text-amber-100 shadow-xl cursor-pointer hover:scale-[1.01] transition"
           >
-            💬 {chosenMascot.mascotName} nói: "{petDialogue[dialogueIdx]}" <span className="text-[10px] text-slate-400">(Bấm đổi lời)</span>
+            💬 {chosenMascot.name} nói: "{petDialogue[dialogueIdx]}" <span className="text-[10px] text-amber-300/75">(Bấm đổi lời)</span>
           </div>
 
-          <div className="flex flex-col items-center gap-2.5">
+          <div className="flex flex-col items-center gap-2">
             <div className="relative">
-              <ThemeMascotArt motifId={chosenMascot.id} size={136} showGlow />
-              <span className="absolute -top-2 -right-2 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black shadow-lg">
+              <CosmicMascot2DArt mascotId={chosenMascot.id} size={138} festiveAccent={festiveOn} />
+              <span className="absolute -top-1 -right-2 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black shadow-lg">
                 {equippedHat.split(' ')[0]}
               </span>
             </div>
             <div className="space-y-0.5">
-              <h3 className="text-xl font-black font-heading text-yellow-300 flex items-center justify-center gap-1.5">
+              <h3 className="text-lg sm:text-xl font-black font-heading text-amber-300 flex items-center justify-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-300" />
-                <span>{chosenMascot.mascotName}</span>
+                <span>{chosenMascot.name}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-pink-200 font-bold">
-                  #{String(chosenMascot.number).padStart(2, '0')}
+                  #{String(chosenMascot.index).padStart(2, '0')}/50
                 </span>
               </h3>
-              <p className="text-xs text-slate-300">{chosenMascot.name} • {chosenMascot.region}</p>
+              <p className="text-xs text-amber-100/80">{chosenMascot.nameEn}</p>
             </div>
           </div>
 
-          {/* XP PROGRESS BAR */}
-          <div className="max-w-md mx-auto space-y-1 font-mono-code text-xs font-bold">
-            <div className="flex justify-between text-purple-300">
-              <span>Năng lượng tiến hóa của {learner.shortName}:</span>
-              <span className="text-yellow-300">{totalXP} / 500 XP</span>
-            </div>
-            <div className="h-3 w-full bg-slate-950 rounded-full border border-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-purple-500 via-pink-500 to-amber-400 rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(100, (totalXP / 500) * 100)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 20 REALISTIC 3D MASCOT GALLERY PICKER */}
-        <div className="space-y-2.5">
-          <h4 className="text-xs font-black uppercase text-amber-300 tracking-wider">
-            ✨ Bộ Sưu Tập 20 Siêu Linh Vật Huyền Bí 3D (Bấm Để Thử Ngay):
-          </h4>
-          <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {LAYOUT_MOTIFS_CATALOG.map((m) => {
-              const isSelected = m.id === chosenMascot.id;
+          {/* Accessories & XP */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            {hats.map((h) => {
+              const unlocked = totalXP >= h.xpReq;
               return (
                 <button
-                  key={m.id}
+                  key={h.name}
                   type="button"
-                  onClick={() => handleSelectMascot(m)}
-                  className={`p-2.5 rounded-2xl border-2 transition text-center flex flex-col items-center gap-1.5 cursor-pointer ${
-                    isSelected
-                      ? 'border-amber-400 bg-amber-500/15 shadow-lg scale-[1.02]'
-                      : 'border-white/10 bg-slate-900/80 hover:border-pink-400/55 hover:bg-slate-800/80'
+                  disabled={!unlocked}
+                  onClick={() => setEquippedHat(h.name)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                    equippedHat === h.name
+                      ? 'bg-amber-400 text-slate-950 border-white'
+                      : unlocked
+                        ? 'bg-white/10 text-amber-100 border-amber-300/35 hover:bg-white/20'
+                        : 'bg-slate-900/60 text-slate-500 border-slate-700 cursor-not-allowed'
                   }`}
                 >
-                  <ThemeMascotArt motifId={m.id} size={64} showGlow={isSelected} />
-                  <div className="text-[11px] font-black text-white leading-tight line-clamp-1">
-                    {m.mascotName}
-                  </div>
-                  <div className="text-[9.5px] text-slate-400 line-clamp-1">{m.name}</div>
-                  {isSelected && (
-                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-black">
-                      <Check className="w-2.5 h-2.5" /> Đang chọn
-                    </span>
-                  )}
+                  {h.name} {!unlocked && `(${h.xpReq} XP)`}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* HAT / ITEM UNLOCKS GRID */}
-        <div className="space-y-2.5">
-          <h4 className="text-xs font-black uppercase text-purple-300 tracking-wider">Phụ Kiện Vinh Danh Đã Mở Khóa:</h4>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {hats.map((h, idx) => {
-              const isUnlocked = totalXP >= h.xpReq;
-              const isEquipped = equippedHat === h.name;
-
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    if (isUnlocked) {
-                      setEquippedHat(h.name);
-                      addToast?.(`👑 Đã trang bị ${h.name} cho ${chosenMascot.mascotName}!`, 'success');
-                    } else {
-                      addToast?.(`🔒 Cần đạt ${h.xpReq} XP để mở khóa!`, 'warning');
-                    }
-                  }}
-                  className={`p-3 rounded-2xl border-2 transition text-center space-y-1 cursor-pointer ${
-                    isEquipped
-                      ? 'border-yellow-400 bg-amber-950 text-white font-black scale-[1.02]'
-                      : isUnlocked
-                        ? 'border-purple-500/50 bg-slate-900 text-slate-200'
-                        : 'border-slate-800 bg-slate-950 text-slate-500 opacity-60'
-                  }`}
-                >
-                  <div className="text-3xl">{h.icon}</div>
-                  <div className="text-xs font-bold">{h.name}</div>
-                  <div className="text-[10px] text-amber-300 font-mono-code">
-                    {isUnlocked ? (isEquipped ? '✅ Đang Đeo' : 'Mở Khóa') : `🔒 ${h.xpReq} XP`}
-                  </div>
-                </button>
-              );
-            })}
+        {/* SEARCH + 5 REALMS FILTER */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-amber-300 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm trong đủ 50 linh vật 2D động..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950/90 border border-amber-300/35 text-xs font-bold text-white placeholder-amber-100/50 focus:outline-none focus:border-amber-300"
+            />
           </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 mobile-chip-rail">
+            {MASCOT_50_REALMS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRealmFilter(r.id)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-black border shrink-0 cursor-pointer transition ${
+                  realmFilter === r.id
+                    ? 'bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-white border-amber-200'
+                    : 'bg-white/5 border-amber-300/25 text-amber-100 hover:bg-white/10'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ALL 50 DISTINCT 2D ANIMATED MASCOTS GRID */}
+        <div data-even-grid="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5">
+          {filteredMascots.map((m) => {
+            const active = m.id === chosenMascot.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => handleSelectMascot(m)}
+                className={`relative p-2.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 cursor-pointer transition ${
+                  active
+                    ? 'bg-amber-400/20 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.4)]'
+                    : 'bg-[#220e28] border-amber-300/25 hover:border-amber-300/70 hover:bg-[#2d1332]'
+                }`}
+              >
+                <span className="absolute top-1.5 left-2 text-[9.5px] font-mono font-black text-amber-200/80">
+                  #{String(m.index).padStart(2, '0')}
+                </span>
+                {active && (
+                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center">
+                    <Check className="w-3 h-3" />
+                  </span>
+                )}
+                <div className="mt-1.5">
+                  <CosmicMascot2DArt mascotId={m.id} size={66} festiveAccent={festiveOn} />
+                </div>
+                <div className="text-[11px] font-black text-white leading-tight line-clamp-1">
+                  {m.name}
+                </div>
+                <div className="text-[9.5px] font-semibold text-amber-200/80 leading-tight line-clamp-1">
+                  {m.nameEn}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>,

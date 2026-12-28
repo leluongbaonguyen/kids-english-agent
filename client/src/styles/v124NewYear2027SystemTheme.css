@@ -1,0 +1,234 @@
+/* ============================================================================
+ * v124NewYear2027SystemTheme.css
+ * Full-System New Year 2027 Royal Festive Theme (Chào Xuân 2027 — Đinh Mùi)
+ *
+ * - Applies seamlessly across Cosmic Dark & Soft Daylight Pearl modes via
+ *   `html[data-festive-theme="new_year_2027"]`
+ * - Zero `backdrop-filter`, GPU-only `transform`/`opacity` keyframes (60 FPS!)
+ * - Auto-pauses animations on `lite`/`calm` tier and hides overlay in Exam DND!
+ * ============================================================================ */
+
+/* ---------- 1. FESTIVE OVERLAY (LANTERNS, BLOSSOMS, FIREWORKS, PETALS) ---------- */
+.ny-2027-festive-overlay {
+  z-index: 4;
+  contain: layout style paint;
+}
+
+html[data-exam-dnd="true"] .ny-2027-festive-overlay {
+  display: none !important;
+}
+
+.ny-blossom-branch {
+  position: absolute;
+  top: 0;
+  opacity: 0.88;
+  filter: drop-shadow(0 4px 10px rgba(127, 29, 29, 0.35));
+}
+
+.ny-branch-left {
+  left: -10px;
+}
+
+.ny-branch-right {
+  right: -10px;
+}
+
+.ny-lantern-anchor {
+  position: absolute;
+  top: 46px;
+  transform-origin: 50% 0%;
+  animation: nyLanternSway 4.8s ease-in-out infinite;
+  will-change: transform;
+  opacity: 0.92;
+}
+
+.ny-lantern-left {
+  left: 10px;
+}
+
+.ny-lantern-right {
+  right: 10px;
+  animation-delay: -2.2s;
+}
+
+.ny-firework-burst {
+  position: absolute;
+  top: 84px;
+  opacity: 0.45;
+  animation: nyFireworkPulse 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ny-fw-left {
+  left: 11%;
+}
+
+.ny-fw-right {
+  right: 11%;
+  animation-delay: -1.7s;
+}
+
+@media (max-width: 767px) {
+  .ny-blossom-branch {
+    width: 122px;
+    height: 74px;
+    opacity: 0.72;
+  }
+  .ny-lantern-anchor {
+    top: 50px;
+    opacity: 0.75;
+  }
+  .ny-lantern-svg {
+    width: 40px;
+    height: 62px;
+  }
+  .ny-firework-burst {
+    width: 54px;
+    height: 54px;
+    top: 72px;
+    opacity: 0.32;
+  }
+}
+
+.ny-petal {
+  position: absolute;
+  top: -18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 70% 10% 70% 10%;
+  animation: nyPetalFall linear infinite;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+.ny-petal-mai {
+  background: linear-gradient(135deg, #fef08a, #facc15);
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
+}
+
+.ny-petal-dao {
+  background: linear-gradient(135deg, #fbcfe8, #f472b6);
+  box-shadow: 0 0 6px rgba(244, 114, 182, 0.5);
+}
+
+.ny-petal-gold {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #fde047 65%, #f59e0b 100%);
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.7);
+}
+
+@keyframes nyLanternSway {
+  0%, 100% { transform: rotate(-4.5deg); }
+  50% { transform: rotate(4.5deg); }
+}
+
+@keyframes nyFireworkPulse {
+  0%, 100% { transform: scale(0.86) rotate(0deg); opacity: 0.25; }
+  50% { transform: scale(1.08) rotate(14deg); opacity: 0.62; }
+}
+
+@keyframes nyPetalFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.88;
+  }
+  85% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(42px, 102vh, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+html[data-perf-tier="lite"] .ny-lantern-anchor,
+html[data-perf-tier="lite"] .ny-firework-burst,
+html[data-perf-tier="lite"] .ny-petal,
+html[data-fx-mode="calm"] .ny-lantern-anchor,
+html[data-fx-mode="calm"] .ny-firework-burst,
+html[data-fx-mode="calm"] .ny-petal {
+  animation: none !important;
+}
+
+html[data-perf-tier="lite"] .ny-petal,
+html[data-fx-mode="calm"] .ny-petal {
+  display: none !important;
+}
+
+/* ---------- 2. SYSTEM-WIDE NEW YEAR 2027 PALETTE (COSMIC DARK ROYAL CRIMSON-GOLD) ---------- */
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] {
+  --ny-bg-velvet: #1b0816;
+  --ny-surface-card: #240c1f;
+  --ny-gold: #fbbf24;
+  --ny-crimson: #dc2626;
+  --ny-border-gold: rgba(251, 191, 36, 0.56);
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] body {
+  background:
+    radial-gradient(ellipse 68% 45% at 12% 8%, rgba(220, 38, 38, 0.24) 0%, transparent 66%),
+    radial-gradient(ellipse 62% 44% at 88% 10%, rgba(245, 158, 11, 0.18) 0%, transparent 66%),
+    radial-gradient(ellipse 56% 42% at 50% 96%, rgba(190, 24, 93, 0.22) 0%, transparent 72%),
+    linear-gradient(160deg, #1a0715 0%, #260a1c 48%, #16071c 100%) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-header="true"] {
+  background: linear-gradient(90deg, #3a0819 0%, #520c22 50%, #3a0819 100%) !important;
+  border-color: rgba(251, 191, 36, 0.72) !important;
+  box-shadow: 0 6px 22px rgba(127, 29, 29, 0.5) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-dock="true"] {
+  background: linear-gradient(180deg, #3c091a 0%, #240715 100%) !important;
+  border-top: 2px solid rgba(251, 191, 36, 0.72) !important;
+  box-shadow: 0 -6px 22px rgba(127, 29, 29, 0.52) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-dock="true"] [data-dock-active="true"] {
+  background: linear-gradient(135deg, #dc2626 0%, #f59e0b 100%) !important;
+  border-color: #fef08a !important;
+  color: #ffffff !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] .rose-btn-primary {
+  background: linear-gradient(135deg, #dc2626 0%, #e11d48 52%, #f59e0b 100%) !important;
+  border-color: rgba(254, 240, 138, 0.85) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.38) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] .kawaii-kpi-card,
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-admin-pinned-sidebar="true"],
+html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-admin-pinned-mobile-nav="true"] {
+  border-color: rgba(251, 191, 36, 0.52) !important;
+}
+
+/* ---------- 3. SYSTEM-WIDE NEW YEAR 2027 PALETTE (SOFT DAYLIGHT SPRING IVORY-PEACH-GOLD) ---------- */
+html[data-festive-theme="new_year_2027"][data-theme="daylight"] body {
+  background:
+    radial-gradient(ellipse 64% 44% at 10% 8%, rgba(251, 191, 36, 0.2) 0%, transparent 66%),
+    radial-gradient(ellipse 62% 44% at 90% 10%, rgba(244, 114, 182, 0.18) 0%, transparent 66%),
+    linear-gradient(160deg, #fffaf2 0%, #fff1eb 52%, #fef8ec 100%) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-header="true"] {
+  background: #fff8ee !important;
+  border-color: rgba(217, 119, 6, 0.58) !important;
+  box-shadow: 0 5px 18px rgba(180, 83, 9, 0.16) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-dock="true"] {
+  background: #fff9f0 !important;
+  border-top: 2px solid rgba(217, 119, 6, 0.62) !important;
+}
+
+html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-dock="true"] [data-dock-active="true"] {
+  background: linear-gradient(135deg, #dc2626 0%, #d97706 100%) !important;
+  border-color: #fde68a !important;
+  color: #ffffff !important;
+}

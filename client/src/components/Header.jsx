@@ -23,6 +23,7 @@ import {
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
 import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
+import { NewYearThemeTogglePill } from './NewYear2027FestiveLayer.jsx';
 import {
   LAYOUT_MOTIFS_CATALOG,
   applyLayoutMotifToDocument
@@ -475,19 +476,32 @@ export const Header = memo(function Header({
                         window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
                       }
                     }}
-                    className="hidden xl:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/50 text-[10.5px] font-black text-pink-100 whitespace-nowrap cursor-pointer transition"
-                    title={`${liveMotif.mascotName} — Bấm chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ!`}
+                    className="hidden sm:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/65 text-[10.5px] font-black text-amber-100 whitespace-nowrap cursor-pointer transition"
+                    title={`${liveMotif.mascotName} — Bấm chọn trong ĐỦ 50 Linh Vật 2D Động Khác Biệt!`}
                   >
                     <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={22} showGlow={false} />
-                    <span>{liveMotif.mascotName}</span>
+                    <span className="hidden lg:inline">{liveMotif.mascotName}</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-red-950 text-[9px] font-black leading-none">
+                      50
+                    </span>
                   </span>
                 </div>
               </div>
             </button>
           </div>
 
-          {/* Right: Sleek Rose-Pink Luxury Action Strip (Direct 20 Backdrops + 3-Tier Plan + Live Update Pill!) */}
+          {/* Right: Sleek Rose-Pink Luxury Action Strip (New Year 2027 + Direct 20 Backdrops + 3-Tier Plan + Live Update Pill!) */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
+            <NewYearThemeTogglePill
+              onToggle={(next) =>
+                addToast?.(
+                  next
+                    ? '🧧 Đã bật Chủ Đề Năm Mới 2027 toàn hệ thống!'
+                    : '✨ Đã tạm tắt trang trí Năm Mới 2027 (bấm lại để bật bất cứ lúc nào).',
+                  'info'
+                )
+              }
+            />
             {/* 0.5. Instant Live Update Pill (Visible to ALL users whenever a newer Cloudflare build is detected!) */}
             {updateState.hasUpdate && (
               <button

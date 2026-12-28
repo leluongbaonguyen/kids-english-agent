@@ -17,6 +17,8 @@ import {
 } from '../constants/layoutMotifsCatalog.js';
 import { KawaiiBackdropMiniPreview } from './KawaiiStaticBackdrop.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
+import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
+import { NewYearThemeTogglePill } from './NewYear2027FestiveLayer.jsx';
 import { AdminCursorStudioPanel } from './AdminCursorStudioPanel.jsx';
 import { DEFAULT_CUTE_CURSOR_CONFIG } from '../constants/cuteCursorsCatalog.js';
 import {
@@ -129,8 +131,30 @@ export const AdminBackdropStudioPanel = memo(function AdminBackdropStudioPanel({
     <section
       data-admin-backdrop-studio="true"
       className="space-y-4 text-left"
-      aria-label="Studio 20 Siêu Linh Vật Huyền Bí & 20 Hình Nền Sáng Dịu Ngọc Trai"
+      aria-label="Studio 50 Siêu Linh Vật 2D Động & Chủ Đề Năm Mới 2027"
     >
+      {/* NEW YEAR 2027 SYSTEM THEME & 50 DISTINCT 2D MASCOTS CONTROL BAR (V124) */}
+      <div
+        data-admin-newyear-mascot50-bar="true"
+        className="rounded-3xl border-2 border-amber-300/55 bg-gradient-to-r from-[#3f091b] via-[#260a24] to-[#3f1118] p-4 space-y-3 shadow-xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm sm:text-base font-black text-amber-200 flex items-center gap-2">
+              <span>🧧✨</span>
+              <span>Chủ Đề Năm Mới 2027 Toàn Hệ Thống &amp; 50 Linh Vật 2D Động Khác Biệt</span>
+            </h3>
+            <p className="text-[11px] text-amber-100/80">
+              Đèn lồng chữ Phúc · Cành hoa mai &amp; hoa đào · Pháo hoa 60 FPS · Lì Xì Tri Thức + Đủ 50/50 linh vật có hình dáng &amp; pháp bảo riêng biệt.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <NewYearThemeTogglePill />
+          </div>
+        </div>
+        <Mascot50ShowcaseStrip compact />
+      </div>
+
       {/* GLOBAL TRANSLUCENT SILK-FROST • LUMINOUS CLOUD-VEINS • THEME-ADAPTIVE BORDERS STUDIO (V106) */}
       <div
         data-admin-cloud-glass-studio="true"

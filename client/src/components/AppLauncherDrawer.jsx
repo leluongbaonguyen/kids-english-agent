@@ -81,6 +81,7 @@ const FEATURE_GROUPS = [
       { id: 'video_composer', icon: '✍️', label: 'Dịch Thuật Video AI', desc: 'Tự dịch YouTube/MP4, phụ đề đôi & Word' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ & PvP' },
       { id: 'games', icon: '🎮', label: 'Đấu Trường Phản Xạ', desc: 'Quiz & Mini-Game tốc độ' },
+      { id: '__mascot50__', icon: '✨', label: 'Kho 50 Linh Vật 2D', desc: '50 linh vật cổ tích & vũ trụ động', badge: '50' },
       { id: 'co_study', icon: '👥', label: 'Học 2–6 Máy (P2P)', desc: 'Học & thi đấu cùng bạn' },
     ],
   },
@@ -251,6 +252,11 @@ export function AppLauncherDrawer({
                             if (item.id === '__study_clock__') {
                               onClose();
                               window.dispatchEvent(new CustomEvent('kids-open-study-clock'));
+                              return;
+                            }
+                            if (item.id === '__mascot50__') {
+                              onClose();
+                              window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
                               return;
                             }
                             if (item.id === '__mistake_book__') {

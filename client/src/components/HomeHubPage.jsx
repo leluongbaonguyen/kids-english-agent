@@ -43,6 +43,8 @@ import { SYSTEM_FOLD_BULK_EVENT } from '../services/systemFoldEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import MobileNativeHomeApp from './MobileNativeHomeApp.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
+import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
+import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import {
@@ -869,6 +871,10 @@ export default function HomeHubPage({
           <ArrowRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
         </button>
       )}
+
+      {/* NEW YEAR 2027 FESTIVE COUNTDOWN & LUCKY RED ENVELOPE + 50 DISTINCT 2D MASCOTS SHOWCASE */}
+      <NewYear2027GreetingCard addToast={addToast} />
+      <Mascot50ShowcaseStrip addToast={addToast} />
 
       {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET STUDIO & EXCLUSIVE 3-TIER COURSES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
