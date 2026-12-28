@@ -11,7 +11,12 @@ import {
   Crown,
   BookOpen,
   MessageSquareHeart,
-  Lock
+  Lock,
+  Eye,
+  LogOut,
+  Send,
+  Star,
+  AlertCircle
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import {
@@ -23,6 +28,14 @@ import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
 
+const PARENT_NAV_ITEMS = [
+  { id: 'overview', icon: '💖', short: 'Hồ Sơ Con', label: 'Hồ Sơ & Biểu Đồ Của Con' },
+  { id: 'homework', icon: '📝', short: 'Bài Tập', label: 'Bài Tập Về Nhà & Điểm Số' },
+  { id: 'teacher_bridge', icon: '👩‍🏫', short: 'Giáo Viên', label: 'Liên Kết Giáo Viên & Báo Cáo' },
+  { id: 'safety', icon: '🛡️', short: 'An Toàn', label: 'Kiểm Soát Giờ Học & Game' },
+  { id: 'billing', icon: '👑', short: 'Gói Học', label: 'Gói Học VIP & Thanh Toán' }
+];
+
 function unwrapResp(raw) {
   if (raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object') {
     return { ...raw, ...raw.data };
@@ -30,13 +43,23 @@ function unwrapResp(raw) {
   return raw || {};
 }
 
-export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCertificateModal, addToast }) {
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'teacher' | 'safety' | 'billing'
+export default function ParentPortalPage({
+  currentUser,
+  standaloneShell = false,
+  onOpenStudentPreview,
+  onLogout,
+  onNavigateTab,
+  addToast
+}) {
+  const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [overview, setOverview] = useState(null);
   const [selectedChildId, setSelectedChildId] = useState('');
   const [replyDrafts, setReplyDrafts] = useState({});
+  const [praiseMsg, setPraiseMsg] = useState('');
+  const [praiseStars, setPraiseStars] = useState(20);
+  const [teacherMsg, setTeacherMsg] = useState('');
   const [ctrlForm, setCtrlForm] = useState({
     dailyStudyGoalMin: 30,
     dailyGameLimitMin: 25,
@@ -69,7 +92,7 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
         }
       }
     } catch (err) {
-      addToast?.(err?.message || 'Không thể tải Cổng Phụ Huynh.', 'error');
+      addToast?.(err?.message || 'Không thể tải Trung Tâm Phụ Huynh.', 'error');
     } finally {
       setLoading(false);
     }
@@ -93,12 +116,70 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
     try {
       await apiRequest(`/api/v1/parent/reports/${encodeURIComponent(reportId)}/reply`, {
         method: 'POST',
-        body: JSON.stringify({ reply: (replyDrafts[reportId] || 'Phụ huynh đã xem báo cáo, cảm ơn thầy/cô rất nhiều!').trim() })
+        body: JSON.stringify({
+          reply: (replyDrafts[reportId] || 'Phụ huynh đã xem báo cáo, cảm ơn thầy/cô rất nhiều!').trim()
+        })
       });
-      addToast?.('💌 Đã xác nhận & gửi phản hồi trực tiếp tới Giáo Viên!', 'success');
+      addToast?.('💌 Đã xác nhận & gửi phản hồi 2 chiều trực tiếp tới Giáo Viên!', 'success');
       await loadParentData();
     } catch (err) {
       addToast?.(err?.message || 'Không thể gửi phản hồi lúc này.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSendFamilyPraise = async (e) => {
+    e?.preventDefault?.();
+    if (!activeChild || !praiseMsg.trim()) return;
+    setSaving(true);
+    try {
+      const { data: raw } = await apiRequest('/api/v1/parent/encourage', {
+        method: 'POST',
+        body: JSON.stringify({
+          studentUserId: activeChild.id,
+          kind: 'parent_praise',
+          message: praiseMsg.trim(),
+          rewardStars: Number(praiseStars) || 0
+        })
+      });
+      const res = unwrapResp(raw);
+      if (res?.ok) {
+        addToast?.(
+          `💖 Đã gửi lời động viên${res.rewardStars > 0 ? ` + thưởng ${res.rewardStars} ⭐` : ''} thẳng vào tài khoản bé ${activeChild.displayName}!`,
+          'success'
+        );
+        setPraiseMsg('');
+        await loadParentData();
+      }
+    } catch (err) {
+      addToast?.(err?.message || 'Gửi lời động viên thất bại.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSendMessageToTeacher = async (e) => {
+    e?.preventDefault?.();
+    if (!activeChild || !teacherMsg.trim()) return;
+    setSaving(true);
+    try {
+      const { data: raw } = await apiRequest('/api/v1/parent/encourage', {
+        method: 'POST',
+        body: JSON.stringify({
+          studentUserId: activeChild.id,
+          kind: 'teacher_message',
+          message: teacherMsg.trim()
+        })
+      });
+      const res = unwrapResp(raw);
+      if (res?.ok) {
+        addToast?.('📩 Đã gửi tin nhắn trao đổi trực tiếp sang Bàn Làm Việc Giáo Viên!', 'success');
+        setTeacherMsg('');
+        await loadParentData();
+      }
+    } catch (err) {
+      addToast?.(err?.message || 'Gửi tin nhắn tới Giáo Viên thất bại.', 'error');
     } finally {
       setSaving(false);
     }
@@ -116,7 +197,7 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
           ...ctrlForm
         })
       });
-      addToast?.(`🛡️ Đã lưu cài đặt an toàn & giờ học cho bé ${activeChild.displayName}!`, 'success');
+      addToast?.(`🛡️ Đã lưu cấu hình giờ học, giới hạn game & an toàn cho bé ${activeChild.displayName}!`, 'success');
       await loadParentData();
     } catch (err) {
       addToast?.(err?.message || 'Lưu cài đặt thất bại.', 'error');
@@ -127,16 +208,16 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
 
   if (!hasParentAccess) {
     return (
-      <section data-parent-portal="true" className="studio-surface rounded-3xl p-6 max-w-2xl mx-auto text-center space-y-3">
+      <section data-parent-portal="true" className="parent-card p-6 max-w-2xl mx-auto text-center space-y-3">
         <div className="text-4xl">👨‍👩‍👧</div>
-        <h2 className="text-lg font-black text-white">Cổng Gia Đình &amp; Phụ Huynh</h2>
+        <h2 className="text-lg font-black text-white">Trung Tâm Phụ Huynh &amp; Gia Đình</h2>
         <p className="text-xs text-pink-100/90">
-          Khu vực này dành riêng cho tài khoản <strong>Phụ Huynh (Parent)</strong> hoặc <strong>Siêu Admin</strong> để theo dõi tiến độ con, xem nhận xét giáo viên, cài giờ học và quản lý gói học VietQR.
+          Khu vực này dành riêng cho tài khoản <strong>Phụ Huynh (Parent)</strong> hoặc <strong>Siêu Admin</strong>.
         </p>
         <button
           type="button"
           onClick={() => onNavigateTab?.('home')}
-          className="rose-btn-primary px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer"
+          className="parent-btn-primary px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer"
         >
           ← Quay Về Trung Tâm Học Tập
         </button>
@@ -145,393 +226,586 @@ export default function ParentPortalPage({ currentUser, onNavigateTab, onOpenCer
   }
 
   const tierMeta = getTierMeta(activeChild?.tier || 'basic');
+  const pendingHwCount = (activeChild?.assignments || []).filter((a) => a.status === 'assigned').length;
+  const unreadReportsCount = (activeChild?.progressReports || []).filter((r) => !r.parentAcknowledged).length;
 
-  return (
-    <div data-parent-portal="true" className="space-y-4 pb-24 animate-fadeIn">
-      {/* Family Header */}
-      <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-12 h-12 rounded-2xl rose-btn-primary flex items-center justify-center text-2xl shrink-0">
-              👨‍👩‍👧
-            </span>
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase text-pink-200">
-                <HeartHandshake className="w-3.5 h-3.5 text-pink-300" />
-                <span>Cổng Đồng Hành Phụ Huynh · Riêng Tư Cho Gia Đình</span>
+  const mainContent = !activeChild ? (
+    <div className="parent-card p-6 text-center space-y-2">
+      <div className="text-3xl">👨‍👩‍👧</div>
+      <h3 className="text-base font-black text-white">Chưa liên kết hồ sơ học sinh nào</h3>
+      <p className="text-xs text-pink-100/80">
+        Nhờ Quản trị viên gán tài khoản học viên vào tài khoản Phụ Huynh của bạn trong mục Liên Kết Vai Trò để theo dõi ngay.
+      </p>
+    </div>
+  ) : (
+    <div data-parent-portal="true" data-parent-child-console="true" className="space-y-4">
+      {/* Child Selector Strip if managing multiple children */}
+      {children.length > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 mobile-chip-rail">
+          {children.map((ch) => (
+            <button
+              key={ch.id}
+              type="button"
+              onClick={() => setSelectedChildId(ch.id)}
+              className={`px-3.5 py-2 rounded-2xl text-xs font-black border shrink-0 cursor-pointer transition ${
+                ch.id === activeChild.id
+                  ? 'parent-btn-primary shadow'
+                  : 'bg-slate-950/65 border-pink-300/30 text-pink-100'
+              }`}
+            >
+              🧒 {ch.displayName} ({ch.level})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* ==================== TAB 1: CHILD OVERVIEW, CHARTS & FAMILY ENCOURAGEMENT ==================== */}
+      {activeTab === 'overview' && (
+        <div className="space-y-4">
+          {pendingHwCount > 0 && (
+            <div className="rounded-2xl p-3 bg-amber-500/20 border border-amber-300/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-100 font-black">
+                <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>Bé {activeChild.displayName} hiện còn {pendingHwCount} bài tập Giáo Viên giao chưa hoàn thành!</span>
               </div>
-              <h1 className="text-base sm:text-xl font-black text-white font-heading truncate">
-                THEO DÕI HỌC TẬP, AN TOÀN &amp; GÓI HỌC CỦA CON
-              </h1>
+              <button
+                type="button"
+                onClick={() => setActiveTab('homework')}
+                className="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer"
+              >
+                Xem Bài Tập →
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="parent-card p-3.5">
+              <div className="text-[10.5px] font-black text-amber-300 uppercase">Điểm Đánh Giá TB</div>
+              <div className="text-2xl font-black text-white font-mono mt-1">{activeChild.evaluationSummary?.overallScore || 88}/100</div>
+              <div className="text-[10px] text-pink-100/75">Cấp độ hiện tại: {activeChild.level}</div>
+            </div>
+            <div className="parent-card p-3.5">
+              <div className="text-[10.5px] font-black text-emerald-300 uppercase">Hoàn Thành Bài Tập</div>
+              <div className="text-2xl font-black text-emerald-200 font-mono mt-1">{activeChild.evaluationSummary?.homeworkRatePct || 0}%</div>
+              <div className="text-[10px] text-pink-100/75">{activeChild.assignments?.length || 0} bài Giáo Viên giao</div>
+            </div>
+            <div className="parent-card p-3.5">
+              <div className="text-[10.5px] font-black text-cyan-300 uppercase">Từ Vựng Đã Thuộc</div>
+              <div className="text-2xl font-black text-cyan-200 font-mono mt-1">{activeChild.enMastered + activeChild.zhMastered}</div>
+              <div className="text-[10px] text-pink-100/75">🇬🇧 {activeChild.enMastered} · 🇨🇳 {activeChild.zhMastered} HSK</div>
+            </div>
+            <div className="parent-card p-3.5">
+              <div className="text-[10.5px] font-black text-pink-300 uppercase">Sao &amp; Chuỗi Học</div>
+              <div className="text-2xl font-black text-amber-200 font-mono mt-1">⭐ {activeChild.stars}</div>
+              <div className="text-[10px] text-pink-100/75">🔥 Chuỗi liên tiếp {activeChild.streak} ngày</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            {children.length > 1 && (
+          <StudentEvaluationChartsPanel
+            studentName={activeChild.displayName}
+            overallScore={activeChild.evaluationSummary?.overallScore || 88}
+            homeworkRatePct={activeChild.evaluationSummary?.homeworkRatePct || 85}
+            skillRadar={activeChild.evaluationSummary?.skillRadar}
+            scoreTrend={activeChild.evaluationSummary?.scoreTrend}
+          />
+
+          {/* Family Praise & Bonus Stars directly into Child's Account */}
+          <form onSubmit={handleSendFamilyPraise} className="parent-card p-4 space-y-2.5 border-2 border-amber-300/45">
+            <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-amber-300 fill-amber-300" />
+              <span>Gửi Lời Động Viên &amp; Thưởng Sao Gia Đình Tới Tài Khoản Bé {activeChild.displayName}</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+              <input
+                type="text"
+                value={praiseMsg}
+                onChange={(e) => setPraiseMsg(e.target.value)}
+                placeholder="VD: Bố mẹ rất tự hào vì con hoàn thành hết bài tập Tiếng Anh & HSK hôm nay! 💖"
+                className="md:col-span-7 px-3 py-2.5 rounded-xl bg-slate-950/85 border border-pink-300/40 text-xs font-bold text-white"
+              />
               <select
-                value={activeChild?.id || ''}
-                onChange={(e) => setSelectedChildId(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/40 text-xs font-black text-white"
+                value={praiseStars}
+                onChange={(e) => setPraiseStars(Number(e.target.value))}
+                className="md:col-span-2 px-2.5 py-2.5 rounded-xl bg-slate-950/85 border border-amber-300/45 text-xs font-black text-amber-200"
               >
-                {children.map((c) => (
-                  <option key={c.id} value={c.id}>👧 {c.displayName} (@{c.username})</option>
-                ))}
+                <option value={10}>+10 ⭐</option>
+                <option value={20}>+20 ⭐</option>
+                <option value={50}>+50 ⭐</option>
+                <option value={100}>+100 ⭐</option>
               </select>
-            )}
-            <button
-              type="button"
-              onClick={() => openSubscriptionUpgradeModal({ tier: activeChild?.tier === 'advanced' ? 'vip_pro' : 'advanced' })}
-              className="rose-btn-primary px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Crown className="w-3.5 h-3.5" />
-              <span>Gia Hạn / Nâng Gói VietQR</span>
-            </button>
-            {onOpenCertificateModal && (
-              <button
-                type="button"
-                onClick={onOpenCertificateModal}
-                className="rose-btn-soft px-3 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>Chứng Nhận Bé</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={loadParentData}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-pink-300/30 text-pink-100 cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-        </div>
-
-        {/* 4 Even Navigation Tabs */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-pink-300/20">
-          {[
-            { id: 'overview', icon: BookOpen, label: '📊 Tiến Độ Của Con' },
-            { id: 'teacher', icon: MessageSquareHeart, label: `👩‍🏫 Giáo Viên (${(activeChild?.teacherNotes?.length || 0) + (activeChild?.assignments?.length || 0)})` },
-            { id: 'safety', icon: ShieldCheck, label: '🛡️ Giờ Học & An Toàn' },
-            { id: 'billing', icon: CreditCard, label: '💳 Gói Học & VietQR' }
-          ].map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id)}
-                className={`py-2.5 px-3 rounded-2xl text-xs font-black border flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                  activeTab === t.id ? 'rose-btn-primary' : 'bg-[#1a1033]/80 border-pink-300/30 text-pink-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {!activeChild ? (
-        <section className="studio-surface rounded-3xl p-6 text-center space-y-2">
-          <div className="text-3xl">🌱</div>
-          <h3 className="text-sm font-black text-white">Chưa liên kết tài khoản con</h3>
-          <p className="text-xs text-slate-300">
-            Vui lòng nhờ Siêu Admin liên kết tài khoản học viên của con với tài khoản Phụ huynh này trong mục Siêu Admin → Liên Kết Giáo Viên &amp; Phụ Huynh.
-          </p>
-        </section>
-      ) : (
-        <>
-          {/* TAB 1: CHILD PROGRESS */}
-          {activeTab === 'overview' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="studio-surface rounded-2xl p-4">
-                  <div className="text-[10.5px] font-black text-pink-200 uppercase">⭐ Sao &amp; Điểm XP</div>
-                  <div className="text-xl font-black text-white font-mono-code mt-1">{activeChild.stars} ⭐</div>
-                  <div className="text-[10.5px] text-emerald-300 font-bold">{activeChild.xp.toLocaleString('vi-VN')} XP tích lũy</div>
-                </div>
-                <div className="studio-surface rounded-2xl p-4">
-                  <div className="text-[10.5px] font-black text-amber-200 uppercase">🔥 Chuỗi Ngày Học</div>
-                  <div className="text-xl font-black text-amber-300 font-mono-code mt-1">{activeChild.streak} ngày</div>
-                  <div className="text-[10.5px] text-slate-300">Mục tiêu {ctrlForm.dailyStudyGoalMin} phút/ngày</div>
-                </div>
-                <div className="studio-surface rounded-2xl p-4">
-                  <div className="text-[10.5px] font-black text-cyan-200 uppercase">📚 Từ Vựng Đã Thuộc</div>
-                  <div className="text-xl font-black text-cyan-300 font-mono-code mt-1">{activeChild.enMastered} Anh · {activeChild.zhMastered} Trung</div>
-                  <div className="text-[10.5px] text-slate-300">Cấp hiện tại: {activeChild.level}</div>
-                </div>
-                <div className="studio-surface rounded-2xl p-4">
-                  <div className="text-[10.5px] font-black text-fuchsia-200 uppercase">👑 Gói Đang Học</div>
-                  <div className="text-xl font-black text-white mt-1">{tierMeta.icon} {tierMeta.name}</div>
-                  <div className="text-[10.5px] text-pink-200">
-                    {activeChild.expiresAt ? `Hạn: ${new Date(activeChild.expiresAt).toLocaleDateString('vi-VN')}` : 'Mở từ Cấp 1'}
-                  </div>
-                </div>
-              </div>
-
-              <StudentEvaluationChartsPanel
-                studentName={activeChild.displayName}
-                overallScore={activeChild.evaluationSummary?.overallScore ?? 88}
-                homeworkRatePct={activeChild.evaluationSummary?.homeworkRatePct ?? 90}
-                skillRadar={activeChild.evaluationSummary?.skillRadar || {}}
-                scoreTrend={activeChild.evaluationSummary?.scoreTrend || []}
-                teacherName={activeChild.progressReports?.[0]?.teacherName || ''}
-                periodLabel={activeChild.progressReports?.[0]?.periodLabel || 'Đánh Giá Học Tập Chi Tiết Của Con'}
-                compact
-              />
-
-              <SystemGrowthChartsPanel
-                variant="learner"
-                compact
-                title={`📈 Biểu Đồ Tăng Trưởng Của Bé ${activeChild.displayName}`}
-                subtitle="Theo dõi đà tiến bộ XP, Sao thưởng, Từ vựng Anh–Trung & Kỷ luật học hằng ngày"
-                stats={{
-                  xp: activeChild.xp,
-                  stars: activeChild.stars,
-                  enMastered: activeChild.enMastered,
-                  zhMastered: activeChild.zhMastered,
-                  streak: activeChild.streak
-                }}
-              />
-
-              <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
-                <h2 className="text-sm font-black text-white">👧 Hồ Sơ Học Tập Bé {activeChild.displayName}</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-2xl bg-[#160f2d]/85 border border-pink-300/25 space-y-1.5">
-                    <div className="font-black text-pink-200">🏫 Thông tin lớp học</div>
-                    <div className="text-slate-200">Tài khoản: <strong className="text-white font-mono-code">@{activeChild.username}</strong></div>
-                    <div className="text-slate-200">Lớp: <strong className="text-white">{activeChild.className}</strong></div>
-                    <div className="text-slate-200">Nhóm tuổi: <strong className="text-white">{activeChild.ageGroup} tuổi</strong></div>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-[#160f2d]/85 border border-pink-300/25 space-y-2">
-                    <div className="font-black text-pink-200">🔒 Trạng Thái Khóa Trẻ Em Trên Thiết Bị Này</div>
-                    <div className="text-slate-200">
-                      Hiện tại: <strong className={isChildLocked ? 'text-emerald-300' : 'text-amber-200'}>{isChildLocked ? 'Đang BẬT khóa trẻ em' : 'Chưa bật khóa trẻ em'}</strong>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => (isChildLocked ? requestUnlock?.() : activateLock?.())}
-                      className="rose-btn-soft px-3.5 py-1.5 rounded-xl text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>{isChildLocked ? 'Mở Khóa Bằng PIN Phụ Huynh' : 'Bật Khóa An Toàn Cho Con'}</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {/* TAB 2: TEACHER EVALUATION REPORTS, ASSIGNMENTS & REVIEWS */}
-          {activeTab === 'teacher' && (
-            <div className="space-y-4">
-              {(activeChild.progressReports || []).length > 0 && (
-                <section data-parent-eval-reports="true" className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
-                  <h2 className="text-sm font-black text-white">📊 Báo Cáo Đánh Giá Định Kỳ Từ Giáo Viên ({activeChild.progressReports.length})</h2>
-                  <div className="space-y-3">
-                    {activeChild.progressReports.map((rep) => (
-                      <div key={rep.id} className="p-4 rounded-2xl bg-[#160f2d]/90 border border-pink-300/35 space-y-2.5 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-black text-white">{rep.periodLabel}</div>
-                            <div className="text-[11px] text-pink-200">👩‍🏫 GV {rep.teacherName} · {new Date(rep.createdAt).toLocaleDateString('vi-VN')}</div>
-                          </div>
-                          <span className="px-3 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 font-black">
-                            Tổng điểm: {rep.overallScore}/100 · Bài tập {rep.homeworkRatePct}%
-                          </span>
-                        </div>
-                        {rep.strengths && <div className="text-emerald-200"><strong>🌟 Điểm mạnh:</strong> {rep.strengths}</div>}
-                        {rep.improvements && <div className="text-amber-200"><strong>🎯 Cần rèn thêm:</strong> {rep.improvements}</div>}
-                        {rep.actionPlan && <div className="text-sky-200"><strong>📅 Lộ trình tuần tới:</strong> {rep.actionPlan}</div>}
-                        {rep.parentAcknowledged ? (
-                          <div className="rounded-xl bg-emerald-950/35 border border-emerald-400/35 p-2 text-emerald-200 font-bold">
-                            ✓ Phụ huynh đã phản hồi: "{rep.parentReply || 'Đã xem báo cáo'}"
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-2 pt-1">
-                            <input
-                              type="text"
-                              value={replyDrafts[rep.id] || ''}
-                              onChange={(e) => setReplyDrafts((p) => ({ ...p, [rep.id]: e.target.value }))}
-                              placeholder="Gửi lời nhắn phản hồi lại cho Giáo Viên..."
-                              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-slate-900 border border-pink-300/35 text-xs text-white"
-                            />
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleReplyReport(rep.id)}
-                              className="rose-btn-primary px-3.5 py-1.5 rounded-xl text-[11px] font-black cursor-pointer"
-                            >
-                              ✅ Xác Nhận &amp; Gửi GV
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
-                <h2 className="text-sm font-black text-white">📝 Bài Tập Giáo Viên Giao ({activeChild.assignments.length})</h2>
-                {activeChild.assignments.length === 0 ? (
-                  <p className="text-xs text-slate-300">Chưa có bài tập nào được giao gần đây.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {activeChild.assignments.map((a) => (
-                      <div key={a.id} className="p-3 rounded-2xl bg-[#160f2d]/85 border border-pink-300/25 space-y-1 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-black text-white">{a.title}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            a.status === 'graded' ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-500/20 text-amber-200'
-                          }`}>
-                            {a.status === 'graded' ? `${a.score}/100` : 'Chờ hoàn thành'}
-                          </span>
-                        </div>
-                        <div className="text-[10.5px] text-pink-200">👩‍🏫 {a.teacherName} {a.dueDate ? `• Hạn ${a.dueDate}` : ''}</div>
-                        {a.teacherFeedback && <div className="text-emerald-200">💬 Nhận xét: {a.teacherFeedback}</div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-3">
-                <h2 className="text-sm font-black text-white">💌 Phiếu Nhận Xét Từ Giáo Viên ({activeChild.teacherNotes.length})</h2>
-                {activeChild.teacherNotes.length === 0 ? (
-                  <p className="text-xs text-slate-300">Chưa có phiếu nhận xét tuần từ giáo viên.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {activeChild.teacherNotes.map((n) => (
-                      <div key={n.id} className="p-3.5 rounded-2xl bg-[#160f2d]/85 border border-pink-300/25 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between text-[10.5px] text-pink-200 font-bold">
-                          <span>👩‍🏫 {n.teacherName}</span>
-                          <span>{new Date(n.createdAt).toLocaleDateString('vi-VN')}</span>
-                        </div>
-                        {n.strengths && <div className="text-emerald-200"><strong>🌟 Điểm mạnh:</strong> {n.strengths}</div>}
-                        {n.improvements && <div className="text-amber-200"><strong>🎯 Cần rèn:</strong> {n.improvements}</div>}
-                        {n.nextWeekPlan && <div className="text-sky-200"><strong>📅 Kế hoạch tuần tới:</strong> {n.nextWeekPlan}</div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-            </div>
-          )}
-
-          {/* TAB 3: PARENTAL SAFETY & STUDY LIMITS */}
-          {activeTab === 'safety' && (
-            <form onSubmit={handleSaveControls} className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4 max-w-2xl">
-              <h2 className="text-sm font-black text-white flex items-center gap-2">
-                <Clock className="w-4 h-4 text-pink-300" />
-                <span>Thiết Lập Giờ Học, Giới Hạn Game &amp; Bảo Vệ Mắt Cho Bé {activeChild.displayName}</span>
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <label className="space-y-1 block">
-                  <span className="text-pink-200 font-bold">Mục tiêu học/ngày (phút)</span>
-                  <input
-                    type="number"
-                    min={10}
-                    max={240}
-                    value={ctrlForm.dailyStudyGoalMin}
-                    onChange={(e) => setCtrlForm((p) => ({ ...p, dailyStudyGoalMin: Number(e.target.value) || 30 }))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-mono-code font-black"
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span className="text-pink-200 font-bold">Giới hạn Game/ngày (phút)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={180}
-                    value={ctrlForm.dailyGameLimitMin}
-                    onChange={(e) => setCtrlForm((p) => ({ ...p, dailyGameLimitMin: Number(e.target.value) || 0 }))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-mono-code font-black"
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span className="text-pink-200 font-bold">Giờ nghỉ đi ngủ (19h–23h)</span>
-                  <input
-                    type="number"
-                    min={19}
-                    max={23}
-                    value={ctrlForm.bedtimeHour}
-                    onChange={(e) => setCtrlForm((p) => ({ ...p, bedtimeHour: Number(e.target.value) || 21 }))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-pink-300/35 text-white font-mono-code font-black"
-                  />
-                </label>
-              </div>
-              <div className="space-y-2 text-xs">
-                <label className="flex items-center gap-2 text-pink-100 font-bold cursor-pointer">
-                  <input type="checkbox" checked={ctrlForm.focusModeEnabled} onChange={(e) => setCtrlForm((p) => ({ ...p, focusModeEnabled: e.target.checked }))} />
-                  <span>Bật chế độ Tập Trung (ưu tiên hoàn thành bài tập trước khi mở trò chơi)</span>
-                </label>
-                <label className="flex items-center gap-2 text-pink-100 font-bold cursor-pointer">
-                  <input type="checkbox" checked={ctrlForm.blockHellMode} onChange={(e) => setCtrlForm((p) => ({ ...p, blockHellMode: e.target.checked }))} />
-                  <span>Ẩn chế độ Địa Ngục / Siêu Khó đối với bé nhỏ tuổi</span>
-                </label>
-                <label className="flex items-center gap-2 text-emerald-200 font-bold cursor-pointer">
-                  <input type="checkbox" checked={ctrlForm.weeklyReportEnabled} onChange={(e) => setCtrlForm((p) => ({ ...p, weeklyReportEnabled: e.target.checked }))} />
-                  <span>Nhận tổng hợp tiến độ học hằng tuần từ hệ thống &amp; giáo viên</span>
-                </label>
-              </div>
               <button
                 type="submit"
                 disabled={saving}
-                className="rose-btn-primary px-5 py-2.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                className="md:col-span-3 py-2.5 px-3 rounded-xl parent-btn-primary text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Save className="w-4 h-4" />
-                <span>{saving ? 'Đang lưu...' : 'Lưu Cài Đặt An Toàn Gia Đình'}</span>
+                <Send className="w-3.5 h-3.5" />
+                <span>💖 Gửi Lời Khen</span>
               </button>
-            </form>
-          )}
+            </div>
+          </form>
 
-          {/* TAB 4: SUBSCRIPTION & VIETQR BILLING HISTORY */}
-          {activeTab === 'billing' && (
-            <section className="studio-surface rounded-3xl p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-black text-white">💳 Quản Lý Gói Học &amp; Lịch Sử Thanh Toán VietQR</h2>
-                  <p className="text-xs text-pink-200">
-                    Gói hiện tại của bé: <strong>{tierMeta.icon} {tierMeta.name}</strong> • Số dư ví: <strong className="text-emerald-300 font-mono-code">{formatVnd(activeChild.walletBalance)}</strong>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openSubscriptionUpgradeModal({ tier: activeChild.tier === 'advanced' ? 'vip_pro' : 'advanced' })}
-                  className="rose-btn-primary px-4 py-2 rounded-xl text-xs font-black cursor-pointer"
-                >
-                  💳 Mở Mã VietQR Nâng Cấp Ngay
-                </button>
+          <SystemGrowthChartsPanel
+            title={`📈 Tiến Trình Tăng Trưởng Của Bé ${activeChild.displayName}`}
+            subtitle="Theo dõi đều đặn từng tuần để đồng hành sát sao cùng con"
+            compact
+            metricsOverride={{ totalUsers: 1, avgScore: activeChild.evaluationSummary?.overallScore || 88 }}
+          />
+        </div>
+      )}
+
+      {/* ==================== TAB 2: HOMEWORK & GRADES MONITOR ==================== */}
+      {activeTab === 'homework' && (
+        <div className="space-y-4">
+          <section className="parent-card p-4 space-y-3">
+            <h3 className="text-sm font-black text-white flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-amber-300" />
+              <span>Danh Sách Bài Tập Về Nhà Giáo Viên Giao ({activeChild.assignments?.length || 0})</span>
+            </h3>
+            {(activeChild.assignments || []).length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950/60 text-xs text-pink-100/80 text-center">
+                Hiện chưa có bài tập nào được giao cho bé.
               </div>
-              {activeChild.orders.length === 0 ? (
-                <p className="text-xs text-slate-300">Chưa có giao dịch nạp gói nào.</p>
-              ) : (
-                <div className="space-y-2">
-                  {activeChild.orders.map((o) => (
-                    <div key={o.id} className="p-3 rounded-2xl bg-[#160f2d]/85 border border-pink-300/25 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div>
-                        <span className="font-mono-code font-black text-white">{o.orderCode}</span>
-                        <span className="text-pink-200 ml-2">{o.targetTier === 'vip_pro' ? '👑 VIP Pro' : '💎 Nâng Cao'}</span>
-                        <span className="text-emerald-300 font-mono-code ml-2">{formatVnd(o.amountVnd)}</span>
+            ) : (
+              <div className="space-y-2">
+                {activeChild.assignments.map((a) => (
+                  <div key={a.id} className="p-3 rounded-xl bg-slate-950/75 border border-pink-300/30 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white">{a.title}</div>
+                      <div className="text-[10.5px] text-pink-200/80">
+                        GV: {a.teacherName} · Hạn: {a.dueDate || 'Nhắc hằng ngày'}
+                        {a.teacherFeedback ? ` · Nhận xét: "${a.teacherFeedback}"` : ''}
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-black inline-flex items-center gap-1 ${
-                        o.status === 'approved' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-200'
-                      }`}>
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>{o.status === 'approved' ? 'Đã duyệt' : o.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt'}</span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black ${
+                      a.status === 'graded'
+                        ? 'bg-emerald-500/25 text-emerald-200'
+                        : a.status === 'submitted'
+                          ? 'bg-cyan-500/25 text-cyan-200'
+                          : 'bg-amber-400/25 text-amber-200'
+                    }`}>
+                      {a.status === 'graded' ? `✅ ${a.score}/100 điểm` : a.status === 'submitted' ? '⏳ Đã nộp chờ chấm' : '🔔 Chưa hoàn thành'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ==================== TAB 3: TEACHER BRIDGE, REPORTS & 2-WAY MESSAGING ==================== */}
+      {activeTab === 'teacher_bridge' && (
+        <div className="space-y-4">
+          {/* Direct Message to Teacher */}
+          <form onSubmit={handleSendMessageToTeacher} className="parent-card p-4 space-y-2.5 border-2 border-cyan-300/45">
+            <h3 className="text-sm font-black text-cyan-200 flex items-center gap-1.5">
+              <MessageSquareHeart className="w-4 h-4" />
+              <span>Nhắn Tin Trao Đổi Trực Tiếp Tới Giáo Viên Phụ Trách</span>
+            </h3>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={teacherMsg}
+                onChange={(e) => setTeacherMsg(e.target.value)}
+                placeholder="VD: Nhờ thầy/cô tuần này giao thêm bài luyện nghe HSK 2 & phát âm IPA cho bé giúp gia đình nhé!"
+                className="flex-1 px-3 py-2.5 rounded-xl bg-slate-950/85 border border-cyan-300/40 text-xs font-bold text-white"
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2.5 rounded-xl parent-btn-primary text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Gửi Giáo Viên</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Teacher Evaluation Reports with 2-Way Reply */}
+          <section data-parent-eval-reports="true" className="parent-card p-4 space-y-3">
+            <h3 className="text-sm font-black text-white flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-amber-300" />
+              <span>Báo Cáo Đánh Giá Định Kỳ Từ Giáo Viên ({activeChild.progressReports?.length || 0})</span>
+            </h3>
+            {(activeChild.progressReports || []).length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950/60 text-xs text-pink-100/80 text-center">
+                Chưa có báo cáo định kỳ mới. Khi Giáo Viên gửi báo cáo kèm biểu đồ, báo cáo sẽ hiện ngay tại đây.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {activeChild.progressReports.map((rep) => (
+                  <div key={rep.id} className="p-3.5 rounded-2xl bg-slate-950/75 border border-amber-300/40 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-black text-amber-200">{rep.periodLabel} · GV {rep.teacherName}</div>
+                        <div className="text-[11px] text-white font-bold">
+                          Điểm tổng: <strong className="text-emerald-300">{rep.overallScore}/100</strong> · Hoàn thành bài: <strong>{rep.homeworkRatePct}%</strong>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${rep.parentAcknowledged ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-400/25 text-amber-200'}`}>
+                        {rep.parentAcknowledged ? '✅ Đã xác nhận' : '🔔 Báo cáo mới'}
                       </span>
                     </div>
-                  ))}
+                    {rep.strengths && <div className="text-xs text-emerald-100">🌟 Điểm mạnh: {rep.strengths}</div>}
+                    {rep.improvements && <div className="text-xs text-amber-100">🎯 Cần rèn thêm: {rep.improvements}</div>}
+                    {rep.actionPlan && <div className="text-xs text-cyan-100">📌 Phối hợp tại nhà: {rep.actionPlan}</div>}
+
+                    {rep.parentAcknowledged ? (
+                      <div className="p-2 rounded-lg bg-emerald-950/60 border border-emerald-400/35 text-[11px] text-emerald-200">
+                        💌 Phản hồi của gia đình: "{rep.parentReply}"
+                      </div>
+                    ) : (
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={replyDrafts[rep.id] || ''}
+                          onChange={(e) => setReplyDrafts((p) => ({ ...p, [rep.id]: e.target.value }))}
+                          placeholder="Gửi lời cảm ơn hoặc trao đổi lại với Giáo Viên..."
+                          className="flex-1 px-3 py-2 rounded-xl bg-[#1b0e30] border border-pink-300/35 text-xs text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleReplyReport(rep.id)}
+                          className="px-4 py-2 rounded-xl parent-btn-primary text-xs font-black cursor-pointer shrink-0"
+                        >
+                          ✅ Xác Nhận &amp; Gửi GV
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Teacher Notes & Family Log */}
+          <section className="parent-card p-4 space-y-2.5">
+            <h4 className="text-xs font-black text-pink-200">📒 Sổ Liên Lạc &amp; Nhận Xét Học Tập ({activeChild.teacherNotes?.length || 0})</h4>
+            <div className="space-y-2">
+              {(activeChild.teacherNotes || []).map((n) => (
+                <div key={n.id} className="p-3 rounded-xl bg-slate-950/65 border border-pink-300/25 text-xs space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px] text-amber-200 font-black">
+                    <span>{n.teacherName}</span>
+                    <span>{String(n.createdAt || '').slice(0, 10)}</span>
+                  </div>
+                  {n.strengths && <div className="text-white">{n.strengths}</div>}
+                  {n.improvements && <div className="text-pink-200">{n.improvements}</div>}
                 </div>
-              )}
-            </section>
-          )}
-        </>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
+
+      {/* ==================== TAB 4: STUDY TIME, GAME LIMITS & SAFETY CONTROLS ==================== */}
+      {activeTab === 'safety' && (
+        <form onSubmit={handleSaveControls} className="parent-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                <span>Thiết Lập Giờ Học, Giới Hạn Game &amp; An Toàn Cho Bé {activeChild.displayName}</span>
+              </h3>
+              <p className="text-[11px] text-pink-100/80">Lưu trực tiếp vào SQLite và áp dụng đồng bộ trên thiết bị học của con.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => (isChildLocked ? requestUnlock?.() : activateLock?.({ tab: 'home' }))}
+              className="px-3.5 py-2 rounded-xl bg-amber-400/20 border border-amber-300/60 text-amber-100 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{isChildLocked ? '🔓 Mở Khóa Trẻ Em' : '🔒 Bật Khóa Tập Trung'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label className="p-3.5 rounded-2xl bg-slate-950/75 border border-pink-300/30 space-y-2 block">
+              <div className="flex justify-between text-xs font-black text-white">
+                <span>⏱️ Mục tiêu học / ngày</span>
+                <span className="text-emerald-300">{ctrlForm.dailyStudyGoalMin} phút</span>
+              </div>
+              <input
+                type="range"
+                min="15"
+                max="180"
+                step="5"
+                value={ctrlForm.dailyStudyGoalMin}
+                onChange={(e) => setCtrlForm((p) => ({ ...p, dailyStudyGoalMin: Number(e.target.value) }))}
+                className="w-full accent-emerald-400"
+              />
+            </label>
+
+            <label className="p-3.5 rounded-2xl bg-slate-950/75 border border-pink-300/30 space-y-2 block">
+              <div className="flex justify-between text-xs font-black text-white">
+                <span>🎮 Giới hạn Game 3D / ngày</span>
+                <span className="text-amber-300">{ctrlForm.dailyGameLimitMin === 0 ? 'Khóa Game' : `${ctrlForm.dailyGameLimitMin} phút`}</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="120"
+                step="5"
+                value={ctrlForm.dailyGameLimitMin}
+                onChange={(e) => setCtrlForm((p) => ({ ...p, dailyGameLimitMin: Number(e.target.value) }))}
+                className="w-full accent-amber-400"
+              />
+            </label>
+
+            <label className="p-3.5 rounded-2xl bg-slate-950/75 border border-pink-300/30 space-y-2 block">
+              <div className="flex justify-between text-xs font-black text-white">
+                <span>🌙 Giờ đi ngủ tự nhắc nghỉ</span>
+                <span className="text-cyan-300">{ctrlForm.bedtimeHour}:00</span>
+              </div>
+              <input
+                type="range"
+                min="19"
+                max="23"
+                step="1"
+                value={ctrlForm.bedtimeHour}
+                onChange={(e) => setCtrlForm((p) => ({ ...p, bedtimeHour: Number(e.target.value) }))}
+                className="w-full accent-cyan-400"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            {[
+              ['focusModeEnabled', '🔕 Bật Chế Độ Học Tập Trung'],
+              ['blockHellMode', '🛡️ Chặn Chế Độ Game Quá Khó'],
+              ['weeklyReportEnabled', '📊 Nhận Báo Cáo Tuần Tự Động']
+            ].map(([field, label]) => (
+              <label key={field} className="p-3 rounded-xl bg-slate-950/70 border border-pink-300/25 flex items-center gap-2 font-bold text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(ctrlForm[field])}
+                  onChange={(e) => setCtrlForm((p) => ({ ...p, [field]: e.target.checked }))}
+                  className="accent-pink-500 w-4 h-4"
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl parent-btn-primary text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Đang lưu...' : '💾 Lưu Cài Đặt Kiểm Soát Phụ Huynh'}</span>
+          </button>
+        </form>
+      )}
+
+      {/* ==================== TAB 5: SUBSCRIPTION & VIETQR BILLING ==================== */}
+      {activeTab === 'billing' && (
+        <div className="space-y-4">
+          <section className="parent-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[10.5px] font-black uppercase text-amber-300">Gói Học Hiện Tại Của Bé {activeChild.displayName}</div>
+              <div className="text-lg font-black text-white mt-0.5">
+                {tierMeta.icon} {tierMeta.name} · Số dư ví: <span className="text-emerald-300">{formatVnd(activeChild.walletBalance || 0)}</span>
+              </div>
+              <div className="text-xs text-pink-100/80">
+                Hạn dùng: {activeChild.expiresAt ? String(activeChild.expiresAt).slice(0, 10) : 'Không giới hạn (Cơ Bản)'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openSubscriptionUpgradeModal({ tier: activeChild.tier === 'basic' ? 'advanced' : 'vip_pro' })}
+              className="px-4 py-2.5 rounded-xl parent-btn-primary text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow"
+            >
+              <Crown className="w-4 h-4" />
+              <span>Nâng Cấp Gói Bằng VietQR 24/7</span>
+            </button>
+          </section>
+
+          <section className="parent-card p-4 space-y-2.5">
+            <h4 className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4" />
+              <span>Lịch Sử Giao Dịch &amp; Đơn Nạp Học Phí ({activeChild.orders?.length || 0})</span>
+            </h4>
+            {(activeChild.orders || []).length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950/60 text-xs text-pink-100/75 text-center">Chưa có lịch sử giao dịch nào.</div>
+            ) : (
+              <div className="space-y-2">
+                {activeChild.orders.map((o) => (
+                  <div key={o.id} className="p-3 rounded-xl bg-slate-950/75 border border-pink-300/25 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-mono font-black text-white">{o.orderCode} · {o.targetTier}</div>
+                      <div className="text-[10.5px] text-pink-200/80">{String(o.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-black text-amber-300">{formatVnd(o.amountVnd)}</div>
+                      <div className="text-[10px] font-black text-emerald-300">{o.status}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+
+  if (!standaloneShell) {
+    return (
+      <div data-workspace-role="parent" className="rounded-3xl p-3 sm:p-5 space-y-4 pb-24">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-pink-300/25">
+          <div className="flex items-center gap-2.5">
+            <span className="w-10 h-10 rounded-xl parent-btn-primary flex items-center justify-center text-xl">👨‍👩‍👧</span>
+            <div>
+              <h1 className="text-base sm:text-lg font-black text-white">Trung Tâm Phụ Huynh &amp; Gia Đình</h1>
+              <div className="text-[11px] text-pink-200">Biểu Đồ 6 Kỹ Năng · Kết Nối 2 Chiều Giáo Viên · Kiểm Soát Giờ Học</div>
+            </div>
+          </div>
+          <button type="button" onClick={loadParentData} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-black text-pink-100 cursor-pointer">🔄 Tải lại</button>
+        </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mobile-chip-rail">
+          {PARENT_NAV_ITEMS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-2 rounded-xl text-xs font-black border shrink-0 cursor-pointer transition ${
+                activeTab === t.id
+                  ? 'parent-btn-primary'
+                  : 'bg-slate-950/65 border-pink-300/30 text-pink-100'
+              }`}
+            >
+              {t.icon} {t.label}
+            </button>
+          ))}
+        </div>
+        {mainContent}
+      </div>
+    );
+  }
+
+  // DEDICATED STANDALONE PARENT FAMILY CONSOLE SHELL (100% SEPARATE FROM STUDENT & TEACHER!)
+  return (
+    <div data-workspace-role="parent" data-parent-standalone-shell="true" className="min-h-[100dvh] w-full flex flex-col">
+      {/* Dedicated Solid Royal Family Top Bar */}
+      <header data-role-topbar="parent" className="sticky top-0 z-40 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-10 h-10 rounded-xl parent-btn-primary flex items-center justify-center text-xl shrink-0 shadow">
+            👨‍👩‍👧
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1">
+              <HeartHandshake className="w-3 h-3" />
+              <span>Trung Tâm Phụ Huynh &amp; Gia Đình · Đồng Hành Cùng Con</span>
+            </div>
+            <div className="text-sm sm:text-base font-black text-white truncate">
+              Phụ huynh {currentUser?.displayName || currentUser?.username}
+              {activeChild ? ` · Bé ${activeChild.displayName}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenStudentPreview && (
+            <button
+              type="button"
+              onClick={onOpenStudentPreview}
+              className="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-amber-100 text-[11px] sm:text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+              title="Xem góc học tập của con"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Góc Học Của Con</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={loadParentData}
+            className="p-2 rounded-xl bg-white/10 border border-pink-300/35 text-pink-100 cursor-pointer"
+            title="Làm mới dữ liệu"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="p-2 rounded-xl bg-rose-950/90 border border-rose-400/50 text-rose-200 cursor-pointer"
+              title="Đăng xuất"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Split: Pinned Desktop Parent Sidebar + Family Workspace Body */}
+      <div className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-4 pb-24 lg:pb-8 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <aside
+          data-role-sidebar="parent"
+          className="hidden lg:flex lg:col-span-3 flex-col gap-2 p-3.5 rounded-3xl sticky top-[76px]"
+        >
+          <div className="px-2 py-1.5 text-[10.5px] font-black uppercase tracking-wider text-amber-300 border-b border-pink-300/20">
+            💖 Bảng Điều Khiển Gia Đình
+          </div>
+          {PARENT_NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full px-3.5 py-3 rounded-2xl text-left text-xs font-black flex items-center justify-between gap-2 cursor-pointer transition ${
+                activeTab === item.id
+                  ? 'parent-btn-primary shadow-lg'
+                  : 'bg-slate-950/55 hover:bg-pink-950/70 border border-pink-300/20 text-pink-100'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="text-base">{item.icon}</span>
+                <span className="truncate">{item.label}</span>
+              </span>
+              {item.id === 'homework' && pendingHwCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                  {pendingHwCount}
+                </span>
+              )}
+              {item.id === 'teacher_bridge' && unreadReportsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">
+                  {unreadReportsCount}
+                </span>
+              )}
+            </button>
+          ))}
+          <div className="mt-2 p-3 rounded-2xl bg-slate-950/70 border border-pink-300/25 text-[11px] space-y-1 text-pink-100/90">
+            <div className="font-black text-amber-300">🔗 Kết Nối Gia Đình – Nhà Trường</div>
+            <div>• Nhận điểm &amp; báo cáo ngay khi GV chấm</div>
+            <div>• Gửi lời khen + thưởng sao thẳng cho con</div>
+            <div>• Kiểm soát giờ học, giờ game &amp; giờ ngủ</div>
+          </div>
+        </aside>
+
+        <main className="lg:col-span-9 min-w-0">{mainContent}</main>
+      </div>
+
+      {/* Dedicated Solid Mobile Bottom Dock (Parent-Only 5 Tabs!) */}
+      <nav
+        data-role-mobile-dock="parent"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 px-1.5 py-1.5 pb-[max(env(safe-area-inset-bottom,0px),6px)] grid grid-cols-5 gap-1"
+      >
+        {PARENT_NAV_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActiveTab(item.id)}
+            className={`min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-black cursor-pointer transition ${
+              activeTab === item.id
+                ? 'parent-btn-primary shadow'
+                : 'text-pink-100/85 hover:bg-white/10'
+            }`}
+          >
+            <span className="text-base leading-none">{item.icon}</span>
+            <span className="truncate max-w-full px-0.5">{item.short}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -154,6 +154,8 @@ const Mascot50GalleryModal = lazyWithRetry(() =>
 const DailyHomeworkStudioModal = lazyWithRetry(() =>
   import('./components/DailyHomeworkStudioModal.jsx').then((m) => ({ default: m.DailyHomeworkStudioModal }))
 );
+const TeacherPortalPage = lazyWithRetry(() => import('./components/TeacherPortalPage.jsx'));
+const ParentPortalPage = lazyWithRetry(() => import('./components/ParentPortalPage.jsx'));
 
 function LazyZoomClassroomHost({ addToast }) {
   const zoom = useZoomClassroom();
@@ -866,22 +868,32 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       );
     }
 
-    if (userObj?.role === 'admin') {
+    if (userObj?.role === 'admin' || userObj?.role === 'teacher' || userObj?.role === 'parent') {
       setStudentPreviewMode(false);
     }
 
     const destTab =
       userObj?.role === 'admin'
         ? 'home'
-        : pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth' && pendingTargetTab !== 'admin_login'
-          ? pendingTargetTab
-          : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth' && swapped.lastTab !== 'admin_login'
-            ? swapped.lastTab
-            : (activeTab !== 'intro' && activeTab !== 'auth' && activeTab !== 'admin_login' ? activeTab : 'home'));
+        : userObj?.role === 'teacher'
+          ? 'teacher_portal'
+          : userObj?.role === 'parent'
+            ? 'parent_portal'
+            : pendingTargetTab && pendingTargetTab !== 'intro' && pendingTargetTab !== 'auth' && pendingTargetTab !== 'admin_login'
+              ? pendingTargetTab
+              : (swapped.lastTab && swapped.lastTab !== 'intro' && swapped.lastTab !== 'auth' && swapped.lastTab !== 'admin_login'
+                ? swapped.lastTab
+                : (activeTab !== 'intro' && activeTab !== 'auth' && activeTab !== 'admin_login' ? activeTab : 'home'));
     setPendingTargetTab(null);
     setActiveTab(destTab);
     try {
-      const slug = userObj?.role === 'admin' ? 'ops-baonguyen-9x7k' : (ROUTE_MAP[destTab]?.slug || destTab);
+      const slug = userObj?.role === 'admin'
+        ? 'ops-baonguyen-9x7k'
+        : userObj?.role === 'teacher'
+          ? 'cong-giao-vien'
+          : userObj?.role === 'parent'
+            ? 'cong-phu-huynh'
+            : (ROUTE_MAP[destTab]?.slug || destTab);
       window.location.hash = `#/${slug}`;
     } catch (e) { }
   };
@@ -1477,9 +1489,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   }
 
   const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  const isTeacher = Boolean(currentUser && currentUser.role === 'teacher');
+  const isParent = Boolean(currentUser && currentUser.role === 'parent');
   const canUseDailyPlanner = Boolean(isAuthenticated && isMinhAnhPlannerAccount(currentUser));
   const canAccessSystemOps = Boolean(isAuthenticated && canAccessSystemOperations(currentUser));
-  isAdminWorkspaceRef.current = Boolean(isAdmin && !studentPreviewMode && !isChildLocked);
+  isAdminWorkspaceRef.current = Boolean((isAdmin || isTeacher || isParent) && !studentPreviewMode && !isChildLocked);
   const effectiveActiveTab = isChildLocked && (activeTab === 'intro' || activeTab === 'auth')
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
     : (activeTab === 'daily_planner' && !canUseDailyPlanner ? 'home' : activeTab);
@@ -1578,6 +1592,63 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </Suspense>
           </SectionErrorBoundary>
         </div>
+      </div>
+    );
+  }
+
+  // 3B. DEDICATED STANDALONE TEACHER WORKSPACE SHELL (100% Distinct from Student App!)
+  if (isTeacher && !studentPreviewMode && !isChildLocked) {
+    return (
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
+        {renderSessionGuardModal()}
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <SectionErrorBoundary sectionName="TeacherWorkspace">
+          <Suspense fallback={<AppShellSkeleton message="Đang tải Bàn Làm Việc Chuyên Biệt Giáo Viên..." />}>
+            <TeacherPortalPage
+              standaloneShell
+              currentUser={currentUser}
+              onOpenStudentPreview={() => setStudentPreviewMode(true)}
+              onLogout={handleSafeLogout}
+              onNavigateTab={handleSafeSetActiveTab}
+              addToast={addToast}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
+      </div>
+    );
+  }
+
+  // 3C. DEDICATED STANDALONE PARENT FAMILY CONSOLE SHELL (100% Distinct from Student & Teacher!)
+  if (isParent && !studentPreviewMode && !isChildLocked) {
+    return (
+      <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
+        {renderSessionGuardModal()}
+        {renderChildLockOverlays()}
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <SectionErrorBoundary sectionName="ParentWorkspace">
+          <Suspense fallback={<AppShellSkeleton message="Đang tải Trung Tâm Phụ Huynh & Gia Đình..." />}>
+            <ParentPortalPage
+              standaloneShell
+              currentUser={currentUser}
+              onOpenStudentPreview={() => setStudentPreviewMode(true)}
+              onLogout={handleSafeLogout}
+              onNavigateTab={handleSafeSetActiveTab}
+              addToast={addToast}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
+        {subscriptionModalState.open && (
+          <Suspense fallback={null}>
+            <SubscriptionUpgradeModal
+              isOpen={subscriptionModalState.open}
+              onClose={() => setSubscriptionModalState((p) => ({ ...p, open: false }))}
+              initialTier={subscriptionModalState.initialTier}
+              reasonText={subscriptionModalState.reasonText}
+              currentUser={currentUser}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -1718,15 +1789,17 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 : 'pt-[calc(env(safe-area-inset-top,0px)+62px)] sm:pt-[calc(env(safe-area-inset-top,0px)+72px)]'
             }`}
           >
-            {/* Admin Student Preview Mode Alert Banner */}
-            {!isChildLocked && isAdmin && studentPreviewMode && (
+            {/* Admin / Teacher / Parent Student-Preview Return Alert Banner */}
+            {!isChildLocked && (isAdmin || isTeacher || isParent) && studentPreviewMode && (
               <div className="w-full mb-2.5 rounded-2xl bg-amber-500 text-slate-950 text-xs font-black py-1.5 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-                <span>👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh</span>
+                <span>
+                  👁️ Đang ở Chế Độ Xem Trước Giao Diện Học Sinh ({isAdmin ? 'Admin' : isTeacher ? 'Giáo Viên' : 'Phụ Huynh'})
+                </span>
                 <button
                   onClick={() => setStudentPreviewMode(false)}
                   className="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 font-bold hover:bg-slate-900 cursor-pointer shrink-0"
                 >
-                  ⬅️ Quay Lại Admin
+                  {isAdmin ? '⬅️ Quay Lại Admin' : isTeacher ? '⬅️ Về Bàn Làm Việc Giáo Viên' : '⬅️ Về Trung Tâm Phụ Huynh'}
                 </button>
               </div>
             )}

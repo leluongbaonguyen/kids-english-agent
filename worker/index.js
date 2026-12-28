@@ -4833,20 +4833,61 @@ export default {
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
-    // 6.48 V123: 2,000 SQLite Exercise Templates Bank + Student Homework Submission + Teacher Grading + Parent Reports
+    // 6.48 V123/V125: 2,000 SQLite Exercise Bank (Multi-Keyword & Level Tier) + Keyword Pack Extractor + Deep Teacher/Parent Management
     if (url.pathname === '/api/v1/exercises/bank' && method === 'GET') {
       const token = extractBearerToken(request);
       const user = await verifyTokenCached(getAdminStub, token);
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
       const res = await getAdminStub().queryExerciseBank2000({
         lang: url.searchParams.get('lang') || 'all',
+        tier: url.searchParams.get('tier') || 'all',
         level: url.searchParams.get('level') || 'all',
         skill: url.searchParams.get('skill') || 'all',
+        difficulty: url.searchParams.get('difficulty') || 'all',
+        category: url.searchParams.get('category') || 'all',
         q: url.searchParams.get('q') || '',
         page: Number(url.searchParams.get('page')) || 1,
         limit: Number(url.searchParams.get('limit')) || 20
       });
-      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=30' });
+      return jsonResponse({ ok: true, data: res }, 200, { ...reqHeaders, 'Cache-Control': 'private, max-age=15' });
+    }
+
+    if (url.pathname === '/api/v1/teacher/exercises/extract-pack' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().extractTeacherExercisePack(user, body || {});
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/teacher/students/') && url.pathname.endsWith('/manage') && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const rawId = url.pathname.slice('/api/v1/teacher/students/'.length, -'/manage'.length);
+      const stId = safeDecodeUriComponent(rawId);
+      if (!stId.ok || !stId.value) return jsonResponse({ ok: false, error: 'Invalid student id' }, 400, reqHeaders);
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().teacherManageStudent(user, stId.value, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/parent/encourage' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().parentSendMessageOrEncourage(user, body || {});
+      invalidatePortalEdgeCache();
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 
     if (url.pathname === '/api/v1/exercises/bank/stats' && method === 'GET') {

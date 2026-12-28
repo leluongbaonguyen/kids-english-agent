@@ -8709,8 +8709,11 @@ export class SystemAdminDO extends DurableObject {
     }));
 
     const notes = (user.role === 'admin'
-      ? sql.exec('SELECT * FROM teacher_student_notes ORDER BY created_at DESC LIMIT 80').toArray()
-      : sql.exec('SELECT * FROM teacher_student_notes WHERE teacher_user_id = ? ORDER BY created_at DESC LIMIT 80', String(user.id)).toArray()
+      ? sql.exec('SELECT * FROM teacher_student_notes ORDER BY created_at DESC LIMIT 100').toArray()
+      : sql.exec(
+          "SELECT * FROM teacher_student_notes WHERE teacher_user_id = ? OR category IN ('parent_to_teacher', 'parent_praise') ORDER BY created_at DESC LIMIT 100",
+          String(user.id)
+        ).toArray()
     ).map((n) => ({
       id: n.id,
       teacherName: n.teacher_name,
@@ -8723,8 +8726,42 @@ export class SystemAdminDO extends DurableObject {
       createdAt: n.created_at
     }));
 
+    const parentMessages = notes.filter((n) => n.category === 'parent_to_teacher');
+
+    // Enrich each student with deep 360° homework, score & academic risk indicators
+    const enrichedStudents = students.map((st) => {
+      const stAsg = assignments.filter((a) => String(a.studentUserId) === String(st.id));
+      const stSub = submissions.filter((s) => String(s.studentUserId) === String(st.id));
+      const stDone = stAsg.filter((a) => ['submitted', 'completed', 'graded'].includes(a.status)).length;
+      const stPending = stAsg.length - stDone;
+      const stScores = [
+        ...stAsg.filter((a) => typeof a.score === 'number').map((a) => a.score),
+        ...stSub.filter((s) => s.finalScore > 0).map((s) => s.finalScore)
+      ];
+      const stAvgScore = stScores.length
+        ? Math.round(stScores.reduce((acc, v) => acc + v, 0) / stScores.length)
+        : Math.min(95, 70 + Math.min(25, Math.floor((st.enMastered + st.zhMastered) / 14) + st.streak * 2));
+      const hwRatePct = stAsg.length ? Math.round((stDone / stAsg.length) * 100) : 100;
+      const riskLevel =
+        stPending >= 3 || (stScores.length > 0 && stAvgScore < 65) || (st.streak === 0 && stPending > 0)
+          ? 'alert'
+          : stPending >= 1 || stAvgScore < 80
+            ? 'watch'
+            : 'good';
+      return {
+        ...st,
+        assignedCount: stAsg.length,
+        completedCount: stDone,
+        pendingCount: stPending,
+        hwRatePct,
+        avgScore: stAvgScore,
+        riskLevel
+      };
+    });
+
     const completedCount = assignments.filter((a) => a.status === 'completed' || a.status === 'graded' || a.status === 'submitted').length;
     const pendingGradingCount = submissions.filter((s) => s.status === 'submitted').length;
+    const alertStudentsCount = enrichedStudents.filter((s) => s.riskLevel === 'alert').length;
     const graded = assignments.filter((a) => typeof a.score === 'number');
     const avgScore = graded.length ? Math.round(graded.reduce((s, a) => s + a.score, 0) / graded.length) : 0;
 
@@ -8734,17 +8771,20 @@ export class SystemAdminDO extends DurableObject {
       isExplicitLinkScope,
       bankTotalCount: 2000,
       summary: {
-        studentCount: students.length,
+        studentCount: enrichedStudents.length,
         assignmentCount: assignments.length,
         completedCount,
         pendingGradingCount,
+        alertStudentsCount,
+        parentMessageCount: parentMessages.length,
         completionRatePct: assignments.length ? Math.round((completedCount / assignments.length) * 100) : 0,
         avgScore
       },
-      students,
+      students: enrichedStudents,
       assignments,
       submissions,
       reportsSent,
+      parentMessages,
       notes
     };
   }
@@ -9117,18 +9157,24 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
-  queryExerciseBank2000({ lang = 'all', level = 'all', skill = 'all', q = '', page = 1, limit = 20 } = {}) {
-    this._ensureExerciseTemplates2000Seeded();
-    const sql = this.ctx.storage.sql;
-    const safeLimit = Math.max(4, Math.min(50, Number(limit) || 20));
-    const safePage = Math.max(1, Number(page) || 1);
-    const offset = (safePage - 1) * safeLimit;
-
+  _buildExerciseBankWhereClause({ lang = 'all', tier = 'all', level = 'all', skill = 'all', difficulty = 'all', category = 'all', q = '' } = {}) {
     const where = [];
     const args = [];
     if (lang && lang !== 'all') {
       where.push('lang = ?');
       args.push(String(lang));
+    }
+    if (tier && tier !== 'all') {
+      const TIER_LEVELS = {
+        basic: ['Pre-A1', 'A1', 'HSK 1', 'HSK 2', 'Pinyin', 'IPA'],
+        intermediate: ['A2', 'B1', 'Cambridge', 'HSK 3', 'HSK 4', 'Hanzi', 'Dialogue'],
+        advanced: ['B2', 'IELTS', 'TOEIC', 'VSTEP', 'HSK 5', 'HSK 6', 'HSK 7-9']
+      };
+      const lvList = TIER_LEVELS[String(tier).toLowerCase()];
+      if (lvList?.length) {
+        where.push(`level IN (${lvList.map(() => '?').join(',')})`);
+        args.push(...lvList);
+      }
     }
     if (level && level !== 'all') {
       where.push('level = ?');
@@ -9138,13 +9184,36 @@ export class SystemAdminDO extends DurableObject {
       where.push('skill = ?');
       args.push(String(skill));
     }
-    const cleanQ = String(q || '').trim();
-    if (cleanQ) {
-      where.push('(prompt LIKE ? OR answer_text LIKE ? OR code LIKE ? OR category_label LIKE ?)');
-      const like = `%${cleanQ.slice(0, 60)}%`;
-      args.push(like, like, like, like);
+    if (difficulty && difficulty !== 'all') {
+      where.push('difficulty = ?');
+      args.push(String(difficulty));
     }
-    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    if (category && category !== 'all') {
+      where.push('category = ?');
+      args.push(String(category));
+    }
+    const cleanQ = String(q || '').trim().slice(0, 120);
+    if (cleanQ) {
+      const tokens = cleanQ.split(/[\s,;]+/).map((t) => t.trim()).filter((t) => t.length >= 1).slice(0, 6);
+      for (const tok of tokens) {
+        const like = `%${tok}%`;
+        where.push(
+          '(prompt LIKE ? OR sub_prompt LIKE ? OR answer_text LIKE ? OR explanation_vi LIKE ? OR code LIKE ? OR category_label LIKE ? OR level LIKE ? OR skill LIKE ? OR phonetic LIKE ?)'
+        );
+        args.push(like, like, like, like, like, like, like, like, like);
+      }
+    }
+    return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', args };
+  }
+
+  queryExerciseBank2000({ lang = 'all', tier = 'all', level = 'all', skill = 'all', difficulty = 'all', category = 'all', q = '', page = 1, limit = 20 } = {}) {
+    this._ensureExerciseTemplates2000Seeded();
+    const sql = this.ctx.storage.sql;
+    const safeLimit = Math.max(4, Math.min(50, Number(limit) || 20));
+    const safePage = Math.max(1, Number(page) || 1);
+    const offset = (safePage - 1) * safeLimit;
+
+    const { whereSql, args } = this._buildExerciseBankWhereClause({ lang, tier, level, skill, difficulty, category, q });
     const countRow = sql.exec(`SELECT COUNT(*) AS cnt FROM exercise_templates_2000 ${whereSql}`, ...args).toArray()[0];
     const total = Number(countRow?.cnt || 0);
     const items = sql
@@ -9167,6 +9236,181 @@ export class SystemAdminDO extends DurableObject {
       totalPages: Math.max(1, Math.ceil(total / safeLimit)),
       items
     };
+  }
+
+  extractTeacherExercisePack(user, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Giáo Viên hoặc Admin mới được rút bộ đề từ Kho 2.000 bài.' };
+    }
+    this._ensureExerciseTemplates2000Seeded();
+    const sql = this.ctx.storage.sql;
+    const count = Math.max(3, Math.min(30, Number(payload.count) || 10));
+    const keyword = String(payload.keyword || payload.q || '').trim().slice(0, 120);
+    const lang = String(payload.lang || 'all');
+    const tier = String(payload.tier || 'all');
+    const level = String(payload.level || 'all');
+    const skill = String(payload.skill || 'all');
+    const difficulty = String(payload.difficulty || 'all');
+    const category = String(payload.category || 'all');
+
+    // Step 1: Strict multi-token keyword + level/tier match
+    const primary = this._buildExerciseBankWhereClause({ lang, tier, level, skill, difficulty, category, q: keyword });
+    let picked = sql
+      .exec(`SELECT * FROM exercise_templates_2000 ${primary.whereSql} ORDER BY seq_no ASC LIMIT ?`, ...primary.args, count)
+      .toArray()
+      .map((r) => this._hydrateExerciseRow(r));
+    const matchedByKeywordCount = picked.length;
+
+    // Step 2: If multi-token was narrow, try OR matching any token across the same scope
+    if (picked.length < count && keyword) {
+      const tokens = keyword.split(/[\s,;]+/).map((t) => t.trim()).filter((t) => t.length >= 2).slice(0, 5);
+      if (tokens.length > 1) {
+        const seen = new Set(picked.map((x) => x.id));
+        const baseScope = this._buildExerciseBankWhereClause({ lang, tier, level, skill, difficulty, category, q: '' });
+        for (const tok of tokens) {
+          if (picked.length >= count) break;
+          const like = `%${tok}%`;
+          const extraWhere = baseScope.whereSql
+            ? `${baseScope.whereSql} AND (prompt LIKE ? OR answer_text LIKE ? OR explanation_vi LIKE ? OR category_label LIKE ? OR level LIKE ?)`
+            : 'WHERE (prompt LIKE ? OR answer_text LIKE ? OR explanation_vi LIKE ? OR category_label LIKE ? OR level LIKE ?)';
+          const more = sql
+            .exec(`SELECT * FROM exercise_templates_2000 ${extraWhere} ORDER BY seq_no ASC LIMIT ?`, ...baseScope.args, like, like, like, like, like, count - picked.length)
+            .toArray();
+          for (const r of more) {
+            if (!seen.has(r.id) && picked.length < count) {
+              seen.add(r.id);
+              picked.push(this._hydrateExerciseRow(r));
+            }
+          }
+        }
+      }
+    }
+
+    // Step 3: Pad remaining slots from same level/tier/lang so Teacher ALWAYS gets a full ready-to-assign pack
+    if (picked.length < count) {
+      const seen = new Set(picked.map((x) => x.id));
+      const padScope = this._buildExerciseBankWhereClause({ lang, tier, level, skill: 'all', difficulty, category: 'all', q: '' });
+      const padRows = sql
+        .exec(`SELECT * FROM exercise_templates_2000 ${padScope.whereSql} ORDER BY seq_no ASC LIMIT ?`, ...padScope.args, count * 2)
+        .toArray();
+      for (const r of padRows) {
+        if (!seen.has(r.id) && picked.length < count) {
+          seen.add(r.id);
+          picked.push(this._hydrateExerciseRow(r));
+        }
+      }
+    }
+
+    const tierLabelMap = { basic: 'Cơ Bản', intermediate: 'Trung Cấp', advanced: 'Nâng Cao & Luyện Thi', all: 'Tổng Hợp' };
+    const langLabel = lang === 'en' ? 'Tiếng Anh' : lang === 'zh' ? 'Tiếng Trung HSK' : 'Song Ngữ Anh–Trung';
+    const suggestedTitle = keyword
+      ? `Bộ ${picked.length} Câu "${keyword}" (${langLabel} · ${level !== 'all' ? level : tierLabelMap[tier] || 'Tổng Hợp'})`
+      : `Bộ ${picked.length} Bài Tập ${langLabel} · ${level !== 'all' ? level : tierLabelMap[tier] || 'Tổng Hợp'}`;
+
+    return {
+      ok: true,
+      storageEngine: 'Cloudflare Durable Object SQLite',
+      totalBankCount: 2000,
+      requestedCount: count,
+      extractedCount: picked.length,
+      matchedByKeywordCount,
+      paddedCount: Math.max(0, picked.length - matchedByKeywordCount),
+      suggestedTitle,
+      items: picked
+    };
+  }
+
+  teacherManageStudent(user, studentId, payload = {}) {
+    if (!user || !['teacher', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Giáo Viên hoặc Admin mới có quyền quản lý học sinh.' };
+    }
+    const sid = String(studentId || '').trim();
+    const sql = this.ctx.storage.sql;
+    const student = sql.exec("SELECT * FROM users WHERE id = ? AND role = 'student' LIMIT 1", sid).toArray()[0];
+    if (!student) return { ok: false, status: 404, error: 'Không tìm thấy hồ sơ học viên.' };
+
+    const now = new Date().toISOString();
+    const nextLevel = payload.level ? String(payload.level).trim().slice(0, 24) : student.level || 'L1';
+    const nextClass = payload.className !== undefined ? String(payload.className).trim().slice(0, 60) : (student.class_name || 'Lớp Song Ngữ 3D');
+    const bonusStars = Math.max(0, Math.min(500, Math.round(Number(payload.bonusStars) || 0)));
+    const nextStars = (Number(student.stars) || 0) + bonusStars;
+
+    sql.exec(
+      'UPDATE users SET level = ?, class_name = ?, stars = ?, updated_at = ? WHERE id = ?',
+      nextLevel,
+      nextClass,
+      nextStars,
+      now,
+      sid
+    );
+
+    const guidanceNote = String(payload.guidanceNote || '').trim().slice(0, 480);
+    if (guidanceNote || bonusStars > 0) {
+      const noteId = randomId('tnote');
+      const teacherName = String(user.displayName || user.username || 'Giáo viên').slice(0, 80);
+      sql.exec(
+        `INSERT INTO teacher_student_notes
+          (id, teacher_user_id, teacher_name, student_user_id, category, strengths, improvements, next_week_plan, visible_to_parent, created_at)
+         VALUES (?, ?, ?, ?, 'teacher_intervention', ?, ?, ?, 1, ?)`,
+        noteId,
+        String(user.id),
+        teacherName,
+        sid,
+        bonusStars > 0 ? `🌟 Giáo viên thưởng nóng +${bonusStars} ⭐ • Cấp độ: ${nextLevel} (${nextClass})` : `🎓 Điều chỉnh học vụ: Cấp độ ${nextLevel} • Lớp ${nextClass}`,
+        guidanceNote || 'Tiếp tục giữ vững phong độ học tập song ngữ mỗi ngày!',
+        `Lộ trình mục tiêu: ${nextLevel}`,
+        now
+      );
+    }
+
+    return {
+      ok: true,
+      studentId: sid,
+      level: nextLevel,
+      className: nextClass,
+      bonusStars,
+      totalStars: nextStars
+    };
+  }
+
+  parentSendMessageOrEncourage(user, payload = {}) {
+    if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+      return { ok: false, status: 403, error: 'Chỉ Phụ Huynh hoặc Admin mới thực hiện được thao tác này.' };
+    }
+    const studentUserId = String(payload.studentUserId || '').trim();
+    if (!studentUserId) return { ok: false, status: 400, error: 'Thiếu mã học viên.' };
+    const sql = this.ctx.storage.sql;
+    const student = sql.exec("SELECT * FROM users WHERE id = ? LIMIT 1", studentUserId).toArray()[0];
+    if (!student) return { ok: false, status: 404, error: 'Không tìm thấy học viên.' };
+
+    const kind = payload.kind === 'teacher_message' ? 'parent_to_teacher' : 'parent_praise';
+    const message = String(payload.message || '').trim().slice(0, 480);
+    if (!message) return { ok: false, status: 400, error: 'Vui lòng nhập nội dung lời nhắn / động viên.' };
+
+    const rewardStars = kind === 'parent_praise' ? Math.max(0, Math.min(100, Math.round(Number(payload.rewardStars) || 0))) : 0;
+    const now = new Date().toISOString();
+    if (rewardStars > 0) {
+      sql.exec('UPDATE users SET stars = COALESCE(stars, 0) + ?, updated_at = ? WHERE id = ?', rewardStars, now, studentUserId);
+    }
+
+    const id = randomId('pmsg');
+    const parentName = String(user.displayName || user.username || 'Phụ Huynh').slice(0, 80);
+    sql.exec(
+      `INSERT INTO teacher_student_notes
+        (id, teacher_user_id, teacher_name, student_user_id, category, strengths, improvements, next_week_plan, visible_to_parent, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+      id,
+      String(user.id),
+      `Phụ huynh: ${parentName}`,
+      studentUserId,
+      kind,
+      kind === 'parent_praise' ? `💖 Lời động viên từ gia đình${rewardStars > 0 ? ` (+${rewardStars} ⭐)` : ''}: ${message}` : `📩 Tin nhắn Phụ Huynh gửi Giáo Viên: ${message}`,
+      kind === 'parent_to_teacher' ? message : '',
+      kind === 'parent_praise' ? 'Tiếp sức tinh thần mỗi ngày!' : 'Chờ Giáo Viên phản hồi',
+      now
+    );
+
+    return { ok: true, id, kind, rewardStars, message };
   }
 
   getExerciseBank2000Stats() {
