@@ -847,6 +847,48 @@ export default function HomeHubPage({
         </button>
       )}
 
+      {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET STUDIO & EXCLUSIVE 3-TIER COURSES */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button
+          type="button"
+          data-home-alphabet-shortcut="true"
+          onClick={() => {
+            try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
+            onNavigateTab?.('phonetics');
+          }}
+          className="rose-luxury-card text-left rounded-2xl px-3.5 py-2.5 border border-pink-300/50 bg-gradient-to-r from-pink-500/20 via-rose-500/15 to-fuchsia-500/20 hover:border-pink-200 transition flex items-center justify-between gap-2.5 cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-400 to-rose-500 text-white text-base flex items-center justify-center shrink-0 shadow">
+              🔤
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12px] font-black text-white leading-tight truncate">Bảng Chữ Cái Anh – Trung Chi Tiết</div>
+              <div className="text-[10px] text-pink-200/90 truncate">26 A–Z · 12 tổ hợp · Pinyin · 37 Chú âm · 8 Nét</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-home-exclusive-courses-shortcut="true"
+          onClick={() => onNavigateTab?.('detailed_path')}
+          className="rose-luxury-card text-left rounded-2xl px-3.5 py-2.5 border border-pink-300/50 bg-gradient-to-r from-fuchsia-500/20 via-purple-500/15 to-pink-500/20 hover:border-pink-200 transition flex items-center justify-between gap-2.5 cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-fuchsia-400 to-pink-500 text-white text-base flex items-center justify-center shrink-0 shadow">
+              💎
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12px] font-black text-white leading-tight truncate">Khóa Học Riêng Biệt 3 Gói</div>
+              <div className="text-[10px] text-pink-200/90 truncate">Cơ Bản · 🔒 Nâng Cao · 🔒 VIP Pro (chỉ nâng cấp mới mở)</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
+        </button>
+      </div>
+
       {/* 2. SLEEK 4-CARD EXAM & AI CLINIC STRIP (Cohesive Rose-Pink Luxury Glass!) */}
       <section
         data-exam-center-spotlight="true"

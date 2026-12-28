@@ -108,7 +108,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
       { id: 'exam_guide', icon: '📘', label: 'Cẩm Nang & Quy Tắc Đề Thi', desc: 'Hướng dẫn cấu trúc HSK·IELTS·TOEIC·VSTEP', badge: 'NEW' },
       { id: 'english_theory', icon: '📖', label: 'Lý Thuyết Tiếng Anh', desc: 'Bách khoa ngữ pháp A0–C2 & IELTS' },
       { id: 'poster', icon: '🎨', label: '18 Poster Chủ Đề', desc: 'Tranh học trực quan 50 từ/trang' },
-      { id: 'phonetics', icon: '🗣️', label: 'Bảng 44 Âm IPA & Pinyin', desc: 'Khẩu hình chuẩn Anh–Mỹ & Trung' }
+      { id: 'phonetics', icon: '🗣️', label: 'Bảng Chữ Cái · IPA & Pinyin', desc: '26 A–Z, 44 IPA, Pinyin & 37 Chú âm', badge: 'A–Z' }
     ]
   },
   {

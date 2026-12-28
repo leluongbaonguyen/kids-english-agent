@@ -72,6 +72,7 @@ import {
   setAdminPreviewTier,
   getTierMeta
 } from '../services/subscriptionTierEngine.js';
+import ExclusiveTierCoursesSection from './ExclusiveTierCoursesSection.jsx';
 
 const ZH_DICT_TARGET_TOTAL = 2329;
 
@@ -698,6 +699,14 @@ export default function Detailed6LevelPathPage({ onNavigateTab, addToast }) {
       {/* VIEW 1: ENGLISH 10 TRACKS / 140 UNITS WITH PREREQUISITES, COMPANION SKILLS & EXACT DEEP-LINKS */}
       {activeView === 'tracks' && (
         <div className="space-y-3.5">
+          <ExclusiveTierCoursesSection
+            userTier={effectiveTier}
+            isAdmin={isAdminUser}
+            billingConfig={subState?.billingConfig}
+            onNavigateTab={onNavigateTab}
+            addToast={addToast}
+          />
+
           {visibleTracks.length === 0 ? (
             <div className="p-8 rounded-3xl studio-surface text-center text-sm text-slate-300">
               Không tìm thấy khóa học hoặc bài học khớp từ khóa "{unitSearch}".

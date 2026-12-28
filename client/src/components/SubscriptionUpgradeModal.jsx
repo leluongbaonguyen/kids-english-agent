@@ -56,13 +56,19 @@ export default function SubscriptionUpgradeModal({
   const [buyingWallet, setBuyingWallet] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [modalError, setModalError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    setModalError('');
     if (initialTier && sanitizeTierId(initialTier) !== 'basic') {
       setSelectedTier(sanitizeTierId(initialTier));
     }
-    fetchMySubscriptionFromServer();
+    fetchMySubscriptionFromServer().then((r) => {
+      if (!r?.ok && r?.error && r.error !== 'offline') {
+        setModalError(r.error);
+      }
+    });
     return subscribeSubscriptionState(setSubState);
   }, [isOpen, initialTier]);
 
@@ -246,6 +252,27 @@ export default function SubscriptionUpgradeModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">
+          {modalError && (
+            <div
+              data-subscription-error="true"
+              className="rounded-2xl px-4 py-2.5 bg-rose-500/18 border border-rose-400/55 text-rose-100 text-xs font-bold flex flex-wrap items-center justify-between gap-2"
+            >
+              <span>⚠️ Không tải được dữ liệu gói từ máy chủ: {modalError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalError('');
+                  fetchMySubscriptionFromServer().then((r) => {
+                    if (!r?.ok && r?.error && r.error !== 'offline') setModalError(r.error);
+                  });
+                }}
+                className="px-2.5 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/45 border border-rose-300/60 text-white text-[11px] font-black cursor-pointer shrink-0"
+              >
+                🔄 Thử lại
+              </button>
+            </div>
+          )}
+
           {modalTab === 'matrix' ? (
             <div data-subscription-matrix-view="true" className="space-y-4">
               <div className="rounded-2xl border border-pink-300/35 overflow-hidden bg-[#160f2d]/90">

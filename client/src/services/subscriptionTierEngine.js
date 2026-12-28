@@ -893,32 +893,214 @@ export function openSubscriptionUpgradeModal(detail = {}) {
   window.dispatchEvent(new CustomEvent(OPEN_SUBSCRIPTION_MODAL_EVENT, { detail }));
 }
 
+export const EXCLUSIVE_TIER_COURSES = Object.freeze([
+  // 1. 🌸 KHÓA CƠ BẢN (Mở sẵn từ Cấp 1)
+  {
+    id: 'basic_alphabet_foundations',
+    requiredTier: 'basic',
+    upgradeOnly: false,
+    icon: '🔤',
+    lang: 'Song Ngữ',
+    title: 'Bảng Chữ Cái Anh (A–Z) & Trung (Pinyin · Chú Âm)',
+    subtitle: '26 chữ cái Anh, 12 tổ hợp âm, 23 Thanh mẫu, 24 Vận mẫu, 37 Chú âm Đài Loan & 8 Nét cơ bản',
+    duration: '12 buổi nền tảng',
+    lessonsCount: 16,
+    targetTab: 'phonetics',
+    targetSubTab: 'alphabet',
+    badge: 'Mở Sẵn · Miễn Phí'
+  },
+  {
+    id: 'basic_starter_vocab',
+    requiredTier: 'basic',
+    upgradeOnly: false,
+    icon: '🐣',
+    lang: 'Anh – Trung',
+    title: 'Khóa Khởi Động L1 & HSK 1 (Bắt Đầu Từ Cấp 1)',
+    subtitle: '150 từ Anh Pre-A1, 150 từ HSK 1 kèm audio chậm, 20 đề mẫu & 100 tình huống đầu tiên',
+    duration: '4 tuần cơ bản',
+    lessonsCount: 20,
+    targetTab: 'flashcards',
+    badge: 'Mở Sẵn · Cấp 1'
+  },
+
+  // 2. 💎 KHÓA RIÊNG BIỆT GÓI NÂNG CAO (CHỈ MỞ KHI NÂNG CẤP NÂNG CAO / VIP PRO)
+  {
+    id: 'adv_grammar_mastery',
+    requiredTier: 'advanced',
+    upgradeOnly: true,
+    icon: '📘',
+    lang: 'Tiếng Anh',
+    title: 'Khóa Riêng Ngữ Pháp Thực Chiến A1→B2',
+    subtitle: '14 chuyên đề thì, mệnh đề, câu điều kiện, bị động & bẫy đề thi kèm chấm lỗi 6 tầng',
+    duration: '6 tuần chuyên sâu',
+    lessonsCount: 28,
+    targetTab: 'english_theory',
+    badge: 'Chỉ Gói Nâng Cao'
+  },
+  {
+    id: 'adv_connected_speech',
+    requiredTier: 'advanced',
+    upgradeOnly: true,
+    icon: '🔗',
+    lang: 'Song Ngữ',
+    title: 'Khóa Riêng Nối Âm · Nuốt Âm & Bỏ Từ (97 Mẫu)',
+    subtitle: 'Bí kíp nghe hiểu người bản xứ nói nhanh: Flap T, Elision, Nối 啊, Hợp âm 甭/别 & Bỏ 的',
+    duration: '4 tuần luyện tai',
+    lessonsCount: 24,
+    targetTab: 'phonetics',
+    targetSubTab: 'connected',
+    badge: 'Chỉ Gói Nâng Cao'
+  },
+  {
+    id: 'adv_hsk35_writing',
+    requiredTier: 'advanced',
+    upgradeOnly: true,
+    icon: '✍️',
+    lang: 'Tiếng Trung',
+    title: 'Khóa Riêng HSK 3–5 & Tập Viết 214 Bộ Thủ',
+    subtitle: 'Luyện bút thuận Mễ Tự Cách 米, chiết tự 214 bộ thủ Khang Hy & ngữ pháp trung cấp HSK 3.0',
+    duration: '8 tuần bài bản',
+    lessonsCount: 36,
+    targetTab: 'chinese_writing',
+    badge: 'Chỉ Gói Nâng Cao'
+  },
+  {
+    id: 'adv_exams_500_docx',
+    requiredTier: 'advanced',
+    upgradeOnly: true,
+    icon: '🏛️',
+    lang: 'Quốc Tế',
+    title: 'Khóa Riêng 500 Đề IELTS · TOEIC · VSTEP + Word',
+    subtitle: 'Mở khóa 500 đề/kỳ, 4 mức khó chuẩn thực chiến, Ải 61–180, Phòng 2–6 máy & Xuất file Word',
+    duration: 'Luyện đề 90 ngày',
+    lessonsCount: 500,
+    targetTab: 'english_exams',
+    badge: 'Chỉ Gói Nâng Cao'
+  },
+
+  // 3. 👑 KHÓA RIÊNG BIỆT GÓI VIP PRO (CHỈ MỞ KHI NÂNG CẤP VIP PRO)
+  {
+    id: 'vip_ielts_85_master',
+    requiredTier: 'vip_pro',
+    upgradeOnly: true,
+    icon: '👑',
+    lang: 'Tiếng Anh',
+    title: 'Khóa VIP Lò Luyện IELTS 8.0–9.0 & Siêu Cấp Vũ Trụ',
+    subtitle: 'Full 3.700+ đề thi quốc tế, cấp độ L5–L6 (C1–C2) & đủ 8 mức khó đến Siêu Cấp Vũ Trụ',
+    duration: '12 tháng toàn quyền',
+    lessonsCount: 1500,
+    targetTab: 'english_exams',
+    badge: 'Độc Quyền VIP Pro'
+  },
+  {
+    id: 'vip_hsk79_csc',
+    requiredTier: 'vip_pro',
+    upgradeOnly: true,
+    icon: '✈️',
+    lang: 'Tiếng Trung',
+    title: 'Khóa VIP HSK 7–9 CTI 3.0 & Học Bổng Du Học CSC',
+    subtitle: 'Full 10.896 từ vựng, 100 bài giáo trình 3.0, luyện viết luận học bổng & phỏng vấn CSC',
+    duration: '12 tháng toàn quyền',
+    lessonsCount: 100,
+    targetTab: 'chinese_dict',
+    targetSubSection: 'study_abroad_prep',
+    badge: 'Độc Quyền VIP Pro'
+  },
+  {
+    id: 'vip_ai_video_translator',
+    requiredTier: 'vip_pro',
+    upgradeOnly: true,
+    icon: '🎬',
+    lang: 'Công Nghệ AI',
+    title: 'Khóa VIP Dịch Video Whisper AI & Roleplay 2 Chiều',
+    subtitle: 'Tự bóc băng, dịch phụ đề song ngữ YouTube/MP4, 1.000 tình huống & Gia sư AI không giới hạn',
+    duration: 'Không giới hạn',
+    lessonsCount: 100,
+    targetTab: 'video_composer',
+    badge: 'Độc Quyền VIP Pro'
+  },
+  {
+    id: 'vip_zoom_arena_master',
+    requiredTier: 'vip_pro',
+    upgradeOnly: true,
+    icon: '🎥',
+    lang: 'Trực Tuyến',
+    title: 'Khóa VIP Lớp Học Zoom Live & Full 300 Ải / 10 Game',
+    subtitle: 'Học trực tiếp trên lớp Zoom Bảng trắng, mở khóa Cờ Tỉ Phú, Kho Báu, Brain Show & 300 Ải',
+    duration: '12 tháng toàn quyền',
+    lessonsCount: 300,
+    targetTab: 'super_arena',
+    badge: 'Độc Quyền VIP Pro'
+  }
+]);
+
+export function evaluateExclusiveCourseAccess(courseOrId, { userTier = 'basic', isAdmin = false } = {}) {
+  const course =
+    typeof courseOrId === 'string'
+      ? EXCLUSIVE_TIER_COURSES.find((c) => c.id === courseOrId)
+      : courseOrId;
+  if (!course) {
+    return { allowed: false, reason: 'not_found', requiredTier: 'vip_pro', tierMeta: getTierMeta('vip_pro'), summaryText: 'Khóa học không tồn tại.' };
+  }
+  const tierMeta = getTierMeta(course.requiredTier);
+  if (isAdmin || !course.upgradeOnly || course.requiredTier === 'basic') {
+    return {
+      allowed: true,
+      reason: 'ok',
+      requiredTier: course.requiredTier,
+      tierMeta,
+      course,
+      summaryText: isAdmin ? 'Quyền Siêu Admin (Mở toàn bộ)' : 'Khóa học đã mở sẵn'
+    };
+  }
+  const allowed = hasTierAccess(userTier, course.requiredTier, false);
+  return {
+    allowed,
+    reason: allowed ? 'ok' : 'upgrade_only',
+    requiredTier: course.requiredTier,
+    tierMeta,
+    course,
+    summaryText: allowed
+      ? `Đã mở khóa với ${tierMeta.icon} Gói ${tierMeta.name}`
+      : `🔒 Khóa học riêng biệt — Chỉ nâng cấp lên ${tierMeta.icon} Gói ${tierMeta.name} (hoặc Admin mở) mới học được!`
+  };
+}
+
+export function unwrapBillingPayload(rawBody) {
+  if (!rawBody || typeof rawBody !== 'object') return {};
+  if (rawBody.data && typeof rawBody.data === 'object' && !Array.isArray(rawBody.data)) {
+    return { ...rawBody, ...rawBody.data };
+  }
+  return rawBody;
+}
+
 export async function fetchMySubscriptionFromServer() {
   try {
-    const { data } = await apiRequest('/api/v1/billing/me', { method: 'GET', retries: 1 });
-    if (data && typeof data === 'object') {
-      const expiresAt = data.expiresAt || null;
+    const { data: rawBody } = await apiRequest('/api/v1/billing/me', { method: 'GET', retries: 1 });
+    const payload = unwrapBillingPayload(rawBody);
+    if (payload && typeof payload === 'object') {
+      const expiresAt = payload.expiresAt || null;
       const daysRemaining = expiresAt
         ? Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 86400000))
         : null;
       cachedState = {
         ...cachedState,
-        tier: sanitizeTierId(data.tier || 'basic'),
+        tier: sanitizeTierId(payload.tier || 'basic'),
         expiresAt,
         daysRemaining,
-        walletBalance: Number(data.walletBalance) || 0,
-        aiUsage: data.aiUsage || cachedState.aiUsage,
-        orders: Array.isArray(data.orders) ? data.orders : [],
+        walletBalance: Number(payload.walletBalance) || 0,
+        aiUsage: payload.aiUsage || cachedState.aiUsage,
+        orders: Array.isArray(payload.orders) ? payload.orders : [],
         billingConfig: {
           ...DEFAULT_BILLING_CONFIG,
-          ...(data.billingConfig || {}),
+          ...(payload.billingConfig || {}),
           pricesVnd: {
             ...DEFAULT_BILLING_CONFIG.pricesVnd,
-            ...(data.billingConfig?.pricesVnd || {})
+            ...(payload.billingConfig?.pricesVnd || {})
           },
           durationDays: {
             ...DEFAULT_BILLING_CONFIG.durationDays,
-            ...(data.billingConfig?.durationDays || {})
+            ...(payload.billingConfig?.durationDays || {})
           }
         },
         synced: true,
@@ -926,14 +1108,14 @@ export async function fetchMySubscriptionFromServer() {
       };
       emitSubscriptionUpdate();
     }
-    return { ok: true, state: cachedState };
+    return { ok: true, state: cachedState, data: payload };
   } catch (err) {
     return { ok: false, error: err?.message || 'offline', state: cachedState };
   }
 }
 
 export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', transferNote = '' }) {
-  const { data } = await apiRequest('/api/v1/billing/orders', {
+  const { data: rawBody } = await apiRequest('/api/v1/billing/orders', {
     method: 'POST',
     body: JSON.stringify({
       targetTier: sanitizeTierId(targetTier),
@@ -941,35 +1123,38 @@ export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', t
       transferNote: String(transferNote || '').trim().slice(0, 220)
     })
   });
+  const payload = unwrapBillingPayload(rawBody);
   await fetchMySubscriptionFromServer();
-  return data;
+  return payload;
 }
 
 export async function purchaseTierWithWallet(targetTier) {
-  const { data } = await apiRequest('/api/v1/billing/purchase-wallet', {
+  const { data: rawBody } = await apiRequest('/api/v1/billing/purchase-wallet', {
     method: 'POST',
     body: JSON.stringify({ targetTier: sanitizeTierId(targetTier) })
   });
+  const payload = unwrapBillingPayload(rawBody);
   await fetchMySubscriptionFromServer();
-  return data;
+  return payload;
 }
 
 export async function redeemActivationVoucher(code) {
-  const { data } = await apiRequest('/api/v1/billing/redeem', {
+  const { data: rawBody } = await apiRequest('/api/v1/billing/redeem', {
     method: 'POST',
     body: JSON.stringify({ code: String(code || '').trim().toUpperCase() })
   });
+  const payload = unwrapBillingPayload(rawBody);
   await fetchMySubscriptionFromServer();
-  return data;
+  return payload;
 }
 
 export async function notifyServerAutoUnlockLevel(levelId, masteryPct) {
   try {
-    const { data } = await apiRequest('/api/v1/progression/auto-unlock', {
+    const { data: rawBody } = await apiRequest('/api/v1/progression/auto-unlock', {
       method: 'POST',
       body: JSON.stringify({ levelId: String(levelId || '').toUpperCase(), masteryPct: Number(masteryPct) || 0 })
     });
-    return { ok: true, data };
+    return { ok: true, data: unwrapBillingPayload(rawBody) };
   } catch {
     return { ok: false };
   }

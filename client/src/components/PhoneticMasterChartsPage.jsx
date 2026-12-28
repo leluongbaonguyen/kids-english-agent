@@ -59,6 +59,7 @@ import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound, playMismatchSound, playClickSound } from '../utils/gameAudio.js';
 
 const ConnectedSpeechMasterStudio = lazyWithRetry(() => import('./ConnectedSpeechMasterStudio.jsx'));
+const BilingualAlphabetMasterPanel = lazyWithRetry(() => import('./BilingualAlphabetMasterPanel.jsx'));
 
 // Build O(1) lookup maps from 2,310+ dictionary entries & character breakdowns
 // so clicking any Pinyin cell in the 24x37 matrix finds authentic Hanzi audio immediately!
@@ -123,7 +124,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
       const target = sessionStorage.getItem('kids_phonetics_target_tab');
       if (target) {
         sessionStorage.removeItem('kids_phonetics_target_tab');
-        if (['en', 'zh', 'lab', 'connected'].includes(target)) return target;
+        if (['alphabet', 'en', 'zh', 'lab', 'connected'].includes(target)) return target;
       }
     } catch {}
     return 'en';
@@ -169,7 +170,7 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
   useEffect(() => {
     const handler = (e) => {
       const target = e?.detail?.tab;
-      if (['en', 'zh', 'lab'].includes(target)) setActiveChart(target);
+      if (['alphabet', 'en', 'zh', 'lab', 'connected'].includes(target)) setActiveChart(target);
       if (typeof e?.detail?.query === 'string' && e.detail.query.trim()) {
         try { sessionStorage.removeItem('kids_phonetics_search'); } catch {}
         setEnSearch(e.detail.query.trim());
@@ -540,7 +541,54 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
             <span className="text-sm font-bold text-amber-200 shrink-0">→</span>
           </button>
         </div>
+
+        {/* Dedicated Bilingual Alphabet Studio Trigger (English A–Z + Chinese Pinyin/Zhuyin/Strokes) */}
+        <button
+          type="button"
+          data-open-alphabet-studio-tab="true"
+          onClick={() => {
+            playClickSound();
+            setActiveChart('alphabet');
+          }}
+          className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+            activeChart === 'alphabet'
+              ? 'bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 border-pink-200/90 text-white shadow-xl'
+              : 'bg-gradient-to-r from-pink-500/18 via-rose-500/14 to-fuchsia-500/18 border-pink-300/55 text-pink-100 hover:border-pink-200'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-white/15 border border-white/30 flex items-center justify-center text-xl shrink-0">
+              🔤
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-black leading-snug truncate">
+                Bảng Chữ Cái Tiếng Anh (26 A–Z · 12 Tổ Hợp) &amp; Tiếng Trung (23 Thanh · 24 Vận · 37 Chú Âm · 8 Nét)
+              </div>
+              <div className="text-[10.5px] opacity-90 truncate">
+                Tự động đọc lần lượt A→Z &amp; Pinyin • Khẩu hình chi tiết • Quiz nhận diện mặt chữ (+2⭐)
+              </div>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-white/20 border border-white/40 text-white text-[10.5px] font-black shrink-0 whitespace-nowrap">
+            {activeChart === 'alphabet' ? 'Đang mở' : 'Mở ngay →'}
+          </span>
+        </button>
       </div>
+
+      {/* ══════════════════════════════════════════════════════════════════════ */}
+      {/* TAB A: BILINGUAL ENGLISH & CHINESE ALPHABET MASTER STUDIO              */}
+      {/* ══════════════════════════════════════════════════════════════════════ */}
+      {activeChart === 'alphabet' && (
+        <Suspense
+          fallback={
+            <div className="p-8 rounded-3xl bg-slate-900/90 border border-pink-300/30 text-center text-xs font-bold text-pink-200">
+              ✨ Đang mở Bảng Chữ Cái Song Ngữ Anh (A–Z) &amp; Trung (Pinyin · 37 Chú Âm · 8 Nét)...
+            </div>
+          }
+        >
+          <BilingualAlphabetMasterPanel addToast={addToast} onNavigateTab={onNavigateTab} />
+        </Suspense>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════════ */}
       {/* TAB 0: CONNECTED SPEECH & CONVERSATIONAL ELLIPSIS STUDIO (v104)        */}
