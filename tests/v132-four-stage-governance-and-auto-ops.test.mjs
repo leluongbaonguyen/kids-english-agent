@@ -151,8 +151,18 @@ test('v132-3: Backend SQLite tables, Auto-Ops alarm integration, Admin provision
   assert.ok(adminSrc.includes('stage_automation'));
   assert.ok(parentSrc.includes('handleParentReviewUnlockRequest'));
   assert.ok(parentSrc.includes('ALL_EN_THEORY_DOMAIN_CATALOG'));
-  assert.ok(homeSrc.includes('StageDedicatedHomeWorkspace'));
-  assert.ok(mobSrc.includes('StageDedicatedHomeWorkspace'));
+  assert.ok(homeSrc.includes('StageIndependentRouter'));
+  for (const stageView of [
+    'client/src/components/stages/StageIndependentRouter.jsx',
+    'client/src/components/stages/Stage1KidsWorld.jsx',
+    'client/src/components/stages/Stage2MiddleCampus.jsx',
+    'client/src/components/stages/Stage3AcademicHall.jsx',
+    'client/src/components/stages/Stage4ExecutiveStudio.jsx'
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, stageView)), `Missing independent stage UI: ${stageView}`);
+  }
+  const headerSrc = fs.readFileSync(path.join(ROOT, 'client/src/components/Header.jsx'), 'utf8');
+  assert.ok(headerSrc.includes('data-header-stage-pill'), 'Header must expose active stage pill / 4-stage switcher');
 });
 
 test('v132-4: Zero shadowed global JS constructors (e.g. lucide-react Map shadowing new Map()) across entire client/src', () => {

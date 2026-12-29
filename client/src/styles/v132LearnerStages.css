@@ -1,26 +1,149 @@
-/* v132LearnerStages.css — Dedicated Visual Identity Tokens for 4 Learner Stages (ZERO backdrop-filter, 60FPS safe) */
+/* ============================================================================
+ * v132LearnerStages.css — 4 Completely Independent Visual Worlds (v133)
+ *
+ * Transforms the ENTIRE application shell (background, header chrome, sidebar
+ * frame, independent workspace cards & typography cadence) cleanly for each of
+ * the 4 official stages. ZERO backdrop-filter, pure GPU-safe 60 FPS!
+ * ============================================================================ */
 
-/* Stage 1: 1 Tuổi -> Lớp 5 (Friendly, Larger Touch Targets, Warm Playful Pink-Gold Accents) */
-html[data-learner-stage="stage_1_kids"] .kawaii-kpi-card,
-html[data-learner-stage="stage_1_kids"] [data-stage-dedicated-workspace="stage_1_kids"] {
-  --stage-accent: #f472b6;
-  --stage-radius: 26px;
+/* ---------- PHÂN HỆ 1: 1 TUỔI → LỚP 5 (VƯỜN HỌC TUỔI THƠ PASTEL-CANDY 3D) ---------- */
+html[data-learner-stage="stage_1_kids"] body {
+  background-color: #190d31;
+  background-image:
+    radial-gradient(ellipse 60% 48% at 10% 8%, rgba(244, 114, 182, 0.30) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 46% at 92% 10%, rgba(251, 191, 36, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 50% 42% at 50% 94%, rgba(52, 211, 153, 0.16) 0%, transparent 62%),
+    linear-gradient(160deg, #1b0e36 0%, #26134a 52%, #19133a 100%);
 }
 
-/* Stage 2: Lớp 6 -> Lớp 9 (Clean Focus Middle-School Cyan-Blue Campus) */
-html[data-learner-stage="stage_2_middle"] [data-stage-dedicated-workspace="stage_2_middle"] {
-  --stage-accent: #38bdf8;
-  --stage-radius: 22px;
+html[data-learner-stage="stage_1_kids"] .app-shell-header header {
+  border-color: rgba(249, 168, 212, 0.65) !important;
+  background: linear-gradient(90deg, rgba(44, 18, 76, 0.96) 0%, rgba(62, 22, 78, 0.96) 55%, rgba(45, 22, 74, 0.96) 100%) !important;
+  box-shadow: 0 10px 28px rgba(244, 114, 182, 0.22) !important;
 }
 
-/* Stage 3: Lớp 10 -> Đại Học (Crisp Academic Indigo-Violet Exam Workspace) */
-html[data-learner-stage="stage_3_hs_uni"] [data-stage-dedicated-workspace="stage_3_hs_uni"] {
-  --stage-accent: #818cf8;
-  --stage-radius: 20px;
+.stage1-world-shell {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(244, 114, 182, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(251, 191, 36, 0.18) 0%, transparent 45%),
+    linear-gradient(165deg, #241145 0%, #1d103a 55%, #181337 100%);
+  border: 2px solid rgba(249, 168, 212, 0.55);
+  border-radius: 28px;
 }
 
-/* Stage 4: Đi Làm · Thi Bằng · Du Học · Giao Tiếp (Executive Amber-Gold Minimalist Studio) */
-html[data-learner-stage="stage_4_pro_abroad"] [data-stage-dedicated-workspace="stage_4_pro_abroad"] {
-  --stage-accent: #fbbf24;
-  --stage-radius: 18px;
+.stage1-kids-tile {
+  background: linear-gradient(155deg, rgba(46, 22, 86, 0.94) 0%, rgba(30, 17, 62, 0.96) 100%);
+  border: 2px solid rgba(249, 168, 212, 0.42);
+  border-radius: 24px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.stage1-kids-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(253, 224, 71, 0.85);
+  box-shadow: 0 12px 26px rgba(244, 114, 182, 0.24);
+}
+
+/* ---------- PHÂN HỆ 2: LỚP 6 → LỚP 9 (KHÔNG GIAN HỌC ĐƯỜNG THCS CYAN-COBALT) ---------- */
+html[data-learner-stage="stage_2_middle"] body {
+  background-color: #071426;
+  background-image:
+    radial-gradient(ellipse 62% 46% at 8% 6%, rgba(56, 189, 248, 0.24) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 44% at 92% 10%, rgba(16, 185, 129, 0.18) 0%, transparent 62%),
+    linear-gradient(165deg, #061325 0%, #0b1e39 52%, #08172b 100%);
+}
+
+html[data-learner-stage="stage_2_middle"] .app-shell-header header {
+  border-color: rgba(56, 189, 248, 0.58) !important;
+  background: linear-gradient(90deg, rgba(8, 25, 48, 0.97) 0%, rgba(11, 34, 62, 0.97) 55%, rgba(8, 30, 50, 0.97) 100%) !important;
+  box-shadow: 0 10px 26px rgba(14, 165, 233, 0.20) !important;
+}
+
+.stage2-campus-shell {
+  background:
+    radial-gradient(circle at 10% 8%, rgba(56, 189, 248, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+    linear-gradient(160deg, #0a1b34 0%, #0d2240 55%, #09192e 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 22px;
+}
+
+.stage2-campus-card {
+  background: linear-gradient(160deg, rgba(13, 33, 62, 0.96) 0%, rgba(9, 23, 44, 0.98) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.30);
+  border-radius: 18px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.stage2-campus-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.78);
+}
+
+/* ---------- PHÂN HỆ 3: LỚP 10 → ĐẠI HỌC (GIẢNG ĐƯỜNG HỌC THUẬT & KHẢO THÍ INDIGO-GOLD) ---------- */
+html[data-learner-stage="stage_3_hs_uni"] body {
+  background-color: #090b1d;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 12% 6%, rgba(129, 140, 248, 0.22) 0%, transparent 62%),
+    radial-gradient(ellipse 54% 42% at 90% 10%, rgba(234, 179, 8, 0.15) 0%, transparent 62%),
+    linear-gradient(165deg, #090b1e 0%, #121636 52%, #0c1026 100%);
+}
+
+html[data-learner-stage="stage_3_hs_uni"] .app-shell-header header {
+  border-color: rgba(129, 140, 248, 0.60) !important;
+  background: linear-gradient(90deg, rgba(15, 18, 46, 0.97) 0%, rgba(22, 25, 62, 0.97) 55%, rgba(17, 20, 48, 0.97) 100%) !important;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.22) !important;
+}
+
+.stage3-academic-shell {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(129, 140, 248, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.13) 0%, transparent 45%),
+    linear-gradient(160deg, #101432 0%, #15193d 55%, #0e1129 100%);
+  border: 1.5px solid rgba(129, 140, 248, 0.45);
+  border-radius: 20px;
+}
+
+.stage3-academic-card {
+  background: linear-gradient(160deg, rgba(19, 24, 58, 0.96) 0%, rgba(13, 17, 42, 0.98) 100%);
+  border: 1.5px solid rgba(129, 140, 248, 0.30);
+  border-radius: 16px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.stage3-academic-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 191, 36, 0.78);
+}
+
+/* ---------- PHÂN HỆ 4: ĐI LÀM · THI BẰNG · DU HỌC · GIAO TIẾP (EXECUTIVE OBSIDIAN-GOLD STUDIO) ---------- */
+html[data-learner-stage="stage_4_pro_abroad"] body {
+  background-color: #090d13;
+  background-image:
+    radial-gradient(ellipse 58% 44% at 10% 6%, rgba(245, 158, 11, 0.17) 0%, transparent 60%),
+    radial-gradient(ellipse 52% 42% at 90% 10%, rgba(20, 184, 166, 0.15) 0%, transparent 60%),
+    linear-gradient(165deg, #090d13 0%, #111822 52%, #0b1018 100%);
+}
+
+html[data-learner-stage="stage_4_pro_abroad"] .app-shell-header header {
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  background: linear-gradient(90deg, rgba(14, 19, 28, 0.98) 0%, rgba(22, 27, 38, 0.98) 55%, rgba(14, 21, 28, 0.98) 100%) !important;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.16) !important;
+}
+
+.stage4-executive-shell {
+  background:
+    radial-gradient(circle at 8% 8%, rgba(245, 158, 11, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 92% 10%, rgba(20, 184, 166, 0.12) 0%, transparent 45%),
+    linear-gradient(160deg, #101620 0%, #151d2a 55%, #0d131c 100%);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 18px;
+}
+
+.stage4-executive-card {
+  background: linear-gradient(160deg, rgba(20, 27, 38, 0.97) 0%, rgba(14, 20, 29, 0.99) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 14px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.stage4-executive-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(45, 212, 191, 0.78);
 }

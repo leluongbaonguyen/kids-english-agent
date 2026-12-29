@@ -91,6 +91,11 @@ import {
   openStudyClockStudio
 } from '../services/studyTimerService.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import {
+  LEARNER_STAGES_CATALOG,
+  useLearnerStageAccess,
+  setStaffStagePreview
+} from '../services/learnerStageEngine.js';
 
 function HeaderStudyClockButton() {
   const [st, setSt] = useState(() => getStudyTimerState());
@@ -207,6 +212,8 @@ export const Header = memo(function Header({
     try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
   })();
   const learner = useLearnerIdentity(resolvedCurrentUser, currentActor);
+  const stageAccess = useLearnerStageAccess(resolvedCurrentUser);
+  const [isStagePickerOpen, setIsStagePickerOpen] = useState(false);
   const currentRoute = ROUTE_MAP[activeTab] || ROUTE_MAP['home'];
   const [isVoiceStudioOpen, setIsVoiceStudioOpen] = useState(false);
   const [voiceStudioTab, setVoiceStudioTab] = useState(null);
@@ -520,6 +527,77 @@ export const Header = memo(function Header({
                 <span>Cập nhật mới ✨</span>
               </button>
             )}
+
+            {/* 0.55. V133 Active Stage World Badge & 1-Tap 4-Interface Switcher (Switchable by Staff/Parent/SystemOps; Read-only Stage Pill for regular students) */}
+            <div className="relative">
+              <button
+                type="button"
+                data-header-stage-pill={stageAccess.stage}
+                onClick={() => {
+                  if (stageAccess.canPreviewAllStages) {
+                    setIsToolsFolderOpen(false);
+                    setIsBackdropPopoverOpen(false);
+                    setIsStagePickerOpen((v) => !v);
+                  } else {
+                    navigateSafe('home', `Không gian ${stageAccess.meta.shortLabel}`);
+                  }
+                }}
+                className={`inline-flex h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[10.5px] sm:text-[11px] font-black border items-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap transition ${stageAccess.meta.badgeCls}`}
+                title={
+                  stageAccess.canPreviewAllStages
+                    ? `Đang ở ${stageAccess.meta.label} — Bấm để chuyển nhanh giữa 4 Giao Diện Độc Lập`
+                    : `Không gian học riêng của bạn: ${stageAccess.meta.label}`
+                }
+              >
+                <span>{stageAccess.meta.icon}</span>
+                <span className="hidden md:inline">{stageAccess.meta.shortLabel}</span>
+                {stageAccess.canPreviewAllStages && (
+                  <ChevronDown className={`h-3 w-3 transition-transform ${isStagePickerOpen ? 'rotate-180' : ''}`} />
+                )}
+              </button>
+
+              {isStagePickerOpen && stageAccess.canPreviewAllStages && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsStagePickerOpen(false)} />
+                  <div
+                    data-header-stage-dropdown="true"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[320px] z-[95] rounded-2xl bg-[#0e1226]/98 border border-amber-300/55 shadow-2xl p-2.5 space-y-1.5"
+                  >
+                    <div className="px-2 py-1 text-[10.5px] font-black uppercase tracking-wide text-amber-200 border-b border-white/10">
+                      🎓 Chuyển 4 Giao Diện Độc Lập Theo Cấp Độ
+                    </div>
+                    {LEARNER_STAGES_CATALOG.map((st) => {
+                      const active = stageAccess.stage === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            setStaffStagePreview(st.id);
+                            setIsStagePickerOpen(false);
+                            navigateSafe('home', `Mở không gian ${st.shortLabel}`);
+                            addToast?.(`${st.icon} Đã mở Giao Diện Độc Lập: ${st.label}`, 'info');
+                          }}
+                          className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                            active
+                              ? `bg-gradient-to-r ${st.pillGradient} text-slate-950 border-white font-black`
+                              : 'bg-slate-900/90 border-white/10 text-slate-100 hover:border-white/35'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-black truncate">{st.icon} {st.label}</div>
+                            <div className={`text-[10px] truncate ${active ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                              {st.workspaceName}
+                            </div>
+                          </div>
+                          {active && <span className="text-xs shrink-0">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* 0.65. Role-Specific Portal Shortcut (Teacher / Parent / Admin) */}
             {(resolvedCurrentUser?.role === 'teacher' || resolvedCurrentUser?.role === 'admin') && (

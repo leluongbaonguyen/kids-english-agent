@@ -11,6 +11,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from './liveSystemConfig.js';
 import { apiRequest } from './apiClient.js';
+import { canAccessSystemOperations } from './accountSessionEngine.js';
 
 export const LEARNER_STAGE_EVENT = 'kids-learner-stage-updated';
 export const STAGE_PREVIEW_STORAGE_KEY = 'kids_staff_stage_preview_v132';
@@ -340,7 +341,8 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
   const role = String(user?.role || 'student').toLowerCase();
   const isStaff = role === 'admin' || role === 'teacher';
   const isParent = role === 'parent';
-  const previewStage = isStaff || isParent ? getStaffStagePreview() : '';
+  const canPreviewAllStages = isStaff || isParent || canAccessSystemOperations(user);
+  const previewStage = canPreviewAllStages ? getStaffStagePreview() : '';
   const realStage = sanitizeLearnerStage(user?.learnerStage, user?.age, user?.ageGroup);
   const stage = previewStage || realStage;
   const meta = getStageMeta(stage);
@@ -412,6 +414,7 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
     stage,
     realStage,
     isPreviewingStage: Boolean(previewStage),
+    canPreviewAllStages,
     meta,
     role,
     isStaff,
