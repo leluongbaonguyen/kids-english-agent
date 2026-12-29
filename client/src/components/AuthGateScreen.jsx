@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -15,7 +15,8 @@ import {
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
-import { NewYear2027AuthBanner } from './NewYear2027FestiveLayer.jsx';
+import { NewYear2027AuthBanner, NewYear2027MascotArt } from './NewYear2027FestiveLayer.jsx';
+import { isNewYearThemeEnabled, subscribeNewYearTheme } from '../services/newYearThemeEngine.js';
 import SecurityCaptchaBox from './SecurityCaptchaBox.jsx';
 import { THREE_ACTOR_PROFILES } from '../services/roleRealtimeSync.js';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
@@ -54,6 +55,11 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
 
   const deviceProfile = useMemo(() => getDeviceProfile(), []);
   const activeMotif = useActiveLayoutMotif();
+  const [newYearOn, setNewYearOn] = useState(() => isNewYearThemeEnabled());
+
+  useEffect(() => {
+    return subscribeNewYearTheme((enabled) => setNewYearOn(Boolean(enabled)));
+  }, []);
   const activeActorMeta = useMemo(
     () => THREE_ACTOR_PROFILES.find((a) => a.id === selectedActor) || THREE_ACTOR_PROFILES[0],
     [selectedActor]
@@ -209,8 +215,12 @@ export default function AuthGateScreen({ onLoginSuccess, onGoToIntro, addToast }
 
         {/* LOGO & SCHOLARLY TÂN XUÂN HEADER */}
         <div className="text-center space-y-2 flex flex-col items-center">
-          <div className="relative flex items-center justify-center w-16 h-16">
-            <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={64} showGlow />
+          <div className="relative flex items-center justify-center w-[72px] h-[72px]">
+            {newYearOn ? (
+              <NewYear2027MascotArt size={70} animated={true} showAura={true} />
+            ) : (
+              <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={64} showGlow />
+            )}
           </div>
           <NewYear2027AuthBanner />
           <h1 className="text-xl sm:text-2xl font-black font-heading text-white tracking-wide">

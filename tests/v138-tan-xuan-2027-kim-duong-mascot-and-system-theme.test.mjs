@@ -39,6 +39,7 @@ test('v138-3: NewYear2027FestiveLayer renders Kim Duong 2027 Mascot, Floating Co
   assert.match(src, /export const NewYear2027FloatingMascot =/, 'Must export interactive floating Kim Duong companion');
   assert.match(src, /data-newyear-2027-mascot="kim_duong_2027"/, 'Mascot element must expose kim_duong_2027 attribute');
   assert.match(src, /ny-imperial-top-garland/, 'Overlay must render Top Imperial Crimson-Gold Garland');
+  assert.match(src, /floatingMascotMountCount/, 'Floating companion must enforce singleton mount guard to prevent duplicate buttons');
   assert.match(src, /mod\.speakVietnamese\(/, 'Couplet readout must use real speakVietnamese API (never broken speakNativeText)');
   assert.ok(!src.includes('speakNativeText'), 'Broken speakNativeText reference must be completely removed');
 });
@@ -61,10 +62,12 @@ test('v138-5: Kim Duong 2027 Mascot & Tan Xuan Greeting Card are mounted across 
   const routerSrc = readText('client/src/components/stages/StageIndependentRouter.jsx');
   const landingSrc = readText('client/src/components/LandingIntroHero.jsx');
   const appSrc = readText('client/src/App.jsx');
+  const authSrc = readText('client/src/components/AuthGateScreen.jsx');
 
   assert.match(headerSrc, /<NewYear2027MascotArt/, 'Header must display Kim Duong 2027 mascot when festive theme is ON');
   assert.match(routerSrc, /<NewYear2027GreetingCard/, 'All 4 Stage Workspaces must display Tan Xuan 2027 Greeting & Lì Xì card');
   assert.match(landingSrc, /<NewYear2027GreetingCard/, 'LandingIntroHero must display Tan Xuan 2027 Greeting card');
   assert.match(landingSrc, /<NewYear2027MascotArt/, 'LandingIntroHero must display Kim Duong 2027 mascot in hero pedestal');
+  assert.match(authSrc, /<NewYear2027MascotArt/, 'AuthGateScreen must display Kim Duong 2027 mascot when festive theme is ON');
   assert.match(appSrc, /<NewYear2027FestiveOverlay addToast=\{addToast\} \/>/, 'App must pass addToast to festive overlay & floating mascot');
 });

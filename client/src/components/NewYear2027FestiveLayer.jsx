@@ -227,18 +227,30 @@ function ScholarlyCoupletMarginScroll({ side = 'left', lines = [], seal = '學' 
   );
 }
 
+let floatingMascotMountCount = 0;
+
 /**
  * NewYear2027FloatingMascot — Interactive Floating "Bé Kim Dương Khai Xuân 2027" Companion
- * Sits warmly in the bottom-left corner (opposite bottom-right AI chat), never blocking inputs or mobile dock!
- * Click to claim daily Lì Xì (+88 ⭐), hear Bé Kim Dương speak bilingual New Year wishes (VI · EN · ZH), or toggle theme.
+ * Singleton-guarded (never duplicates even if multiple shells mount overlay), compact 54px resting emblem
+ * at z-[35] (never covers modals or wide left text), expands cleanly on tap for Lì Xì + 3-lang Chúc Tết!
  */
 export const NewYear2027FloatingMascot = memo(function NewYear2027FloatingMascot({ addToast }) {
+  const [isPrimaryOwner, setIsPrimaryOwner] = useState(false);
   const [enabled, setEnabled] = useState(() => isNewYearThemeEnabled());
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [lixi, setLixi] = useState(() => getTodayLuckyEnvelopeState());
   const [cd, setCd] = useState(() => getNewYearCountdownSnapshot());
   const [speaking, setSpeaking] = useState(false);
+
+  useEffect(() => {
+    floatingMascotMountCount += 1;
+    const owner = floatingMascotMountCount === 1;
+    setIsPrimaryOwner(owner);
+    return () => {
+      floatingMascotMountCount = Math.max(0, floatingMascotMountCount - 1);
+    };
+  }, []);
 
   useEffect(() => {
     const unsub = subscribeNewYearTheme(setEnabled);
@@ -252,7 +264,7 @@ export const NewYear2027FloatingMascot = memo(function NewYear2027FloatingMascot
     };
   }, []);
 
-  if (!enabled) return null;
+  if (!enabled || !isPrimaryOwner) return null;
 
   const handleClaimLixi = (ev) => {
     const res = claimTodayLuckyEnvelope();
@@ -287,7 +299,7 @@ export const NewYear2027FloatingMascot = memo(function NewYear2027FloatingMascot
   return (
     <div
       data-newyear-floating-mascot="true"
-      className="ny-floating-mascot-anchor fixed left-3 bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] md:bottom-5 z-[45] pointer-events-auto select-none"
+      className="ny-floating-mascot-anchor fixed left-2.5 bottom-[calc(env(safe-area-inset-bottom,0px)+80px)] md:bottom-4 z-[35] pointer-events-auto select-none"
     >
       {open && (
         <div
@@ -399,23 +411,15 @@ export const NewYear2027FloatingMascot = memo(function NewYear2027FloatingMascot
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="group relative flex items-center gap-1.5 cursor-pointer focus:outline-none"
+          className="group relative flex items-center justify-center rounded-full p-1 bg-[#4d091a]/88 border-2 border-amber-300/80 shadow-[0_6px_20px_rgba(127,29,29,0.65)] cursor-pointer focus:outline-none hover:scale-105 transition-transform duration-200"
           title="Bé Kim Dương Khai Xuân 2027 — Bấm nhận Lì Xì +88⭐ & nghe chúc Tết 3 ngôn ngữ!"
         >
-          <div className="relative">
-            <NewYear2027MascotArt size={68} animated={true} showAura={true} className="group-hover:scale-110 transition-transform duration-300" />
-            {!lixi.claimed && (
-              <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-red-950 text-[9px] font-black border border-white shadow animate-bounce">
-                🧧 +88⭐
-              </span>
-            )}
-          </div>
-          <span className="hidden lg:inline-flex flex-col text-left px-2.5 py-1 rounded-2xl bg-[#540a1d]/95 border border-amber-300/70 shadow-lg">
-            <span className="text-[10px] font-black text-amber-300 leading-tight">🐑 Kim Dương 2027</span>
-            <span className="text-[9.5px] font-bold text-amber-100 leading-tight">
-              {lixi.claimed ? 'Nghe chúc Tết 3 ngữ' : 'Chạm hái Lì Xì!'}
+          <NewYear2027MascotArt size={50} animated={true} showAura={false} />
+          {!lixi.claimed && (
+            <span className="absolute -top-1.5 -right-2 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 text-red-950 text-[8.5px] font-black border border-white shadow">
+              🧧 +88⭐
             </span>
-          </span>
+          )}
         </button>
       )}
     </div>

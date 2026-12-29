@@ -594,8 +594,14 @@ export default function LandingIntroHero({
                       <ThemeMascotArt motifId={activeMotif.id} size={78} showGlow />
                     )}
                   </div>
-                  <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 border border-white/80 text-[9px] font-black text-white tracking-wider uppercase shadow-md whitespace-nowrap">
-                    {activeMotif.mascotEmoji} {activeMotif.mascotName}
+                  <span
+                    className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full border border-white/80 text-[9px] font-black tracking-wider uppercase shadow-md whitespace-nowrap ${
+                      isNewYearThemeEnabled()
+                        ? 'bg-gradient-to-r from-red-700 via-amber-500 to-red-700 text-amber-50'
+                        : 'bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 text-white'
+                    }`}
+                  >
+                    {isNewYearThemeEnabled() ? '🐑 Kim Dương 2027' : `${activeMotif.mascotEmoji} ${activeMotif.mascotName}`}
                   </span>
                 </div>
 
