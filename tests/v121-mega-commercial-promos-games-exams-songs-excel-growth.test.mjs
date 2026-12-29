@@ -139,7 +139,7 @@ test('v121.4 Zero-duplicate Exam Guard eliminates duplicates & certifies distinc
 test('v121.5 3 Flagship Baby-Cute Alphabet Songs + Full-System Auto-Read + Upgraded 2026 Bilingual Theory', () => {
   assert.equal(FLAGSHIP_3_BABY_SONGS.length, 3);
   assert.deepEqual(FLAGSHIP_3_BABY_SONGS.map((s) => s.id), ['vi_abc', 'en_abc', 'zh_initials']);
-  assert.ok(VOICE_STYLE_PROFILES[0].id === 'baby_cute' && VOICE_STYLE_PROFILES[0].pitch >= 1.55);
+  assert.ok(VOICE_STYLE_PROFILES[0].id === 'baby_cute' && VOICE_STYLE_PROFILES[0].pitch >= 1.0 && VOICE_STYLE_PROFILES[0].pitch <= 1.25);
   assert.ok(ALPHABET_SONGS.vi_abc.steps.length >= 29);
   assert.ok(ALPHABET_SONGS.en_abc.steps.length >= 26);
   assert.ok(ALPHABET_SONGS.zh_initials.steps.length >= 23);

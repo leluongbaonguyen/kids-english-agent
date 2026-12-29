@@ -260,6 +260,15 @@ export const adminApi = {
   deleteRoleStudentLink: (linkId) =>
     adminRequest(`/role-links/${encodeURIComponent(linkId)}`, { method: 'DELETE' }),
 
+  // Super Edge Firewall (WAF v128) & Login CAPTCHA Security Controls
+  getFirewallOverview: () => adminRequest('/firewall/overview', { method: 'GET' }),
+  blockFirewallIp: (payload) =>
+    adminRequest('/firewall/block-ip', { method: 'POST', body: JSON.stringify(payload) }),
+  unblockFirewallIp: (ip) =>
+    adminRequest(`/firewall/block-ip/${encodeURIComponent(ip)}`, { method: 'DELETE' }),
+  clearFirewallEvents: () =>
+    adminRequest('/firewall/clear-events', { method: 'POST' }),
+
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {
     const profile = getDeviceProfile();

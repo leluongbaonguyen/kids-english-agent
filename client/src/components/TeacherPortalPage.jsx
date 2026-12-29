@@ -30,6 +30,8 @@ import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
 import { getTierMeta } from '../services/subscriptionTierEngine.js';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
+import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import { subscribeRoleRealtimeSync } from '../services/roleRealtimeSync.js';
 
 const SUBJECT_OPTIONS = [
   { id: 'english', label: '🇬🇧 Tiếng Anh 3D / Lộ Trình', defaultTab: 'detailed_path' },
@@ -218,6 +220,29 @@ export default function TeacherPortalPage({
   useEffect(() => {
     loadTeacherData();
   }, [loadTeacherData]);
+
+  // Instant 3-Actor Realtime Sync: auto-refresh teacher workspace when students submit homework/progress or parents reply
+  useEffect(() => {
+    if (!hasTeacherAccess) return undefined;
+    return subscribeRoleRealtimeSync((evt) => {
+      if (evt?.type !== 'role_sync_event') return;
+      const interesting = new Set([
+        'homework_submitted',
+        'student_progress_live',
+        'parent_replied_report',
+        'parent_message_teacher',
+        'parent_link_updated',
+        'homework_assigned',
+        'homework_graded'
+      ]);
+      if (interesting.has(evt.eventKind)) {
+        loadTeacherData();
+        if (evt.actorRole !== 'teacher' && evt.summaryVi) {
+          addToast?.(`⚡ ${evt.summaryVi}`, 'info');
+        }
+      }
+    });
+  }, [hasTeacherAccess, loadTeacherData, addToast]);
 
   const loadBank2000 = useCallback(async () => {
     if (!hasTeacherAccess) return;
@@ -649,6 +674,7 @@ export default function TeacherPortalPage({
 
   const mainContent = (
     <div data-teacher-portal="true" className="space-y-4">
+      <RoleActorSyncBanner activeActorRole="teacher" />
       {errorMsg && (
         <div className="rounded-2xl p-3 bg-rose-950/90 border border-rose-400/60 text-xs font-bold text-rose-100">
           ⚠️ {errorMsg}

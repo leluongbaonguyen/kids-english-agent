@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Crown,
@@ -19,6 +19,8 @@ import {
 import { DeviceIcon, formatShortTime } from './DeviceIcon.jsx';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
+import { NewYear2027AuthBanner } from './NewYear2027FestiveLayer.jsx';
+import SecurityCaptchaBox from './SecurityCaptchaBox.jsx';
 import { extractApiErrorMessage, fetchWithTimeout } from '../services/apiClient.js';
 import {
   getDeviceProfile,
@@ -74,7 +76,19 @@ export default function AdminLoginPage({
   const [showRecoveryGuide, setShowRecoveryGuide] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [edgeHealth, setEdgeHealth] = useState({ status: 'checking', latencyMs: 0 });
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [captchaRequired, setCaptchaRequired] = useState(true);
+  const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [honeypotVal, setHoneypotVal] = useState('');
   const activeMotif = useActiveLayoutMotif();
+
+  const handleChallengeReady = useCallback((info) => {
+    setCaptchaToken(info?.captchaToken || '');
+    setCaptchaRequired(info?.captchaRequired !== false);
+  }, []);
 
   const isStandaloneDesktopApp = useMemo(() => {
     try {
@@ -143,6 +157,10 @@ export default function AdminLoginPage({
       setErrorMsg('Vui lòng nhập mật khẩu Quản trị viên.');
       return;
     }
+    if (captchaRequired && !captchaAnswer.trim()) {
+      setErrorMsg('Vui lòng nhập mã xác thực CAPTCHA chống bot trước khi đăng nhập Admin.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -157,6 +175,10 @@ export default function AdminLoginPage({
           email: cleanId,
           username: cleanId,
           password,
+          captchaToken,
+          captchaAnswer: captchaAnswer.trim(),
+          turnstileToken,
+          _hp: honeypotVal,
           deviceId: deviceProfile.deviceId,
           deviceName: deviceProfile.deviceName,
           browser: deviceProfile.browser,
@@ -191,6 +213,7 @@ export default function AdminLoginPage({
         const msg = extractApiErrorMessage(result, 'Tên đăng nhập hoặc mật khẩu Admin không chính xác.');
         setErrorMsg(msg);
         addToast?.(`❌ ${msg}`, 'error');
+        setCaptchaRefreshKey((k) => k + 1);
         return;
       }
 
@@ -254,6 +277,7 @@ export default function AdminLoginPage({
               <Crown className="w-3.5 h-3.5 text-slate-950" />
             </span>
           </div>
+          <NewYear2027AuthBanner />
 
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[10.5px] font-black uppercase tracking-wider">
@@ -331,6 +355,16 @@ export default function AdminLoginPage({
 
         {/* STANDALONE ADMIN LOGIN FORM */}
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div className="hidden" aria-hidden="true">
+            <input
+              name="website_url"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypotVal}
+              onChange={(e) => setHoneypotVal(e.target.value)}
+            />
+          </div>
           <div>
             <label htmlFor="admin-login-username" className="text-slate-300 font-bold block mb-1">
               Tài khoản Quản trị viên:
@@ -359,6 +393,7 @@ export default function AdminLoginPage({
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onKeyUp={(ev) => { try { setCapsLockOn(Boolean(ev.getModifierState?.('CapsLock'))); } catch {} }}
                 autoComplete="current-password"
                 placeholder="••••••••"
                 className="w-full p-3 pl-10 pr-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold focus:outline-none focus:border-amber-400"
@@ -373,7 +408,20 @@ export default function AdminLoginPage({
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            {capsLockOn && (
+              <div className="mt-1 text-[10.5px] font-black text-amber-300">⚠️ Đang bật phím Caps Lock!</div>
+            )}
           </div>
+
+          <SecurityCaptchaBox
+            scope="admin_login"
+            accent="amber"
+            refreshKey={captchaRefreshKey}
+            answer={captchaAnswer}
+            onAnswerChange={setCaptchaAnswer}
+            onChallengeReady={handleChallengeReady}
+            onTurnstileToken={setTurnstileToken}
+          />
 
           <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
             <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -452,7 +500,7 @@ export default function AdminLoginPage({
         {/* DEVICE & SECURITY STATUS */}
         <div className="rounded-2xl bg-slate-950/80 border border-white/10 px-3 py-2 text-[10px] text-slate-400 flex items-center justify-between gap-2">
           <span className="truncate">Thiết bị: <strong className="text-slate-200">{deviceProfile.deviceName}</strong></span>
-          <span className="text-amber-300 font-mono-code font-bold shrink-0">ADMIN-ONLY • JWT</span>
+          <span className="text-amber-300 font-mono-code font-bold shrink-0">WAF • CAPTCHA • ADMIN-JWT</span>
         </div>
 
         {/* NAVIGATION LINKS */}

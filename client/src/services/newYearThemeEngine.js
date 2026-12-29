@@ -71,6 +71,81 @@ export const NEW_YEAR_BILINGUAL_WISHES = Object.freeze([
   }
 ]);
 
+export const SCHOLARLY_TET_COUPLETS = Object.freeze([
+  {
+    id: 'cd_1',
+    seal: '智',
+    titleVi: 'Khai Bút Tân Xuân',
+    leftLine: 'Khai bút tân xuân, trí tuệ tỏa sáng',
+    rightLine: 'Đăng khoa song ngữ, vạn sự hanh thông',
+    en: 'First spring brushstrokes awaken bright wisdom; bilingual mastery opens every golden door.',
+    zh: '新春开笔启智慧，双语登科万事通',
+    pinyin: 'Xīnchūn kāibǐ qǐ zhìhuì, shuāngyǔ dēngkē wànshì tōng',
+    lessonTip: 'Truyền thống khai bút đầu năm cầu minh mẫn, chăm chỉ và đỗ đạt.'
+  },
+  {
+    id: 'cd_2',
+    seal: '禮',
+    titleVi: 'Đạo Học Quốc Tử Giám',
+    leftLine: 'Tiên học lễ, giữ gìn nếp nhà Việt',
+    rightLine: 'Hậu học văn, vươn tầm trí thức năm châu',
+    en: 'First cultivate character and gratitude; next master language and global scholarship.',
+    zh: '先学礼仪承古道，后修文章达五洲',
+    pinyin: 'Xiān xué lǐyí chéng gǔdào, hòu xiū wénzhāng dá wǔzhōu',
+    lessonTip: 'Tôn sư trọng đạo là gốc rễ của mọi hành trình học thuật bền vững.'
+  },
+  {
+    id: 'cd_3',
+    seal: '學',
+    titleVi: 'Xuân Mai Đào Khai Tâm',
+    leftLine: 'Mai vàng phương Nam khoe sắc trí tuệ',
+    rightLine: 'Đào thắm đất Bắc nở hoa công danh',
+    en: 'Southern golden apricot blooms with insight; northern peach blossoms herald scholarly success.',
+    zh: '南国黄梅舒智韵，北疆红桃绽文华',
+    pinyin: 'Nánguó huángméi shū zhìyùn, běijiāng hóngtáo zhàn wénhuá',
+    lessonTip: 'Hoa mai vàng và hoa đào thắm biểu trưng cho khí chất bền bỉ mùa xuân.'
+  },
+  {
+    id: 'cd_4',
+    seal: '文',
+    titleVi: 'Học Vô Chỉ Cảnh',
+    leftLine: 'Học không ngừng nghỉ, mỗi ngày tinh tấn',
+    rightLine: 'Chí hướng trời xa, Anh – Hoa vẹn toàn',
+    en: 'Learning knows no boundary; daily diligence builds fluency across English and Chinese.',
+    zh: '学无止境日精进，志在天涯贯中西',
+    pinyin: 'Xué wú zhǐjìng rì jīngjìn, zhì zài tiānyá guàn zhōngxī',
+    lessonTip: 'Tích tiểu thành đại: 15 từ vựng mỗi ngày tạo nên vốn tri thức vượt trội.'
+  },
+  {
+    id: 'cd_5',
+    seal: '孝',
+    titleVi: 'Tết Cổ Truyền Lạc Việt',
+    leftLine: 'Bánh chưng xanh giữ trọn đạo hiếu gia phong',
+    rightLine: 'Trống đồng vang khơi dậy hào khí Lạc Hồng',
+    en: 'Square Chung cake honors family roots; the bronze drum echoes timeless Vietnamese heritage.',
+    zh: '青粽承传家道孝，铜鼓长鸣古国风',
+    pinyin: 'Qīngzòng chéngchuán jiādào xiào, tónggǔ chángmíng gǔguófēng',
+    lessonTip: 'Giữ bản sắc Tết cổ truyền Việt Nam đồng hành cùng năng lực hội nhập quốc tế.'
+  },
+  {
+    id: 'cd_6',
+    seal: '才',
+    titleVi: 'Bảng Vàng Tân Niên',
+    leftLine: 'Một nét mực thơm, ngàn trang tri thức',
+    rightLine: 'Mười hai tháng xuân, vạn dặm thành công',
+    en: 'One fragrant ink stroke inspires a thousand pages of discovery all year long.',
+    zh: '一墨清香千卷智，十二春光万里功',
+    pinyin: 'Yī mò qīngxiāng qiānjuàn zhì, shí’èr chūnguāng wànlǐ gōng',
+    lessonTip: 'Bắt đầu năm mới bằng một mục tiêu học tập rõ ràng và đều đặn mỗi ngày.'
+  }
+]);
+
+export function getTodayScholarlyCouplet(offset = 0) {
+  const daySeed = Math.floor(Date.now() / 86400000);
+  const idx = ((daySeed + Number(offset || 0)) % SCHOLARLY_TET_COUPLETS.length + SCHOLARLY_TET_COUPLETS.length) % SCHOLARLY_TET_COUPLETS.length;
+  return SCHOLARLY_TET_COUPLETS[idx];
+}
+
 export function isNewYearThemeEnabled() {
   if (typeof window === 'undefined') return true;
   try {

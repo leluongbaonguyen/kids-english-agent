@@ -11,7 +11,12 @@ import {
   timingSafeEqualBytes,
   isMinhAnhPlannerAccount,
   canHostZoomClassroom,
-  normalizeZoomRoomCode
+  normalizeZoomRoomCode,
+  SUPER_WAF_VERSION,
+  inspectRequestWithSuperWaf,
+  createSignedCaptchaChallenge,
+  verifySignedCaptchaChallenge,
+  verifyCloudflareTurnstileToken
 } from './securityHelpers.js';
 import {
   extractAndTranslateYouTubeVideo,
@@ -28,9 +33,14 @@ import { transcribeAndScoreSpeech } from './scenarioSpeechEngine.js';
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
+  'X-XSS-Protection': '1; mode=block',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'geolocation=(), payment=(), usb=()',
-  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains'
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+  'X-Firewall-Shield': SUPER_WAF_VERSION,
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss: https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 const CORS_HEADERS = {
@@ -174,6 +184,38 @@ const edgeSettingsCache = {
   expiresAt: 0,
   inflight: null
 };
+
+const EDGE_SECURITY_POLICY_TTL_MS = 20000;
+const edgeSecurityPolicyCache = {
+  data: null,
+  blockedIpSet: new Set(),
+  expiresAt: 0,
+  inflight: null
+};
+
+async function getCoalescedSecurityPolicy(getAdminStub, forceFresh = false) {
+  const now = Date.now();
+  if (!forceFresh && edgeSecurityPolicyCache.data && now < edgeSecurityPolicyCache.expiresAt) {
+    return edgeSecurityPolicyCache;
+  }
+  if (!forceFresh && edgeSecurityPolicyCache.inflight) return edgeSecurityPolicyCache.inflight;
+  const job = (async () => {
+    const data = await getAdminStub().getSecurityRuntimePolicy();
+    const ipSet = new Set((data?.blockedIps || []).map((b) => String(b?.ip || '').trim()).filter(Boolean));
+    edgeSecurityPolicyCache.data = data;
+    edgeSecurityPolicyCache.blockedIpSet = ipSet;
+    edgeSecurityPolicyCache.expiresAt = Date.now() + EDGE_SECURITY_POLICY_TTL_MS;
+    edgeSecurityPolicyCache.inflight = null;
+    return edgeSecurityPolicyCache;
+  })();
+  edgeSecurityPolicyCache.inflight = job;
+  try {
+    return await job;
+  } catch {
+    edgeSecurityPolicyCache.inflight = null;
+    return edgeSecurityPolicyCache;
+  }
+}
 
 const edgeVapidCache = {
   publicKey: '',
@@ -379,6 +421,7 @@ function invalidateWorkerEdgeCaches({
   if (bootstrap) {
     edgeBootstrapCache.expiresAt = 0;
     edgeSettingsCache.expiresAt = 0;
+    edgeSecurityPolicyCache.expiresAt = 0;
   }
   if (leaderboard) {
     edgeLeaderboardCache.clear();
@@ -1580,6 +1623,72 @@ export default {
       return new Response(null, { status: 204, headers: { ...CORS_HEADERS, ...SECURITY_HEADERS, ...reqHeaders } });
     }
 
+    // Helper: deterministic primary SystemAdminDO stub (hoisted for Edge Super WAF + Auth + Sync)
+    const getAdminStub = () => env.SYSTEM_ADMIN.getByName('primary-production-system');
+
+    // 0.0 SUPER EDGE APPLICATION FIREWALL (WAF v128 — Zero-Lag 7-Layer Threat Shield + IP Blocklist)
+    const isStaticAssetFastPath = url.pathname.startsWith('/assets/') && method === 'GET' && !url.search;
+    if (!isStaticAssetFastPath) {
+      const clientMeta = extractReqMeta(request);
+      const secPolicy = env.SYSTEM_ADMIN
+        ? await getCoalescedSecurityPolicy(getAdminStub).catch(() => null)
+        : null;
+      const shieldMode = secPolicy?.data?.wafShieldMode || 'standard';
+      const isHealthOrAdminUnblock =
+        url.pathname === '/health' ||
+        url.pathname === '/api/v1/health/live' ||
+        url.pathname.startsWith('/api/v1/admin/firewall/');
+
+      // 1) Persistent IP Blocklist check (honors Auto-Ban & Manual Admin Ban)
+      if (clientMeta.ip && secPolicy?.blockedIpSet?.has(clientMeta.ip) && !isHealthOrAdminUnblock) {
+        return jsonResponse(
+          {
+            ok: false,
+            success: false,
+            code: 'WAF_IP_BLOCKED',
+            error: 'Địa chỉ IP của bạn đang bị Siêu Tường Lửa Kids Academy tạm chặn do phát hiện truy cập bất thường. Liên hệ Quản trị viên nếu đây là nhầm lẫn.'
+          },
+          403,
+          { ...reqHeaders, 'X-WAF-Rule': 'WAF_IP_BLOCKED' }
+        );
+      }
+
+      // 2) Stateless 7-layer threat inspection (SQLi, XSS, Path Traversal, Scanner Bots, Protocol Anomaly)
+      const wafVerdict = inspectRequestWithSuperWaf(request, url, { shieldMode });
+      if (wafVerdict.blocked) {
+        if (env.SYSTEM_ADMIN) {
+          const logPromise = getAdminStub()
+            .recordWafSecurityEvent({
+              ip: clientMeta.ip,
+              country: clientMeta.country,
+              method,
+              path: `${url.pathname}${url.search}`.slice(0, 220),
+              ruleId: wafVerdict.ruleId,
+              severity: wafVerdict.severity,
+              reasonVi: wafVerdict.reasonVi,
+              userAgent: clientMeta.userAgent,
+              threatScore: wafVerdict.threatScore,
+              blocked: true
+            })
+            .then((r) => {
+              if (r?.autoBanned) edgeSecurityPolicyCache.expiresAt = 0;
+            })
+            .catch(() => {});
+          if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(logPromise);
+        }
+        return jsonResponse(
+          {
+            ok: false,
+            success: false,
+            code: wafVerdict.ruleId,
+            error: `🛡️ Siêu Tường Lửa đã chặn yêu cầu: ${wafVerdict.reasonVi}`
+          },
+          403,
+          { ...reqHeaders, 'X-WAF-Rule': wafVerdict.ruleId }
+        );
+      }
+    }
+
     // 0. Stealth Admin Portal Gate (Hidden Slug + ADMIN_PORTAL_KEY + Signed HttpOnly Cookie)
     const adminSlug = getAdminPortalSlug(env);
     const cleanPath = url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -1658,9 +1767,6 @@ export default {
       const stub = env.CO_STUDY_ROOM.getByName(roomCode);
       return stub.fetch(request);
     }
-
-    // Helper: deterministic primary SystemAdminDO stub
-    const getAdminStub = () => env.SYSTEM_ADMIN.getByName('primary-production-system');
 
     // 1a. Live Zoom Classroom WebSocket Endpoint: /ws/zoom/<ROOM_CODE>
     // Enforces strict JWT verification & Host RBAC (Teacher / Admin / Nguyễn Ngọc Minh Anh ONLY can open/host!)
@@ -2020,13 +2126,107 @@ export default {
           }, 403, reqHeaders)
         : null;
 
+    // 2.9 Cryptographic Server-Signed Visual / Math CAPTCHA Challenge Endpoint (v128)
+    if (url.pathname === '/api/v1/auth/captcha') {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rl = checkRateLimit(request, 'auth-captcha', 90, 5 * 60 * 1000);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: 'Tải mã CAPTCHA quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
+      }
+      try {
+        const scope = url.searchParams.get('scope') === 'admin_login' ? 'admin_login' : 'login';
+        const mode = url.searchParams.get('mode') === 'math' ? 'math' : 'code';
+        const secPolicy = await getCoalescedSecurityPolicy(getAdminStub);
+        const secret = String(env.CAPTCHA_SECRET || secPolicy?.data?.captchaSecret || 'fallback_ephemeral_captcha_key');
+        const reqMeta = extractReqMeta(request);
+        const challenge = await createSignedCaptchaChallenge({
+          secret,
+          scope,
+          ip: reqMeta.ip,
+          mode
+        });
+        return jsonResponse({
+          ok: true,
+          success: true,
+          data: {
+            ...challenge,
+            captchaRequired: scope === 'admin_login'
+              ? secPolicy?.data?.captchaAdminRequired !== false
+              : secPolicy?.data?.captchaEnabled !== false,
+            wafShieldMode: secPolicy?.data?.wafShieldMode || 'standard',
+            turnstileSiteKey: String(env.TURNSTILE_SITE_KEY || '').trim()
+          }
+        }, 200, reqHeaders);
+      } catch {
+        return jsonResponse({ ok: false, error: 'Không thể khởi tạo mã xác thực CAPTCHA.' }, 500, reqHeaders);
+      }
+    }
+
     if (url.pathname === '/api/v1/auth/login') {
       if (method !== 'POST') return jsonResponse({ ok: false, success: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       const rl = checkRateLimit(request, 'auth-login', 30, 5 * 60 * 1000);
       if (!rl.allowed) return jsonResponse({ ok: false, success: false, error: 'Thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút!' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
       try {
         const body = await safeReadBody(request, 16384);
-        const result = await getAdminStub().login(body, extractReqMeta(request));
+        const reqMeta = extractReqMeta(request);
+        // 1) Hidden Honeypot Anti-Bot Trap
+        if (String(body?._hp || body?.websiteUrl || '').trim()) {
+          if (typeof ctx?.waitUntil === 'function') {
+            ctx.waitUntil(getAdminStub().recordWafSecurityEvent({
+              ip: reqMeta.ip, country: reqMeta.country, method, path: url.pathname,
+              ruleId: 'WAF_HONEYPOT_BOT', severity: 'high',
+              reasonVi: 'Bot tự động điền trường bẫy Honeypot trên biểu mẫu đăng nhập.',
+              userAgent: reqMeta.userAgent, blocked: true
+            }).catch(() => {}));
+          }
+          return jsonResponse({ ok: false, success: false, code: 'WAF_HONEYPOT_BOT', error: '🛡️ Hệ thống an ninh đã chặn hành vi đăng nhập tự động bất thường.' }, 403, reqHeaders);
+        }
+        // 2) Server-Signed Cryptographic CAPTCHA + Replay Nonce Verification
+        const secPolicy = await getCoalescedSecurityPolicy(getAdminStub);
+        if (secPolicy?.data?.captchaEnabled !== false) {
+          const capSecret = String(env.CAPTCHA_SECRET || secPolicy?.data?.captchaSecret || '');
+          const capCheck = await verifySignedCaptchaChallenge({
+            token: body?.captchaToken || '',
+            answer: body?.captchaAnswer || '',
+            secret: capSecret,
+            scope: 'login',
+            ip: reqMeta.ip
+          });
+          if (!capCheck.ok) {
+            if (typeof ctx?.waitUntil === 'function') {
+              ctx.waitUntil(getAdminStub().recordWafSecurityEvent({
+                ip: reqMeta.ip, country: reqMeta.country, method, path: url.pathname,
+                ruleId: capCheck.code || 'CAPTCHA_INVALID', severity: 'medium',
+                reasonVi: capCheck.error, userAgent: reqMeta.userAgent, blocked: true
+              }).catch(() => {}));
+            }
+            return jsonResponse({ ok: false, success: false, code: capCheck.code, error: capCheck.error }, 400, reqHeaders);
+          }
+          const nonceRes = await getAdminStub().consumeCaptchaNonce(capCheck.nonce, capCheck.exp);
+          if (!nonceRes?.ok) {
+            return jsonResponse({
+              ok: false,
+              success: false,
+              code: 'CAPTCHA_REPLAYED',
+              error: 'Mã CAPTCHA này đã được sử dụng. Vui lòng bấm làm mới để nhận mã bảo mật mới.'
+            }, 400, reqHeaders);
+          }
+        }
+        // 3) Optional Cloudflare Turnstile canonical siteverify (active automatically when TURNSTILE_SECRET is bound)
+        if (env.TURNSTILE_SECRET) {
+          const tsRes = await verifyCloudflareTurnstileToken({
+            secret: env.TURNSTILE_SECRET,
+            token: body?.turnstileToken || body?.['cf-turnstile-response'] || '',
+            remoteIp: reqMeta.ip,
+            expectedAction: 'login',
+            expectedHostnames: String(env.TURNSTILE_HOSTNAMES || '').split(',').filter(Boolean)
+          });
+          if (!tsRes.ok) {
+            return jsonResponse({ ok: false, success: false, code: tsRes.code, error: tsRes.error }, 403, reqHeaders);
+          }
+        }
+
+        const result = await getAdminStub().login(body, reqMeta);
         if (!result.ok) {
           return jsonResponse({
             ok: false,
@@ -2035,6 +2235,20 @@ export default {
             error: result.error,
             ...(result.data ? { data: result.data } : {})
           }, result.status || 401, reqHeaders);
+        }
+        // Strict Role Portal Lock check (only when client explicitly checked strict actor lock)
+        const expectedRole = String(body?.expectedRole || '').trim().toLowerCase();
+        const actualRole = String(result.user?.role || '').trim().toLowerCase();
+        if (body?.strictRolePortal && expectedRole && expectedRole !== 'all' && actualRole !== 'admin' && actualRole !== expectedRole) {
+          await getAdminStub().logoutUser(result.user.id, result.session?.id || null, false);
+          const roleLabels = { student: 'Học Viên', teacher: 'Giáo Viên', parent: 'Phụ Huynh' };
+          return jsonResponse({
+            ok: false,
+            success: false,
+            code: 'ROLE_PORTAL_MISMATCH',
+            error: `Tài khoản này thuộc tác nhân ${roleLabels[actualRole] || actualRole}, không khớp cổng ${roleLabels[expectedRole] || expectedRole} đang chọn.`,
+            data: { actualRole, expectedRole }
+          }, 403, reqHeaders);
         }
         return jsonResponse({
           ok: true,
@@ -2065,7 +2279,49 @@ export default {
       }
       try {
         const body = await safeReadBody(request, 16384);
-        const result = await getAdminStub().login(body, extractReqMeta(request));
+        const reqMeta = extractReqMeta(request);
+        if (String(body?._hp || body?.websiteUrl || '').trim()) {
+          return jsonResponse({ ok: false, success: false, code: 'WAF_HONEYPOT_BOT', error: '🛡️ Hành vi bot bị Siêu Tường Lửa chặn.' }, 403, reqHeaders);
+        }
+        const secPolicy = await getCoalescedSecurityPolicy(getAdminStub);
+        if (secPolicy?.data?.captchaAdminRequired !== false) {
+          const capSecret = String(env.CAPTCHA_SECRET || secPolicy?.data?.captchaSecret || '');
+          const capCheck = await verifySignedCaptchaChallenge({
+            token: body?.captchaToken || '',
+            answer: body?.captchaAnswer || '',
+            secret: capSecret,
+            scope: 'admin_login',
+            ip: reqMeta.ip
+          });
+          if (!capCheck.ok) {
+            if (typeof ctx?.waitUntil === 'function') {
+              ctx.waitUntil(getAdminStub().recordWafSecurityEvent({
+                ip: reqMeta.ip, country: reqMeta.country, method, path: url.pathname,
+                ruleId: capCheck.code || 'CAPTCHA_ADMIN_INVALID', severity: 'high',
+                reasonVi: `[Admin Portal] ${capCheck.error}`, userAgent: reqMeta.userAgent, blocked: true
+              }).catch(() => {}));
+            }
+            return jsonResponse({ ok: false, success: false, code: capCheck.code, error: capCheck.error }, 400, reqHeaders);
+          }
+          const nonceRes = await getAdminStub().consumeCaptchaNonce(capCheck.nonce, capCheck.exp);
+          if (!nonceRes?.ok) {
+            return jsonResponse({ ok: false, success: false, code: 'CAPTCHA_REPLAYED', error: 'Mã CAPTCHA Admin đã dùng rồi. Vui lòng tải mã mới.' }, 400, reqHeaders);
+          }
+        }
+        if (env.TURNSTILE_SECRET) {
+          const tsRes = await verifyCloudflareTurnstileToken({
+            secret: env.TURNSTILE_SECRET,
+            token: body?.turnstileToken || body?.['cf-turnstile-response'] || '',
+            remoteIp: reqMeta.ip,
+            expectedAction: 'admin_login',
+            expectedHostnames: String(env.TURNSTILE_HOSTNAMES || '').split(',').filter(Boolean)
+          });
+          if (!tsRes.ok) {
+            return jsonResponse({ ok: false, success: false, code: tsRes.code, error: tsRes.error }, 403, reqHeaders);
+          }
+        }
+
+        const result = await getAdminStub().login(body, reqMeta);
         if (!result.ok) {
           return jsonResponse({
             ok: false,
@@ -2887,6 +3143,29 @@ export default {
             search: url.searchParams.get('search') || '',
             limit: Number(url.searchParams.get('limit') || 500)
           });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+
+        // Super Edge Firewall & CAPTCHA Security Center APIs (v128)
+        if (subPath === 'firewall/overview' && method === 'GET') {
+          const result = await adminStub.adminGetFirewallOverview();
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'firewall/block-ip' && method === 'POST') {
+          const body = await safeReadBody(request, 4096);
+          const result = await adminStub.adminBlockIp(body || {}, actorName);
+          edgeSecurityPolicyCache.expiresAt = 0;
+          return jsonResponse(result, result?.ok ? 200 : (result?.status || 400), reqHeaders);
+        }
+        if (subPath.startsWith('firewall/block-ip/') && method === 'DELETE') {
+          const targetIp = decodeTail('firewall/block-ip/');
+          if (!targetIp) return jsonResponse({ ok: false, error: 'Invalid IP' }, 400, reqHeaders);
+          const result = await adminStub.adminUnblockIp(targetIp, actorName);
+          edgeSecurityPolicyCache.expiresAt = 0;
+          return jsonResponse(result, result?.ok ? 200 : (result?.status || 400), reqHeaders);
+        }
+        if (subPath === 'firewall/clear-events' && method === 'POST') {
+          const result = await adminStub.adminClearWafEvents(actorName);
           return jsonResponse(result, 200, reqHeaders);
         }
 

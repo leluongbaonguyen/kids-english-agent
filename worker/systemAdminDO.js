@@ -227,6 +227,10 @@ const DEFAULT_SYSTEM_CONFIG = {
   minPasswordLength: 6,
   sessionLockDefault: true,
   overrideAutoProgression: false,
+  wafShieldMode: 'standard', // 'standard' | 'strict' | 'under_attack'
+  captchaEnabled: true,
+  captchaAdminRequired: true,
+  wafAutoBanThreshold: 6,
   aiEnabled: true,
   aiPrimaryModel: '@cf/qwen/qwen3-30b-a3b-fp8',
   aiTemperature: 0.45,
@@ -1087,6 +1091,39 @@ export class SystemAdminDO extends DurableObject {
         acknowledged_at TEXT DEFAULT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_parent_reports_student ON parent_progress_reports(student_user_id, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS waf_blocked_ips (
+        ip TEXT PRIMARY KEY,
+        reason TEXT NOT NULL DEFAULT '',
+        rule_id TEXT NOT NULL DEFAULT 'MANUAL_BLOCK',
+        strikes INTEGER NOT NULL DEFAULT 1,
+        blocked_by TEXT NOT NULL DEFAULT 'SuperWAF',
+        expires_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS waf_security_events (
+        id TEXT PRIMARY KEY,
+        ip TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT '',
+        method TEXT NOT NULL DEFAULT 'GET',
+        path TEXT NOT NULL DEFAULT '/',
+        rule_id TEXT NOT NULL DEFAULT '',
+        severity TEXT NOT NULL DEFAULT 'medium',
+        reason_vi TEXT NOT NULL DEFAULT '',
+        user_agent TEXT NOT NULL DEFAULT '',
+        blocked INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_waf_events_created ON waf_security_events(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_waf_events_ip ON waf_security_events(ip, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS consumed_captcha_nonces (
+        nonce TEXT PRIMARY KEY,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_captcha_nonces_exp ON consumed_captcha_nonces(expires_at);
     `);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
@@ -1929,7 +1966,12 @@ export class SystemAdminDO extends DurableObject {
         code: willLock ? 'ACCOUNT_LOCKED' : 'INVALID_CREDENTIALS',
         error: willLock
           ? `Nhập sai mật khẩu quá ${maxFails} lần. Tài khoản tạm khóa ${lockMin} phút.`
-          : 'Tài khoản hoặc mật khẩu không chính xác'
+          : `Tài khoản hoặc mật khẩu không chính xác (còn ${Math.max(0, maxFails - nextFails)} lần thử trước khi khóa tạm).`,
+        data: {
+          remainingAttempts: Math.max(0, maxFails - nextFails),
+          maxAttempts: maxFails,
+          lockoutMinutes: lockMin
+        }
       };
     }
 
@@ -2431,6 +2473,46 @@ export class SystemAdminDO extends DurableObject {
 
     if (appliedEntries.length > 0) {
       this._broadcastVaultDelta(uid, appliedEntries, sourceClientId);
+      // Instant 3-Actor Sync: when a student saves study/exam/arena progress, notify linked Parents & online Teachers (coalesced 10s/student)
+      const hasProgressKey = appliedEntries.some((e) => {
+        const k = String(e?.key || '');
+        return (
+          k.includes('progress') ||
+          k.includes('stars') ||
+          k.includes('exam') ||
+          k.includes('arena') ||
+          k.includes('hsk') ||
+          k.includes('mastery') ||
+          k.includes('vocab') ||
+          k.includes('streak')
+        );
+      });
+      if (hasProgressKey) {
+        const nowMs = Date.now();
+        if (!this._lastStudentSyncPushMap) this._lastStudentSyncPushMap = new Map();
+        const lastAt = this._lastStudentSyncPushMap.get(uid) || 0;
+        if (nowMs - lastAt >= 10000) {
+          this._lastStudentSyncPushMap.set(uid, nowMs);
+          if (this._lastStudentSyncPushMap.size > 1000) {
+            const oldest = this._lastStudentSyncPushMap.keys().next().value;
+            if (oldest) this._lastStudentSyncPushMap.delete(oldest);
+          }
+          try {
+            const stRow = this.ctx.storage.sql.exec("SELECT id, role, display_name, username FROM users WHERE id = ? LIMIT 1", uid).toArray()[0];
+            if (stRow && String(stRow.role || '').toLowerCase() === 'student') {
+              this._broadcastRoleSyncEvent({
+                eventKind: 'student_progress_live',
+                actorRole: 'student',
+                actorId: uid,
+                actorName: stRow.display_name || stRow.username || 'Học viên',
+                studentIds: [uid],
+                summaryVi: `Học viên ${stRow.display_name || stRow.username} vừa cập nhật tiến độ học tập mới!`,
+                payload: { changedKeysCount: appliedEntries.length }
+              });
+            }
+          } catch {}
+        }
+      }
     }
 
     return { applied, conflicts, serverTime: Date.now() };
@@ -2916,6 +2998,12 @@ export class SystemAdminDO extends DurableObject {
     merged.maxFailedLoginAttempts = Math.max(3, Math.min(20, Math.round(Number(merged.maxFailedLoginAttempts) || 7)));
     merged.lockoutMinutes = Math.max(1, Math.min(180, Math.round(Number(merged.lockoutMinutes) || 15)));
     merged.minPasswordLength = Math.max(6, Math.min(32, Math.round(Number(merged.minPasswordLength) || 6)));
+    merged.wafShieldMode = ['standard', 'strict', 'under_attack'].includes(String(merged.wafShieldMode || '').toLowerCase())
+      ? String(merged.wafShieldMode).toLowerCase()
+      : 'standard';
+    merged.captchaEnabled = merged.captchaEnabled !== false;
+    merged.captchaAdminRequired = merged.captchaAdminRequired !== false;
+    merged.wafAutoBanThreshold = Math.max(3, Math.min(30, Math.round(Number(merged.wafAutoBanThreshold) || 6)));
     const candidateBackdrop = String(merged.kawaiiBackdropId || '').trim();
     merged.kawaiiBackdropId = VALID_KAWAII_BACKDROP_IDS.has(candidateBackdrop)
       ? candidateBackdrop
@@ -5019,6 +5107,7 @@ export class SystemAdminDO extends DurableObject {
     }
     const uid = String(user.id);
     const sid = String(user.currentSessionId || '');
+    const roleTag = String(user.role || 'student').toLowerCase();
 
     // Bound sockets per account (max 8 tabs/devices) so runaway browser loops cannot exhaust DO memory
     const existingPeers = this._getTaggedWebSockets(`u:${uid}`).filter((p) => {
@@ -5035,7 +5124,7 @@ export class SystemAdminDO extends DurableObject {
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const wsTags = sid ? [`u:${uid}`, `s:${sid}`] : [`u:${uid}`];
+    const wsTags = sid ? [`u:${uid}`, `s:${sid}`, `r:${roleTag}`] : [`u:${uid}`, `r:${roleTag}`];
     try {
       this.ctx.acceptWebSocket(server, wsTags);
     } catch {
@@ -5043,6 +5132,7 @@ export class SystemAdminDO extends DurableObject {
     }
     server.serializeAttachment({
       userId: uid,
+      role: roleTag,
       clientId,
       sessionId: sid
     });
@@ -5053,6 +5143,7 @@ export class SystemAdminDO extends DurableObject {
       server.send(JSON.stringify({
         type: 'vault_hello',
         userId: uid,
+        role: roleTag,
         clientId,
         activePeers,
         serverTime: Date.now()
@@ -8633,6 +8724,15 @@ export class SystemAdminDO extends DurableObject {
       `Parent:${user.username || user.id}`
     );
     if (!linkRes.ok) return linkRes;
+    this._broadcastRoleSyncEvent({
+      eventKind: 'parent_link_updated',
+      actorRole: 'parent',
+      actorId: String(user.id),
+      actorName: user.displayName || user.username || 'Phụ huynh',
+      studentIds: [String(student.id)],
+      summaryVi: `Phụ huynh ${user.displayName || user.username} vừa liên kết theo dõi học viên ${student.display_name || student.username}!`,
+      payload: { action: 'linked', relationLabel }
+    });
     return {
       ok: true,
       maxChildrenLimit: MAX_STUDENTS_PER_PARENT,
@@ -8658,6 +8758,15 @@ export class SystemAdminDO extends DurableObject {
       sId
     );
     this._recordAudit('ROLE_LINK.PARENT_UNLINK', 'ROLE_LINK', sId, `Phụ huynh ${user.id} gỡ liên kết học viên ${sId}`, `Parent:${user.username || user.id}`);
+    this._broadcastRoleSyncEvent({
+      eventKind: 'parent_link_updated',
+      actorRole: 'parent',
+      actorId: String(user.id),
+      actorName: user.displayName || user.username || 'Phụ huynh',
+      studentIds: [sId],
+      summaryVi: `Phụ huynh vừa cập nhật danh sách liên kết học viên.`,
+      payload: { action: 'unlinked' }
+    });
     return { ok: true, studentUserId: sId };
   }
 
@@ -8948,6 +9057,15 @@ export class SystemAdminDO extends DurableObject {
       );
       createdIds.push(id);
     }
+    this._broadcastRoleSyncEvent({
+      eventKind: 'homework_assigned',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: targetIds.slice(0, 60),
+      summaryVi: `👩‍🏫 Giáo viên ${user.displayName || user.username} vừa giao bài tập mới: "${title}" (${exerciseIds.length + customQuestions.length} câu)!`,
+      payload: { title, count: createdIds.length, exerciseCount: exerciseIds.length + customQuestions.length }
+    });
     return { ok: true, count: createdIds.length, ids: createdIds, exerciseCount: exerciseIds.length + customQuestions.length };
   }
 
@@ -8981,6 +9099,15 @@ export class SystemAdminDO extends DurableObject {
       new Date().toISOString(),
       row.id
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'homework_graded',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [String(row.student_user_id)],
+      summaryVi: `✨ Giáo viên vừa chấm bài "${row.title}" đạt ${score ?? '--'}/100 điểm!`,
+      payload: { assignmentId: row.id, score, status, teacherFeedback: feedback }
+    });
     return { ok: true, id: row.id, status, score, teacherFeedback: feedback };
   }
 
@@ -8989,12 +9116,21 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 403, error: 'Không có quyền xóa bài.' };
     }
     const sql = this.ctx.storage.sql;
-    const row = sql.exec('SELECT teacher_user_id FROM teacher_assignments WHERE id = ? LIMIT 1', String(assignmentId || '')).toArray()[0];
+    const row = sql.exec('SELECT teacher_user_id, student_user_id, title FROM teacher_assignments WHERE id = ? LIMIT 1', String(assignmentId || '')).toArray()[0];
     if (!row) return { ok: true };
     if (user.role !== 'admin' && String(row.teacher_user_id) !== String(user.id)) {
       return { ok: false, status: 403, error: 'Bạn chỉ được xóa bài do mình giao.' };
     }
     sql.exec('DELETE FROM teacher_assignments WHERE id = ?', String(assignmentId || ''));
+    this._broadcastRoleSyncEvent({
+      eventKind: 'homework_deleted',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [String(row.student_user_id || '')].filter(Boolean),
+      summaryVi: `Giáo viên vừa thu hồi bài tập "${row.title || ''}".`,
+      payload: { assignmentId: String(assignmentId || '') }
+    });
     return { ok: true };
   }
 
@@ -9020,6 +9156,15 @@ export class SystemAdminDO extends DurableObject {
       payload.visibleToParent === false ? 0 : 1,
       new Date().toISOString()
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'teacher_note_updated',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [studentUserId],
+      summaryVi: `📝 Giáo viên ${user.displayName || user.username} vừa gửi nhận xét học tập mới!`,
+      payload: { noteId: id, visibleToParent: payload.visibleToParent !== false }
+    });
     return { ok: true, id };
   }
 
@@ -9191,6 +9336,15 @@ export class SystemAdminDO extends DurableObject {
       controls.weeklyReportEnabled ? 1 : 0,
       new Date().toISOString()
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'parent_controls_updated',
+      actorRole: 'parent',
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Phụ huynh'),
+      studentIds: [studentUserId],
+      summaryVi: `🛡️ Phụ huynh vừa đồng bộ lịch học (${controls.dailyStudyGoalMin}p/ngày · Giới hạn game ${controls.dailyGameLimitMin}p)!`,
+      payload: { controls }
+    });
     return { ok: true, studentUserId, controls };
   }
 
@@ -9463,6 +9617,18 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
+    this._broadcastRoleSyncEvent({
+      eventKind: 'teacher_student_managed',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [sid],
+      summaryVi: bonusStars > 0
+        ? `🌟 Giáo viên vừa thưởng nóng +${bonusStars} ⭐ & cập nhật lộ trình ${nextLevel}!`
+        : `🎓 Giáo viên vừa cập nhật lớp ${nextClass} · Cấp độ ${nextLevel}!`,
+      payload: { level: nextLevel, className: nextClass, bonusStars, totalStars: nextStars }
+    });
+
     return {
       ok: true,
       studentId: sid,
@@ -9509,6 +9675,18 @@ export class SystemAdminDO extends DurableObject {
       kind === 'parent_praise' ? 'Tiếp sức tinh thần mỗi ngày!' : 'Chờ Giáo Viên phản hồi',
       now
     );
+
+    this._broadcastRoleSyncEvent({
+      eventKind: kind === 'parent_to_teacher' ? 'parent_message_teacher' : 'parent_praise_sent',
+      actorRole: 'parent',
+      actorId: String(user.id),
+      actorName: parentName,
+      studentIds: [studentUserId],
+      summaryVi: kind === 'parent_praise'
+        ? `💖 Phụ huynh ${parentName} vừa gửi lời khen${rewardStars > 0 ? ` +${rewardStars} ⭐` : ''}: "${message.slice(0, 80)}"`
+        : `📩 Phụ huynh ${parentName} vừa nhắn tin trực tiếp cho Giáo viên!`,
+      payload: { id, kind, rewardStars, message }
+    });
 
     return { ok: true, id, kind, rewardStars, message };
   }
@@ -9700,6 +9878,15 @@ export class SystemAdminDO extends DurableObject {
       now,
       asg.id
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'homework_submitted',
+      actorRole: 'student',
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Học viên'),
+      studentIds: [String(user.id)],
+      summaryVi: `📨 Học viên ${user.displayName || user.username} vừa nộp bài "${asg.title}" (Điểm tự động: ${autoScore}/100)!`,
+      payload: { submissionId: subId, assignmentId: asg.id, autoScore, correctCount, totalCount }
+    });
     return {
       ok: true,
       submissionId: subId,
@@ -9770,6 +9957,16 @@ export class SystemAdminDO extends DurableObject {
       );
     }
 
+    this._broadcastRoleSyncEvent({
+      eventKind: 'homework_graded',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [String(sub.student_user_id)],
+      summaryVi: `🏆 Giáo viên vừa chấm bài nộp đạt ${finalScore}/100 điểm (+${starsAwarded} ⭐)!`,
+      payload: { submissionId: sub.id, finalScore, starsAwarded, sentToParent: Boolean(sendToParent) }
+    });
+
     return { ok: true, id: sub.id, finalScore, starsAwarded, sentToParent: Boolean(sendToParent) };
   }
 
@@ -9818,6 +10015,15 @@ export class SystemAdminDO extends DurableObject {
       String(payload.actionPlan || '').trim().slice(0, 500),
       now
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'parent_report_sent',
+      actorRole: String(user.role || 'teacher').toLowerCase(),
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Giáo viên'),
+      studentIds: [studentUserId],
+      summaryVi: `📊 Giáo viên ${user.displayName || user.username} vừa gửi Báo Cáo Đánh Giá (${overallScore}/100) cho Phụ Huynh!`,
+      payload: { reportId: id, overallScore, homeworkRatePct }
+    });
     return { ok: true, id, overallScore };
   }
 
@@ -9826,7 +10032,7 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 403, error: 'Chỉ Phụ Huynh mới có thể xác nhận báo cáo.' };
     }
     const sql = this.ctx.storage.sql;
-    const row = sql.exec('SELECT id FROM parent_progress_reports WHERE id = ? LIMIT 1', String(reportId || '')).toArray()[0];
+    const row = sql.exec('SELECT id, student_user_id FROM parent_progress_reports WHERE id = ? LIMIT 1', String(reportId || '')).toArray()[0];
     if (!row) return { ok: false, status: 404, error: 'Không tìm thấy báo cáo.' };
     const reply = String(payload.reply || '').trim().slice(0, 400);
     const now = new Date().toISOString();
@@ -9836,7 +10042,300 @@ export class SystemAdminDO extends DurableObject {
       now,
       row.id
     );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'parent_replied_report',
+      actorRole: 'parent',
+      actorId: String(user.id),
+      actorName: String(user.displayName || user.username || 'Phụ huynh'),
+      studentIds: [String(row.student_user_id || '')].filter(Boolean),
+      summaryVi: `💌 Phụ huynh ${user.displayName || user.username} vừa xác nhận & phản hồi báo cáo học tập!`,
+      payload: { reportId: row.id, parentReply: reply }
+    });
     return { ok: true, id: row.id, parentAcknowledged: true, parentReply: reply };
+  }
+
+  // =========================================================================
+  // V128: 3-ACTOR INSTANT REALTIME SYNC BUS + SUPER EDGE WAF & CAPTCHA LEDGER
+  // =========================================================================
+  _broadcastRoleSyncEvent({
+    eventKind = 'role_update',
+    actorRole = 'system',
+    actorId = '',
+    actorName = '',
+    studentIds = [],
+    summaryVi = '',
+    payload = {}
+  } = {}) {
+    if (typeof this.ctx?.getWebSockets !== 'function') return 0;
+    const cleanStudents = Array.from(new Set((studentIds || []).map((s) => String(s || '').trim()).filter(Boolean)));
+    const linkedParentIds = new Set();
+    if (cleanStudents.length > 0) {
+      try {
+        const sql = this.ctx.storage.sql;
+        for (const sid of cleanStudents.slice(0, 60)) {
+          const rows = sql
+            .exec("SELECT guardian_user_id FROM role_student_links WHERE guardian_role = 'parent' AND student_user_id = ?", sid)
+            .toArray();
+          for (const r of rows) {
+            if (r?.guardian_user_id) linkedParentIds.add(String(r.guardian_user_id));
+          }
+        }
+      } catch {}
+    }
+
+    const targets = new Set();
+    for (const sid of cleanStudents) {
+      for (const ws of this._getTaggedWebSockets(`u:${sid}`)) targets.add(ws);
+    }
+    for (const pid of linkedParentIds) {
+      for (const ws of this._getTaggedWebSockets(`u:${pid}`)) targets.add(ws);
+    }
+    for (const ws of this._getTaggedWebSockets('r:teacher')) targets.add(ws);
+    for (const ws of this._getTaggedWebSockets('r:admin')) targets.add(ws);
+    // If parent acted directly, also mirror to all other tabs of that parent
+    if (actorRole === 'parent' && actorId) {
+      for (const ws of this._getTaggedWebSockets(`u:${actorId}`)) targets.add(ws);
+    }
+
+    const serialized = JSON.stringify({
+      type: 'role_sync_event',
+      eventId: randomId('rsync'),
+      eventKind,
+      actorRole,
+      actorId,
+      actorName,
+      studentIds: cleanStudents,
+      summaryVi,
+      payload,
+      serverTime: Date.now()
+    });
+
+    let delivered = 0;
+    for (const ws of targets) {
+      try {
+        ws.send(serialized);
+        delivered += 1;
+      } catch {}
+    }
+    return delivered;
+  }
+
+  getSecurityRuntimePolicy() {
+    const cfg = this.getGlobalSettings();
+    const nowIso = new Date().toISOString();
+    const sql = this.ctx.storage.sql;
+    try {
+      sql.exec('DELETE FROM waf_blocked_ips WHERE expires_at IS NOT NULL AND expires_at <= ?', nowIso);
+    } catch {}
+    const blockedRows = sql
+      .exec('SELECT ip, reason, rule_id, expires_at FROM waf_blocked_ips ORDER BY updated_at DESC LIMIT 500')
+      .toArray();
+    return {
+      captchaSecret: `captcha_v128::${this._getHmacSecret()}`,
+      captchaEnabled: cfg.captchaEnabled !== false,
+      captchaAdminRequired: cfg.captchaAdminRequired !== false,
+      wafShieldMode: cfg.wafShieldMode || 'standard',
+      wafAutoBanThreshold: Math.max(3, Math.min(30, Number(cfg.wafAutoBanThreshold) || 6)),
+      blockedIps: blockedRows.map((r) => ({
+        ip: r.ip,
+        reason: r.reason,
+        ruleId: r.rule_id,
+        expiresAt: r.expires_at
+      }))
+    };
+  }
+
+  consumeCaptchaNonce(nonce, expSec = 0) {
+    const cleanNonce = String(nonce || '').trim().slice(0, 64);
+    if (!cleanNonce) return { ok: false, replayed: true };
+    const sql = this.ctx.storage.sql;
+    const nowSec = Math.floor(Date.now() / 1000);
+    try {
+      sql.exec('DELETE FROM consumed_captcha_nonces WHERE expires_at < ?', nowSec - 60);
+    } catch {}
+    const existing = sql
+      .exec('SELECT nonce FROM consumed_captcha_nonces WHERE nonce = ? LIMIT 1', cleanNonce)
+      .toArray()[0];
+    if (existing) {
+      return { ok: false, replayed: true };
+    }
+    const safeExp = Number.isFinite(Number(expSec)) && Number(expSec) > nowSec ? Number(expSec) : nowSec + 240;
+    sql.exec('INSERT OR REPLACE INTO consumed_captcha_nonces (nonce, expires_at) VALUES (?, ?)', cleanNonce, safeExp);
+    return { ok: true, replayed: false };
+  }
+
+  recordWafSecurityEvent(evt = {}) {
+    const sql = this.ctx.storage.sql;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const ip = String(evt.ip || '').trim().slice(0, 64);
+    const ruleId = String(evt.ruleId || 'WAF_BLOCK').slice(0, 48);
+    const severity = ['critical', 'high', 'medium', 'low'].includes(String(evt.severity || '')) ? String(evt.severity) : 'medium';
+    const id = randomId('waf');
+    sql.exec(
+      `INSERT INTO waf_security_events (id, ip, country, method, path, rule_id, severity, reason_vi, user_agent, blocked, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      ip,
+      String(evt.country || '').slice(0, 12),
+      String(evt.method || 'GET').slice(0, 12),
+      String(evt.path || '/').slice(0, 220),
+      ruleId,
+      severity,
+      String(evt.reasonVi || '').slice(0, 260),
+      String(evt.userAgent || '').slice(0, 220),
+      evt.blocked === false ? 0 : 1,
+      nowIso
+    );
+
+    // Keep ledger bounded to latest 600 WAF events (zero SQLite bloat!)
+    try {
+      sql.exec(
+        'DELETE FROM waf_security_events WHERE id NOT IN (SELECT id FROM waf_security_events ORDER BY created_at DESC LIMIT 600)'
+      );
+    } catch {}
+
+    let autoBanned = false;
+    const cfg = this.getGlobalSettings();
+    const threshold = Math.max(3, Math.min(30, Number(cfg.wafAutoBanThreshold) || 6));
+    if (ip && ip !== '127.0.0.1' && ip !== '::1') {
+      const sinceIso = new Date(nowMs - 15 * 60 * 1000).toISOString();
+      const recentCountRow = sql
+        .exec('SELECT COUNT(*) AS cnt FROM waf_security_events WHERE ip = ? AND created_at >= ?', ip, sinceIso)
+        .toArray()[0];
+      const strikes = Number(recentCountRow?.cnt || 0);
+      if (strikes >= threshold || (severity === 'critical' && strikes >= Math.max(2, Math.floor(threshold / 2)))) {
+        const banUntil = new Date(nowMs + 60 * 60 * 1000).toISOString();
+        sql.exec(
+          `INSERT OR REPLACE INTO waf_blocked_ips (ip, reason, rule_id, strikes, blocked_by, expires_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'SuperWAF-AutoBan', ?, ?, ?)`,
+          ip,
+          `Tự động chặn 60 phút (${strikes} vi phạm trong 15 phút — ${ruleId})`,
+          ruleId,
+          strikes,
+          banUntil,
+          nowIso,
+          nowIso
+        );
+        autoBanned = true;
+        this._recordAudit('WAF.AUTO_BAN', 'SECURITY', ip, `Siêu Tường Lửa tự động khóa IP ${maskIpAddress(ip)} trong 60 phút (${ruleId})`, 'SuperWAF');
+      }
+    }
+    return { ok: true, id, autoBanned };
+  }
+
+  adminGetFirewallOverview() {
+    const sql = this.ctx.storage.sql;
+    const cfg = this.getGlobalSettings();
+    const nowIso = new Date().toISOString();
+    try {
+      sql.exec('DELETE FROM waf_blocked_ips WHERE expires_at IS NOT NULL AND expires_at <= ?', nowIso);
+    } catch {}
+    const blockedIps = sql
+      .exec('SELECT * FROM waf_blocked_ips ORDER BY updated_at DESC LIMIT 200')
+      .toArray()
+      .map((r) => ({
+        ip: r.ip,
+        maskedIp: maskIpAddress(r.ip),
+        reason: r.reason,
+        ruleId: r.rule_id,
+        strikes: Number(r.strikes || 1),
+        blockedBy: r.blocked_by,
+        expiresAt: r.expires_at,
+        createdAt: r.created_at
+      }));
+    const recentEvents = sql
+      .exec('SELECT * FROM waf_security_events ORDER BY created_at DESC LIMIT 120')
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        ip: r.ip,
+        maskedIp: maskIpAddress(r.ip),
+        country: r.country,
+        method: r.method,
+        path: r.path,
+        ruleId: r.rule_id,
+        severity: r.severity,
+        reasonVi: r.reason_vi,
+        userAgent: r.user_agent,
+        blocked: Boolean(r.blocked),
+        createdAt: r.created_at
+      }));
+    const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const blocked24h = Number(sql.exec('SELECT COUNT(*) AS cnt FROM waf_security_events WHERE blocked = 1 AND created_at >= ?', since24h).toArray()[0]?.cnt || 0);
+    const critical24h = Number(sql.exec("SELECT COUNT(*) AS cnt FROM waf_security_events WHERE severity = 'critical' AND created_at >= ?", since24h).toArray()[0]?.cnt || 0);
+    const captchaBlocked24h = Number(sql.exec("SELECT COUNT(*) AS cnt FROM waf_security_events WHERE rule_id LIKE 'CAPTCHA_%' AND created_at >= ?", since24h).toArray()[0]?.cnt || 0);
+
+    // Count online WebSocket connections broken down cleanly by the 3 actors + Admin
+    const onlineActors = { student: 0, teacher: 0, parent: 0, admin: 0, total: 0 };
+    if (typeof this.ctx?.getWebSockets === 'function') {
+      try {
+        for (const ws of this.ctx.getWebSockets()) {
+          const att = ws.deserializeAttachment?.();
+          const role = String(att?.role || 'student').toLowerCase();
+          if (onlineActors[role] !== undefined) onlineActors[role] += 1;
+          onlineActors.total += 1;
+        }
+      } catch {}
+    }
+
+    return {
+      ok: true,
+      config: {
+        wafShieldMode: cfg.wafShieldMode || 'standard',
+        captchaEnabled: cfg.captchaEnabled !== false,
+        captchaAdminRequired: cfg.captchaAdminRequired !== false,
+        wafAutoBanThreshold: Number(cfg.wafAutoBanThreshold || 6),
+        maxFailedLoginAttempts: Number(cfg.maxFailedLoginAttempts || 7),
+        lockoutMinutes: Number(cfg.lockoutMinutes || 15),
+        defaultMaxDevices: Number(cfg.defaultMaxDevices || 5)
+      },
+      summary: {
+        blocked24h,
+        critical24h,
+        captchaBlocked24h,
+        activeBannedIps: blockedIps.length,
+        totalEventsStored: recentEvents.length
+      },
+      onlineActors,
+      blockedIps,
+      recentEvents
+    };
+  }
+
+  adminBlockIp(payload = {}, actor = 'Admin') {
+    const ip = String(payload.ip || '').trim().slice(0, 64);
+    if (!ip || ip.length < 3) return { ok: false, status: 400, error: 'Vui lòng nhập địa chỉ IP hợp lệ.' };
+    const reason = String(payload.reason || 'Khóa thủ công bởi Siêu Quản Trị').trim().slice(0, 240);
+    const durationMin = Number(payload.durationMinutes || 0);
+    const nowIso = new Date().toISOString();
+    const expiresAt = durationMin > 0 ? new Date(Date.now() + Math.min(43200, durationMin) * 60000).toISOString() : null;
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO waf_blocked_ips (ip, reason, rule_id, strikes, blocked_by, expires_at, created_at, updated_at)
+       VALUES (?, ?, 'ADMIN_MANUAL_BLOCK', 1, ?, ?, ?, ?)`,
+      ip,
+      reason,
+      String(actor || 'Admin'),
+      expiresAt,
+      nowIso,
+      nowIso
+    );
+    this._recordAudit('WAF.BLOCK_IP', 'SECURITY', ip, `Admin chặn IP ${maskIpAddress(ip)}: ${reason}`, actor);
+    return { ok: true, ip, expiresAt };
+  }
+
+  adminUnblockIp(ip, actor = 'Admin') {
+    const cleanIp = String(ip || '').trim();
+    if (!cleanIp) return { ok: false, status: 400, error: 'Thiếu địa chỉ IP cần gỡ chặn.' };
+    this.ctx.storage.sql.exec('DELETE FROM waf_blocked_ips WHERE ip = ?', cleanIp);
+    this._recordAudit('WAF.UNBLOCK_IP', 'SECURITY', cleanIp, `Admin gỡ chặn IP ${maskIpAddress(cleanIp)}`, actor);
+    return { ok: true, ip: cleanIp };
+  }
+
+  adminClearWafEvents(actor = 'Admin') {
+    this.ctx.storage.sql.exec('DELETE FROM waf_security_events');
+    this._recordAudit('WAF.CLEAR_EVENTS', 'SECURITY', 'waf_events', 'Admin đã xóa nhật ký cảnh báo tường lửa', actor);
+    return { ok: true };
   }
 
   async webSocketClose(ws) {

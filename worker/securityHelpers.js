@@ -486,3 +486,433 @@ export function isVaultKeyAllowedForUser(rawKey, userObj) {
   }
   return true;
 }
+
+/* ============================================================================
+ * SUPER EDGE WAF, CRYPTOGRAPHIC HMAC CAPTCHA & LOGIN SECURITY ENGINE (v128)
+ * ============================================================================ */
+
+export const SUPER_WAF_VERSION = 'KidsAcademy-WAF-v128';
+
+const WAF_SCANNER_UA_RE = /(?:sqlmap|nikto|nmap|masscan|acunetix|nessus|nuclei|dirbuster|gobuster|wpscan|hydra|zgrab|burpsuite|havij|arachni|metasploit|w3af|openvas|ffuf|feroxbuster)/i;
+const WAF_PATH_TRAVERSAL_RE = /(?:\.\.\/|\.\.\\|%2e%2e|%252e%252e|\/\.env\b|\/\.git(?:\/|$)|\/wp-admin\b|\/wp-login\.php|\/phpmyadmin\b|\/etc\/passwd|\/xmlrpc\.php|\/\.htaccess\b|\/\.aws\/|\/proc\/self)/i;
+const WAF_SQLI_RE = /(?:union\s+(?:all\s+)?select\b|(?:'|%27)\s*or\s+['"]?\d+['"]?\s*=\s*['"]?\d+|;\s*(?:drop|alter|truncate)\s+table\b|waitfor\s+delay\b|benchmark\s*\(\s*\d+|information_schema\.|sleep\s*\(\s*\d+\s*\)|load_file\s*\(|into\s+outfile\b)/i;
+const WAF_XSS_RE = /(?:<\s*script\b|javascript\s*:|on(?:error|load|mouseover|focus|click)\s*=|document\.cookie\b|<\s*iframe\b|<\s*object\b|<\s*embed\b)/i;
+const WAF_BLOCKED_METHODS = new Set(['TRACE', 'TRACK', 'CONNECT']);
+
+/**
+ * Inspects an incoming HTTP request at Cloudflare Edge (<0.2ms) across 7 WAF threat classes.
+ * Exempts AI chat & dictionary text query params from aggressive SQL keyword checks to avoid false positives.
+ */
+export function inspectRequestWithSuperWaf(request, urlObj = null, options = {}) {
+  const url = urlObj || new URL(request.url);
+  const method = String(request.method || 'GET').toUpperCase();
+  const shieldMode = String(options.shieldMode || 'standard').toLowerCase();
+  const pathname = url.pathname || '/';
+  const rawSearch = url.search || '';
+  const fullTarget = `${pathname}${rawSearch}`;
+  const ua = String(request.headers?.get?.('User-Agent') || '');
+
+  // 1. Protocol & HTTP Method Anomaly
+  if (WAF_BLOCKED_METHODS.has(method)) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_PROTOCOL_METHOD',
+      severity: 'high',
+      threatScore: 3,
+      reasonVi: `Phương thức HTTP không hợp lệ (${method}) bị Siêu Tường Lửa chặn.`
+    };
+  }
+  if (fullTarget.length > 2048 || /%00|\u0000/.test(fullTarget)) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_PROTOCOL_ANOMALY',
+      severity: 'high',
+      threatScore: 3,
+      reasonVi: 'Chuỗi truy vấn bất thường hoặc chứa byte rỗng (%00) bị Siêu Tường Lửa chặn.'
+    };
+  }
+
+  // 2. Automated Vulnerability Scanner / Attack Bot User-Agent
+  if (ua && WAF_SCANNER_UA_RE.test(ua)) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_SCANNER_BOT_UA',
+      severity: 'critical',
+      threatScore: 5,
+      reasonVi: 'Phát hiện công cụ quét lỗ hổng / bot tấn công tự động.'
+    };
+  }
+  if (shieldMode === 'under_attack' && pathname.startsWith('/api/') && !ua.trim()) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_EMPTY_UA_STRICT',
+      severity: 'medium',
+      threatScore: 2,
+      reasonVi: 'Chế độ Phòng Thủ Khẩn Cấp chặn yêu cầu API không có User-Agent hợp lệ.'
+    };
+  }
+
+  // 3. Path Traversal & Sensitive Infrastructure Probes
+  let decodedTarget = fullTarget;
+  try { decodedTarget = decodeURIComponent(fullTarget); } catch {}
+  const decodedQueryNormalized = decodedTarget.replace(/\+/g, ' ');
+  if (WAF_PATH_TRAVERSAL_RE.test(fullTarget) || WAF_PATH_TRAVERSAL_RE.test(decodedTarget)) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_PATH_TRAVERSAL',
+      severity: 'critical',
+      threatScore: 5,
+      reasonVi: 'Chặn truy cập trái phép đường dẫn hệ thống / Path Traversal.'
+    };
+  }
+
+  // 4. SQL Injection & XSS Payload Inspection on URL / Query String
+  const isExemptLearningQuery =
+    pathname.startsWith('/api/v1/dictionary/') ||
+    pathname.startsWith('/api/v1/ai/') ||
+    pathname.startsWith('/api/v1/tts/');
+
+  if (
+    !isExemptLearningQuery &&
+    (WAF_SQLI_RE.test(decodedQueryNormalized) || WAF_SQLI_RE.test(decodedTarget) || WAF_SQLI_RE.test(rawSearch))
+  ) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_SQLI_SIGNATURE',
+      severity: 'critical',
+      threatScore: 5,
+      reasonVi: 'Phát hiện mẫu tấn công SQL Injection — Siêu Tường Lửa đã ngắt kết nối.'
+    };
+  }
+
+  if (WAF_XSS_RE.test(decodedQueryNormalized) || WAF_XSS_RE.test(decodedTarget) || WAF_XSS_RE.test(rawSearch)) {
+    return {
+      blocked: true,
+      ruleId: 'WAF_XSS_PAYLOAD',
+      severity: 'high',
+      threatScore: 4,
+      reasonVi: 'Phát hiện mã độc kịch bản XSS trong yêu cầu — đã chặn bảo vệ người dùng.'
+    };
+  }
+
+  // 5. Inspect JSON payload string if caller supplies bodyText on auth/admin/mutation endpoints
+  const bodyText = typeof options.bodyText === 'string' ? options.bodyText : '';
+  if (bodyText && !isExemptLearningQuery) {
+    if (WAF_XSS_RE.test(bodyText)) {
+      return {
+        blocked: true,
+        ruleId: 'WAF_BODY_XSS',
+        severity: 'high',
+        threatScore: 4,
+        reasonVi: 'Phát hiện mã độc XSS trong dữ liệu gửi lên.'
+      };
+    }
+    if (shieldMode !== 'standard' && WAF_SQLI_RE.test(bodyText)) {
+      return {
+        blocked: true,
+        ruleId: 'WAF_BODY_SQLI',
+        severity: 'critical',
+        threatScore: 5,
+        reasonVi: 'Phát hiện chuỗi SQL Injection trong nội dung gửi lên.'
+      };
+    }
+  }
+
+  return { blocked: false, ruleId: '', severity: 'none', threatScore: 0, reasonVi: '' };
+}
+
+const CAPTCHA_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CAPTCHA_TTL_SEC = 180;
+
+async function sha256ShortHex(input) {
+  const digest = await crypto.subtle.digest('SHA-256', TEXT_ENCODER.encode(String(input || '')));
+  const arr = new Uint8Array(digest);
+  let hex = '';
+  for (let i = 0; i < 16; i += 1) {
+    hex += arr[i].toString(16).padStart(2, '0');
+  }
+  return hex;
+}
+
+function buildCaptchaSvgDataUri(displayChars, mode = 'code', seedBytes = null) {
+  const rnd = seedBytes instanceof Uint8Array && seedBytes.length >= 32
+    ? seedBytes
+    : crypto.getRandomValues(new Uint8Array(48));
+
+  const w = 236;
+  const h = 72;
+  const palette = ['#fef08a', '#fde68a', '#fbcfe8', '#67e8f9', '#a7f3d0', '#fed7aa'];
+  const chars = String(displayChars || '').split('');
+
+  // Multi-layer anti-OCR interference paths (delicate enough that humans read effortlessly)
+  const arcs = [];
+  for (let i = 0; i < 5; i += 1) {
+    const x1 = 4 + (rnd[i * 3] % 40);
+    const y1 = 10 + (rnd[i * 3 + 1] % 52);
+    const cx = 65 + (rnd[i * 3 + 2] % 110);
+    const cy = 6 + (rnd[(i * 3 + 5) % rnd.length] % 60);
+    const x2 = 190 + (rnd[(i * 3 + 7) % rnd.length] % 42);
+    const y2 = 10 + (rnd[(i * 3 + 9) % rnd.length] % 52);
+    const stroke = i % 2 === 0 ? 'rgba(251,191,36,0.34)' : 'rgba(244,114,182,0.30)';
+    arcs.push(`<path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" stroke="${stroke}" stroke-width="${1.2 + (i % 2) * 0.6}" fill="none" stroke-dasharray="${i % 2 === 0 ? '5 4' : 'none'}"/>`);
+  }
+
+  const dots = [];
+  for (let d = 0; d < 22; d += 1) {
+    const dx = 8 + ((rnd[d % rnd.length] * 7 + d * 11) % (w - 16));
+    const dy = 8 + ((rnd[(d + 13) % rnd.length] * 5 + d * 9) % (h - 16));
+    const r = 1 + (d % 2) * 0.7;
+    dots.push(`<circle cx="${dx}" cy="${dy}" r="${r}" fill="${d % 2 === 0 ? 'rgba(253,224,71,0.35)' : 'rgba(255,255,255,0.25)'}"/>`);
+  }
+
+  const spacing = mode === 'math' ? Math.floor((w - 28) / Math.max(chars.length, 1)) : 38;
+  const startX = mode === 'math' ? 20 : 28;
+  const glyphs = chars.map((ch, idx) => {
+    const b1 = rnd[(idx * 5 + 3) % rnd.length];
+    const b2 = rnd[(idx * 5 + 4) % rnd.length];
+    const angle = mode === 'math' ? ((b1 % 15) - 7) : ((b1 % 32) - 16);
+    const x = startX + idx * spacing + ((b2 % 7) - 3);
+    const y = 46 + ((b2 % 13) - 6);
+    const fill = palette[idx % palette.length];
+    const fontSize = mode === 'math' ? 24 : 30 + (b1 % 5);
+    const safeChar = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<g transform="translate(${x} ${y}) rotate(${angle})"><text x="0" y="0" font-family="Georgia, 'Times New Roman', serif" font-size="${fontSize}" font-weight="900" fill="${fill}" stroke="#450a0a" stroke-width="1.35" paint-order="stroke" letter-spacing="1">${safeChar}</text></g>`;
+  });
+
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`,
+    '<defs>',
+    '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '<stop offset="0%" stop-color="#3b0718"/>',
+    '<stop offset="52%" stop-color="#1e0b2e"/>',
+    '<stop offset="100%" stop-color="#450a1b"/>',
+    '</linearGradient>',
+    '</defs>',
+    `<rect width="${w}" height="${h}" rx="12" fill="url(#bg)"/>`,
+    '<circle cx="118" cy="36" r="28" fill="none" stroke="rgba(251,191,36,0.14)" stroke-width="1.2" stroke-dasharray="3 4"/>',
+    '<circle cx="118" cy="36" r="18" fill="none" stroke="rgba(251,191,36,0.12)" stroke-width="1"/>',
+    ...dots,
+    ...arcs,
+    ...glyphs,
+    '</svg>'
+  ].join('');
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Generates a cryptographically signed (HMAC-SHA256) server-side CAPTCHA challenge
+ * with multi-layer SVG artwork (visual 5-char code OR Vietnamese math challenge).
+ */
+export async function createSignedCaptchaChallenge({
+  secret,
+  scope = 'login',
+  ip = '',
+  mode = 'code',
+  nowMs = Date.now()
+} = {}) {
+  const cleanSecret = String(secret || '').trim();
+  if (!cleanSecret) throw new Error('CAPTCHA_SECRET_MISSING');
+  const cleanScope = scope === 'admin_login' ? 'admin_login' : 'login';
+  const cleanMode = mode === 'math' ? 'math' : 'code';
+
+  const rand = crypto.getRandomValues(new Uint8Array(64));
+  const nonce = bytesToBase64Url(rand.slice(0, 14));
+
+  let answer = '';
+  let display = '';
+  let promptVi = '';
+  let audioTextVi = '';
+
+  if (cleanMode === 'math') {
+    const a = 6 + (rand[14] % 18); // 6..23
+    const b = 2 + (rand[15] % 9);  // 2..10
+    const isAdd = (rand[16] % 2) === 0 || a <= b + 2;
+    if (isAdd) {
+      answer = String(a + b);
+      display = `${a}+${b}=?`;
+      promptVi = 'Tính kết quả phép cộng trên hình để xác nhận bạn là người thật:';
+      audioTextVi = `Mã bảo mật toán học: ${a} cộng ${b} bằng bao nhiêu?`;
+    } else {
+      answer = String(a - b);
+      display = `${a}-${b}=?`;
+      promptVi = 'Tính kết quả phép trừ trên hình để xác nhận bạn là người thật:';
+      audioTextVi = `Mã bảo mật toán học: ${a} trừ ${b} bằng bao nhiêu?`;
+    }
+  } else {
+    const chars = [];
+    for (let i = 0; i < 5; i += 1) {
+      chars.push(CAPTCHA_ALPHABET[rand[14 + i] % CAPTCHA_ALPHABET.length]);
+    }
+    answer = chars.join('');
+    display = answer;
+    promptVi = 'Nhập đúng 5 ký tự bảo mật trên hình (không phân biệt chữ hoa/thường):';
+    audioTextVi = `Mã bảo mật gồm 5 ký tự: ${chars.join(', ')}.`;
+  }
+
+  const iatSec = Math.floor(nowMs / 1000);
+  const expSec = iatSec + CAPTCHA_TTL_SEC;
+  const ipHash = ip ? (await sha256ShortHex(`ip:${ip}`)).slice(0, 12) : 'any';
+  const answerHash = await sha256ShortHex(`cap:${cleanScope}:${nonce}:${answer.toUpperCase()}`);
+
+  const payloadObj = {
+    v: 1,
+    n: nonce,
+    s: cleanScope,
+    m: cleanMode,
+    ih: ipHash,
+    ah: answerHash,
+    iat: iatSec,
+    exp: expSec
+  };
+  const payloadB64 = bytesToBase64Url(TEXT_ENCODER.encode(JSON.stringify(payloadObj)));
+  const key = await importHmacKey(cleanSecret);
+  const sig = await crypto.subtle.sign('HMAC', key, TEXT_ENCODER.encode(payloadB64));
+  const captchaToken = `${payloadB64}.${bytesToBase64Url(new Uint8Array(sig))}`;
+
+  return {
+    challengeId: nonce,
+    captchaToken,
+    svgDataUri: buildCaptchaSvgDataUri(display, cleanMode, rand.slice(16)),
+    promptVi,
+    audioTextVi,
+    mode: cleanMode,
+    expiresInSec: CAPTCHA_TTL_SEC
+  };
+}
+
+/**
+ * Verifies an HMAC-SHA256 signed CAPTCHA token & user answer in constant time.
+ */
+export async function verifySignedCaptchaChallenge({
+  token = '',
+  answer = '',
+  secret = '',
+  scope = 'login',
+  ip = '',
+  nowMs = Date.now()
+} = {}) {
+  const cleanSecret = String(secret || '').trim();
+  const rawToken = String(token || '').trim();
+  const cleanAnswer = String(answer || '').trim().replace(/\s+/g, '').toUpperCase();
+  const expectedScope = scope === 'admin_login' ? 'admin_login' : 'login';
+
+  if (!cleanSecret || !rawToken) {
+    return { ok: false, code: 'CAPTCHA_REQUIRED', error: 'Vui lòng hoàn thành mã xác thực CAPTCHA chống bot trước khi đăng nhập.' };
+  }
+  if (!cleanAnswer) {
+    return { ok: false, code: 'CAPTCHA_EMPTY', error: 'Vui lòng nhập mã xác thực CAPTCHA hiển thị trên màn hình.' };
+  }
+
+  const parts = rawToken.split('.');
+  if (parts.length !== 2) {
+    return { ok: false, code: 'CAPTCHA_MALFORMED', error: 'Mã xác thực CAPTCHA không hợp lệ. Vui lòng tải mã mới.' };
+  }
+
+  try {
+    const key = await importHmacKey(cleanSecret);
+    const sigBytes = base64UrlToBytes(parts[1]);
+    const expectedSig = new Uint8Array(await crypto.subtle.sign('HMAC', key, TEXT_ENCODER.encode(parts[0])));
+    if (!timingSafeEqualBytes(sigBytes, expectedSig)) {
+      return { ok: false, code: 'CAPTCHA_SIGNATURE_INVALID', error: 'Chữ ký bảo mật CAPTCHA không hợp lệ. Vui lòng làm mới.' };
+    }
+
+    const decoded = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
+    if (!decoded || decoded.v !== 1 || !decoded.n || !decoded.ah) {
+      return { ok: false, code: 'CAPTCHA_MALFORMED', error: 'Dữ liệu CAPTCHA bị hỏng. Vui lòng tải mã mới.' };
+    }
+    if (decoded.s !== expectedScope) {
+      return { ok: false, code: 'CAPTCHA_SCOPE_MISMATCH', error: 'Mã CAPTCHA không khớp cổng đăng nhập hiện tại.' };
+    }
+
+    const nowSec = Math.floor(nowMs / 1000);
+    if (!Number.isFinite(decoded.exp) || nowSec > decoded.exp) {
+      return { ok: false, code: 'CAPTCHA_EXPIRED', error: 'Mã xác thực CAPTCHA đã hết hạn (3 phút). Vui lòng bấm làm mới mã.' };
+    }
+
+    // Soft IP consistency check when both sides supplied IP (guards token harvesting across proxies)
+    if (ip && decoded.ih && decoded.ih !== 'any') {
+      const currentIpHash = (await sha256ShortHex(`ip:${ip}`)).slice(0, 12);
+      if (currentIpHash !== decoded.ih) {
+        return { ok: false, code: 'CAPTCHA_IP_MISMATCH', error: 'Phiên mạng vừa thay đổi. Vui lòng tải lại mã CAPTCHA mới.' };
+      }
+    }
+
+    const candidateHash = await sha256ShortHex(`cap:${expectedScope}:${decoded.n}:${cleanAnswer}`);
+    const okMatch = timingSafeEqualBytes(TEXT_ENCODER.encode(candidateHash), TEXT_ENCODER.encode(String(decoded.ah)));
+    if (!okMatch) {
+      return { ok: false, code: 'CAPTCHA_INVALID', error: 'Mã xác thực CAPTCHA chưa đúng. Vui lòng kiểm tra kỹ và nhập lại.' };
+    }
+
+    return { ok: true, nonce: String(decoded.n), exp: Number(decoded.exp), code: 'CAPTCHA_OK', error: '' };
+  } catch {
+    return { ok: false, code: 'CAPTCHA_INVALID', error: 'Không thể xác minh mã CAPTCHA. Vui lòng làm mới mã.' };
+  }
+}
+
+/**
+ * Optional canonical Cloudflare Turnstile server-side siteverify check
+ * (activated automatically when TURNSTILE_SECRET is bound in Worker secrets).
+ */
+export async function verifyCloudflareTurnstileToken({
+  secret = '',
+  token = '',
+  remoteIp = '',
+  expectedAction = 'login',
+  expectedHostnames = []
+} = {}) {
+  const cleanSecret = String(secret || '').trim();
+  const cleanToken = String(token || '').trim();
+  if (!cleanSecret) return { ok: true, skipped: true };
+  if (!cleanToken || cleanToken.length > 2048) {
+    return { ok: false, code: 'TURNSTILE_REQUIRED', error: 'Vui lòng hoàn tất xác minh Cloudflare Turnstile.' };
+  }
+  try {
+    const params = new URLSearchParams({ secret: cleanSecret, response: cleanToken });
+    if (remoteIp) params.set('remoteip', remoteIp);
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      signal: AbortSignal.timeout(10000),
+      body: params
+    });
+    if (!res.ok) return { ok: false, code: 'TURNSTILE_UPSTREAM', error: 'Không thể xác minh Turnstile. Vui lòng thử lại.' };
+    const result = await res.json();
+    const allowHosts = new Set((expectedHostnames || []).map((h) => String(h || '').trim().toLowerCase()).filter(Boolean));
+    if (
+      !result?.success ||
+      (expectedAction && result.action && result.action !== expectedAction) ||
+      (allowHosts.size > 0 && !allowHosts.has(String(result.hostname || '').toLowerCase()))
+    ) {
+      return { ok: false, code: 'TURNSTILE_FAILED', error: 'Xác minh chống bot Turnstile thất bại.' };
+    }
+    return { ok: true, skipped: false };
+  } catch {
+    return { ok: false, code: 'TURNSTILE_TIMEOUT', error: 'Hết thời gian xác minh chống bot Turnstile.' };
+  }
+}
+
+/**
+ * Evaluates password strength across 5 cryptographic/hygiene criteria.
+ */
+export function evaluatePasswordStrength(password = '') {
+  const pw = String(password || '');
+  const checks = {
+    length: pw.length >= 8,
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    digit: /[0-9]/.test(pw),
+    symbol: /[^A-Za-z0-9]/.test(pw)
+  };
+  const score = Object.values(checks).filter(Boolean).length;
+  const labelVi = score <= 1
+    ? 'Rất yếu'
+    : score === 2
+      ? 'Yếu'
+      : score === 3
+        ? 'Khá an toàn'
+        : score === 4
+          ? 'Mạnh'
+          : 'Siêu bảo mật';
+  return { score, labelVi, checks };
+}

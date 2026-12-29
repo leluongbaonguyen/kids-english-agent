@@ -8,6 +8,7 @@ import {
 } from './components/SystemVerticalSidebar.jsx';
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { NewYear2027FestiveOverlay } from './components/NewYear2027FestiveLayer.jsx';
+import { subscribeRoleRealtimeSync } from './services/roleRealtimeSync.js';
 import { applyNewYearThemeToDocument } from './services/newYearThemeEngine.js';
 import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
@@ -715,6 +716,26 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     // Purge legacy dynamic background config key from browsers
     try { localStorage.removeItem('system_bg_config_v1'); } catch { }
 
+    const unsubRoleSync = subscribeRoleRealtimeSync((evt) => {
+      if (isUnmounted || evt?.type !== 'role_sync_event') return;
+      if (!isAuthenticatedRef.current || isAdminWorkspaceRef.current) return;
+      const studentNoticeKinds = new Set([
+        'homework_assigned',
+        'homework_graded',
+        'teacher_note_updated',
+        'teacher_student_managed',
+        'parent_praise_sent',
+        'parent_controls_updated',
+        'parent_report_sent'
+      ]);
+      if (studentNoticeKinds.has(evt.eventKind) && evt.summaryVi) {
+        addToast(`⚡ ${evt.summaryVi}`, evt.eventKind === 'parent_praise_sent' || evt.eventKind === 'homework_graded' ? 'success' : 'info');
+        try {
+          window.dispatchEvent(new CustomEvent('kids-homework-refresh', { detail: evt }));
+        } catch {}
+      }
+    });
+
     const unsubLive = subscribeLiveSystemConfig((snap) => {
       setLiveConfig((prev) =>
         prev?.revision === snap?.revision &&
@@ -753,6 +774,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       cleanupAntiLag();
       cleanupAccountPersist();
       unsubLive();
+      unsubRoleSync();
     };
   }, []);
 
@@ -1414,6 +1436,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           isAdminView
         />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
+        <NewYear2027FestiveOverlay />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <Suspense fallback={<AppShellSkeleton />}>
@@ -1450,6 +1473,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
+        <NewYear2027FestiveOverlay />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <Suspense fallback={<AppShellSkeleton message="Đang mở cổng đăng nhập..." />}>
@@ -1564,6 +1588,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         />
         {renderSessionGuardModal()}
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
+        <NewYear2027FestiveOverlay />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <div className="relative z-10">
@@ -1612,6 +1637,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isTeacher && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
+        <NewYear2027FestiveOverlay />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <SectionErrorBoundary sectionName="TeacherWorkspace">
@@ -1634,6 +1660,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isParent && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
+        <NewYear2027FestiveOverlay />
         {renderSessionGuardModal()}
         {renderChildLockOverlays()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />

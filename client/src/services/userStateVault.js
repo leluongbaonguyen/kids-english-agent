@@ -4,6 +4,11 @@
  * AI chat threads, and recent action timeline survive reloads, tab closes, and browser restarts.
  */
 
+import {
+  publishIncomingRoleSyncEvent,
+  setRoleSyncWsConnected
+} from './roleRealtimeSync.js';
+
 const DB_NAME = 'KidsAcademyVaultDB';
 const DB_VERSION = 1;
 const STORE_KV = 'kv_backup';
@@ -1789,6 +1794,7 @@ function connectCloudVaultWebSocket() {
         ws.send(JSON.stringify({ type: 'vault_pull', since: hasCompletedInitialReconcile ? Math.max(0, meta.lastServerTime - 2000) : 0 }));
       } catch {}
       pushCloudVaultChanges({ keepalive: false }).catch(() => {});
+      setRoleSyncWsConnected(true);
       emitVaultEvent('kids-vault-updated', { kind: 'ws_connected' });
     };
 
@@ -1859,6 +1865,8 @@ function connectCloudVaultWebSocket() {
           try {
             window.dispatchEvent(new CustomEvent('kids-zoom-class-event', { detail: msg }));
           } catch {}
+        } else if (msg?.type === 'role_sync_event') {
+          publishIncomingRoleSyncEvent(msg);
         } else if (msg?.type === 'subscription_updated') {
           try {
             window.dispatchEvent(new CustomEvent('kids-subscription-ws-push', { detail: msg }));
@@ -1885,6 +1893,7 @@ function connectCloudVaultWebSocket() {
       if (vaultWsPingTimer) clearInterval(vaultWsPingTimer);
       vaultWs = null;
       lastWsMessageAt = 0;
+      setRoleSyncWsConnected(false);
       emitVaultEvent('kids-vault-updated', { kind: 'ws_disconnected' });
       if (ev?.code === 4001) {
         notifyVaultSessionRevoked('Phiên đăng nhập trên thiết bị này đã bị thu hồi.');

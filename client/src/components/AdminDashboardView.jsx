@@ -9,6 +9,7 @@ import {
   Trash2,
   Search,
   ShieldCheck,
+  ShieldAlert,
   Trash,
   RefreshCw,
   LogOut,
@@ -61,6 +62,7 @@ import { AdminEntityModals } from './AdminEntityModals.jsx';
 import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
+import AdminSuperFirewallPanel from './AdminSuperFirewallPanel.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
 import {
   BANNER_FONT_PRESETS,
@@ -135,6 +137,7 @@ const NAV_GROUPS = [
       { key: 'users', label: 'Tài Khoản & Gán 3 Con PH', icon: Users },
       { key: 'teacher_supervise', label: '👩‍🏫 Cổng GV & Kho 2.000', icon: FileText },
       { key: 'parent_supervise', label: '👨‍👩‍👧 Cổng PH & Biểu Đồ', icon: ShieldCheck },
+      { key: 'super_firewall', label: '🛡️ Siêu Tường Lửa & CAPTCHA', icon: ShieldAlert },
       { key: 'sessions_security', label: 'Thiết Bị & Bảo Mật', icon: Smartphone },
       { key: 'arena_control', label: 'Game 2–6 Ng & 300 Ải', icon: Gamepad2 },
       { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck }
@@ -1100,6 +1103,15 @@ export default function AdminDashboardView({
                     <div className="text-sm font-black text-white mt-0.5">Chọn 50 Linh Vật 2D Động</div>
                     <div className="text-[10px] text-amber-100/80 mt-0.5">Đã ẩn điều chỉnh ở Học Viên — Admin làm chủ 100%</div>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('super_firewall')}
+                    className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-950/90 to-amber-950/80 border border-rose-400/55 text-left hover:border-amber-200 cursor-pointer transition"
+                  >
+                    <div className="text-[10.5px] font-black text-rose-300 uppercase">🛡️ An Ninh Cấp Cao</div>
+                    <div className="text-sm font-black text-white mt-0.5">Siêu Tường Lửa &amp; CAPTCHA</div>
+                    <div className="text-[10px] text-rose-100/80 mt-0.5">WAF 7 lớp, chặn IP, chống bot &amp; 3 Tác Nhân live</div>
+                  </button>
                 </div>
 
                 <SuperAdminCommandPanel
@@ -1122,6 +1134,14 @@ export default function AdminDashboardView({
               <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-pink-200">Đang tải Trung Tâm Phụ Huynh...</div>}>
                 <AdminEmbeddedParentPortal currentUser={currentUser} addToast={addToast} />
               </Suspense>
+            )}
+
+            {/* ══════════════════ TAB 2D: SUPER EDGE FIREWALL & CAPTCHA SOC ══════════════════ */}
+            {activeTab === 'super_firewall' && (
+              <AdminSuperFirewallPanel
+                onRefreshSnapshot={() => loadFullSync(true)}
+                addToast={addToast}
+              />
             )}
 
             {/* ══════════════════ TAB 4B: TRILINGUAL VOICE & AUDIO DIAGNOSTICS CENTER ══════════════════ */}

@@ -1,14 +1,15 @@
 /* ============================================================================
- * v124NewYear2027SystemTheme.css
- * Full-System New Year 2027 Royal Festive Theme (Chào Xuân 2027 — Đinh Mùi)
+ * v124NewYear2027SystemTheme.css (Upgraded v128 — Tân Xuân Cổ Truyền & Học Thuật)
+ * Traditional Vietnamese Tết + Quốc Tử Giám Scholarly Aesthetic
  *
- * - Applies seamlessly across Cosmic Dark & Soft Daylight Pearl modes via
- *   `html[data-festive-theme="new_year_2027"]`
+ * - Đông Sơn Bronze Drum subtle watermark, Classical Red Lacquer Câu Đối Đỏ,
+ *   Mai/Đào Blossom Corners, Imperial Palace Lanterns (Phúc · Trí)
+ * - Dual palette: Cosmic Sơn Mài Đỏ Son – Vàng Kim & Daylight Giấy Dó Cổ Truyền
  * - Zero `backdrop-filter`, GPU-only `transform`/`opacity` keyframes (60 FPS!)
  * - Auto-pauses animations on `lite`/`calm` tier and hides overlay in Exam DND!
  * ============================================================================ */
 
-/* ---------- 1. FESTIVE OVERLAY (LANTERNS, BLOSSOMS, FIREWORKS, PETALS) ---------- */
+/* ---------- 1. FESTIVE OVERLAY (ĐÔNG SƠN, CÂU ĐỐI, LANTERNS, BLOSSOMS, PETALS) ---------- */
 .ny-2027-festive-overlay {
   z-index: 4;
   contain: layout style paint;
@@ -18,10 +19,28 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
   display: none !important;
 }
 
+.ny-dongson-watermark-anchor {
+  position: absolute;
+  top: -86px;
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0.085;
+  pointer-events: none;
+}
+
+.ny-dongson-drum-svg {
+  animation: nyDrumSlowSpin 120s linear infinite;
+  will-change: transform;
+}
+
+html[data-theme="daylight"] .ny-dongson-watermark-anchor {
+  opacity: 0.12;
+}
+
 .ny-blossom-branch {
   position: absolute;
   top: 0;
-  opacity: 0.88;
+  opacity: 0.9;
   filter: drop-shadow(0 4px 10px rgba(127, 29, 29, 0.35));
 }
 
@@ -39,7 +58,7 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
   transform-origin: 50% 0%;
   animation: nyLanternSway 4.8s ease-in-out infinite;
   will-change: transform;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .ny-lantern-left {
@@ -49,6 +68,88 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
 .ny-lantern-right {
   right: 10px;
   animation-delay: -2.2s;
+}
+
+/* Traditional Vertical Red Lacquer Calligraphy Scrolls (Ultra-Wide Desktop Margins Only) */
+.ny-couplet-scroll {
+  position: absolute;
+  top: 168px;
+  width: 44px;
+  opacity: 0.88;
+  pointer-events: none;
+}
+
+.ny-couplet-left {
+  left: 14px;
+}
+
+.ny-couplet-right {
+  right: 14px;
+}
+
+.ny-couplet-rod {
+  width: 48px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b45309, #fde047, #b45309);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.ny-couplet-body {
+  width: 38px;
+  padding: 10px 4px;
+  background: linear-gradient(180deg, #881337 0%, #b91c1c 50%, #7f1d1d 100%);
+  border-left: 1.5px solid rgba(253, 224, 71, 0.72);
+  border-right: 1.5px solid rgba(253, 224, 71, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 8px 20px rgba(69, 10, 10, 0.48);
+}
+
+.ny-couplet-seal {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid #fde047;
+  background: #fffbeb;
+  color: #991b1b;
+  font-family: Georgia, serif;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ny-couplet-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ny-couplet-line {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fef3c7;
+  text-shadow: 0 1px 2px rgba(69, 10, 10, 0.75);
+}
+
+.ny-couplet-lotus {
+  color: #fde047;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.ny-couplet-tassel {
+  width: 3px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047 0%, #dc2626 100%);
 }
 
 .ny-firework-burst {
@@ -69,6 +170,10 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
 }
 
 @media (max-width: 767px) {
+  .ny-dongson-watermark-anchor {
+    top: -110px;
+    opacity: 0.06;
+  }
   .ny-blossom-branch {
     width: 122px;
     height: 74px;
@@ -119,6 +224,11 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
   box-shadow: 0 0 8px rgba(253, 224, 71, 0.7);
 }
 
+@keyframes nyDrumSlowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 @keyframes nyLanternSway {
   0%, 100% { transform: rotate(-4.5deg); }
   50% { transform: rotate(4.5deg); }
@@ -149,9 +259,11 @@ html[data-exam-dnd="true"] .ny-2027-festive-overlay {
 html[data-perf-tier="lite"] .ny-lantern-anchor,
 html[data-perf-tier="lite"] .ny-firework-burst,
 html[data-perf-tier="lite"] .ny-petal,
+html[data-perf-tier="lite"] .ny-dongson-drum-svg,
 html[data-fx-mode="calm"] .ny-lantern-anchor,
 html[data-fx-mode="calm"] .ny-firework-burst,
-html[data-fx-mode="calm"] .ny-petal {
+html[data-fx-mode="calm"] .ny-petal,
+html[data-fx-mode="calm"] .ny-dongson-drum-svg {
   animation: none !important;
 }
 
@@ -160,33 +272,33 @@ html[data-fx-mode="calm"] .ny-petal {
   display: none !important;
 }
 
-/* ---------- 2. SYSTEM-WIDE NEW YEAR 2027 PALETTE (COSMIC DARK ROYAL CRIMSON-GOLD) ---------- */
+/* ---------- 2. SYSTEM-WIDE TÂN XUÂN PALETTE (COSMIC SƠN MÀI ĐỎ SON – VÀNG KIM) ---------- */
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] {
-  --ny-bg-velvet: #1b0816;
-  --ny-surface-card: #240c1f;
+  --ny-bg-velvet: #1b0714;
+  --ny-surface-card: #260b1d;
   --ny-gold: #fbbf24;
   --ny-crimson: #dc2626;
-  --ny-border-gold: rgba(251, 191, 36, 0.56);
+  --ny-border-gold: rgba(251, 191, 36, 0.58);
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] body {
   background:
-    radial-gradient(ellipse 68% 45% at 12% 8%, rgba(220, 38, 38, 0.24) 0%, transparent 66%),
-    radial-gradient(ellipse 62% 44% at 88% 10%, rgba(245, 158, 11, 0.18) 0%, transparent 66%),
+    radial-gradient(ellipse 68% 45% at 12% 8%, rgba(220, 38, 38, 0.25) 0%, transparent 66%),
+    radial-gradient(ellipse 62% 44% at 88% 10%, rgba(245, 158, 11, 0.19) 0%, transparent 66%),
     radial-gradient(ellipse 56% 42% at 50% 96%, rgba(190, 24, 93, 0.22) 0%, transparent 72%),
-    linear-gradient(160deg, #1a0715 0%, #260a1c 48%, #16071c 100%) !important;
+    linear-gradient(160deg, #190613 0%, #27091b 48%, #15061a 100%) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-header="true"] {
-  background: linear-gradient(90deg, #3a0819 0%, #520c22 50%, #3a0819 100%) !important;
-  border-color: rgba(251, 191, 36, 0.72) !important;
-  box-shadow: 0 6px 22px rgba(127, 29, 29, 0.5) !important;
+  background: linear-gradient(90deg, #3c0819 0%, #560d23 50%, #3c0819 100%) !important;
+  border-color: rgba(251, 191, 36, 0.74) !important;
+  box-shadow: 0 6px 22px rgba(127, 29, 29, 0.52) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-dock="true"] {
-  background: linear-gradient(180deg, #3c091a 0%, #240715 100%) !important;
-  border-top: 2px solid rgba(251, 191, 36, 0.72) !important;
-  box-shadow: 0 -6px 22px rgba(127, 29, 29, 0.52) !important;
+  background: linear-gradient(180deg, #3e091b 0%, #240715 100%) !important;
+  border-top: 2px solid rgba(251, 191, 36, 0.74) !important;
+  box-shadow: 0 -6px 22px rgba(127, 29, 29, 0.54) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-solid-mobile-dock="true"] [data-dock-active="true"] {
@@ -205,26 +317,26 @@ html[data-festive-theme="new_year_2027"][data-theme="cosmic"] .rose-btn-primary 
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] .kawaii-kpi-card,
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-admin-pinned-sidebar="true"],
 html[data-festive-theme="new_year_2027"][data-theme="cosmic"] [data-admin-pinned-mobile-nav="true"] {
-  border-color: rgba(251, 191, 36, 0.52) !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
 }
 
-/* ---------- 3. SYSTEM-WIDE NEW YEAR 2027 PALETTE (SOFT DAYLIGHT SPRING IVORY-PEACH-GOLD) ---------- */
+/* ---------- 3. SYSTEM-WIDE TÂN XUÂN PALETTE (DAYLIGHT GIẤY DÓ CỔ TRUYỀN – SON ĐỎ – VÀNG) ---------- */
 html[data-festive-theme="new_year_2027"][data-theme="daylight"] body {
   background:
-    radial-gradient(ellipse 64% 44% at 10% 8%, rgba(251, 191, 36, 0.2) 0%, transparent 66%),
+    radial-gradient(ellipse 64% 44% at 10% 8%, rgba(251, 191, 36, 0.22) 0%, transparent 66%),
     radial-gradient(ellipse 62% 44% at 90% 10%, rgba(244, 114, 182, 0.18) 0%, transparent 66%),
-    linear-gradient(160deg, #fffaf2 0%, #fff1eb 52%, #fef8ec 100%) !important;
+    linear-gradient(160deg, #fffaf0 0%, #fff1e8 52%, #fef7e8 100%) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-header="true"] {
-  background: #fff8ee !important;
-  border-color: rgba(217, 119, 6, 0.58) !important;
+  background: #fff8ec !important;
+  border-color: rgba(217, 119, 6, 0.62) !important;
   box-shadow: 0 5px 18px rgba(180, 83, 9, 0.16) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-dock="true"] {
-  background: #fff9f0 !important;
-  border-top: 2px solid rgba(217, 119, 6, 0.62) !important;
+  background: #fff9ee !important;
+  border-top: 2px solid rgba(217, 119, 6, 0.65) !important;
 }
 
 html[data-festive-theme="new_year_2027"][data-theme="daylight"] [data-solid-mobile-dock="true"] [data-dock-active="true"] {

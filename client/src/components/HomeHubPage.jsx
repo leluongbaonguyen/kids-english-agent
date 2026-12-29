@@ -45,6 +45,7 @@ import MobileNativeHomeApp from './MobileNativeHomeApp.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
 import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
+import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import {
@@ -884,6 +885,7 @@ export default function HomeHubPage({
 
       {/* NEW YEAR 2027 FESTIVE COUNTDOWN & LUCKY RED ENVELOPE (+ 50 Mascots Strip ONLY for System Ops/Admin — hidden from students!) */}
       <NewYear2027GreetingCard compact addToast={addToast} />
+      <RoleActorSyncBanner activeActorRole="student" compact />
       {canAccessSystemOps && <Mascot50ShowcaseStrip addToast={addToast} />}
 
       {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET STUDIO & EXCLUSIVE 3-TIER COURSES */}

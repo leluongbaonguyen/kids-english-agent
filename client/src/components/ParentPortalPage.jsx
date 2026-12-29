@@ -27,6 +27,8 @@ import {
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
+import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import { subscribeRoleRealtimeSync } from '../services/roleRealtimeSync.js';
 
 const PARENT_NAV_ITEMS = [
   { id: 'overview', icon: '💖', short: 'Hồ Sơ Con', label: 'Hồ Sơ & Biểu Đồ Của Con' },
@@ -103,6 +105,30 @@ export default function ParentPortalPage({
   useEffect(() => {
     loadParentData();
   }, [loadParentData]);
+
+  // Instant 3-Actor Realtime Sync: auto-refresh parent console when teacher grades/assigns/reports or child finishes lessons
+  useEffect(() => {
+    if (!hasParentAccess) return undefined;
+    return subscribeRoleRealtimeSync((evt) => {
+      if (evt?.type !== 'role_sync_event') return;
+      const interesting = new Set([
+        'homework_assigned',
+        'homework_graded',
+        'homework_submitted',
+        'student_progress_live',
+        'parent_report_sent',
+        'teacher_note_updated',
+        'teacher_student_managed',
+        'parent_link_updated'
+      ]);
+      if (interesting.has(evt.eventKind)) {
+        loadParentData();
+        if (evt.actorRole !== 'parent' && evt.summaryVi) {
+          addToast?.(`⚡ ${evt.summaryVi}`, 'info');
+        }
+      }
+    });
+  }, [hasParentAccess, loadParentData, addToast]);
 
   const children = overview?.children || [];
   const activeChild = children.find((c) => c.id === selectedChildId) || children[0] || null;
@@ -405,6 +431,7 @@ export default function ParentPortalPage({
 
   const mainContent = !activeChild ? (
     <div data-parent-portal="true" className="space-y-4">
+      <RoleActorSyncBanner activeActorRole="parent" />
       {familyLinkBar}
       <div className="parent-card p-6 text-center space-y-2">
         <div className="text-3xl">👨‍👩‍👧</div>
@@ -416,6 +443,7 @@ export default function ParentPortalPage({
     </div>
   ) : (
     <div data-parent-portal="true" data-parent-child-console="true" className="space-y-4">
+      <RoleActorSyncBanner activeActorRole="parent" />
       {familyLinkBar}
 
       {/* ==================== TAB 1: CHILD OVERVIEW, CHARTS & FAMILY ENCOURAGEMENT ==================== */}
