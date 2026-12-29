@@ -464,7 +464,7 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
     allowStudyAbroad: (!enforceKidsRestriction && (stage === 'stage_3_hs_uni' || stage === 'stage_4_pro_abroad')) || isVipFullUnlock || Boolean(rawPerms.allowStudyAbroad),
     permissions: rawPerms,
     canViewTab(tabId) {
-      if (!tabId || tabId === 'home' || tabId === 'phonetics' || tabId === 'daily_planner') return true;
+      if (!tabId || tabId === 'home' || tabId === 'phonetics' || tabId === 'daily_planner' || tabId === 'iphone_adblock') return true;
       if (vipFullAllModulesMode) return true;
       return visibleTabSet.has(tabId);
     },

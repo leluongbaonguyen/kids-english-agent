@@ -19,7 +19,8 @@ import {
   Calendar,
   Flame,
   Star,
-  Droplets
+  Droplets,
+  ShieldCheck
 } from 'lucide-react';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
@@ -744,24 +745,44 @@ export default function MobileNativeHomeApp({
           </div>
         )}
 
-        {/* Dedicated Personal Planner Quick Pill (Minh Anh account only) */}
+        {/* Dedicated Personal Planner & iPhone AdBlock Shield Quick Pills (Minh Anh account only) */}
         {canUseDailyPlanner && (
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('daily_planner')}
-            className="mob-app-card w-full px-3.5 py-2.5 rounded-[18px] border border-pink-300/40 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.98]"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-400 to-amber-300 text-slate-950 flex items-center justify-center shrink-0">
-                <Calendar className="w-4 h-4" strokeWidth={2.4} />
+          <div className="space-y-2">
+            <button
+              type="button"
+              data-mobile-minhanh-adblock-pill="true"
+              onClick={() => onNavigateTab?.('iphone_adblock')}
+              className="mob-app-card w-full px-3.5 py-2.5 rounded-[18px] border border-emerald-400/55 bg-emerald-950/35 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-950 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" strokeWidth={2.5} />
+                </span>
+                <span className="text-left min-w-0">
+                  <span className="block text-[12px] font-black text-emerald-100 truncate">🛡️ Chặn Quảng Cáo iPhone (Mọi App)</span>
+                  <span className="block text-[10px] text-emerald-200/85 truncate">Cài hồ sơ .mobileconfig 1 chạm · Chặn QC mở app &amp; game</span>
+                </span>
               </span>
-              <span className="text-left min-w-0">
-                <span className="block text-[12px] font-black text-white truncate">Kế Hoạch Hằng Ngày</span>
-                <span className="block text-[10px] text-pink-200/85 truncate">Lịch học, dinh dưỡng &amp; chuông nhắc cute</span>
+              <ArrowRight className="w-4 h-4 text-emerald-300 shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('daily_planner')}
+              className="mob-app-card w-full px-3.5 py-2.5 rounded-[18px] border border-pink-300/40 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-400 to-amber-300 text-slate-950 flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" strokeWidth={2.4} />
+                </span>
+                <span className="text-left min-w-0">
+                  <span className="block text-[12px] font-black text-white truncate">Kế Hoạch Hằng Ngày</span>
+                  <span className="block text-[10px] text-pink-200/85 truncate">Lịch học, dinh dưỡng &amp; chuông nhắc cute</span>
+                </span>
               </span>
-            </span>
-            <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
-          </button>
+              <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
+            </button>
+          </div>
         )}
       </section>
 

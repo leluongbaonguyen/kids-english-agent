@@ -50,6 +50,19 @@ import {
   isVaultKeyAllowedForUser
 } from './securityHelpers.js';
 
+import {
+  IOS_ADBLOCK_VERSION,
+  IOS_ADBLOCK_UPSTREAMS,
+  IOS_ADBLOCK_MODES,
+  IOS_ADBLOCK_CATEGORY_CATALOG,
+  IOS_ADBLOCK_PRESETS,
+  CORE_SAFE_ALLOWLIST,
+  getDefaultIosAdblockCategories,
+  generateShieldKey,
+  sanitizeIosAdblockConfig,
+  getCuratedBlocklistStats
+} from './iosAdblockEngine.js';
+
 const VALID_KAWAII_BACKDROP_IDS = new Set([
   'cosmic_velvet_dream',
   'starlight_unicorn_nebula',
@@ -594,6 +607,24 @@ export class SystemAdminDO extends DurableObject {
         completed_dates_json TEXT DEFAULT '[]',
         updated_at TEXT NOT NULL,
         PRIMARY KEY (owner_id, id)
+      );
+
+      CREATE TABLE IF NOT EXISTS ios_adblock_profiles (
+        owner_id TEXT PRIMARY KEY,
+        shield_key TEXT UNIQUE NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'kids_edge_shield',
+        upstream_id TEXT NOT NULL DEFAULT 'adguard_family',
+        nextdns_id TEXT DEFAULT '',
+        categories_json TEXT NOT NULL DEFAULT '{}',
+        custom_blacklist_json TEXT NOT NULL DEFAULT '[]',
+        custom_whitelist_json TEXT NOT NULL DEFAULT '[]',
+        exclude_wifi_ssids_json TEXT NOT NULL DEFAULT '[]',
+        disable_on_cellular INTEGER NOT NULL DEFAULT 0,
+        total_queries INTEGER NOT NULL DEFAULT 0,
+        total_blocked INTEGER NOT NULL DEFAULT 0,
+        category_hits_json TEXT NOT NULL DEFAULT '{}',
+        recent_blocks_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -4369,6 +4400,218 @@ export class SystemAdminDO extends DurableObject {
     const key = String(ownerId || 'global');
     sql.exec('DELETE FROM daily_planner_items WHERE id = ? AND owner_id = ?', String(itemId), key);
     return { ok: true, deletedId: itemId };
+  }
+
+  // ============================================================================
+  // iPHONE SYSTEM-WIDE ADBLOCK SHIELD (STRICTLY MINH ANH & ADMIN MANAGEMENT, v139)
+  // ============================================================================
+  _ensureIosAdblockRow(ownerId = 'minh_anh') {
+    const sql = this.ctx.storage.sql;
+    const owner = String(ownerId || 'minh_anh').trim() || 'minh_anh';
+    const existing = sql
+      .exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', owner)
+      .toArray()[0];
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    const shieldKey = generateShieldKey(16);
+    const defaultCats = getDefaultIosAdblockCategories();
+    sql.exec(
+      `INSERT OR IGNORE INTO ios_adblock_profiles
+        (owner_id, shield_key, mode, upstream_id, nextdns_id, categories_json, custom_blacklist_json, custom_whitelist_json, exclude_wifi_ssids_json, disable_on_cellular, total_queries, total_blocked, category_hits_json, recent_blocks_json, updated_at)
+       VALUES (?, ?, 'kids_edge_shield', 'adguard_family', '', ?, '[]', '[]', '[]', 0, 0, 0, '{}', '[]', ?)`,
+      owner,
+      shieldKey,
+      JSON.stringify(defaultCats),
+      now
+    );
+    return sql.exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', owner).one();
+  }
+
+  _formatIosAdblockRow(row) {
+    if (!row) return null;
+    const safeParse = (txt, fallback) => {
+      try {
+        const v = JSON.parse(txt);
+        return v ?? fallback;
+      } catch {
+        return fallback;
+      }
+    };
+    const config = sanitizeIosAdblockConfig({
+      mode: row.mode,
+      upstreamId: row.upstream_id,
+      nextdnsId: row.nextdns_id,
+      categories: safeParse(row.categories_json, getDefaultIosAdblockCategories()),
+      customBlacklist: safeParse(row.custom_blacklist_json, []),
+      customWhitelist: safeParse(row.custom_whitelist_json, []),
+      excludeWifiSsids: safeParse(row.exclude_wifi_ssids_json, []),
+      disableOnCellular: Boolean(row.disable_on_cellular)
+    });
+    const categoryHits = safeParse(row.category_hits_json, {});
+    const recentBlocks = safeParse(row.recent_blocks_json, []);
+    return {
+      ok: true,
+      version: IOS_ADBLOCK_VERSION,
+      ownerId: row.owner_id,
+      shieldKey: row.shield_key,
+      config,
+      stats: {
+        totalQueries: Number(row.total_queries || 0),
+        totalBlocked: Number(row.total_blocked || 0),
+        blockRatePct:
+          Number(row.total_queries || 0) > 0
+            ? Math.min(100, Math.round((Number(row.total_blocked || 0) / Number(row.total_queries || 1)) * 100))
+            : 0,
+        categoryHits: categoryHits && typeof categoryHits === 'object' ? categoryHits : {},
+        recentBlocks: Array.isArray(recentBlocks) ? recentBlocks.slice(0, 40) : []
+      },
+      catalog: {
+        modes: IOS_ADBLOCK_MODES,
+        upstreams: Object.values(IOS_ADBLOCK_UPSTREAMS),
+        categories: IOS_ADBLOCK_CATEGORY_CATALOG.map((c) => ({
+          id: c.id,
+          icon: c.icon,
+          label: c.label,
+          desc: c.desc,
+          severity: c.severity,
+          defaultEnabled: c.defaultEnabled,
+          domainCount: c.domains.length,
+          sampleDomains: c.domains.slice(0, 6)
+        })),
+        presets: IOS_ADBLOCK_PRESETS,
+        coreSafeCount: CORE_SAFE_ALLOWLIST.length,
+        blocklistStats: getCuratedBlocklistStats()
+      },
+      updatedAt: row.updated_at
+    };
+  }
+
+  getIosAdblockProfile(ownerId = 'minh_anh') {
+    const row = this._ensureIosAdblockRow(ownerId);
+    return this._formatIosAdblockRow(row);
+  }
+
+  getIosAdblockProfileByKey(shieldKey = '') {
+    const cleanKey = String(shieldKey || '').trim();
+    if (!cleanKey) return null;
+    const row = this.ctx.storage.sql
+      .exec('SELECT * FROM ios_adblock_profiles WHERE shield_key = ?', cleanKey)
+      .toArray()[0];
+    if (!row) return null;
+    return this._formatIosAdblockRow(row);
+  }
+
+  updateIosAdblockProfile(ownerId = 'minh_anh', patch = {}) {
+    const sql = this.ctx.storage.sql;
+    const current = this._ensureIosAdblockRow(ownerId);
+    const formatted = this._formatIosAdblockRow(current);
+    const merged = sanitizeIosAdblockConfig({
+      ...formatted.config,
+      ...(patch && typeof patch === 'object' ? patch : {}),
+      categories: {
+        ...formatted.config.categories,
+        ...(patch?.categories && typeof patch.categories === 'object' ? patch.categories : {})
+      }
+    });
+    const now = new Date().toISOString();
+    sql.exec(
+      `UPDATE ios_adblock_profiles
+       SET mode = ?, upstream_id = ?, nextdns_id = ?, categories_json = ?, custom_blacklist_json = ?, custom_whitelist_json = ?, exclude_wifi_ssids_json = ?, disable_on_cellular = ?, updated_at = ?
+       WHERE owner_id = ?`,
+      merged.mode,
+      merged.upstreamId,
+      merged.nextdnsId,
+      JSON.stringify(merged.categories),
+      JSON.stringify(merged.customBlacklist),
+      JSON.stringify(merged.customWhitelist),
+      JSON.stringify(merged.excludeWifiSsids),
+      merged.disableOnCellular ? 1 : 0,
+      now,
+      current.owner_id
+    );
+    const updated = sql.exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', current.owner_id).one();
+    try {
+      this._writeAudit(current.owner_id, 'ios_adblock_update', `mode=${merged.mode};upstream=${merged.upstreamId}`);
+    } catch {}
+    return this._formatIosAdblockRow(updated);
+  }
+
+  recordIosAdblockTelemetry(shieldKey = '', events = []) {
+    const sql = this.ctx.storage.sql;
+    const cleanKey = String(shieldKey || '').trim();
+    if (!cleanKey || !Array.isArray(events) || events.length === 0) return { ok: false };
+    const row = sql
+      .exec('SELECT owner_id, total_queries, total_blocked, category_hits_json, recent_blocks_json FROM ios_adblock_profiles WHERE shield_key = ?', cleanKey)
+      .toArray()[0];
+    if (!row) return { ok: false };
+
+    let totalQueries = Number(row.total_queries || 0);
+    let totalBlocked = Number(row.total_blocked || 0);
+    let categoryHits = {};
+    let recentBlocks = [];
+    try { categoryHits = JSON.parse(row.category_hits_json || '{}') || {}; } catch {}
+    try { recentBlocks = JSON.parse(row.recent_blocks_json || '[]') || []; } catch {}
+
+    for (const ev of events) {
+      totalQueries += Math.max(1, Number(ev?.queries || 1));
+      if (ev?.blocked) {
+        totalBlocked += 1;
+        const cat = String(ev.category || 'upstream_adguard');
+        categoryHits[cat] = Number(categoryHits[cat] || 0) + 1;
+        if (ev.domain) {
+          recentBlocks.unshift({
+            domain: String(ev.domain).slice(0, 140),
+            category: cat,
+            rule: String(ev.matchedRule || cat).slice(0, 100),
+            at: ev.at || new Date().toISOString()
+          });
+        }
+      }
+    }
+    if (recentBlocks.length > 40) recentBlocks = recentBlocks.slice(0, 40);
+
+    sql.exec(
+      `UPDATE ios_adblock_profiles
+       SET total_queries = ?, total_blocked = ?, category_hits_json = ?, recent_blocks_json = ?
+       WHERE owner_id = ?`,
+      totalQueries,
+      totalBlocked,
+      JSON.stringify(categoryHits),
+      JSON.stringify(recentBlocks),
+      row.owner_id
+    );
+    return { ok: true, totalQueries, totalBlocked };
+  }
+
+  resetIosAdblockStats(ownerId = 'minh_anh') {
+    const sql = this.ctx.storage.sql;
+    const current = this._ensureIosAdblockRow(ownerId);
+    const now = new Date().toISOString();
+    sql.exec(
+      `UPDATE ios_adblock_profiles
+       SET total_queries = 0, total_blocked = 0, category_hits_json = '{}', recent_blocks_json = '[]', updated_at = ?
+       WHERE owner_id = ?`,
+      now,
+      current.owner_id
+    );
+    const updated = sql.exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', current.owner_id).one();
+    return this._formatIosAdblockRow(updated);
+  }
+
+  rotateIosAdblockKey(ownerId = 'minh_anh') {
+    const sql = this.ctx.storage.sql;
+    const current = this._ensureIosAdblockRow(ownerId);
+    const nextKey = generateShieldKey(16);
+    const now = new Date().toISOString();
+    sql.exec(
+      'UPDATE ios_adblock_profiles SET shield_key = ?, updated_at = ? WHERE owner_id = ?',
+      nextKey,
+      now,
+      current.owner_id
+    );
+    const updated = sql.exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', current.owner_id).one();
+    return this._formatIosAdblockRow(updated);
   }
 
   async getOrCreateVapidKeys() {

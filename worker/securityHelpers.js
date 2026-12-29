@@ -508,6 +508,10 @@ export function inspectRequestWithSuperWaf(request, urlObj = null, options = {})
   const method = String(request.method || 'GET').toUpperCase();
   const shieldMode = String(options.shieldMode || 'standard').toLowerCase();
   const pathname = url.pathname || '/';
+  // RFC 8484 binary DNS-over-HTTPS wire query endpoint (protected by secret shieldKey & strict binary parser)
+  if (pathname === '/api/v1/ios-adblock/dns-query') {
+    return { blocked: false, ruleId: '', severity: 'none', threatScore: 0, reasonVi: '' };
+  }
   const rawSearch = url.search || '';
   const fullTarget = `${pathname}${rawSearch}`;
   const ua = String(request.headers?.get?.('User-Agent') || '');

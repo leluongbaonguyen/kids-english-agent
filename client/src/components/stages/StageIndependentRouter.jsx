@@ -1,4 +1,5 @@
-import { Eye, Crown } from 'lucide-react';
+import { Eye, Crown, ShieldCheck } from 'lucide-react';
+import { isMinhAnhPlannerAccount } from '../../services/accountSessionEngine.js';
 import {
   LEARNER_STAGES_CATALOG,
   useLearnerStageAccess,
@@ -192,6 +193,35 @@ export default function StageIndependentRouter({
 
       {/* Opulent Tân Xuân Đinh Mùi 2027 Greeting Card + Bé Kim Dương Mascot + Daily Lì Xì + 3-Lang Câu Đối */}
       <NewYear2027GreetingCard addToast={addToast} />
+
+      {/* Exclusive Nguyễn Ngọc Minh Anh iPhone System-Wide AdBlock Shield Shortcut Strip */}
+      {isMinhAnhPlannerAccount(currentUser) && (
+        <div
+          data-desktop-minhanh-adblock-strip="true"
+          className="rounded-2xl border-2 border-emerald-400/50 bg-gradient-to-r from-emerald-950/85 via-teal-950/80 to-slate-950/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-950 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" strokeWidth={2.5} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-[13px] font-black text-emerald-100 truncate">
+                🛡️ Khiên Chặn Quảng Cáo Tất Cả App Trên iPhone — Riêng Minh Anh
+              </div>
+              <div className="text-[10.5px] text-emerald-200/85 truncate">
+                Cài hồ sơ DNS mã hóa Apple (.mobileconfig) · Quét QR bằng Camera iPhone · Chặn QC mở app, game &amp; Safari 24/7
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.('iphone_adblock')}
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 font-black text-xs cursor-pointer hover:brightness-110 active:scale-95 transition shrink-0"
+          >
+            📲 Mở Khiên iPhone →
+          </button>
+        </div>
+      )}
 
       {/* Render STRICTLY the 1 independent workspace matching activeStage */}
       {activeStage === 'stage_1_kids' && <Stage1KidsWorld {...sharedProps} />}

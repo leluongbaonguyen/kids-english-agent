@@ -97,6 +97,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
       { id: 'teacher_portal', icon: '👩‍🏫', label: 'Cổng Giáo Viên', desc: 'Lớp học, giao & chấm bài, nhận xét & Zoom', badge: 'GV', allowedRoles: ['teacher', 'admin'] },
       { id: 'parent_portal', icon: '👨‍👩‍👧', label: 'Cổng Phụ Huynh', desc: 'Tiến độ con, giờ học, giáo viên & VietQR', badge: 'PH', allowedRoles: ['parent', 'admin'] },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch & Lịch Học', desc: 'Lịch trình, dinh dưỡng & chuông nhắc', minhAnhOnly: true },
+      { id: 'iphone_adblock', icon: '🛡️', label: 'Chặn Quảng Cáo iPhone', desc: 'Khiên DNS chặn quảng cáo mọi app iOS', badge: 'iOS', minhAnhOrAdminOnly: true },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' }
     ]
   },
@@ -520,6 +521,7 @@ function SystemVerticalSidebarInner({
     return SIDEBAR_ROUTE_GROUPS.map((group) => {
       const scoped = group.items.filter((item) => {
         if (item.minhAnhOnly && !canUseDailyPlanner) return false;
+        if (item.minhAnhOrAdminOnly && !canUseDailyPlanner && userRole !== 'admin') return false;
         if (Array.isArray(item.allowedRoles) && !item.allowedRoles.includes(userRole)) return false;
         if (!stageAccess.vipFullAllModulesMode && !stageAccess.canViewTab(item.id)) return false;
         return true;

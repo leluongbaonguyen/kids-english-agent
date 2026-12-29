@@ -20,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scale,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   StickyNote,
@@ -589,6 +590,15 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <LivePlannerClock />
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('iphone_adblock')}
+              className="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+              title="Mở Khiên Chặn Quảng Cáo Tất Cả App Trên iPhone"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Chặn QC iPhone</span>
+            </button>
             <button
               type="button"
               onClick={() => openQuickNoteAppShortcut({ source: 'daily_planner' })}

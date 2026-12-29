@@ -35,6 +35,16 @@ import {
   withDoConcurrencyGuard,
   getEdgeScaleStats
 } from './edgeScaleGuard.js';
+import {
+  IOS_ADBLOCK_UPSTREAMS,
+  sanitizeIosAdblockConfig,
+  evaluateDomainPolicy,
+  decodeBase64UrlToBytes,
+  parseDnsWireQuery,
+  buildBlockedDnsWireResponse,
+  resolveProfileTarget,
+  buildIosMobileConfigXml
+} from './iosAdblockEngine.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -153,6 +163,67 @@ function checkRateLimit(request, scope, maxRequests, windowMs) {
     return { allowed: false, retryAfterSec };
   }
   return { allowed: true, retryAfterSec: 0 };
+}
+
+// Short edge cache for Minh Anh's iOS AdBlock DoH Shield profile (keeps iPhone DNS latency < 10ms)
+const IOS_ADBLOCK_KEY_CACHE = new Map();
+const IOS_ADBLOCK_KEY_CACHE_TTL_MS = 12000;
+
+async function getCachedIosAdblockByKey(getAdminStub, shieldKey) {
+  const cleanKey = String(shieldKey || '').trim();
+  if (!cleanKey) return null;
+  const cached = IOS_ADBLOCK_KEY_CACHE.get(cleanKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.profile;
+  const profile = await getAdminStub().getIosAdblockProfileByKey(cleanKey);
+  if (profile) {
+    if (IOS_ADBLOCK_KEY_CACHE.size > 32) IOS_ADBLOCK_KEY_CACHE.clear();
+    IOS_ADBLOCK_KEY_CACHE.set(cleanKey, { profile, expiresAt: Date.now() + IOS_ADBLOCK_KEY_CACHE_TTL_MS });
+  }
+  return profile;
+}
+
+function invalidateIosAdblockKeyCache(shieldKey = '') {
+  if (shieldKey) IOS_ADBLOCK_KEY_CACHE.delete(String(shieldKey).trim());
+  else IOS_ADBLOCK_KEY_CACHE.clear();
+}
+
+function isDnsWireZeroBlockedResponse(bytes) {
+  // Detects standard 0.0.0.0 IPv4 or NXDOMAIN responses returned by upstream adblock resolvers (AdGuard/Control D)
+  if (!(bytes instanceof Uint8Array) || bytes.length < 12) return false;
+  const rcode = bytes[3] & 0x0f;
+  if (rcode === 3) return true; // NXDOMAIN
+  const anCount = (bytes[6] << 8) | bytes[7];
+  if (anCount >= 1 && bytes.length >= 16) {
+    // Check last 4 bytes of single A record response for 0.0.0.0
+    const tail = bytes.subarray(bytes.length - 4);
+    if (tail[0] === 0 && tail[1] === 0 && tail[2] === 0 && tail[3] === 0) {
+      // Ensure RDLENGTH right before the 4 zero bytes is 0x0004 (IPv4 A record)
+      if (bytes.length >= 18 && bytes[bytes.length - 6] === 0x00 && bytes[bytes.length - 5] === 0x04) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function forwardDohWireToUpstream(upstreamUrl, queryBytes) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2600);
+  try {
+    const res = await fetch(upstreamUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/dns-message',
+        'Accept': 'application/dns-message'
+      },
+      body: queryBytes,
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstream HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ============================================================================
@@ -1632,6 +1703,160 @@ export default {
     // Helper: deterministic primary SystemAdminDO stub (hoisted for Edge Super WAF + Auth + Sync)
     const getAdminStub = () => env.SYSTEM_ADMIN.getByName('primary-production-system');
 
+    // 0.0A ULTRA-FAST RFC 8484 DNS-OVER-HTTPS (DoH) ENDPOINT FOR MINH ANH'S iPHONE ADBLOCK SHIELD (v139)
+    // Placed ahead of browser WAF/security-policy roundtrip so iPhone system-wide DNS resolves in < 10ms!
+    if (url.pathname === '/api/v1/ios-adblock/dns-query') {
+      if (method !== 'GET' && method !== 'POST') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const shieldKey = (url.searchParams.get('k') || '').trim();
+      if (!shieldKey || shieldKey.length < 8) {
+        return new Response('Missing or invalid Minh Anh Shield Key', { status: 403 });
+      }
+      try {
+        const profile = await getCachedIosAdblockByKey(getAdminStub, shieldKey);
+        if (!profile) {
+          return new Response('Shield Key not found', { status: 403 });
+        }
+
+        let queryBytes;
+        if (method === 'GET') {
+          const dnsParam = url.searchParams.get('dns') || '';
+          if (!dnsParam || dnsParam.length > 2048) {
+            return new Response('Invalid dns parameter', { status: 400 });
+          }
+          queryBytes = decodeBase64UrlToBytes(dnsParam);
+        } else {
+          const ab = await request.arrayBuffer();
+          if (ab.byteLength < 12 || ab.byteLength > 4096) {
+            return new Response('Invalid DNS wire payload', { status: 400 });
+          }
+          queryBytes = new Uint8Array(ab);
+        }
+
+        const parsed = parseDnsWireQuery(queryBytes);
+        if (!parsed.ok) {
+          // Malformed packet: safely forward raw query to Cloudflare 1.1.1.1
+          const fallbackBytes = await forwardDohWireToUpstream('https://cloudflare-dns.com/dns-query', queryBytes);
+          return new Response(fallbackBytes, {
+            status: 200,
+            headers: { 'Content-Type': 'application/dns-message', 'Cache-Control': 'no-store' }
+          });
+        }
+
+        const verdict = evaluateDomainPolicy(parsed.domain, profile.config);
+        if (verdict.action === 'block') {
+          const blockedBytes = buildBlockedDnsWireResponse(queryBytes, parsed);
+          ctx?.waitUntil?.(
+            getAdminStub()
+              .recordIosAdblockTelemetry(shieldKey, [
+                {
+                  queries: 1,
+                  blocked: true,
+                  domain: parsed.domain,
+                  category: verdict.category,
+                  matchedRule: verdict.matchedRule,
+                  at: new Date().toISOString()
+                }
+              ])
+              .catch(() => {})
+          );
+          return new Response(blockedBytes, {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/dns-message',
+              'Cache-Control': 'max-age=300',
+              'X-Kids-AdBlock': `BLOCKED:${verdict.category}`
+            }
+          });
+        }
+
+        // Allowed locally: forward to unfiltered 1.1.1.1 if Custom Whitelist / Apple Core Safe,
+        // otherwise forward to selected Upstream AdBlock resolver (AdGuard Family / Control D / Cloudflare Family)
+        // with automatic fail-safe fallback to 1.1.1.1 so iPhone NEVER loses internet!
+        const selectedUp = IOS_ADBLOCK_UPSTREAMS[profile.config.upstreamId] || IOS_ADBLOCK_UPSTREAMS.adguard_family;
+        const primaryUrl = verdict.bypassUpstreamFilter
+          ? 'https://cloudflare-dns.com/dns-query'
+          : selectedUp.dohUrl;
+
+        let upstreamRespBytes;
+        try {
+          upstreamRespBytes = await forwardDohWireToUpstream(primaryUrl, queryBytes);
+        } catch {
+          upstreamRespBytes = await forwardDohWireToUpstream('https://cloudflare-dns.com/dns-query', queryBytes);
+        }
+
+        const upstreamBlocked = !verdict.bypassUpstreamFilter && isDnsWireZeroBlockedResponse(upstreamRespBytes);
+        ctx?.waitUntil?.(
+          getAdminStub()
+            .recordIosAdblockTelemetry(shieldKey, [
+              {
+                queries: 1,
+                blocked: upstreamBlocked,
+                domain: upstreamBlocked ? parsed.domain : '',
+                category: upstreamBlocked ? `upstream_${selectedUp.id}` : '',
+                matchedRule: upstreamBlocked ? selectedUp.shortName : '',
+                at: new Date().toISOString()
+              }
+            ])
+            .catch(() => {})
+        );
+
+        return new Response(upstreamRespBytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/dns-message',
+            'Cache-Control': 'max-age=60',
+            'X-Kids-AdBlock': upstreamBlocked ? `UPSTREAM_BLOCKED:${selectedUp.id}` : 'ALLOW'
+          }
+        });
+      } catch {
+        return new Response('DoH Resolver Error', { status: 502 });
+      }
+    }
+
+    // 0.0B APPLE iOS `.mobileconfig` PROFILE DOWNLOAD ENDPOINT (Direct Safari iPhone / QR Scan)
+    if (url.pathname === '/api/v1/ios-adblock/profile.mobileconfig') {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rl = checkRateLimit(request, 'ios-adblock-profile', 30, 5 * 60 * 1000);
+      if (!rl.allowed) return jsonResponse({ ok: false, error: 'Tải hồ sơ quá nhanh, vui lòng đợi ít giây.' }, 429, reqHeaders);
+      const shieldKey = (url.searchParams.get('k') || '').trim();
+      if (!shieldKey || shieldKey.length < 8) {
+        return jsonResponse({ ok: false, error: 'Thiếu mã xác thực hồ sơ Khiên Chặn Quảng Cáo Minh Anh.' }, 403, reqHeaders);
+      }
+      try {
+        const profile = await getAdminStub().getIosAdblockProfileByKey(shieldKey);
+        if (!profile) {
+          return jsonResponse({ ok: false, error: 'Mã hồ sơ không hợp lệ hoặc đã được cấp mới.' }, 403, reqHeaders);
+        }
+        const overrideMode = (url.searchParams.get('mode') || '').trim();
+        const overrideNextDns = (url.searchParams.get('nextdns') || '').trim();
+        const effectiveConfig = sanitizeIosAdblockConfig({
+          ...profile.config,
+          ...(overrideMode ? { mode: overrideMode } : {}),
+          ...(overrideNextDns ? { nextdnsId: overrideNextDns } : {})
+        });
+        const xml = buildIosMobileConfigXml({
+          origin: url.origin,
+          shieldKey: profile.shieldKey,
+          config: effectiveConfig
+        });
+        const modeSlug = effectiveConfig.mode.replace(/[^a-z0-9_-]/gi, '');
+        return new Response(xml, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/x-apple-aspen-config; charset=utf-8',
+            'Content-Disposition': `attachment; filename="KidsAcademy-MinhAnh-AdBlock-${modeSlug}.mobileconfig"`,
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+            'X-Content-Type-Options': 'nosniff',
+            ...reqHeaders
+          }
+        });
+      } catch {
+        return jsonResponse({ ok: false, error: 'Không thể khởi tạo hồ sơ .mobileconfig' }, 500, reqHeaders);
+      }
+    }
+
     // 0.0 SUPER EDGE APPLICATION FIREWALL (WAF v128 — Zero-Lag 7-Layer Threat Shield + IP Blocklist)
     const isStaticAssetFastPath = url.pathname.startsWith('/assets/') && method === 'GET' && !url.search;
     if (!isStaticAssetFastPath) {
@@ -2791,6 +3016,75 @@ export default {
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'Planner API error' }, status, reqHeaders);
+      }
+    }
+
+    // 4C. iPhone System-Wide AdBlock Shield Management API (Strictly Nguyễn Ngọc Minh Anh & Admin ONLY!)
+    if (url.pathname.startsWith('/api/v1/ios-adblock/')) {
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) {
+          return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để truy cập Khiên Chặn Quảng Cáo iPhone.' }, 401, reqHeaders);
+        }
+        const pwdBlockAd = passwordChangeBlockedResponse(user);
+        if (pwdBlockAd) return pwdBlockAd;
+        const isAllowedAdBlockOwner = isMinhAnhPlannerAccount(user) || String(user.role || '').toLowerCase() === 'admin';
+        if (!isAllowedAdBlockOwner) {
+          return jsonResponse({ ok: false, success: false, error: 'Khiên Chặn Quảng Cáo iPhone dành riêng cho tài khoản học viên Nguyễn Ngọc Minh Anh.' }, 403, reqHeaders);
+        }
+        // Canonical single owner namespace for Nguyễn Ngọc Minh Anh's iPhone Shield (synced for both Minh Anh & Admin)
+        const ownerId = 'minh_anh_iphone_shield';
+
+        const attachProfileUrls = (data) => {
+          if (!data || !data.shieldKey) return data;
+          const kEnc = encodeURIComponent(data.shieldKey);
+          const target = resolveProfileTarget({ origin: url.origin, shieldKey: data.shieldKey, config: data.config });
+          return {
+            ...data,
+            endpoints: {
+              profileDownloadUrl: `${url.origin}/api/v1/ios-adblock/profile.mobileconfig?k=${kEnc}`,
+              dohServerUrl: target.serverUrl,
+              edgeDohUrl: `${url.origin}/api/v1/ios-adblock/dns-query?k=${kEnc}`,
+              activeTarget: target
+            }
+          };
+        };
+
+        if (url.pathname === '/api/v1/ios-adblock/config' && method === 'GET') {
+          const data = await adminStub.getIosAdblockProfile(ownerId);
+          return jsonResponse(attachProfileUrls(data), 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-adblock/config' && (method === 'PUT' || method === 'POST')) {
+          const body = await safeReadBody(request, 65536);
+          const data = await adminStub.updateIosAdblockProfile(ownerId, body);
+          invalidateIosAdblockKeyCache(data?.shieldKey);
+          return jsonResponse(attachProfileUrls(data), 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-adblock/reset-stats' && method === 'POST') {
+          const data = await adminStub.resetIosAdblockStats(ownerId);
+          invalidateIosAdblockKeyCache(data?.shieldKey);
+          return jsonResponse(attachProfileUrls(data), 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-adblock/rotate-key' && method === 'POST') {
+          const prev = await adminStub.getIosAdblockProfile(ownerId);
+          const data = await adminStub.rotateIosAdblockKey(ownerId);
+          invalidateIosAdblockKeyCache(prev?.shieldKey);
+          invalidateIosAdblockKeyCache(data?.shieldKey);
+          return jsonResponse(attachProfileUrls(data), 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-adblock/test-domain' && method === 'POST') {
+          const body = await safeReadBody(request, 8192);
+          const domain = String(body?.domain || '').trim();
+          const data = await adminStub.getIosAdblockProfile(ownerId);
+          const verdict = evaluateDomainPolicy(domain, data.config);
+          return jsonResponse({ ok: true, domain, verdict }, 200, reqHeaders);
+        }
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+        return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'iOS AdBlock API error' }, status, reqHeaders);
       }
     }
 
