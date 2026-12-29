@@ -45,7 +45,7 @@ test('T2: Homonym safety across colors, shapes, organs, space, ordinals & fracti
 
   const orangeFruit = resolveVocabVectorSpec({ id: 'vocab-L1-U07-W63', word: 'orange', meaning: 'quả cam', category: 'L1-U07' });
   assert.equal(orangeFruit, null);
-  assert.ok(getVocabIconUrl({ id: 'vocab-L1-U07-W63', word: 'orange' })?.endsWith('/orange_fruit.webp'));
+  assert.ok(getVocabIconUrl({ id: 'vocab-L1-U07-W63', word: 'orange' })?.includes('/orange_fruit.webp'));
 
   // Square shape -> infinite-DPI 3D vector (NEVER blurry square.webp)
   const sqEn = resolveVocabVectorSpec({ id: 'vocab-L1-U03-W22', word: 'square', meaning: 'hình vuông' });

@@ -114,7 +114,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Immutable hashed Vite bundles & static mascots/media/icons/audio: Cache-first + background populate
+  // 2a. Remastered vocabulary icons: Stale-While-Revalidate so crisp v134+ icon updates always reach PWA users automatically!
+  if (url.pathname.startsWith('/images/vocab_3d/')) {
+    event.respondWith(
+      caches.open(RUNTIME_CACHE).then((cache) =>
+        cache.match(req).then((cached) => {
+          const netFetch = fetch(req)
+            .then((res) => {
+              if (res && res.ok && res.status === 200) {
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
+                if (!ct.includes('text/html')) cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached);
+          return cached || netFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // 2b. Immutable hashed Vite bundles & static mascots/media/icons/audio: Cache-first + background populate
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/mascots/') ||

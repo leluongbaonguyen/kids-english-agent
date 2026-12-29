@@ -610,5 +610,5 @@ export function getVocabIconUrl(item, word) {
   if (!filename) return null;
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) ? import.meta.env.BASE_URL : '/';
   const cleanBase = base.endsWith('/') ? base : `${base}/`;
-  return `${cleanBase}images/vocab_3d/${filename}`;
+  return `${cleanBase}images/vocab_3d/${filename}?v=134`;
 }

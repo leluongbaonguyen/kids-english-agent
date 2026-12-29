@@ -398,12 +398,13 @@ export const Header = memo(function Header({
     <>
       <header
         data-solid-mobile-header="true"
-        className="mobile-top-header w-full mx-auto rounded-[20px] sm:rounded-[24px] px-3 sm:px-4 py-2 sm:py-2.5 border-2 border-pink-400/50 bg-[#170f32] select-none transition-colors duration-200 shadow-[0_8px_26px_rgba(6,3,20,0.62)]"
+        data-header-clean-v135="true"
+        className="mobile-top-header relative w-full max-w-full mx-auto rounded-[20px] sm:rounded-[24px] px-2.5 sm:px-3.5 py-2 border-2 border-pink-400/50 bg-[#170f32] select-none transition-colors duration-200 shadow-[0_8px_26px_rgba(6,3,20,0.62)]"
       >
-        {/* Clean Single-Row Top Bar (Horizontal nav rail removed in favor of Collapsible Vertical Sidebar) */}
-        <div className="flex items-center justify-between gap-2 flex-nowrap">
-          {/* Left: Vertical Sidebar Toggle + Native Mobile App Title/Back or Brand Emblem */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
+        {/* Strictly Bounded Single-Row Top Bar — ZERO overlap / ZERO horizontal overflow from 320px to 2560px */}
+        <div className="w-full max-w-full min-w-0 flex items-center justify-between gap-2 flex-nowrap">
+          {/* Left: Vertical Sidebar Toggle + Brand Emblem (strictly flex-1 min-w-0 overflow-hidden so it NEVER collides with right strip!) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
             {onToggleVerticalSidebar && (
               <button
                 type="button"
@@ -488,11 +489,11 @@ export const Header = memo(function Header({
                           window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
                         }
                       }}
-                      className="hidden sm:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/65 text-[10.5px] font-black text-amber-100 whitespace-nowrap cursor-pointer transition"
+                      className="hidden xl:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/65 text-[10.5px] font-black text-amber-100 whitespace-nowrap cursor-pointer transition shrink-0"
                       title={`${liveMotif.mascotName} — Bấm chọn trong ĐỦ 50 Linh Vật 2D Động Khác Biệt!`}
                     >
-                      <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={22} showGlow={false} />
-                      <span className="hidden lg:inline">{liveMotif.mascotName}</span>
+                      <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={20} showGlow={false} />
+                      <span className="hidden 2xl:inline">{liveMotif.mascotName}</span>
                       <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-red-950 text-[9px] font-black leading-none">
                         50
                       </span>
@@ -540,10 +541,10 @@ export const Header = memo(function Header({
                     : `Không gian học riêng của bạn: ${stageAccess.meta.label}`
                 }
               >
-                <span>{stageAccess.meta.icon}</span>
-                <span className="hidden md:inline">{stageAccess.meta.shortLabel}</span>
+                <span className="shrink-0">{stageAccess.meta.icon}</span>
+                <span className="hidden lg:inline max-w-[132px] truncate">{stageAccess.meta.shortLabel}</span>
                 {stageAccess.vipFullAllModulesMode && (
-                  <span className="px-1 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8.5px] font-black leading-none">FULL</span>
+                  <span className="px-1 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8.5px] font-black leading-none shrink-0">FULL</span>
                 )}
                 {stageAccess.canSwitchAllStages && (
                   <ChevronDown className={`h-3 w-3 transition-transform ${isStagePickerOpen ? 'rotate-180' : ''}`} />
