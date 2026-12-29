@@ -58,6 +58,9 @@ test('v98 Zero-quality-loss game lag optimizations (dirty HUD, memo SVGs, off-cu
   assert.ok(pvzSrc.includes('desynchronized: true'), 'PvZ canvas should request low-latency desynchronized 2D context');
   assert.ok(thumbSrc.includes('React.memo(PvzPlantCardThumb)'));
   assert.ok(plotSrc.includes('React.memo(GardenPlot3DSvg)'));
-  assert.ok(cursorSrc.includes('[data-arena-game-host="true"]'), 'CuteCursorLayer must skip DOM trail storms over active games');
+  assert.ok(
+    cursorSrc.includes("ds?.gameActive === 'true'") || cursorSrc.includes('[data-arena-game-host="true"]'),
+    'CuteCursorLayer must skip DOM trail storms over active games'
+  );
   assert.ok(cssSrc.includes('[data-arena-game-host="true"]'));
 });

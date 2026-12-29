@@ -9,8 +9,25 @@ import { registerSubsystem } from '../../services/resourceLifecycleManager.js';
  * 3) 100% SOLID, OPAQUE, 3D-beveled plush running track with sculpted masonry & underground crystals
  */
 const skyCacheMap = new Map();
+const sceneryGradCache = new Map();
 const MAX_CACHE = 8;
-const SKY_CACHE_SCALE = 2; // 2x crisp HiDPI offscreen sky (1840 x 600) — ZERO upscale blur!
+const MAX_GRAD_CACHE = 24;
+const SKY_CACHE_SCALE = 1.5; // 1.5x crisp HiDPI offscreen sky (1380 x 450) — 44% less GPU memory & faster blit!
+
+function getCachedSceneryGrad(ctx, key, factory) {
+  if (!ctx) return null;
+  let map = ctx.__sceneryGradCache;
+  if (!map) {
+    map = new Map();
+    ctx.__sceneryGradCache = map;
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= MAX_GRAD_CACHE) map.clear();
+  const created = factory();
+  map.set(key, created);
+  return created;
+}
 
 registerSubsystem({
   id: 'dino_scenery_sky_cache',
@@ -22,6 +39,7 @@ registerSubsystem({
   initialState: 'sleeping',
   onSleep: () => {
     skyCacheMap.clear();
+    sceneryGradCache.clear();
   }
 });
 
@@ -1241,7 +1259,7 @@ function drawAmbientWeatherLayer(ctx, scene, scrollPx, tick, viewW, padTop, calm
   ctx.restore();
 }
 
-export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0, prevScene = null, blendT = 1, hellState = null) {
+export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, viewW = CANVAS_W, padTop = 0, prevScene = null, blendT = 1, hellState = null, lowBudget = false) {
   const ease = prevScene && blendT < 0.995 ? smoothstep(blendT) : 1;
   const isCandyMain = scene.paletteKey === 'candy' || scene.paletteKey === 'sakura';
   const richTop = isCandyMain ? lerpHex(scene.skyTop, '#312e81', 0.42) : lerpHex(scene.skyTop, '#0f172a', 0.16);
@@ -1253,9 +1271,12 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
 
   // 0. Seamless upper sky extension on tall/portrait/laptop viewports (ZERO black bars!)
   if (padTop > 0) {
-    const extTopGrad = ctx.createLinearGradient(0, -padTop, 0, 4);
-    extTopGrad.addColorStop(0, lerpHex(activeTopCol, '#1e1b4b', scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber' ? 0.16 : 0.04));
-    extTopGrad.addColorStop(1, activeTopCol);
+    const extTopGrad = getCachedSceneryGrad(ctx, `extTop_${activeTopCol}_${padTop}_${scene.paletteKey}`, () => {
+      const g = ctx.createLinearGradient(0, -padTop, 0, 4);
+      g.addColorStop(0, lerpHex(activeTopCol, '#1e1b4b', scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber' ? 0.16 : 0.04));
+      g.addColorStop(1, activeTopCol);
+      return g;
+    });
     ctx.fillStyle = extTopGrad;
     ctx.fillRect(0, -padTop, viewW, padTop + 4);
     if (scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber') {
@@ -1272,7 +1293,7 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     }
   }
 
-  // 1. Pre-baked crisp 2x HD opaque storybook sky + celestial centerpiece with seamless ultrawide fill!
+  // 1. Pre-baked crisp HD opaque storybook sky + celestial centerpiece with seamless ultrawide fill!
   const drawOneSky = (sc, alpha = 1) => {
     const sky = drawSkyBackdropCached(sc, calmMode);
     const isCandyLike = sc.paletteKey === 'candy' || sc.paletteKey === 'sakura';
@@ -1282,12 +1303,15 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     ctx.save();
     ctx.globalAlpha = alpha;
     if (viewW > CANVAS_W) {
-      const extGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      extGrad.addColorStop(0, topCol);
-      extGrad.addColorStop(0.52, midCol);
-      extGrad.addColorStop(1, botCol);
+      const extGrad = getCachedSceneryGrad(ctx, `extSky_${sc.id}_${topCol}`, () => {
+        const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+        g.addColorStop(0, topCol);
+        g.addColorStop(0.52, midCol);
+        g.addColorStop(1, botCol);
+        return g;
+      });
       ctx.fillStyle = extGrad;
-      ctx.fillRect(0, 0, viewW + 4, GROUND_Y + 4);
+      ctx.fillRect(CANVAS_W - 2, 0, viewW - CANVAS_W + 6, GROUND_Y + 4);
     }
     if (sky) ctx.drawImage(sky, 0, 0, CANVAS_W, GROUND_Y + 4);
     ctx.restore();
@@ -1300,15 +1324,18 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     drawOneSky(scene, 1);
   }
 
-  // 1b. Seamless full-height celestial sunlight/moonlight halo spanning cleanly across padTop (ZERO horizontal seam!)
-  {
+  // 1b. Seamless full-height celestial sunlight/moonlight halo (cached gradient, skipped under lowBudget since baked sky already glows!)
+  if (!lowBudget) {
     const isDarkSky = scene.paletteKey === 'twilight' || scene.paletteKey === 'cyber';
     const sunX = CANVAS_W - 134;
     const sunY = 68;
-    const skyBloom = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 270);
-    skyBloom.addColorStop(0, isDarkSky ? 'rgba(192, 132, 252, 0.24)' : 'rgba(255, 252, 224, 0.32)');
-    skyBloom.addColorStop(0.55, isDarkSky ? 'rgba(99, 102, 241, 0.07)' : 'rgba(255, 248, 220, 0.09)');
-    skyBloom.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    const skyBloom = getCachedSceneryGrad(ctx, `skyBloom_${isDarkSky ? 'd' : 'l'}`, () => {
+      const g = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 270);
+      g.addColorStop(0, isDarkSky ? 'rgba(192, 132, 252, 0.24)' : 'rgba(255, 252, 224, 0.32)');
+      g.addColorStop(0.55, isDarkSky ? 'rgba(99, 102, 241, 0.07)' : 'rgba(255, 248, 220, 0.09)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      return g;
+    });
     ctx.fillStyle = skyBloom;
     ctx.fillRect(0, -padTop, viewW, GROUND_Y + padTop);
   }
@@ -1356,13 +1383,16 @@ export function drawSceneryBackground(ctx, scene, scrollPx, tick, calmMode, view
     drawLandmarks(scene, 1);
   }
 
-  // 5. Continuous Silky Foreground Rolling Meadow Wave (0.44x parallax) with sunlit rim highlight!
+  // 5. Continuous Silky Foreground Rolling Meadow Wave (0.44x parallax) with cached gradient!
   ctx.save();
   const waveStep = 280;
   const waveOff = (scrollPx * 0.44) % waveStep;
-  const fgGrad = ctx.createLinearGradient(0, GROUND_Y - 34, 0, GROUND_Y);
-  fgGrad.addColorStop(0, lerpHex(scene.turfTop, scene.turfShade, 0.35));
-  fgGrad.addColorStop(1, scene.turfShade);
+  const fgGrad = getCachedSceneryGrad(ctx, `fg_${scene.id}`, () => {
+    const g = ctx.createLinearGradient(0, GROUND_Y - 34, 0, GROUND_Y);
+    g.addColorStop(0, lerpHex(scene.turfTop, scene.turfShade, 0.35));
+    g.addColorStop(1, scene.turfShade);
+    return g;
+  });
   ctx.globalAlpha = calmMode ? 0.65 : 0.86;
   ctx.fillStyle = fgGrad;
   ctx.beginPath();

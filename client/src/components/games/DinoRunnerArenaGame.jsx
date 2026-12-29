@@ -258,23 +258,43 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
 
   const canvasRef = useRef(null);
   const canvasBoxSizeRef = useRef({ w: CANVAS_W, h: CANVAS_H });
-  const adaptiveDprRef = useRef(1.75);
+  const adaptiveDprRef = useRef(1.25);
   const workshopAnchorRef = useRef(null);
   const touchStartYRef = useRef(null);
 
-  // Measure canvas box via ResizeObserver instead of polling clientWidth/clientHeight 60x/sec (Zero Layout Thrash!)
+  // Measure canvas box via ResizeObserver + fullscreenchange + resize (Zero Layout Thrash & Instant Fullscreen Snap!)
   useEffect(() => {
     const el = canvasRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    if (!el) return undefined;
     const syncSize = () => {
-      if (el.clientWidth > 0 && el.clientHeight > 0) {
+      if (isFullscreenRef.current && typeof window !== 'undefined' && window.innerWidth > 0 && window.innerHeight > 0) {
+        const w = el.clientWidth > 0 ? el.clientWidth : window.innerWidth;
+        const h = el.clientHeight > 0 ? el.clientHeight : window.innerHeight;
+        canvasBoxSizeRef.current = { w, h };
+      } else if (el.clientWidth > 0 && el.clientHeight > 0) {
         canvasBoxSizeRef.current = { w: el.clientWidth, h: el.clientHeight };
       }
     };
+    // Lower initial DPR cap gently on fullscreen so first frame is immediately locked at 60 FPS
+    if (isFullscreen && adaptiveDprRef.current > 1.2) {
+      adaptiveDprRef.current = 1.15;
+    }
     syncSize();
-    const ro = new ResizeObserver(syncSize);
-    ro.observe(el);
-    return () => ro.disconnect();
+    const raf1 = requestAnimationFrame(syncSize);
+    const raf2 = requestAnimationFrame(() => requestAnimationFrame(syncSize));
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', syncSize);
+    document.addEventListener('fullscreenchange', syncSize);
+    document.addEventListener('webkitfullscreenchange', syncSize);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncSize);
+      document.removeEventListener('fullscreenchange', syncSize);
+      document.removeEventListener('webkitfullscreenchange', syncSize);
+    };
   }, [isFullscreen]);
 
   // Direct lightweight DOM refs updated at ~10Hz during gameplay -> ZERO React re-renders!
@@ -724,14 +744,14 @@ export default function DinoRunnerArenaGame({ tier = 1, langFilter = 'both', are
       const isCalm = calmModeRef.current;
       let shouldRender = running;
 
-      // Adaptive DPR Auto-Guard: locks smooth 60 FPS even on low-end mobile GPUs!
+      // Fast Adaptive DPR Auto-Guard: locks buttery 60 FPS even in 1080p/4K Fullscreen & budget laptops/phones!
       if (running && rawMs < 120) {
-        emaFrameMs = emaFrameMs * 0.92 + rawMs * 0.08;
-        if (emaFrameMs > 23 && adaptiveDprRef.current > 1.0) {
-          adaptiveDprRef.current = Math.max(1.0, Number((adaptiveDprRef.current - 0.25).toFixed(2)));
-          emaFrameMs = 17;
-        } else if (emaFrameMs < 15.5 && adaptiveDprRef.current < 2.0) {
-          adaptiveDprRef.current = Math.min(2.0, Number((adaptiveDprRef.current + 0.1).toFixed(2)));
+        emaFrameMs = emaFrameMs * 0.88 + rawMs * 0.12;
+        if (emaFrameMs > 19.5 && adaptiveDprRef.current > 0.78) {
+          adaptiveDprRef.current = Math.max(0.78, Number((adaptiveDprRef.current - 0.15).toFixed(2)));
+          emaFrameMs = 16.5;
+        } else if (emaFrameMs < 14.2 && adaptiveDprRef.current < (isFullscreenRef.current ? 1.3 : 1.45)) {
+          adaptiveDprRef.current = Math.min(isFullscreenRef.current ? 1.3 : 1.45, Number((adaptiveDprRef.current + 0.05).toFixed(2)));
         }
       }
 

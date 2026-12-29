@@ -184,6 +184,9 @@ export function Global3DMotionEngine({ enabled = true }) {
         isSleeping ||
         document.hidden ||
         document.documentElement.hasAttribute('data-fast-scrolling') ||
+        document.documentElement.hasAttribute('data-game-active') ||
+        document.documentElement.hasAttribute('data-game-fullscreen') ||
+        document.documentElement.hasAttribute('data-dino-active') ||
         !isMotionActive()
       ) {
         return;
@@ -226,7 +229,12 @@ export function Global3DMotionEngine({ enabled = true }) {
     };
 
     const onClick = (e) => {
-      if (!isMotionActive()) return;
+      if (
+        !isMotionActive() ||
+        document.documentElement.hasAttribute('data-game-active') ||
+        document.documentElement.hasAttribute('data-game-fullscreen') ||
+        document.documentElement.hasAttribute('data-dino-active')
+      ) return;
       if (e.target instanceof Element && e.target.closest('.vocab-smart-icon, .vocab-card-perf')) return;
       const el = e.target instanceof Element
         ? e.target.closest('.btn-3d-kawaii, [data-sparkle-click]')

@@ -25,6 +25,7 @@ import {
 import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import { NewYearThemeTogglePill } from './NewYear2027FestiveLayer.jsx';
 import { QuickNoteShortcutButton } from './QuickNoteAppShortcut.jsx';
+import { NotificationBellButton } from './GlobalNotificationCenter.jsx';
 import {
   LAYOUT_MOTIFS_CATALOG,
   applyLayoutMotifToDocument
@@ -788,6 +789,9 @@ export const Header = memo(function Header({
                 </span>
               )}
             </button>
+
+            {/* 1.2. Ultra-Detailed Live Web Notification Bell (Always visible on Mobile & Desktop!) */}
+            <NotificationBellButton compact />
 
             {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Tiện Ích!) */}
             {isTimerActive && <HeaderStudyClockButton />}

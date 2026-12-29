@@ -1,23 +1,63 @@
 /* ============================================================================
    UNIVERSAL CROSS-DEVICE FULLSCREEN MODE (Desktop, Android, iPad & iPhone iOS)
-   Loaded globally via index.css so ALL routes (all 8 Arena games, Dino Runner,
-   and cold-loaded #/game-lat-the Memory Match) work without lazy CSS gaps.
+   Loaded LAST in index.css so ALL routes (all 9 Arena games, Dino Runner, PvZ,
+   and cold-loaded #/game-lat-the Memory Match) ALWAYS win the CSS cascade with
+   100% edge-to-edge (0,0) 100vw × 100dvh precision & ZERO leaking chrome! (v130)
    ============================================================================ */
 
 html[data-game-fullscreen="true"],
 html[data-game-fullscreen="true"] body {
   overflow: hidden !important;
   overscroll-behavior: none;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  background-color: #0c1026 !important;
 }
 
-/* Lift workspace wrapper above body-level floating widgets (z-45/47) during fullscreen,
-   while keeping GlobalAiCopilotDrawer (99994/99995), modals (999930+) & ChildLock above games. */
-html[data-game-fullscreen="true"] .app-workspace-layer {
-  z-index: 99930 !important;
+/* CRITICAL: Neutralize ANY ancestor CSS containing block (transform, contain,
+   filter, perspective, animation fill-mode) so position: fixed; inset: 0 NEVER
+   offsets to (140px, 110px) or clips the right/bottom edges! */
+html[data-game-fullscreen="true"] .app-root-shell,
+html[data-game-fullscreen="true"] .app-workspace-layer,
+html[data-game-fullscreen="true"] .app-main-col,
+html[data-game-fullscreen="true"] main.app-main-scroll-pad,
+html[data-game-fullscreen="true"] main > div,
+html[data-game-fullscreen="true"] main > div > *,
+html[data-game-fullscreen="true"] .arena-shell {
+  contain: none !important;
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  will-change: auto !important;
+  animation: none !important;
   transition: none !important;
 }
 
-/* Completely hide & un-paint outer chrome and floating bubbles during game fullscreen */
+html[data-game-fullscreen="true"] .app-workspace-layer {
+  z-index: 99930 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+
+html[data-game-fullscreen="true"] .app-main-col {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+
+html[data-game-fullscreen="true"] main.app-main-scroll-pad {
+  max-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Completely hide & un-paint ALL outer chrome, festive layers, marquee banners,
+   static backdrops, cursor FX, and floating widgets during game fullscreen! */
 html[data-game-fullscreen="true"] .app-fixed-header,
 html[data-game-fullscreen="true"] .app-fixed-vsidebar,
 html[data-game-fullscreen="true"] .system-vsidebar-edge-tab,
@@ -28,28 +68,46 @@ html[data-game-fullscreen="true"] .system-vsidebar,
 html[data-game-fullscreen="true"] .music-player-anchor,
 html[data-game-fullscreen="true"] .floating-music-widget,
 html[data-game-fullscreen="true"] [data-ai-copilot-fab="true"],
+html[data-game-fullscreen="true"] [data-quick-note-fab="true"],
+html[data-game-fullscreen="true"] [data-live-ad-banner="true"],
+html[data-game-fullscreen="true"] .ny-2027-festive-overlay,
+html[data-game-fullscreen="true"] .kawaii-static-backdrop,
+html[data-game-fullscreen="true"] .cute-cursor-fx-layer,
+html[data-game-fullscreen="true"] .cute-cursor-hover-aura,
+html[data-game-fullscreen="true"] .cute-cursor-charge-wrap,
+html[data-game-fullscreen="true"] [data-global-notif-live-banner="true"],
+html[data-game-fullscreen="true"] [data-auto-sleep-pill="true"],
+html[data-game-fullscreen="true"] [data-update-countdown-pill="true"],
+html[data-game-fullscreen="true"] [data-just-updated-chip="true"],
+html[data-game-fullscreen="true"] [data-arena-slim-topbar="true"],
 html[data-game-fullscreen="true"] nav[aria-label="Đường dẫn trang hiện tại"] {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
   opacity: 0 !important;
+  animation: none !important;
 }
 
 .game-fullscreen-host.is-fullscreen {
   position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
   height: 100dvh !important;
-  max-width: none !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
   margin: 0 !important;
   border-radius: 0 !important;
+  border-width: 0 !important;
   z-index: 99930 !important;
   background-color: #0c1026 !important;
   background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  contain: layout style paint;
+  contain: none !important;
+  transform: none !important;
   transition: none !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
@@ -58,13 +116,19 @@ html[data-game-fullscreen="true"] nav[aria-label="Đường dẫn trang hiện t
   box-sizing: border-box !important;
 }
 
-/* Dino Runner 100% EDGE-TO-EDGE Full Viewport Stage on Desktop, Tablet & Mobile (ZERO letterbox bars!) */
+/* Dino Runner 100% EDGE-TO-EDGE Full Viewport Stage on Desktop, Tablet & Mobile (ZERO offset, ZERO clipping!) */
 [data-dino-stage="true"].dino-stage-fullscreen {
   position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
   height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
   margin: 0 !important;
   border-radius: 0 !important;
   border-width: 0 !important;
@@ -73,6 +137,8 @@ html[data-game-fullscreen="true"] nav[aria-label="Đường dẫn trang hiện t
   padding: 0 !important;
   gap: 0 !important;
   background-color: #161a36 !important;
+  contain: none !important;
+  transform: none !important;
   transition: none !important;
   overflow: hidden !important;
   box-sizing: border-box !important;

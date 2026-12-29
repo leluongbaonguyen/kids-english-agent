@@ -28,6 +28,7 @@ import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
 import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import { NotificationBellButton } from './GlobalNotificationCenter.jsx';
 import { subscribeRoleRealtimeSync } from '../services/roleRealtimeSync.js';
 
 const PARENT_NAV_ITEMS = [
@@ -938,6 +939,7 @@ export default function ParentPortalPage({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <NotificationBellButton compact />
           {onOpenStudentPreview && (
             <button
               type="button"

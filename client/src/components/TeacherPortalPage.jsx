@@ -31,6 +31,7 @@ import { getTierMeta } from '../services/subscriptionTierEngine.js';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
 import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import { NotificationBellButton } from './GlobalNotificationCenter.jsx';
 import { subscribeRoleRealtimeSync } from '../services/roleRealtimeSync.js';
 
 const SUBJECT_OPTIONS = [
@@ -1707,6 +1708,7 @@ export default function TeacherPortalPage({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <NotificationBellButton compact />
           <button
             type="button"
             onClick={() => openGlobalZoomClassroom()}

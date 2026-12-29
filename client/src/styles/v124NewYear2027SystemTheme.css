@@ -15,8 +15,16 @@
   contain: layout style paint;
 }
 
-html[data-exam-dnd="true"] .ny-2027-festive-overlay {
+html[data-exam-dnd="true"] .ny-2027-festive-overlay,
+html[data-game-fullscreen="true"] .ny-2027-festive-overlay {
   display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html[data-game-active="true"] .ny-2027-festive-overlay *,
+html[data-dino-active="true"] .ny-2027-festive-overlay * {
+  animation-play-state: paused !important;
 }
 
 .ny-dongson-watermark-anchor {

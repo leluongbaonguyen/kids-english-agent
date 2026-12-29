@@ -20,6 +20,11 @@ import { OPEN_CURSOR_PICKER_EVENT } from './services/cuteCursorEngine.js';
 import { OPEN_MISTAKE_NOTEBOOK_EVENT } from './services/mistakeNotebookService.js';
 import GlobalCoPlayInviteOverlay from './components/GlobalCoPlayInviteOverlay.jsx';
 import { ToastContainer } from './components/ToastContainer.jsx';
+import {
+  GlobalLiveNotificationBanner,
+  GlobalNotificationCenterModal
+} from './components/GlobalNotificationCenter.jsx';
+import { installSystemNotificationCollectors } from './services/systemNotificationHub.js';
 import VietnameseTtsStatusPill from './components/VietnameseTtsStatusPill.jsx';
 import { MobileBottomBar } from './components/MobileBottomBar.jsx';
 import { ROUTE_MAP } from './components/PageLocationBar.jsx';
@@ -447,9 +452,11 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     const onOpenDailyHw = () => setDailyHomeworkOpen(true);
     window.addEventListener('kids-open-mascot50-gallery', onOpenMascot50);
     window.addEventListener('kids-open-daily-homework-studio', onOpenDailyHw);
+    const uninstallNotifCollectors = installSystemNotificationCollectors();
     return () => {
       window.removeEventListener('kids-open-mascot50-gallery', onOpenMascot50);
       window.removeEventListener('kids-open-daily-homework-studio', onOpenDailyHw);
+      uninstallNotifCollectors?.();
     };
   }, []);
 
@@ -1591,6 +1598,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
         <NewYear2027FestiveOverlay />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <GlobalLiveNotificationBanner
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+        />
+        <GlobalNotificationCenterModal
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+          addToast={addToast}
+        />
         {renderChildLockOverlays()}
         <div className="relative z-10">
           <SectionErrorBoundary sectionName="AdminDashboard">
@@ -1641,6 +1657,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         <NewYear2027FestiveOverlay />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <GlobalLiveNotificationBanner
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+        />
+        <GlobalNotificationCenterModal
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+          addToast={addToast}
+        />
         <SectionErrorBoundary sectionName="TeacherWorkspace">
           <Suspense fallback={<AppShellSkeleton message="Đang tải Bàn Làm Việc Chuyên Biệt Giáo Viên..." />}>
             <TeacherPortalPage
@@ -1665,6 +1690,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         {renderSessionGuardModal()}
         {renderChildLockOverlays()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <GlobalLiveNotificationBanner
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+        />
+        <GlobalNotificationCenterModal
+          onNavigateTab={handleSafeSetActiveTab}
+          onOpenHomework={handleOpenHomeworkModal}
+          addToast={addToast}
+        />
         <SectionErrorBoundary sectionName="ParentWorkspace">
           <Suspense fallback={<AppShellSkeleton message="Đang tải Trung Tâm Phụ Huynh & Gia Đình..." />}>
             <ParentPortalPage
@@ -1727,8 +1761,21 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       {/* Global Interactive 3D Tilt/Sparkle Engine (Respects User Visual Studio FX Mode!) */}
       <Global3DMotionEngine enabled={!isChildLocked && userVisualCfg?.fxMode !== 'calm' && liveSysCfg.motion3dMode !== 'eco'} />
 
-      {/* Toast Notifications */}
+      {/* Toast Notifications & Ultra-Detailed Live Web Notification Center */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      {!isChildLocked && (
+        <>
+          <GlobalLiveNotificationBanner
+            onNavigateTab={handleSafeSetActiveTab}
+            onOpenHomework={handleOpenHomeworkModal}
+          />
+          <GlobalNotificationCenterModal
+            onNavigateTab={handleSafeSetActiveTab}
+            onOpenHomework={handleOpenHomeworkModal}
+            addToast={addToast}
+          />
+        </>
+      )}
 
       {/* Global Real-Time Online Game Invite & Shared Choice Voting Overlay (Works on EVERY Tab!) */}
       {!isChildLocked && <GlobalCoPlayInviteOverlay onNavigateTab={handleSafeSetActiveTab} />}

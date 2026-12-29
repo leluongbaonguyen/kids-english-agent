@@ -18,6 +18,7 @@ import { apiRequest } from '../services/apiClient.js';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import { CosmicMascot2DArt } from './CosmicMascot2DArt.jsx';
 import { getSavedMascot50Id } from '../constants/cosmicFairytaleMascots50.js';
+import { HOMEWORK_SUMMARY_SYNC_EVENT } from '../services/systemNotificationHub.js';
 
 function unwrap(raw) {
   if (raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object') {
@@ -52,7 +53,13 @@ export function DailyHomeworkReminderBanner({ compact = false, onOpenStudio }) {
       if (res?.ok) {
         setSummary(res.summary || null);
         const firstPending = (res.items || []).find((it) => !['submitted', 'completed', 'graded'].includes(it.status));
-        setNextItem(firstPending || res.items?.[0] || null);
+        const nextHw = firstPending || res.items?.[0] || null;
+        setNextItem(nextHw);
+        if (typeof window !== 'undefined' && res.summary) {
+          window.dispatchEvent(new CustomEvent(HOMEWORK_SUMMARY_SYNC_EVENT, {
+            detail: { summary: res.summary, nextItem: nextHw }
+          }));
+        }
       }
     } catch {}
   }, []);

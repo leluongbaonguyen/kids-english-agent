@@ -225,10 +225,15 @@ export const CuteCursorLayer = memo(function CuteCursorLayer({
     let lastAppliedGlow = '';
     let lastAppliedPoolKey = '';
 
-    const isDinoActiveNow = () =>
-      document.documentElement?.dataset?.dinoActive === 'true' ||
-      document.documentElement?.getAttribute('data-perf-tier') === 'lite' ||
-      Boolean(document.querySelector('[data-arena-game-host="true"]'));
+    const isDinoActiveNow = () => {
+      const ds = document.documentElement?.dataset;
+      return (
+        ds?.dinoActive === 'true' ||
+        ds?.gameActive === 'true' ||
+        ds?.gameFullscreen === 'true' ||
+        document.documentElement?.getAttribute('data-perf-tier') === 'lite'
+      );
+    };
 
     const spawnParticle = (
       x,

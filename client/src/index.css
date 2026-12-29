@@ -1,7 +1,6 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
-@import "./styles/gameFullscreen.css";
 @import "./styles/dinoFeedbackFx.css";
 @import "./styles/universalBorderSystem.css";
 @import "./styles/kawaiiProDesign.css";
@@ -24,6 +23,7 @@
 @import "./styles/v123SolidAppChromeAndMascots.css";
 @import "./styles/v124NewYear2027SystemTheme.css";
 @import "./styles/v125RoleWorkspaces.css";
+@import "./styles/gameFullscreen.css";
 
 html,
 body {
@@ -3172,11 +3172,13 @@ html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-orbit {
 
 /* ============================================================================
    WHOLE-WEB ZERO-LAG 60FPS GAME LOCK & LAYOUT CONTAINMENT
-   Pauses non-essential background animations & blur readbacks whenever ANY
+   Pauses ALL non-essential background animations & overlays whenever ANY
    game is active so 100% of GPU & main-thread budget serves smooth 60FPS!
+   NOTE: Never apply contain: layout to .is-fullscreen / .dino-stage-fullscreen
+   or position: fixed descendants would be trapped inside a shifted box.
    ============================================================================ */
-[data-dino-stage="true"],
-[data-arena-game-host="true"] {
+[data-dino-stage="true"]:not(.dino-stage-fullscreen),
+[data-arena-game-host="true"]:not(.is-fullscreen) {
   contain: layout style;
 }
 
@@ -3186,17 +3188,33 @@ html[data-sleep-state="idle"][data-sleep-layout="on"] .icon-4d-orbit {
 
 html[data-game-active="true"] .kawaii-backdrop-root *,
 html[data-dino-active="true"] .kawaii-backdrop-root *,
+html[data-game-fullscreen="true"] .kawaii-backdrop-root *,
+html[data-game-active="true"] .kawaii-static-backdrop *,
+html[data-dino-active="true"] .kawaii-static-backdrop *,
+html[data-game-active="true"] .ny-2027-festive-overlay *,
+html[data-dino-active="true"] .ny-2027-festive-overlay *,
+html[data-game-active="true"] .lb-marquee-track,
+html[data-dino-active="true"] .lb-marquee-track,
+html[data-game-active="true"] .lb-icon-pulse,
+html[data-dino-active="true"] .lb-icon-pulse,
+html[data-game-active="true"] .lb-beacon-dot,
+html[data-dino-active="true"] .lb-beacon-dot,
+html[data-game-active="true"] .mascot-2d-svg *,
+html[data-dino-active="true"] .mascot-2d-svg *,
 html[data-game-active="true"] header *,
 html[data-dino-active="true"] header *,
 html[data-game-active="true"] aside *,
 html[data-dino-active="true"] aside *,
+html[data-game-active="true"] .cute-cursor-hover-aura,
+html[data-game-active="true"] .cute-cursor-fx-particle,
 html[data-dino-active="true"] .cute-cursor-hover-aura,
 html[data-dino-active="true"] .cute-cursor-fx-particle {
   animation-play-state: paused !important;
 }
 
 html[data-game-active="true"] :is(.backdrop-blur, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl),
-html[data-dino-active="true"] :is(.backdrop-blur, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl) {
+html[data-dino-active="true"] :is(.backdrop-blur, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl),
+html[data-game-fullscreen="true"] :is(.backdrop-blur, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

@@ -195,6 +195,19 @@ export default function SuperArenaPage() {
   const gameStageRef = useRef(null);
   const gameFullscreen = useGameFullscreen(gameStageRef, { active: Boolean(activeGame) });
 
+  // Signal whole-app 60FPS game lock whenever ANY Arena game is mounted so festive/marquee/3D tilt pause cleanly!
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    if (activeGame) {
+      document.documentElement.dataset.gameActive = 'true';
+    } else {
+      delete document.documentElement.dataset.gameActive;
+    }
+    return () => {
+      delete document.documentElement.dataset.gameActive;
+    };
+  }, [activeGame]);
+
   const loadPolicy = useCallback(async () => {
     const res = await fetchMyArenaPolicy();
     if (res?.policy) setArenaPolicy(res.policy);
@@ -964,7 +977,7 @@ export default function SuperArenaPage() {
     <div className={`arena-shell w-full mx-auto ${isFocusSession ? 'space-y-2.5 pb-6 sm:pb-8' : 'space-y-4 sm:space-y-5 pb-10 sm:pb-12'} text-white`}>
       {/* Studio Tactical Command Deck Header — slim 1-row bar while inside a game or active stage so boards & quizzes fit 1 viewport */}
         {isFocusSession ? (
-          <div className="arena-panel rounded-2xl overflow-hidden border border-pink-300/30">
+          <div data-arena-slim-topbar="true" className="arena-panel rounded-2xl overflow-hidden border border-pink-300/30">
             <div className="arena-kawaii-topstripe" aria-hidden="true" />
             <div className="px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">

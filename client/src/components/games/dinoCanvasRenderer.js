@@ -102,14 +102,21 @@ function drawCollectible(ctx, c, tick) {
   ctx.restore();
 }
 
-function getSmartCanvasDpr(adaptiveDprCap = 1.75, boxW = CANVAS_W, viewW = CANVAS_W) {
+function getSmartCanvasDpr(adaptiveDprCap = 1.25, viewW = CANVAS_W, viewH = CANVAS_H, isFullscreen = false) {
   if (typeof window === 'undefined') return 1;
   const tier = document.documentElement?.getAttribute?.('data-perf-tier') || 'balanced';
-  const cssScale = Math.max(1, (Number(boxW) || viewW) / Math.max(1, viewW));
-  if (tier === 'eco' || tier === 'lite') return Math.min(1.65, Math.max(1.25, cssScale * Math.max(1, window.devicePixelRatio || 1)));
-  const rawDpr = Math.max(1, window.devicePixelRatio || 1) * cssScale;
-  const perfScale = Math.max(0.85, Math.min(1.18, (Number(adaptiveDprCap) || 1.75) / 1.5));
-  return Math.min(2.25, Math.max(1.5, rawDpr * perfScale));
+  const nativeDpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const cap = Math.max(0.75, Math.min(1.5, Number(adaptiveDprCap) || 1.25));
+  const tierCap = tier === 'eco' || tier === 'lite' ? Math.min(cap, 1.05) : cap;
+  let dpr = Math.min(nativeDpr, tierCap);
+  // Strict backing-pixel budget eliminates 5M–8M pixel software-composited lag in fullscreen while keeping razor-sharp HD!
+  const maxPixels = isFullscreen ? 1450000 : 1100000;
+  const basePixels = Math.max(1, viewW * viewH);
+  const budgetDpr = Math.sqrt(maxPixels / basePixels);
+  if (dpr > budgetDpr) {
+    dpr = Math.max(0.75, budgetDpr);
+  }
+  return Math.round(dpr * 100) / 100;
 }
 
 function drawEquipTrail(ctx, e, trailId, trailLv, tick) {
@@ -205,11 +212,15 @@ export function renderDinoFrame(
     hudTopInsetPx = 12,
     boxWidth = 0,
     boxHeight = 0,
-    adaptiveDprCap = 1.5
+    adaptiveDprCap = 1.25
   } = {}
 ) {
   if (!canvas) return;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx =
+    canvas.__dinoCtx2d ||
+    (canvas.__dinoCtx2d =
+      canvas.getContext('2d', { alpha: false, desynchronized: true }) ||
+      canvas.getContext('2d', { alpha: false }));
   if (!ctx) return;
 
   const boxW = boxWidth > 0 ? boxWidth : (canvas.clientWidth || CANVAS_W);
@@ -225,18 +236,18 @@ export function renderDinoFrame(
   if (boxAspect >= baseAspect) {
     // Ultra-wide landscape screen -> extend world smoothly to the right (zero cropping, zero sidebars!)
     viewH = CANVAS_H;
-    viewW = Math.min(1680, Math.max(CANVAS_W, Math.round(CANVAS_H * boxAspect)));
+    viewW = Math.min(1560, Math.max(CANVAS_W, Math.round(CANVAS_H * boxAspect)));
   } else {
     // Standard 16:9 / tablet / portrait phone -> zoom slightly on portrait for chunky readable Dino,
     // extend lush sky above and solid soil strata below!
     viewW = boxAspect < 1.1 ? 680 : CANVAS_W;
-    viewH = Math.min(1480, Math.max(CANVAS_H, Math.round(viewW / boxAspect)));
+    viewH = Math.min(1320, Math.max(CANVAS_H, Math.round(viewW / boxAspect)));
     const extraH = viewH - CANVAS_H;
     padTop = Math.round(extraH * (isFullscreen ? 0.6 : 0.66));
     padBottom = extraH - padTop;
   }
 
-  const dpr = getSmartCanvasDpr(adaptiveDprCap, boxW, viewW);
+  const dpr = getSmartCanvasDpr(adaptiveDprCap, viewW, viewH, isFullscreen);
   const targetW = Math.round(viewW * dpr);
   const targetH = Math.round(viewH * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -245,7 +256,7 @@ export function renderDinoFrame(
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, Math.round(padTop * dpr));
   ctx.imageSmoothingEnabled = true;
-  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = dpr > 1.15 ? 'medium' : 'low';
 
   const e = engineState;
   const tick = e.frameTick || 0;
@@ -257,7 +268,7 @@ export function renderDinoFrame(
   const hellState = getGameHellState('dino_runner');
 
   // 1. Crisp HiDPI 6-Layer ALL 50 Dynamic Scenes Backdrop (Hell Mode layers subtle Blood Moon rim without hiding any scene!)
-  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1, hellState);
+  drawSceneryBackground(ctx, scene, e.scrollPx || 0, tick, calmMode, viewW, padTop, e.prevScene || null, e.sceneBlend ?? 1, hellState, adaptiveDprCap <= 1.05);
 
   // 2. 100% SOLID Opaque Multi-Layered Professional Cute Running Track (full width & depth!)
   drawSolidCuteTrack(ctx, scene, e.scrollPx || 0, e.dist || 0, e.nextGateDist || 250, tick, viewW, padBottom);

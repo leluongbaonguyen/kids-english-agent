@@ -418,6 +418,14 @@ export default function MemoryMatchGame({ addToast, onNavigateTab }) {
   const [matchedPairIds, setMatchedPairIds] = useState(new Set());
   const memoryFullscreenRef = useRef(null);
   const { isFullscreen: isMemoryFullscreen, toggleFullscreen: toggleMemoryFullscreen } = useGameFullscreen(memoryFullscreenRef);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    document.documentElement.dataset.gameActive = 'true';
+    return () => {
+      delete document.documentElement.dataset.gameActive;
+    };
+  }, []);
   const [mismatchedIndices, setMismatchedIndices] = useState([]);
   const [isChecking, setIsChecking] = useState(false);
   const [moves, setMoves] = useState(0);

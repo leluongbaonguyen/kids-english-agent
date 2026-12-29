@@ -229,9 +229,21 @@
   animation-duration: 20s;
 }
 
-/* Isolate heavy real-time games from outer page layout repaints (zero visual downgrade!) */
-[data-arena-game-host="true"] {
+/* Isolate heavy real-time games from outer page layout repaints (NEVER on fullscreen so fixed stays viewport-anchored!) */
+[data-arena-game-host="true"]:not(.is-fullscreen) {
   contain: layout style;
+}
+
+html[data-game-active="true"] .lb-marquee-track,
+html[data-game-active="true"] .lb-icon-pulse,
+html[data-game-active="true"] .lb-beacon-dot,
+html[data-dino-active="true"] .lb-marquee-track,
+html[data-dino-active="true"] .lb-icon-pulse,
+html[data-dino-active="true"] .lb-beacon-dot,
+html[data-game-fullscreen="true"] .lb-marquee-track,
+html[data-game-fullscreen="true"] .lb-icon-pulse,
+html[data-game-fullscreen="true"] .lb-beacon-dot {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
