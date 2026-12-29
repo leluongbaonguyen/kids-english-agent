@@ -8,6 +8,7 @@ import {
   openSubscriptionUpgradeModal,
   setVipShowAllModulesPref
 } from '../../services/subscriptionTierEngine.js';
+import { STAGE_DIFFERENTIATION_PROFILES } from '../../constants/fourStagesCommercialCatalog.js';
 import Stage1KidsWorld from './Stage1KidsWorld.jsx';
 import Stage2MiddleCampus from './Stage2MiddleCampus.jsx';
 import Stage3AcademicHall from './Stage3AcademicHall.jsx';
@@ -48,6 +49,7 @@ export default function StageIndependentRouter({
 }) {
   const stageAccess = useLearnerStageAccess(currentUser);
   const activeStage = stageAccess.stage;
+  const activeDiffProfile = STAGE_DIFFERENTIATION_PROFILES[activeStage] || STAGE_DIFFERENTIATION_PROFILES.stage_2_middle;
 
   const sharedProps = {
     stageAccess,
@@ -113,7 +115,15 @@ export default function StageIndependentRouter({
               )}
               <button
                 type="button"
-                onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'vip_pro' })}
+                data-router-compare-4stages-btn="true"
+                onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'advanced', initialTab: 'stages_compare' })}
+                className="px-2.5 py-1 rounded-xl text-[10.5px] font-black bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/50 text-cyan-100 cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>📊 So Sánh Khác Biệt 4 Cấp</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'vip_pro', initialTab: 'plans' })}
                 className="px-2.5 py-1 rounded-xl text-[10.5px] font-black bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/50 text-pink-100 cursor-pointer inline-flex items-center gap-1"
               >
                 <Crown className="w-3 h-3 text-amber-300" />
@@ -147,25 +157,35 @@ export default function StageIndependentRouter({
           </div>
         </div>
       ) : (
-        /* Compact 4-Mode Pricing & VIP Pro Full-Unlock Strip for Basic / Advanced Learners */
+        /* Compact 4-Mode Pricing & Differentiation Strip for Basic / Advanced Learners */
         <div
           data-stage-upgrade-banner="true"
           className="rounded-2xl border border-pink-300/35 bg-[#150e2e]/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
         >
-          <div className="flex items-center gap-2 text-xs font-bold text-pink-100 min-w-0">
-            <span>{stageAccess.meta.icon}</span>
+          <div className="flex items-center gap-2 text-xs font-bold text-pink-100 min-w-0 flex-1">
+            <span className="shrink-0">{stageAccess.meta.icon}</span>
             <span className="truncate">
-              Không gian riêng <strong>{stageAccess.meta.shortLabel}</strong> (đã ẩn mục thừa) · Nâng cấp <strong>👑 VIP Pro</strong> để mở Full 100% cả 4 cấp độ!
+              <strong>{stageAccess.meta.shortLabel}</strong> · {activeDiffProfile.idealForTag} ({activeDiffProfile.pricePerDayLabel}) · 👑 <strong>VIP Pro</strong> mở Full 100% cả 4 cấp!
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'advanced' })}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 text-[11px] font-black cursor-pointer shrink-0 inline-flex items-center gap-1 hover:brightness-110 transition"
-          >
-            <Crown className="w-3.5 h-3.5" />
-            <span>Xem Bảng Giá 4 Cấp &amp; 3 Gói →</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-router-compare-4stages-btn="true"
+              onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'advanced', initialTab: 'stages_compare' })}
+              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/50 text-cyan-100 text-[11px] font-black cursor-pointer transition"
+            >
+              📊 4 Cấp Khác Gì?
+            </button>
+            <button
+              type="button"
+              onClick={() => openSubscriptionUpgradeModal({ stageId: activeStage, tier: 'advanced', initialTab: 'plans' })}
+              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 text-[11px] font-black cursor-pointer inline-flex items-center gap-1 hover:brightness-110 transition"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>Mua Đúng Gói →</span>
+            </button>
+          </div>
         </div>
       )}
 

@@ -60,21 +60,40 @@ import {
   LEARNER_STAGES_CATALOG,
   sanitizeLearnerStage
 } from '../services/learnerStageEngine.js';
+import {
+  STAGE_DIFFERENTIATION_PROFILES,
+  FOUR_STAGE_12_DIMENSIONS,
+  BUYER_NEEDS_GUIDE,
+  recommendPlanByNeed
+} from '../constants/fourStagesCommercialCatalog.js';
+
+const DIM_BADGE_TONE_CLS = {
+  pink: 'bg-pink-500/20 border-pink-300/55 text-pink-100',
+  cyan: 'bg-cyan-500/20 border-cyan-300/55 text-cyan-100',
+  indigo: 'bg-indigo-500/20 border-indigo-300/55 text-indigo-100',
+  amber: 'bg-amber-500/20 border-amber-300/55 text-amber-100',
+  emerald: 'bg-emerald-500/20 border-emerald-300/55 text-emerald-100',
+  slate: 'bg-slate-800/90 border-white/15 text-slate-300'
+};
 
 export default function SubscriptionUpgradeModal({
   isOpen,
   initialTier = 'advanced',
   initialStage = '',
+  initialTab = 'plans',
   reasonText = '',
   currentUser = null,
   onClose,
   addToast
 }) {
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
-  const [modalTab, setModalTab] = useState('plans'); // 'plans' | 'stages_compare' | 'matrix'
+  const [modalTab, setModalTab] = useState(() =>
+    ['plans', 'stages_compare', 'matrix'].includes(initialTab) ? initialTab : 'plans'
+  ); // 'plans' | 'stages_compare' | 'matrix'
   const [selectedStage, setSelectedStage] = useState(() =>
     sanitizeLearnerStage(initialStage || currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup)
   );
+  const [activeNeedId, setActiveNeedId] = useState('');
   const [basicStarterId, setBasicStarterId] = useState(() => getSelectedBasicStarterOption());
   const [selectedTier, setSelectedTier] = useState(() =>
     sanitizeTierId(initialTier) === 'basic' ? 'advanced' : sanitizeTierId(initialTier)
@@ -94,6 +113,9 @@ export default function SubscriptionUpgradeModal({
   useEffect(() => {
     if (!isOpen) return undefined;
     setModalError('');
+    if (['plans', 'stages_compare', 'matrix'].includes(initialTab)) {
+      setModalTab(initialTab);
+    }
     if (initialTier && sanitizeTierId(initialTier) !== 'basic') {
       setSelectedTier(sanitizeTierId(initialTier));
     }
@@ -106,12 +128,26 @@ export default function SubscriptionUpgradeModal({
       }
     });
     return subscribeSubscriptionState(setSubState);
-  }, [isOpen, initialTier, initialStage, currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup]);
+  }, [isOpen, initialTier, initialStage, initialTab, currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup]);
 
   const effectiveTier = getEffectiveUserTier(currentUser);
   const effectiveMeta = getTierMeta(effectiveTier);
   const isVipFullActive = hasVipFullSystemUnlock(currentUser);
   const activeStagePricing = STAGE_PRICING_MATRIX[selectedStage] || STAGE_PRICING_MATRIX.stage_2_middle;
+  const activeStageDiff = STAGE_DIFFERENTIATION_PROFILES[selectedStage] || STAGE_DIFFERENTIATION_PROFILES.stage_2_middle;
+  const activeNeedRec = useMemo(() => (activeNeedId ? recommendPlanByNeed(activeNeedId) : null), [activeNeedId]);
+
+  const handlePickBuyerNeed = (needId, switchToPlans = false) => {
+    const rec = recommendPlanByNeed(needId);
+    setActiveNeedId(rec.id);
+    setSelectedStage(rec.recommendedStage);
+    setSelectedTier(rec.recommendedTier);
+    if (switchToPlans) setModalTab('plans');
+    addToast?.(
+      `${rec.icon} Gợi ý tối ưu: ${rec.recommendedTier === 'vip_pro' ? '👑 VIP Pro Full 4 Cấp (499k/năm)' : `${rec.stageProfile.shortName} · Nâng Cao (${formatVnd(getStagePriceVnd(rec.recommendedStage, 'advanced', cfg))})`}`,
+      'info'
+    );
+  };
   const cfg = subState.billingConfig || {};
   const prices = {
     basic: 0,
@@ -434,11 +470,205 @@ export default function SubscriptionUpgradeModal({
 
           {modalTab === 'stages_compare' ? (
             <div data-subscription-stages-compare="true" className="space-y-4">
-              <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-amber-500/15 via-pink-500/15 to-violet-500/15 p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="text-sm font-black text-amber-200">👑 Cơ Chế Đặc Quyền Gói VIP Pro Cao Nhất — MỞ FULL 100% CẢ 4 CẤP ĐỘ</div>
+              {/* 1. Interactive 10-Second Needs-Based Buyer Recommender */}
+              <div
+                data-buyer-needs-recommender="true"
+                className="rounded-2xl border border-cyan-300/45 bg-gradient-to-br from-cyan-950/45 via-[#150f2e] to-pink-950/40 p-3.5 sm:p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-white">
+                      🧭 Chọn Đúng Nhu Cầu Trong 10 Giây — Hệ Thống Gợi Ý Gói Tối Ưu Nhất (Không Mua Thừa!)
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      4 cấp độ có <strong>giao diện, kiến thức, bộ đề và mức giá tách biệt hoàn toàn</strong> — bấm vào mục khớp với bạn:
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  {BUYER_NEEDS_GUIDE.map((need) => {
+                    const isPicked = activeNeedId === need.id;
+                    return (
+                      <button
+                        key={need.id}
+                        type="button"
+                        data-buyer-need-btn={need.id}
+                        onClick={() => handlePickBuyerNeed(need.id, false)}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between gap-1.5 ${
+                          isPicked
+                            ? 'bg-gradient-to-br from-amber-400/25 via-pink-500/25 to-cyan-500/20 border-amber-300 text-white shadow-lg'
+                            : 'bg-slate-950/75 border-white/12 text-slate-200 hover:border-pink-300/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-lg leading-none">{need.icon}</span>
+                          <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black ${isPicked ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-amber-200'}`}>
+                            {need.badge}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-black leading-snug text-white">{need.questionLabel}</div>
+                        <div className="text-[10px] text-slate-300 leading-snug">{need.shortDesc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeNeedRec && (
+                  <div
+                    data-buyer-need-result="true"
+                    className="rounded-xl border border-emerald-400/50 bg-emerald-950/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-xs font-black text-emerald-200">
+                        ✅ Gợi ý chuẩn nhất cho bạn: {activeNeedRec.recommendedTier === 'vip_pro' ? '👑 VIP Pro Full 4 Cấp (499.000đ/năm)' : `${activeNeedRec.stageProfile.icon} ${activeNeedRec.stageProfile.shortName} · Nâng Cao (${formatVnd(getStagePriceVnd(activeNeedRec.recommendedStage, 'advanced', cfg))}/90 ngày)`}
+                      </div>
+                      <p className="text-[11px] text-slate-100 leading-relaxed">{activeNeedRec.whyText}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setModalTab('plans')}
+                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs cursor-pointer shrink-0 shadow"
+                    >
+                      💳 Chọn Gói Này &amp; Thanh Toán →
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. 4 Distinct Commercial Identity Cards (Exclusive vs Hidden Noise vs 90-Day Outcome) */}
+              <div data-four-stage-identity-cards="true" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                {LEARNER_STAGES_CATALOG.map((st) => {
+                  const diff = STAGE_DIFFERENTIATION_PROFILES[st.id];
+                  const advP = getStagePriceVnd(st.id, 'advanced', cfg);
+                  const isCurrentSelected = selectedStage === st.id;
+                  return (
+                    <div
+                      key={st.id}
+                      data-stage-diff-card={st.id}
+                      className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 transition ${
+                        isCurrentSelected
+                          ? 'border-amber-300 bg-gradient-to-b from-pink-500/18 via-[#191033] to-[#120b24] shadow-lg'
+                          : 'border-pink-300/25 bg-[#160f2d]/90 hover:border-pink-300/55'
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-black text-white">{st.icon} {st.shortLabel}</div>
+                            <div className="text-[10px] font-bold text-amber-200 mt-0.5">{diff.idealForTag}</div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-sm font-black font-mono-code text-cyan-200">{formatVnd(advP)}</div>
+                            <div className="text-[9.5px] text-slate-400">{diff.pricePerDayLabel}</div>
+                          </div>
+                        </div>
+
+                        <p className="text-[10.5px] text-slate-200 leading-snug border-t border-white/10 pt-2">
+                          <strong className="text-pink-200">Ai nên mua:</strong> {diff.buyerPersona}
+                        </p>
+
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-black uppercase tracking-wide text-emerald-300">✨ Độc quyền &amp; Trọng tâm:</div>
+                          <ul className="space-y-1 text-[10.5px] text-slate-100 leading-snug">
+                            {diff.exclusivePillars.map((p, idx) => (
+                              <li key={idx} className="flex items-start gap-1">
+                                <span className="shrink-0">•</span>
+                                <span>{p}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="rounded-xl bg-slate-950/75 border border-white/10 p-2 space-y-1">
+                          <div className="text-[9.5px] font-black text-slate-300 uppercase">🧹 Đã ẩn để không nhiễu:</div>
+                          {diff.hiddenNoiseGuarantee.map((h, idx) => (
+                            <div key={idx} className="text-[10px] text-slate-400 leading-snug">— {h}</div>
+                          ))}
+                        </div>
+
+                        <div className="rounded-xl bg-emerald-500/12 border border-emerald-400/35 p-2 text-[10px] text-emerald-100 leading-snug">
+                          <strong className="text-emerald-300">🎯 Sau 90 ngày:</strong> {diff.outcome90Days}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStage(st.id);
+                          setSelectedTier('advanced');
+                          setModalTab('plans');
+                        }}
+                        className={`w-full py-2 rounded-xl text-[11px] font-black cursor-pointer transition ${
+                          isCurrentSelected
+                            ? `bg-gradient-to-r ${st.pillGradient} text-slate-950 shadow`
+                            : 'bg-pink-500/20 hover:bg-pink-500/35 border border-pink-300/45 text-white'
+                        }`}
+                      >
+                        Chọn {st.shortLabel} ({formatVnd(advP)}) →
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 3. Full 12-Dimension Side-by-Side Comparison Table (Cấp 1 vs Cấp 2 vs Cấp 3 vs Cấp 4) */}
+              <div
+                data-four-stage-12dim-table="true"
+                className="rounded-2xl border border-pink-300/35 overflow-hidden bg-[#160f2d]/95"
+              >
+                <div className="px-4 py-3 bg-pink-500/15 border-b border-pink-300/25 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs sm:text-sm font-black text-white">
+                    📊 Bảng Đối Chiếu 12 Tiêu Chí Khác Biệt Rõ Ràng Giữa 4 Cấp Độ
+                  </div>
+                  <span className="text-[10px] font-black text-amber-200">
+                    Mỗi cấp mở đúng nhu cầu · VIP Pro 499k mở 100% cả 4 cột!
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[11px] min-w-[760px]">
+                    <thead>
+                      <tr className="bg-slate-950/90 border-b border-pink-300/25 text-white">
+                        <th className="py-2.5 px-3 font-black w-[180px]">Tiêu Chí Khác Biệt</th>
+                        <th className="py-2.5 px-3 font-black text-pink-200">🧸 Cấp 1 · 1T–Lớp 5<div className="text-[9.5px] font-mono-code text-slate-300">149k / 90 ngày</div></th>
+                        <th className="py-2.5 px-3 font-black text-cyan-200">🚀 Cấp 2 · Lớp 6–9<div className="text-[9.5px] font-mono-code text-slate-300">199k / 90 ngày</div></th>
+                        <th className="py-2.5 px-3 font-black text-indigo-200">🎓 Cấp 3 · Lớp 10–ĐH<div className="text-[9.5px] font-mono-code text-slate-300">249k / 90 ngày</div></th>
+                        <th className="py-2.5 px-3 font-black text-amber-200">💼 Cấp 4 · Đi Làm/Du Học<div className="text-[9.5px] font-mono-code text-slate-300">299k / 90 ngày</div></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-pink-300/12">
+                      {FOUR_STAGE_12_DIMENSIONS.map((row) => (
+                        <tr key={row.id} className="hover:bg-white/[0.03] transition align-top">
+                          <td className="py-2.5 px-3 font-black text-white">
+                            <span className="mr-1.5">{row.icon}</span>
+                            {row.label}
+                          </td>
+                          {['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad'].map((sid) => {
+                            const cell = row[sid];
+                            return (
+                              <td key={sid} className="py-2.5 px-3 space-y-1">
+                                <span className={`inline-block px-1.5 py-0.5 rounded-md border text-[9.5px] font-black ${DIM_BADGE_TONE_CLS[cell.tone] || DIM_BADGE_TONE_CLS.slate}`}>
+                                  {cell.badge}
+                                </span>
+                                <div className="text-[10.5px] text-slate-200 leading-snug">{cell.text}</div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* 4. VIP Pro Master All-4-Stages Bottom Banner */}
+              <div className="rounded-2xl border border-amber-300/55 bg-gradient-to-r from-amber-500/18 via-pink-500/18 to-violet-500/18 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="text-sm font-black text-amber-200">
+                    👑 Muốn Dùng Cả 4 Cấp Hoặc Mua 1 Tài Khoản Cho Nhiều Nhu Cầu? Chọn VIP Pro Master Pass (499.000đ/năm)
+                  </div>
                   <p className="text-xs text-slate-200">
-                    Mỗi Chế Độ (Cấp 1 → 4) có giá gói Nâng Cao riêng phù hợp từng độ tuổi (chỉ từ 149.000đ). Riêng gói <strong>👑 VIP Pro (499.000đ/năm)</strong> tự động mở toàn quyền cả 4 không gian độc lập, 32 chuyên đề Lý Thuyết, bỏ khóa tuần tự, Zoom Live &amp; AI không giới hạn!
+                    Chỉ <strong>1.367đ/ngày</strong> — mở FULL 100% cả 4 giao diện độc lập (Cấp 1 + 2 + 3 + 4), 4.400+ bộ đề, 1.000 tình huống + AI Roleplay, Zoom Live, Dịch Video Whisper AI &amp; Gia sư AI 24/7 Không Giới Hạn!
                   </p>
                 </div>
                 <button
@@ -447,72 +677,10 @@ export default function SubscriptionUpgradeModal({
                     setSelectedTier('vip_pro');
                     setModalTab('plans');
                   }}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 font-black text-xs cursor-pointer shrink-0 shadow"
+                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 font-black text-xs cursor-pointer shrink-0 shadow"
                 >
                   👑 Chọn VIP Pro Full 4 Cấp →
                 </button>
-              </div>
-
-              <div className="rounded-2xl border border-pink-300/35 overflow-hidden bg-[#160f2d]/90">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[11.5px]">
-                    <thead>
-                      <tr className="bg-pink-500/18 border-b border-pink-300/30 text-white">
-                        <th className="py-3 px-3.5 font-black">Chế Độ / Độ Tuổi</th>
-                        <th className="py-3 px-3 font-black text-pink-200">🌸 Cơ Bản (3 lựa chọn)</th>
-                        <th className="py-3 px-3 font-black text-cyan-200">💎 Nâng Cao (90 ngày)</th>
-                        <th className="py-3 px-3 font-black text-amber-200">👑 VIP Pro (Full 4 Cấp · 365 ngày)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-pink-300/15">
-                      {LEARNER_STAGES_CATALOG.map((st) => {
-                        const sp = STAGE_PRICING_MATRIX[st.id];
-                        const advP = getStagePriceVnd(st.id, 'advanced', cfg);
-                        const vipP = getStagePriceVnd(st.id, 'vip_pro', cfg);
-                        return (
-                          <tr key={st.id} className="hover:bg-white/[0.04] transition">
-                            <td className="py-3 px-3.5 font-black text-white">
-                              <div>{st.icon} {st.shortLabel}</div>
-                              <div className="text-[10px] font-semibold text-slate-400">{st.ageRangeLabel}</div>
-                            </td>
-                            <td className="py-3 px-3 text-slate-200">
-                              <div className="font-black text-emerald-300">0đ (Miễn phí)</div>
-                              <div className="text-[10px] text-slate-300">{sp?.tiers?.basic?.headline}</div>
-                            </td>
-                            <td className="py-3 px-3">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedStage(st.id);
-                                  setSelectedTier('advanced');
-                                  setModalTab('plans');
-                                }}
-                                className="text-left group cursor-pointer"
-                              >
-                                <div className="font-black font-mono-code text-cyan-200 group-hover:underline">{formatVnd(advP)}</div>
-                                <div className="text-[10px] text-slate-300">{sp?.tiers?.advanced?.headline}</div>
-                              </button>
-                            </td>
-                            <td className="py-3 px-3">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedStage(st.id);
-                                  setSelectedTier('vip_pro');
-                                  setModalTab('plans');
-                                }}
-                                className="text-left group cursor-pointer"
-                              >
-                                <div className="font-black font-mono-code text-amber-300 group-hover:underline">{formatVnd(vipP)}</div>
-                                <div className="text-[10px] text-amber-100/90 font-bold">Mở Full 100% cả 4 Cấp + Toàn hệ thống</div>
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
               </div>
             </div>
           ) : modalTab === 'matrix' ? (
@@ -565,16 +733,26 @@ export default function SubscriptionUpgradeModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-black text-white flex items-center gap-1.5">
                     <span>🎯</span>
-                    <span>Bước 1 — Chọn Chế Độ Cấp Độ Học Tập (Bảng giá riêng cho 4 đối tượng):</span>
+                    <span>Bước 1 — Chọn Chế Độ Cấp Độ Học Tập (4 không gian khác nhau hoàn toàn — mua đúng nhu cầu):</span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[10px] font-black text-amber-200">
-                    {activeStagePricing.badge}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[10px] font-black text-amber-200">
+                      {activeStagePricing.badge}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setModalTab('stages_compare')}
+                      className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-300/55 text-[10px] font-black text-cyan-100 cursor-pointer transition"
+                    >
+                      📊 So Sánh 12 Tiêu Chí 4 Cấp →
+                    </button>
+                  </div>
                 </div>
                 <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                   {LEARNER_STAGES_CATALOG.map((st) => {
                     const active = selectedStage === st.id;
                     const advPrice = getStagePriceVnd(st.id, 'advanced', cfg);
+                    const diff = STAGE_DIFFERENTIATION_PROFILES[st.id];
                     return (
                       <button
                         key={st.id}
@@ -589,13 +767,47 @@ export default function SubscriptionUpgradeModal({
                       >
                         <div className="text-xs font-black truncate">{st.icon} {st.shortLabel}</div>
                         <div className={`text-[10px] font-bold mt-0.5 ${active ? 'text-slate-900' : 'text-pink-200/80'}`}>
-                          Nâng Cao: {formatVnd(advPrice)} · VIP: {formatVnd(getStagePriceVnd(st.id, 'vip_pro', cfg))}
+                          Nâng Cao: {formatVnd(advPrice)} · {diff?.pricePerDayLabel}
                         </div>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-300">{activeStagePricing.subtitle}</p>
+
+                {/* Crystal-Clear 3-Column Stage Differentiation Strip (Exclusive / Hidden Noise / 90-Day Outcome) */}
+                <div
+                  data-active-stage-differentiation={selectedStage}
+                  className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1.5 border-t border-white/10 text-[10.5px]"
+                >
+                  <div className="rounded-xl bg-emerald-950/35 border border-emerald-400/35 p-2.5 space-y-1">
+                    <div className="font-black text-emerald-300 text-[10px] uppercase">✨ Độc Quyền Tại {activeStageDiff.shortName}</div>
+                    <ul className="space-y-1 text-slate-100 leading-snug">
+                      {activeStageDiff.exclusivePillars.map((p, idx) => (
+                        <li key={idx}>• {p}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="rounded-xl bg-slate-950/70 border border-white/12 p-2.5 space-y-1">
+                    <div className="font-black text-pink-200 text-[10px] uppercase">🧹 Đã Ẩn Cho Gọn &amp; Tối Ưu Chi Phí</div>
+                    <ul className="space-y-1 text-slate-300 leading-snug">
+                      {activeStageDiff.hiddenNoiseGuarantee.map((h, idx) => (
+                        <li key={idx}>— {h}</li>
+                      ))}
+                    </ul>
+                    <div className="pt-1 text-[10px] text-amber-200 font-bold">
+                      🖥️ Giao diện: {activeStageDiff.workspaceIdentity}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-indigo-950/40 border border-indigo-400/35 p-2.5 flex flex-col justify-between gap-1.5">
+                    <div className="space-y-1">
+                      <div className="font-black text-cyan-200 text-[10px] uppercase">🎯 Cam Kết Đầu Ra Sau 90 Ngày</div>
+                      <p className="text-slate-100 leading-snug">{activeStageDiff.outcome90Days}</p>
+                    </div>
+                    <div className="text-[10px] font-bold text-amber-200 border-t border-white/10 pt-1">
+                      👤 Phù hợp: {activeStageDiff.buyerPersona}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* 3 Lựa Chọn Gói Cơ Bản Miễn Phí (Basic Starter Focus Picker) */}

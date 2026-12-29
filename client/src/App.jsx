@@ -539,6 +539,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         open: true,
         initialTier: d.tier || d.initialTier || 'advanced',
         initialStage: d.stageId || d.initialStage || '',
+        initialTab: d.initialTab || d.tab || 'plans',
         reasonText: d.reason || d.reasonText || ''
       });
     };
@@ -1735,6 +1736,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               onClose={() => setSubscriptionModalState((p) => ({ ...p, open: false }))}
               initialTier={subscriptionModalState.initialTier}
               initialStage={subscriptionModalState.initialStage}
+              initialTab={subscriptionModalState.initialTab || 'plans'}
               reasonText={subscriptionModalState.reasonText}
               currentUser={currentUser}
               addToast={addToast}
@@ -2131,6 +2133,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
               isOpen={subscriptionModalState.open}
               initialTier={subscriptionModalState.initialTier}
               initialStage={subscriptionModalState.initialStage}
+              initialTab={subscriptionModalState.initialTab || 'plans'}
               reasonText={subscriptionModalState.reasonText}
               currentUser={currentUser}
               onClose={() => setSubscriptionModalState((prev) => ({ ...prev, open: false }))}
