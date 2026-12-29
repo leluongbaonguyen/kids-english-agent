@@ -377,7 +377,7 @@ export default function AdminLoginPage({
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
                 placeholder="Nhập username hoặc email Admin..."
-                className="w-full p-3 pl-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold focus:outline-none focus:border-amber-400"
+                className="w-full py-3 pl-10 pr-3.5 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold focus:outline-none focus:border-amber-400"
               />
               <UserCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-300/80" />
             </div>
@@ -396,7 +396,7 @@ export default function AdminLoginPage({
                 onKeyUp={(ev) => { try { setCapsLockOn(Boolean(ev.getModifierState?.('CapsLock'))); } catch {} }}
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="w-full p-3 pl-10 pr-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold focus:outline-none focus:border-amber-400"
+                className="w-full py-3 pl-10 pr-10 rounded-2xl border border-slate-700 bg-slate-950 text-white font-bold focus:outline-none focus:border-amber-400"
               />
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-300/80" />
               <button
