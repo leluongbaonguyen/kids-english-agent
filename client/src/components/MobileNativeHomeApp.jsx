@@ -7,7 +7,7 @@ import {
   Gift,
   BookOpen,
   Languages,
-  Map,
+  Map as MapIcon,
   Trophy,
   Stethoscope,
   Bot,
@@ -115,7 +115,7 @@ export default function MobileNativeHomeApp({
   const completedSet = useMemo(() => new Set(roadmap?.completedUnits || []), [roadmap]);
 
   const dynamicVocabCategories = useMemo(() => {
-    const seen = new Map();
+    const seen = new globalThis.Map();
     for (const item of vocabDatabase || []) {
       const id = item?.category;
       if (id && !seen.has(id)) {
@@ -533,7 +533,7 @@ export default function MobileNativeHomeApp({
           >
             <div className="flex items-center justify-between">
               <span className="w-10 h-10 rounded-[14px] bg-gradient-to-br from-amber-300 to-orange-400 text-slate-950 flex items-center justify-center shadow">
-                <Map className="w-5 h-5" strokeWidth={2.4} />
+                <MapIcon className="w-5 h-5" strokeWidth={2.4} />
               </span>
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200">
                 Chuẩn

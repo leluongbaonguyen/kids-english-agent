@@ -154,3 +154,50 @@ test('v132-3: Backend SQLite tables, Auto-Ops alarm integration, Admin provision
   assert.ok(homeSrc.includes('StageDedicatedHomeWorkspace'));
   assert.ok(mobSrc.includes('StageDedicatedHomeWorkspace'));
 });
+
+test('v132-4: Zero shadowed global JS constructors (e.g. lucide-react Map shadowing new Map()) across entire client/src', () => {
+  const GLOBALS = [
+    'Map', 'Set', 'WeakMap', 'WeakSet', 'Image', 'Audio', 'File', 'Blob',
+    'URL', 'Error', 'Date', 'Event', 'CustomEvent', 'Worker', 'WebSocket',
+    'Headers', 'Request', 'Response', 'FormData', 'RegExp', 'Promise'
+  ];
+  const walk = (dir, out = []) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name === 'node_modules' || ent.name === 'dist') continue;
+        walk(p, out);
+      } else if (/\.(jsx?|mjs|tsx?)$/.test(ent.name)) {
+        out.push(p);
+      }
+    }
+    return out;
+  };
+  const violations = [];
+  for (const file of walk(path.join(ROOT, 'client/src'))) {
+    const src = fs.readFileSync(file, 'utf8');
+    const imported = new Set();
+    for (const m of src.matchAll(/import\s+([\s\S]*?)\s+from\s+['"][^'"]+['"]/g)) {
+      const spec = m[1];
+      const braces = spec.match(/\{([\s\S]*?)\}/);
+      if (braces) {
+        for (const part of braces[1].split(',')) {
+          const clean = part.trim();
+          if (!clean) continue;
+          const asM = clean.match(/\bas\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
+          imported.add(asM ? asM[1] : clean.split(/\s+/)[0]);
+        }
+      }
+      const defPart = spec.replace(/\{[\s\S]*?\}/, '').replace(/,\s*$/, '').trim();
+      if (defPart && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(defPart)) imported.add(defPart);
+    }
+    for (const g of GLOBALS) {
+      if (!imported.has(g)) continue;
+      if (new RegExp(`\\bnew\\s+${g}\\b`).test(src)) {
+        violations.push(`${path.relative(ROOT, file)} shadows global new ${g}()`);
+      }
+    }
+  }
+  assert.deepEqual(violations, [], `Shadowed global constructors detected: ${violations.join('; ')}`);
+});
+
