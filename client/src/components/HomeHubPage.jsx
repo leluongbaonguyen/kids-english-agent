@@ -640,21 +640,31 @@ export default function HomeHubPage({
               data-luminous-greeting="true"
               className="kids-luminous-greeting flex items-center gap-3.5 w-full"
             >
-              <button
-                type="button"
-                data-home-theme-mascot={activeMotif.mascot50Id || activeMotif.id}
-                onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
-                className="kids-mascot-luminous-frame relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
-                title={`${activeMotif.mascotName} — Bấm để chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ!`}
-              >
-                <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={48} />
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-[10px] text-white flex items-center justify-center shadow ring-2 ring-[#160d2d]"
+              {canAccessSystemOps ? (
+                <button
+                  type="button"
+                  data-home-theme-mascot={activeMotif.mascot50Id || activeMotif.id}
+                  onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
+                  className="kids-mascot-luminous-frame relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                  title={`${activeMotif.mascotName} — Bấm để chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ!`}
                 >
-                  ✨
-                </span>
-              </button>
+                  <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={48} />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-pink-400 to-rose-500 text-[10px] text-white flex items-center justify-center shadow ring-2 ring-[#160d2d]"
+                  >
+                    ✨
+                  </span>
+                </button>
+              ) : (
+                <div
+                  data-home-theme-mascot={activeMotif.mascot50Id || activeMotif.id}
+                  className="kids-mascot-luminous-frame relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center select-none"
+                  title={activeMotif.mascotName}
+                >
+                  <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={48} />
+                </div>
+              )}
 
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center justify-between sm:justify-start gap-2.5 flex-wrap">
@@ -872,9 +882,9 @@ export default function HomeHubPage({
         </button>
       )}
 
-      {/* NEW YEAR 2027 FESTIVE COUNTDOWN & LUCKY RED ENVELOPE + 50 DISTINCT 2D MASCOTS SHOWCASE */}
-      <NewYear2027GreetingCard addToast={addToast} />
-      <Mascot50ShowcaseStrip addToast={addToast} />
+      {/* NEW YEAR 2027 FESTIVE COUNTDOWN & LUCKY RED ENVELOPE (+ 50 Mascots Strip ONLY for System Ops/Admin — hidden from students!) */}
+      <NewYear2027GreetingCard compact addToast={addToast} />
+      {canAccessSystemOps && <Mascot50ShowcaseStrip addToast={addToast} />}
 
       {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET STUDIO & EXCLUSIVE 3-TIER COURSES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

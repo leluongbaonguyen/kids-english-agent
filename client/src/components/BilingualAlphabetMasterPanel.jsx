@@ -49,15 +49,19 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
   const activeVoiceStyle = cuteBabyVoice ? 'baby_cute' : 'native_pro';
 
   const speakLetterItem = useCallback((text, lang) => {
-    speakWithCuteVoice(text, { lang, voiceStyle: activeVoiceStyle, slow: slowMode });
+    return speakWithCuteVoice(text, { lang, voiceStyle: activeVoiceStyle, slow: slowMode });
   }, [activeVoiceStyle, slowMode]);
 
+  const autoRunTokenRef = useRef(0);
+
   useEffect(() => () => {
+    autoRunTokenRef.current += 1;
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     alphabetSongPlayer.stop();
   }, []);
 
   const stopAutoRead = useCallback(() => {
+    autoRunTokenRef.current += 1;
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     autoTimerRef.current = null;
     setIsAutoReading(false);
@@ -102,8 +106,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
     if (isAutoReading) { stopAutoRead(); return; }
     alphabetSongPlayer.stop();
     setIsAutoReading(true);
+    const myRun = ++autoRunTokenRef.current;
     let idx = 0;
-    const step = () => {
+    const step = async () => {
+      if (myRun !== autoRunTokenRef.current) return;
       if (idx >= VIETNAMESE_ALPHABET_29.length) {
         setIsAutoReading(false);
         setSingingKey('');
@@ -113,9 +119,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
       const item = VIETNAMESE_ALPHABET_29[idx];
       setSelectedVi(item);
       setSingingKey(item.upper);
-      speakLetterItem(`${item.nameVi}. ${item.examples[0].word}`, 'vi');
+      await speakLetterItem(`${item.nameVi}, ${item.examples[0].word}`, 'vi');
+      if (myRun !== autoRunTokenRef.current) return;
       idx += 1;
-      autoTimerRef.current = setTimeout(step, slowMode ? 2600 : 1950);
+      autoTimerRef.current = setTimeout(step, slowMode ? 650 : 380);
     };
     step();
   }, [isAutoReading, slowMode, stopAutoRead, speakLetterItem, addToast]);
@@ -124,8 +131,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
     if (isAutoReading) { stopAutoRead(); return; }
     alphabetSongPlayer.stop();
     setIsAutoReading(true);
+    const myRun = ++autoRunTokenRef.current;
     let idx = 0;
-    const step = () => {
+    const step = async () => {
+      if (myRun !== autoRunTokenRef.current) return;
       if (idx >= ENGLISH_ALPHABET_26.length) {
         setIsAutoReading(false);
         setSingingKey('');
@@ -135,9 +144,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
       const item = ENGLISH_ALPHABET_26[idx];
       setSelectedEn(item);
       setSingingKey(item.upper);
-      speakLetterItem(`${item.upper}. ${item.examples[0].word}`, 'en');
+      await speakLetterItem(`${item.upper}, ${item.examples[0].word}`, 'en');
+      if (myRun !== autoRunTokenRef.current) return;
       idx += 1;
-      autoTimerRef.current = setTimeout(step, slowMode ? 2600 : 1900);
+      autoTimerRef.current = setTimeout(step, slowMode ? 650 : 380);
     };
     step();
   }, [isAutoReading, slowMode, stopAutoRead, speakLetterItem, addToast]);
@@ -146,9 +156,11 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
     if (isAutoReading) { stopAutoRead(); return; }
     alphabetSongPlayer.stop();
     setIsAutoReading(true);
+    const myRun = ++autoRunTokenRef.current;
     const list = zhSection === 'finals' ? CHINESE_PINYIN_FINALS_24 : CHINESE_PINYIN_INITIALS_23;
     let idx = 0;
-    const step = () => {
+    const step = async () => {
+      if (myRun !== autoRunTokenRef.current) return;
       if (idx >= list.length) {
         setIsAutoReading(false);
         setSingingKey('');
@@ -158,9 +170,10 @@ export default function BilingualAlphabetMasterPanel({ addToast, onNavigateTab }
       const item = list[idx];
       setSelectedZh(item);
       setSingingKey(item.sym);
-      speakLetterItem(item.hanzi, 'zh');
+      await speakLetterItem(item.hanzi, 'zh');
+      if (myRun !== autoRunTokenRef.current) return;
       idx += 1;
-      autoTimerRef.current = setTimeout(step, slowMode ? 2500 : 1850);
+      autoTimerRef.current = setTimeout(step, slowMode ? 650 : 380);
     };
     step();
   }, [isAutoReading, zhSection, slowMode, stopAutoRead, speakLetterItem, addToast]);

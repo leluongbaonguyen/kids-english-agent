@@ -374,14 +374,16 @@ function SystemVerticalSidebarInner({
         desc: 'Làm bài tập giao & nhận sao thưởng',
         run: () => onOpenHomework?.()
       },
-      {
-        id: 'tool_avatar_pet',
-        Icon: Cat,
-        iconColor: 'text-fuchsia-300',
-        label: 'Thú Cưng & Avatar 3D',
-        desc: 'Tùy chỉnh bạn đồng hành học tập',
-        run: () => onOpenDashboardModal?.('avatar_pet')
-      },
+      ...(canAccessSystemOps
+        ? [{
+            id: 'tool_avatar_pet',
+            Icon: Cat,
+            iconColor: 'text-fuchsia-300',
+            label: 'Kho 50 Linh Vật & Avatar',
+            desc: 'Tùy chỉnh bạn đồng hành học tập (Admin)',
+            run: () => onOpenDashboardModal?.('avatar_pet')
+          }]
+        : []),
       {
         id: 'tool_parent_report',
         Icon: Users,

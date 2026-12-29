@@ -115,7 +115,19 @@ export default function TeacherPortalPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [overview, setOverview] = useState(null);
   const [studentSearch, setStudentSearch] = useState('');
+  const [riskFilter, setRiskFilter] = useState('all'); // 'all' | 'alert' | 'watch' | 'good'
   const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [customQuestions, setCustomQuestions] = useState([]);
+  const [customQDraft, setCustomQDraft] = useState({
+    prompt: '',
+    optA: '',
+    optB: '',
+    optC: '',
+    optD: '',
+    correctIndex: 0,
+    explanationVi: ''
+  });
+  const [showCustomQComposer, setShowCustomQComposer] = useState(false);
 
   // Keyword Extractor + 2,000 SQLite Exercise Bank State
   const [keywordInput, setKeywordInput] = useState('');
@@ -275,11 +287,82 @@ export default function TeacherPortalPage({
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((s) =>
-      `${s.displayName} ${s.username} ${s.className} ${s.level}`.toLowerCase().includes(q)
-    );
-  }, [students, studentSearch]);
+    return students.filter((s) => {
+      if (riskFilter !== 'all' && s.riskLevel !== riskFilter) return false;
+      if (!q) return true;
+      return `${s.displayName} ${s.username} ${s.className} ${s.level}`.toLowerCase().includes(q);
+    });
+  }, [students, studentSearch, riskFilter]);
+
+  const handlePreviewExerciseAudio = async (item) => {
+    try {
+      const mod = await import('../services/nativeSpeechEngine.js');
+      const cleanPrompt = String(item?.answerText || item?.prompt || '').trim();
+      if (!cleanPrompt) return;
+      if (item?.lang === 'zh') {
+        await mod.speakChineseWord(cleanPrompt, '', { delayMs: 0 });
+      } else {
+        await mod.speakWord(cleanPrompt, { lang: 'en', delayMs: 0 });
+      }
+    } catch {}
+  };
+
+  const handleAddCustomQuestion = () => {
+    if (!customQDraft.prompt.trim() || !customQDraft.optA.trim() || !customQDraft.optB.trim()) {
+      addToast?.('Vui lòng nhập nội dung câu hỏi và ít nhất 2 đáp án A, B.', 'error');
+      return;
+    }
+    const opts = [customQDraft.optA, customQDraft.optB, customQDraft.optC, customQDraft.optD]
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((text, idx) => ({ id: String.fromCharCode(65 + idx), text }));
+    setCustomQuestions((prev) => [
+      ...prev,
+      {
+        id: `custom_${Date.now()}_${prev.length + 1}`,
+        prompt: customQDraft.prompt.trim(),
+        options: opts,
+        correctIndex: Math.min(opts.length - 1, Number(customQDraft.correctIndex) || 0),
+        explanationVi: customQDraft.explanationVi.trim() || 'Câu hỏi do Giáo Viên tự biên soạn.'
+      }
+    ]);
+    setCustomQDraft({ prompt: '', optA: '', optB: '', optC: '', optD: '', correctIndex: 0, explanationVi: '' });
+    addToast?.('✅ Đã thêm câu hỏi tự soạn vào bộ đề sắp giao!', 'success');
+  };
+
+  const handleExportPackWord = () => {
+    const allItems = [
+      ...selectedExercisesList.map((ex, idx) => ({
+        no: idx + 1,
+        code: `${ex.code} · ${ex.level}`,
+        prompt: ex.prompt,
+        options: ex.options || [],
+        answer: ex.options?.[ex.correctIndex]?.text || ex.answerText || '',
+        explanation: ex.explanationVi || ''
+      })),
+      ...customQuestions.map((cq, idx) => ({
+        no: selectedExercisesList.length + idx + 1,
+        code: `GV-Tự Soạn`,
+        prompt: cq.prompt,
+        options: cq.options || [],
+        answer: cq.options?.[cq.correctIndex]?.text || '',
+        explanation: cq.explanationVi || ''
+      }))
+    ];
+    if (!allItems.length) {
+      addToast?.('Hãy rút hoặc chọn ít nhất 1 câu hỏi trước khi xuất đề Word.', 'info');
+      return;
+    }
+    const docTitle = asgForm.title.trim() || extractedPack?.suggestedTitle || `Bộ Đề Song Ngữ (${allItems.length} câu)`;
+    const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${docTitle}</title><style>body{font-family:Arial,sans-serif;line-height:1.6;padding:24px;color:#111}h1{color:#065f46;border-bottom:2px solid #10b981;padding-bottom:8px}.q{margin:12px 0;padding:10px;border:1px solid #d1d5db;border-radius:8px}.ans{background:#ecfdf5;padding:10px;border-left:4px solid #10b981;margin-top:20px}</style></head><body><h1>${docTitle}</h1><p><strong>Giáo viên biên soạn:</strong> ${currentUser?.displayName || currentUser?.username || 'Giáo viên'} · <strong>Tổng số câu:</strong> ${allItems.length}</p>${allItems.map((q) => `<div class="q"><div><strong>Câu ${q.no} [${q.code}]:</strong> ${q.prompt.replace(/\n/g, '<br/>')}</div><div>${q.options.map((o) => `<div>&nbsp;&nbsp;${o.id}. ${o.text}</div>`).join('')}</div></div>`).join('')}<div class="ans"><h2>ĐÁP ÁN &amp; GIẢI THÍCH CHI TIẾT</h2>${allItems.map((q) => `<p><strong>Câu ${q.no}:</strong> ${q.answer} — <em>${q.explanation}</em></p>`).join('')}</div></body></html>`;
+    const blob = new Blob(['\uFEFF', html], { type: 'application/msword;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `de-bai-tap-giao-vien-${Date.now()}.doc`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    addToast?.(`📄 Đã xuất Bộ Đề & Đáp Án Word (${allItems.length} câu)!`, 'success');
+  };
 
   const alertStudents = useMemo(
     () => students.filter((s) => s.riskLevel === 'alert' || s.riskLevel === 'watch'),
@@ -379,16 +462,18 @@ export default function TeacherPortalPage({
           instructions: asgForm.instructions.trim(),
           dueDate: asgForm.dueDate,
           exerciseIds: selectedExerciseIds,
+          customQuestions,
           reminderDaily: Boolean(asgForm.reminderDaily)
         })
       });
       const res = unwrapResp(raw);
       if (res?.ok) {
         addToast?.(
-          `📚 Đã giao bộ "${title}" (${selectedExerciseIds.length} câu SQLite) tới ${targetIds.length} học viên & đồng bộ Cổng Phụ Huynh!`,
+          `📚 Đã giao bộ "${title}" (${selectedExerciseIds.length + customQuestions.length} câu) tới ${targetIds.length} học viên & đồng bộ Cổng Phụ Huynh!`,
           'success'
         );
         setSelectedExerciseMap(new Map());
+        setCustomQuestions([]);
         setExtractedPack(null);
         setAsgForm((p) => ({ ...p, title: '', instructions: '' }));
         await loadTeacherData();
@@ -825,13 +910,13 @@ export default function TeacherPortalPage({
               </div>
             </form>
 
-            {/* READY-TO-ASSIGN PACK COMPOSER (Shows whenever exercises are selected/extracted!) */}
-            {selectedExercisesList.length > 0 && (
+            {/* READY-TO-ASSIGN PACK COMPOSER (Shows whenever exercises or custom questions exist!) */}
+            {(selectedExercisesList.length > 0 || customQuestions.length > 0 || showCustomQComposer) && (
               <div className="rounded-2xl p-3.5 bg-slate-950/80 border-2 border-emerald-400/60 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-black text-emerald-300">
-                      ✅ Bộ Đề Chuẩn Bị Giao ({selectedExercisesList.length} câu hỏi chuẩn SQLite)
+                      ✅ Bộ Đề Chuẩn Bị Giao ({selectedExercisesList.length} câu SQLite + {customQuestions.length} câu GV tự soạn)
                     </div>
                     {extractedPack && (
                       <div className="text-[10.5px] text-amber-200">
@@ -840,16 +925,85 @@ export default function TeacherPortalPage({
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => { setSelectedExerciseMap(new Map()); setExtractedPack(null); }}
-                    className="px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-300/40 text-rose-200 text-[10.5px] font-black cursor-pointer"
-                  >
-                    Xóa giỏ đề
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-teacher-custom-q-toggle="true"
+                      onClick={() => setShowCustomQComposer((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500/25 border border-cyan-300/50 text-cyan-100 text-[10.5px] font-black cursor-pointer"
+                    >
+                      {showCustomQComposer ? 'Ẩn Soạn Riêng' : '+ Tự Soạn Câu Hỏi'}
+                    </button>
+                    <button
+                      type="button"
+                      data-teacher-export-word-btn="true"
+                      onClick={handleExportPackWord}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400/25 border border-amber-300/55 text-amber-100 text-[10.5px] font-black cursor-pointer"
+                    >
+                      📄 Xuất Đề &amp; Đáp Án Word
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedExerciseMap(new Map()); setCustomQuestions([]); setExtractedPack(null); }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-300/40 text-rose-200 text-[10.5px] font-black cursor-pointer"
+                    >
+                      Xóa giỏ đề
+                    </button>
+                  </div>
                 </div>
 
-                {/* Preview of selected exercises */}
+                {showCustomQComposer && (
+                  <div className="p-3 rounded-xl bg-[#072026] border border-cyan-300/40 space-y-2 text-xs">
+                    <div className="font-black text-cyan-200">✍️ Tự Soạn Câu Hỏi Trắc Nghiệm Riêng (Trộn Chung Với Kho 2.000 Bài):</div>
+                    <input
+                      type="text"
+                      value={customQDraft.prompt}
+                      onChange={(e) => setCustomQDraft((p) => ({ ...p, prompt: e.target.value }))}
+                      placeholder="Nhập đề câu hỏi..."
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-300/35 text-white"
+                    />
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {[['optA', 'Đáp án A'], ['optB', 'Đáp án B'], ['optC', 'Đáp án C'], ['optD', 'Đáp án D']].map(([k, ph]) => (
+                        <input
+                          key={k}
+                          type="text"
+                          value={customQDraft[k]}
+                          onChange={(e) => setCustomQDraft((p) => ({ ...p, [k]: e.target.value }))}
+                          placeholder={ph}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-300/30 text-white text-[11px]"
+                        />
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                      <select
+                        value={customQDraft.correctIndex}
+                        onChange={(e) => setCustomQDraft((p) => ({ ...p, correctIndex: Number(e.target.value) }))}
+                        className="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-300/45 text-amber-200 font-bold text-[11px]"
+                      >
+                        <option value={0}>Đáp án đúng: A</option>
+                        <option value={1}>Đáp án đúng: B</option>
+                        <option value={2}>Đáp án đúng: C</option>
+                        <option value={3}>Đáp án đúng: D</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={customQDraft.explanationVi}
+                        onChange={(e) => setCustomQDraft((p) => ({ ...p, explanationVi: e.target.value }))}
+                        placeholder="Giải thích chi tiết cho học sinh..."
+                        className="sm:col-span-6 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-300/30 text-white text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomQuestion}
+                        className="sm:col-span-3 py-1.5 rounded-lg teacher-btn-primary text-[11px] font-black cursor-pointer"
+                      >
+                        + Thêm Câu Vào Đề
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Preview of selected exercises + custom questions */}
                 <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
                   {selectedExercisesList.map((ex, idx) => (
                     <div key={ex.id} className="p-2 rounded-xl bg-[#0b2a32] border border-emerald-300/25 flex items-start justify-between gap-2 text-[11px]">
@@ -858,11 +1012,37 @@ export default function TeacherPortalPage({
                         <span className="text-white font-semibold">{ex.prompt}</span>
                         <div className="text-[10px] text-emerald-300 mt-0.5">Đáp án chuẩn: {ex.answerText} · {ex.explanationVi}</div>
                       </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handlePreviewExerciseAudio(ex)}
+                          className="px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 text-[10px] font-black cursor-pointer"
+                          title="Nghe thử phát âm chuẩn"
+                        >
+                          🔊
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectExercise(ex)}
+                          className="text-rose-300 hover:text-rose-200 font-black text-xs px-1.5 cursor-pointer"
+                          title="Bỏ câu này"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {customQuestions.map((cq, idx) => (
+                    <div key={cq.id} className="p-2 rounded-xl bg-cyan-950/50 border border-cyan-300/35 flex items-start justify-between gap-2 text-[11px]">
+                      <div className="min-w-0">
+                        <span className="font-mono font-black text-cyan-300 mr-1.5">Câu GV #{idx + 1}</span>
+                        <span className="text-white font-semibold">{cq.prompt}</span>
+                        <div className="text-[10px] text-emerald-300 mt-0.5">Đáp án: {cq.options?.[cq.correctIndex]?.text} · {cq.explanationVi}</div>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => toggleSelectExercise(ex)}
-                        className="text-rose-300 hover:text-rose-200 font-black text-xs px-1.5 cursor-pointer shrink-0"
-                        title="Bỏ câu này"
+                        onClick={() => setCustomQuestions((prev) => prev.filter((x) => x.id !== cq.id))}
+                        className="text-rose-300 font-black text-xs px-1.5 cursor-pointer shrink-0"
                       >
                         ✕
                       </button>
@@ -915,9 +1095,18 @@ export default function TeacherPortalPage({
                 <Database className="w-4 h-4 text-emerald-300" />
                 <span>Danh Sách Kho 2.000 Bài Tập Mẫu SQLite ({bankData?.total ?? 2000} câu khớp bộ lọc)</span>
               </h3>
-              <span className="text-[11px] font-bold text-emerald-200">
-                Bấm từng thẻ để chọn / bỏ khỏi bộ đề giao
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomQComposer((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-300/45 text-cyan-100 text-[10.5px] font-black cursor-pointer"
+                >
+                  + Tự Soạn Câu Riêng
+                </button>
+                <span className="text-[11px] font-bold text-emerald-200">
+                  Bấm từng thẻ để chọn / bỏ khỏi bộ đề giao
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -1096,7 +1285,7 @@ export default function TeacherPortalPage({
       {/* ==================== TAB 4: STUDENT 360° DEEP MANAGEMENT ==================== */}
       {activeTab === 'students_360' && (
         <div data-teacher-student-360="true" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left Roster List */}
+          {/* Left Roster List with Risk Filter Pills */}
           <div className="lg:col-span-4 teacher-card p-3.5 space-y-2.5">
             <div className="relative">
               <Search className="w-4 h-4 text-emerald-300 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1107,6 +1296,27 @@ export default function TeacherPortalPage({
                 placeholder="Tìm học sinh theo tên, lớp..."
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950/85 border border-emerald-300/35 text-xs font-bold text-white"
               />
+            </div>
+            <div className="grid grid-cols-4 gap-1 text-[10px] font-black">
+              {[
+                { id: 'all', label: `Tất cả (${students.length})` },
+                { id: 'alert', label: '🔴 Kèm' },
+                { id: 'watch', label: '🟡 Theo dõi' },
+                { id: 'good', label: '🟢 Tốt' }
+              ].map((rf) => (
+                <button
+                  key={rf.id}
+                  type="button"
+                  onClick={() => setRiskFilter(rf.id)}
+                  className={`py-1 px-1.5 rounded-lg border cursor-pointer truncate ${
+                    riskFilter === rf.id
+                      ? 'teacher-btn-primary'
+                      : 'bg-slate-950/70 border-emerald-300/25 text-emerald-200'
+                  }`}
+                >
+                  {rf.label}
+                </button>
+              ))}
             </div>
             <div className="space-y-1.5 max-h-[600px] overflow-y-auto custom-scrollbar">
               {filteredStudents.map((st) => {

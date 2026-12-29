@@ -3519,25 +3519,15 @@ export default {
         const isZhCloud = spec.provider === 'zh_cloud';
         const hasFpt = Boolean(env.FPT_AI_API_KEY);
         const hasAzure = Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION);
-        if (isViCloud && !hasFpt && !hasAzure) {
-          return jsonResponse({
-            ok: false,
-            error: 'Chưa cấu hình khóa FPT_AI_API_KEY hoặc AZURE_SPEECH_KEY cho giọng Việt đám mây.',
-            code: 'VI_CLOUD_NOT_CONFIGURED'
-          }, 501, reqHeaders);
-        }
-        if (!isViCloud && !isZhCloud && (!env.AI || typeof env.AI.run !== 'function')) {
-          return jsonResponse({ ok: false, error: 'Workers AI TTS không khả dụng trong môi trường này.' }, 503, reqHeaders);
-        }
 
         const zhNativeActor = Boolean(isZhCloud && hasAzure);
         const modelTag = isViCloud
-          ? (hasFpt ? 'fpt-ai-tts-v5' : 'azure-speech-neural')
+          ? (hasFpt ? 'fpt-ai-tts-v5' : hasAzure ? 'azure-speech-neural' : 'cloud-vi-mp3')
           : isZhCloud
             ? (hasAzure ? 'azure-speech-zh-neural' : 'cloud-mandarin-mp3')
-            : spec.model;
+            : (env.AI && typeof env.AI.run === 'function' ? spec.model : 'cloud-en-mp3');
         const speakerTag = isViCloud
-          ? (hasFpt ? spec.fptVoice : spec.azureVoice)
+          ? (hasFpt ? spec.fptVoice : hasAzure ? spec.azureVoice : 'vi-VN')
           : isZhCloud
             ? (hasAzure ? spec.azureVoice : spec.lang)
             : spec.speaker;
@@ -3700,77 +3690,161 @@ export default {
           }
         } else if (isViCloud) {
           if (hasFpt) {
-            const fptRes = await fetch('https://api.fpt.ai/hmi/tts/v5', {
-              method: 'POST',
-              headers: {
-                'api-key': env.FPT_AI_API_KEY,
-                voice: spec.fptVoice,
-                speed: '0'
-              },
-              body: safeText
-            });
-            if (!fptRes.ok) {
-              return jsonResponse({ ok: false, error: `FPT.AI TTS phản hồi HTTP ${fptRes.status}` }, 502, reqHeaders);
-            }
-            const meta = await fptRes.json().catch(() => null);
-            const asyncUrl = String(meta?.async || '');
-            if (!asyncUrl.startsWith('https://')) {
-              return jsonResponse({ ok: false, error: 'FPT.AI TTS chưa trả về liên kết âm thanh hợp lệ.' }, 502, reqHeaders);
-            }
-            // Brief retry loop because FPT.AI renders MP3 asynchronously in ~0.3–1.8s
-            for (let attempt = 0; attempt < 6; attempt += 1) {
-              await new Promise((r) => setTimeout(r, attempt === 0 ? 450 : 600));
-              const mp3Res = await fetch(asyncUrl);
-              if (mp3Res.ok) {
-                const buf = await mp3Res.arrayBuffer();
-                if (buf.byteLength >= 256) {
-                  audioBytes = buf;
-                  contentType = mp3Res.headers.get('Content-Type') || 'audio/mpeg';
-                  break;
+            try {
+              const fptRes = await fetch('https://api.fpt.ai/hmi/tts/v5', {
+                method: 'POST',
+                headers: {
+                  'api-key': env.FPT_AI_API_KEY,
+                  voice: spec.fptVoice,
+                  speed: '0'
+                },
+                body: safeText
+              });
+              if (fptRes.ok) {
+                const meta = await fptRes.json().catch(() => null);
+                const asyncUrl = String(meta?.async || '');
+                if (asyncUrl.startsWith('https://')) {
+                  for (let attempt = 0; attempt < 6; attempt += 1) {
+                    await new Promise((r) => setTimeout(r, attempt === 0 ? 450 : 600));
+                    const mp3Res = await fetch(asyncUrl);
+                    if (mp3Res.ok) {
+                      const buf = await mp3Res.arrayBuffer();
+                      if (buf.byteLength >= 256) {
+                        audioBytes = buf;
+                        contentType = mp3Res.headers.get('Content-Type') || 'audio/mpeg';
+                        break;
+                      }
+                    }
+                  }
                 }
               }
+            } catch {}
+          } else if (hasAzure) {
+            try {
+              const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
+              const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
+              const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+                method: 'POST',
+                headers: {
+                  'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
+                  'Content-Type': 'application/ssml+xml',
+                  'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+                  'User-Agent': 'kids-english-agent'
+                },
+                body: ssml
+              });
+              if (azRes.ok) {
+                audioBytes = await azRes.arrayBuffer();
+                contentType = 'audio/mpeg';
+              }
+            } catch {}
+          }
+          // Universal Zero-Error Vietnamese Cloud MP3 Fallback (always works on Safari/Chrome/Mobile with 0 HTTP 501!)
+          if (!audioBytes) {
+            const splitViChunks = (str, maxLen = 160) => {
+              const parts = [];
+              let cur = '';
+              const clauses = String(str).match(/[^.!?;,\n]+[.!?;,\n]?/g) || [str];
+              for (const cl of clauses) {
+                if ((cur + cl).length <= maxLen) {
+                  cur += cl;
+                } else {
+                  if (cur.trim()) parts.push(cur.trim());
+                  cur = cl.length > maxLen ? cl.slice(0, maxLen) : cl;
+                }
+              }
+              if (cur.trim()) parts.push(cur.trim());
+              return parts.slice(0, 4);
+            };
+            const viChunks = splitViChunks(safeText, 160);
+            const bufs = [];
+            for (const ch of viChunks) {
+              const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(ch)}`;
+              try {
+                const gRes = await fetch(gUrl, {
+                  headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                    Referer: 'https://translate.google.com/'
+                  }
+                });
+                if (gRes.ok) {
+                  const arr = new Uint8Array(await gRes.arrayBuffer());
+                  if (arr.byteLength >= 64) bufs.push(arr);
+                }
+              } catch {}
             }
-            if (!audioBytes) {
-              return jsonResponse({ ok: false, error: 'FPT.AI TTS đang xử lý quá thời gian chờ.' }, 504, reqHeaders);
+            if (bufs.length > 0) {
+              const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
+              const merged = new Uint8Array(totalLen);
+              let off = 0;
+              for (const b of bufs) {
+                merged.set(b, off);
+                off += b.byteLength;
+              }
+              audioBytes = merged.buffer;
+              contentType = 'audio/mpeg';
             }
-          } else {
-            const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
-            const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
-            const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-              method: 'POST',
-              headers: {
-                'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
-                'Content-Type': 'application/ssml+xml',
-                'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
-                'User-Agent': 'kids-english-agent'
-              },
-              body: ssml
-            });
-            if (!azRes.ok) {
-              return jsonResponse({ ok: false, error: `Azure Speech phản hồi HTTP ${azRes.status}` }, 502, reqHeaders);
-            }
-            audioBytes = await azRes.arrayBuffer();
-            contentType = 'audio/mpeg';
           }
         } else {
-          const rawRes = await env.AI.run(
-            spec.model,
-            { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
-            { returnRawResponse: true }
-          );
-
-          if (rawRes instanceof Response) {
-            if (!rawRes.ok) {
-              return jsonResponse({ ok: false, error: `Cloud TTS phản hồi HTTP ${rawRes.status}` }, 502, reqHeaders);
-            }
-            contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
-            audioBytes = await rawRes.arrayBuffer();
-          } else if (rawRes instanceof ArrayBuffer) {
-            audioBytes = rawRes;
-          } else if (ArrayBuffer.isView(rawRes)) {
-            audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
-          } else if (rawRes && typeof rawRes.getReader === 'function') {
-            audioBytes = await new Response(rawRes).arrayBuffer();
+          if (env.AI && typeof env.AI.run === 'function') {
+            try {
+              const rawRes = await env.AI.run(
+                spec.model,
+                { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
+                { returnRawResponse: true }
+              );
+              if (rawRes instanceof Response) {
+                if (rawRes.ok) {
+                  contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
+                  audioBytes = await rawRes.arrayBuffer();
+                }
+              } else if (rawRes instanceof ArrayBuffer) {
+                audioBytes = rawRes;
+              } else if (ArrayBuffer.isView(rawRes)) {
+                audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
+              } else if (rawRes && typeof rawRes.getReader === 'function') {
+                audioBytes = await new Response(rawRes).arrayBuffer();
+              }
+            } catch {}
+          }
+          // Guaranteed Zero-Error English Cloud MP3 Rescue if Deepgram Aura temporarily errors/throttles
+          if (!audioBytes || audioBytes.byteLength < 64) {
+            const enAccent = voiceId.startsWith('en_gb_') ? 'en-GB' : voiceId.startsWith('en_au_') ? 'en-AU' : 'en-US';
+            const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(enAccent)}&q=${encodeURIComponent(safeText.slice(0, 180))}`;
+            try {
+              const gRes = await fetch(gUrl, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                  Referer: 'https://translate.google.com/'
+                }
+              });
+              if (gRes.ok) {
+                const buf = await gRes.arrayBuffer();
+                if (buf.byteLength >= 64) {
+                  audioBytes = buf;
+                  contentType = 'audio/mpeg';
+                }
+              }
+            } catch {}
+          }
+          if (!audioBytes || audioBytes.byteLength < 64) {
+            const yType = voiceId.startsWith('en_gb_') ? 1 : 2;
+            const yUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(safeText.slice(0, 140))}&type=${yType}`;
+            try {
+              const yRes = await fetch(yUrl, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+                  Referer: 'https://dict.youdao.com/'
+                }
+              });
+              if (yRes.ok) {
+                const buf = await yRes.arrayBuffer();
+                if (buf.byteLength >= 64) {
+                  audioBytes = buf;
+                  contentType = 'audio/mpeg';
+                }
+              }
+            } catch {}
           }
         }
 

@@ -161,7 +161,7 @@ export function startAutoReadPlaylist(items = [], { onStep, onDone, intervalMs =
   playlistTotal = valid.length;
   emit();
 
-  const runNext = () => {
+  const runNext = async () => {
     if (!playlistPlaying) return;
     if (playlistIndex >= valid.length) {
       stopAutoReadPlaylist();
@@ -169,26 +169,47 @@ export function startAutoReadPlaylist(items = [], { onStep, onDone, intervalMs =
       return;
     }
     const item = valid[playlistIndex];
+    const myIdx = playlistIndex;
     playlistLabel = item.label || item.text.slice(0, 36);
     emit();
     onStep?.(playlistIndex, item);
 
-    triggerAutoRead(item.text, {
-      lang: item.lang || 'en',
-      slow: item.slow ?? slow,
-      force: true,
-      delayMs: 0
-    });
+    const mod = await getSpeechMod();
+    if (!playlistPlaying || playlistIndex !== myIdx) return;
 
     const wordCount = String(item.text || '').split(/\s+/).length;
-    const dynamicWait = Math.max(
+    const maxCapMs = Math.max(
       intervalMs,
-      Math.min(6200, (item.lang === 'zh' ? item.text.length * 290 : wordCount * 420) + 1250)
+      Math.min(11000, (item.lang === 'zh' ? item.text.length * 360 : wordCount * 520) + 2200)
     );
+
+    if (mod) {
+      const lang = item.lang || 'en';
+      const slowFlag = item.slow ?? slow;
+      const speakPromise = (async () => {
+        if (lang === 'zh') {
+          await mod.speakChineseWord?.(item.text, '', { slow: slowFlag, delayMs: 0 });
+        } else if (lang === 'vi') {
+          await mod.speakVietnamese?.(item.text);
+        } else {
+          await mod.speakWord?.(item.text, { slow: slowFlag, delayMs: 0 });
+        }
+      })().catch(() => {});
+
+      await Promise.race([
+        speakPromise,
+        new Promise((r) => setTimeout(r, maxCapMs))
+      ]);
+    } else {
+      await new Promise((r) => setTimeout(r, Math.min(intervalMs, 2400)));
+    }
+
+    if (!playlistPlaying || playlistIndex !== myIdx) return;
     playlistTimer = setTimeout(() => {
+      if (!playlistPlaying) return;
       playlistIndex += 1;
       runNext();
-    }, dynamicWait);
+    }, 340);
   };
 
   runNext();
@@ -206,8 +227,12 @@ export function stopAutoReadPlaylist() {
   playlistTotal = 0;
   playlistLabel = '';
   if (wasPlaying) {
-    stopSpeaking();
-    try { window.speechSynthesis?.cancel(); } catch {}
+    getSpeechMod().then((m) => m?.stopSpeaking?.()).catch(() => {});
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {}
     emit();
   }
 }

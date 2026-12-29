@@ -460,31 +460,33 @@ export const Header = memo(function Header({
                   <span className={`header-brand-wordmark ${!isOnHome ? 'hidden md:inline' : 'inline'} text-[15.5px] sm:text-[16px] font-black tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-cyan-200 bg-clip-text text-transparent font-heading truncate whitespace-nowrap`}>
                     Kids Academy <span className="hidden sm:inline">🇻🇳</span>
                   </span>
-                  <span
-                    data-compact-hide="true"
-                    data-header-mascot50-btn="true"
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
+                  {canAccessSystemOps && (
+                    <span
+                      data-compact-hide="true"
+                      data-header-mascot50-btn="true"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
                         e.stopPropagation();
                         window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
-                      }
-                    }}
-                    className="hidden sm:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/65 text-[10.5px] font-black text-amber-100 whitespace-nowrap cursor-pointer transition"
-                    title={`${liveMotif.mascotName} — Bấm chọn trong ĐỦ 50 Linh Vật 2D Động Khác Biệt!`}
-                  >
-                    <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={22} showGlow={false} />
-                    <span className="hidden lg:inline">{liveMotif.mascotName}</span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-red-950 text-[9px] font-black leading-none">
-                      50
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'));
+                        }
+                      }}
+                      className="hidden sm:inline-flex items-center gap-1.5 ml-1 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/65 text-[10.5px] font-black text-amber-100 whitespace-nowrap cursor-pointer transition"
+                      title={`${liveMotif.mascotName} — Bấm chọn trong ĐỦ 50 Linh Vật 2D Động Khác Biệt!`}
+                    >
+                      <ThemeMascotArt motifId={liveMotif.mascot50Id || liveMotif.id} size={22} showGlow={false} />
+                      <span className="hidden lg:inline">{liveMotif.mascotName}</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-red-950 text-[9px] font-black leading-none">
+                        50
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </div>
               </div>
             </button>

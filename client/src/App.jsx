@@ -438,7 +438,10 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   const [dailyHomeworkOpen, setDailyHomeworkOpen] = useState(false);
 
   useEffect(() => {
-    const onOpenMascot50 = () => setMascot50Open(true);
+    const onOpenMascot50 = () => {
+      if (!isCurrentUserSystemOpsAllowed()) return;
+      setMascot50Open(true);
+    };
     const onOpenDailyHw = () => setDailyHomeworkOpen(true);
     window.addEventListener('kids-open-mascot50-gallery', onOpenMascot50);
     window.addEventListener('kids-open-daily-homework-studio', onOpenDailyHw);
@@ -1592,6 +1595,15 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
             </Suspense>
           </SectionErrorBoundary>
         </div>
+        {mascot50Open && (
+          <Suspense fallback={null}>
+            <Mascot50GalleryModal
+              isOpen={mascot50Open}
+              onClose={() => setMascot50Open(false)}
+              addToast={addToast}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -1975,7 +1987,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                   addToast={addToast}
                 />
               )}
-              {mascot50Open && (
+              {canAccessSystemOps && mascot50Open && (
                 <Mascot50GalleryModal
                   isOpen={mascot50Open}
                   onClose={() => setMascot50Open(false)}

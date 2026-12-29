@@ -129,13 +129,13 @@ export function AppLauncherDrawer({
     const q = normText(filterText);
     const scopedGroups = FEATURE_GROUPS.map((g) => ({
       ...g,
-      items: canUseDailyPlanner
-        ? g.items
-        : g.items.map((item) =>
-            item.id === 'daily_planner'
-              ? { id: '__study_clock__', icon: '⏱️', label: 'Đồng Hồ Học 3D', desc: 'Pomodoro 3D & chuông tập trung' }
-              : item
-          )
+      items: g.items
+        .filter((item) => canAccessSystemOps || item.id !== '__mascot50__')
+        .map((item) =>
+          !canUseDailyPlanner && item.id === 'daily_planner'
+            ? { id: '__study_clock__', icon: '⏱️', label: 'Đồng Hồ Học 3D', desc: 'Pomodoro 3D & chuông tập trung' }
+            : item
+        )
     }));
     const base = activeGroup === 'all' ? scopedGroups : scopedGroups.filter((g) => g.id === activeGroup);
     if (!q) return base;
@@ -145,7 +145,7 @@ export function AppLauncherDrawer({
         (item) => normText(item.label).includes(q) || normText(item.desc).includes(q)
       )
     })).filter((g) => g.items.length > 0);
-  }, [filterText, activeGroup, canUseDailyPlanner]);
+  }, [filterText, activeGroup, canUseDailyPlanner, canAccessSystemOps]);
 
   if (!isOpen) return null;
 

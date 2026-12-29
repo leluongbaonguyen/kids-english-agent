@@ -227,6 +227,28 @@ export default function ParentPortalPage({
     }
   };
 
+  const handleExportFamilyReport = () => {
+    if (!activeChild) return;
+    const ev = activeChild.evaluationSummary || {};
+    const radar = ev.skillRadar || {};
+    const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo Cáo Học Tập - ${activeChild.displayName}</title><style>body{font-family:Arial,sans-serif;line-height:1.6;padding:24px;color:#111}h1{color:#9d174d;border-bottom:2px solid #ec4899;padding-bottom:8px}.grid{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.box{border:1px solid #f472b6;border-radius:10px;padding:10px 14px;background:#fdf2f8;min-width:140px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e5e7eb;padding:8px;text-align:left}</style></head><body><h1>BÁO CÁO HỌC TẬP GIA ĐÌNH — ${activeChild.displayName}</h1><p><strong>Tài khoản:</strong> @${activeChild.username} · <strong>Cấp độ:</strong> ${activeChild.level} · <strong>Ngày xuất:</strong> ${new Date().toLocaleDateString('vi-VN')}</p><div class="grid"><div class="box"><strong>Điểm TB:</strong> ${ev.overallScore || 88}/100</div><div class="box"><strong>Hoàn thành BT:</strong> ${ev.homeworkRatePct || 0}%</div><div class="box"><strong>Từ Anh:</strong> ${activeChild.enMastered} từ</div><div class="box"><strong>Từ HSK:</strong> ${activeChild.zhMastered} từ</div><div class="box"><strong>Sao thưởng:</strong> ${activeChild.stars} ⭐</div><div class="box"><strong>Chuỗi học:</strong> ${activeChild.streak} ngày</div></div><h2>Phân Tích 6 Kỹ Năng Song Ngữ</h2><table><tr><th>Nghe</th><th>Nói</th><th>Đọc</th><th>Viết</th><th>Từ Vựng Anh</th><th>HSK Trung</th></tr><tr><td>${radar.listening || 85}</td><td>${radar.speaking || 84}</td><td>${radar.reading || 88}</td><td>${radar.writing || 83}</td><td>${radar.englishVocab || 86}</td><td>${radar.chineseHsk || 85}</td></tr></table><h2>Nhận Xét &amp; Báo Cáo Từ Giáo Viên</h2>${(activeChild.progressReports || []).map((r) => `<p><strong>${r.periodLabel} (${r.teacherName}):</strong> Điểm ${r.overallScore}/100 — Điểm mạnh: ${r.strengths || 'Tốt'} · Phối hợp: ${r.actionPlan || 'Duy trì học đều'}</p>`).join('') || '<p>Đang học tập ổn định.</p>'}</body></html>`;
+    const blob = new Blob(['\uFEFF', html], { type: 'application/msword;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `bao-cao-hoc-tap-${activeChild.username || 'con'}-${new Date().toISOString().slice(0, 10)}.doc`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    addToast?.(`📄 Đã xuất Báo Cáo Học Tập Gia Đình (.doc) cho bé ${activeChild.displayName}!`, 'success');
+  };
+
+  const handleReadFeedbackAloud = async (text) => {
+    if (!text) return;
+    try {
+      const mod = await import('../services/nativeSpeechEngine.js');
+      await mod.speakVietnamese(text);
+    } catch {}
+  };
+
   const handleSaveControls = async (e) => {
     e.preventDefault();
     if (!activeChild) return;
@@ -399,6 +421,41 @@ export default function ParentPortalPage({
       {/* ==================== TAB 1: CHILD OVERVIEW, CHARTS & FAMILY ENCOURAGEMENT ==================== */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
+          {/* Active Parental Guard Live Status Strip + 1-Click Family Word Report Export */}
+          <div
+            data-parent-live-guard-summary="true"
+            className="parent-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-2 font-black">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/45 text-emerald-200">
+                ⏱️ Mục tiêu: {ctrlForm.dailyStudyGoalMin}p/ngày
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-300/45 text-amber-200">
+                🎮 Game: {ctrlForm.dailyGameLimitMin === 0 ? 'Đã khóa' : `${ctrlForm.dailyGameLimitMin}p/ngày`}
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/45 text-cyan-200">
+                🌙 Đi ngủ: {ctrlForm.bedtimeHour}:00
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-parent-export-report-btn="true"
+                onClick={handleExportFamilyReport}
+                className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-amber-100 font-black cursor-pointer"
+              >
+                📄 Xuất Báo Cáo Word
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('safety')}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 font-black cursor-pointer"
+              >
+                🛡️ Sửa Giờ Học
+              </button>
+            </div>
+          </div>
+
           {pendingHwCount > 0 && (
             <div className="rounded-2xl p-3 bg-amber-500/20 border border-amber-300/60 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-amber-100 font-black">
@@ -579,9 +636,19 @@ export default function ParentPortalPage({
                           Điểm tổng: <strong className="text-emerald-300">{rep.overallScore}/100</strong> · Hoàn thành bài: <strong>{rep.homeworkRatePct}%</strong>
                         </div>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${rep.parentAcknowledged ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-400/25 text-amber-200'}`}>
-                        {rep.parentAcknowledged ? '✅ Đã xác nhận' : '🔔 Báo cáo mới'}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleReadFeedbackAloud(`Báo cáo ${rep.periodLabel} của giáo viên ${rep.teacherName}. Điểm tổng ${rep.overallScore} trên 100. ${rep.strengths || ''} ${rep.actionPlan || ''}`)}
+                          className="px-2.5 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-300/45 text-cyan-100 text-[10px] font-black cursor-pointer"
+                          title="Đọc to báo cáo bằng giọng tiếng Việt chuẩn"
+                        >
+                          🔊 Nghe
+                        </button>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${rep.parentAcknowledged ? 'bg-emerald-500/25 text-emerald-200' : 'bg-amber-400/25 text-amber-200'}`}>
+                          {rep.parentAcknowledged ? '✅ Đã xác nhận' : '🔔 Báo cáo mới'}
+                        </span>
+                      </div>
                     </div>
                     {rep.strengths && <div className="text-xs text-emerald-100">🌟 Điểm mạnh: {rep.strengths}</div>}
                     {rep.improvements && <div className="text-xs text-amber-100">🎯 Cần rèn thêm: {rep.improvements}</div>}

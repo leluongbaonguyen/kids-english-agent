@@ -242,22 +242,31 @@ export default function MobileNativeHomeApp({
         data-mobile-native-hero="true"
         className="mob-app-hero rounded-[22px] p-3.5 relative overflow-hidden space-y-3"
       >
-        {/* Top Row: Cute Animated 2D Mascot (1-Tap Pick 50 Mascots!) + Greeting + Check-in */}
+        {/* Top Row: Cute Animated 2D Mascot (Adjustable ONLY by Admin/SystemOps — cleanly read-only for Students!) + Greeting + Check-in */}
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
-            className="mob-mascot-squircle relative w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
-            title="Bấm chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ"
-          >
-            <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={42} />
-            <span
-              aria-hidden="true"
-              className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-gradient-to-br from-pink-400 to-amber-300 text-[9px] flex items-center justify-center shadow ring-2 ring-[#120d29]"
+          {canAccessSystemOps ? (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
+              className="mob-mascot-squircle relative w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+              title="Bấm chọn trong 50 Linh Vật 2D Động Cổ Tích & Vũ Trụ"
             >
-              ✨
-            </span>
-          </button>
+              <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={42} />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-gradient-to-br from-pink-400 to-amber-300 text-[9px] flex items-center justify-center shadow ring-2 ring-[#120d29]"
+              >
+                ✨
+              </span>
+            </button>
+          ) : (
+            <div
+              className="mob-mascot-squircle relative w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 select-none"
+              title={activeMotif.mascotName}
+            >
+              <ThemeMascotArt motifId={activeMotif.mascot50Id || activeMotif.id} size={42} />
+            </div>
+          )}
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -387,9 +396,9 @@ export default function MobileNativeHomeApp({
         )}
       </section>
 
-      {/* 1.4 NEW YEAR 2027 COUNTDOWN & LÌ XÌ + 50 DISTINCT 2D MASCOTS SHOWCASE */}
+      {/* 1.4 NEW YEAR 2027 COUNTDOWN & LÌ XÌ (+ 50 Mascots Strip ONLY for Admin/SystemOps — hidden from students!) */}
       <NewYear2027GreetingCard compact addToast={addToast} />
-      <Mascot50ShowcaseStrip compact addToast={addToast} />
+      {canAccessSystemOps && <Mascot50ShowcaseStrip compact addToast={addToast} />}
 
       {/* 1.5 CONTINUOUS DAILY HOMEWORK REMINDER BANNER (SQLite 2,000 Exercises -> Teacher Grading) */}
       <DailyHomeworkReminderBanner compact />

@@ -70,6 +70,7 @@ import { recordDetailedMistake, recordPronunciationMistake } from '../services/m
 import { scrollToTop } from '../utils/scrollHelper.js';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import { isCurrentUserSystemOpsAllowed } from '../services/accountSessionEngine.js';
 import {
   getLocalSubscriptionState,
   subscribeSubscriptionState,
@@ -1224,7 +1225,7 @@ export function KidsEnglishDashboard({
   useEffect(() => {
     if (!extraModalReq?.type) return;
     if (extraModalReq.type === 'vocab_book') setIsVocabBookOpen(true);
-    else if (extraModalReq.type === 'avatar_pet') setIsAvatarPetOpen(true);
+    else if (extraModalReq.type === 'avatar_pet' && isCurrentUserSystemOpsAllowed()) setIsAvatarPetOpen(true);
     else if (extraModalReq.type === 'parent_dashboard') setIsParentDashboardOpen(true);
     onClearModalTriggers?.();
   }, [extraModalReq, onClearModalTriggers]);
@@ -7124,7 +7125,7 @@ export function KidsEnglishDashboard({
           />
         )}
 
-        {isAvatarPetOpen && (
+        {isAvatarPetOpen && isCurrentUserSystemOpsAllowed() && (
           <AvatarPetCustomizationModal
             isOpen={isAvatarPetOpen}
             onClose={() => setIsAvatarPetOpen(false)}

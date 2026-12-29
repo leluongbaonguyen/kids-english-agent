@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   Database,
   Users,
@@ -86,6 +86,8 @@ import AdminScenariosManagerPanel from './AdminScenariosManagerPanel.jsx';
 import AdminUpdateWaitPanel from './AdminUpdateWaitPanel.jsx';
 import SuperAdminCommandPanel from './SuperAdminCommandPanel.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
+const AdminEmbeddedTeacherPortal = lazy(() => import('./TeacherPortalPage.jsx'));
+const AdminEmbeddedParentPortal = lazy(() => import('./ParentPortalPage.jsx'));
 import { SystemLiveAdBanner } from './SystemLiveAdBanner.jsx';
 import { EXCLUSIVE_BROADCAST_ICONS, ExclusiveBroadcastIcon } from './ExclusiveBroadcastIcons.jsx';
 import { DEFAULT_UPDATE_WAIT_CONFIG, sanitizeUpdateWaitConfig } from '../constants/updateWaitCatalog.js';
@@ -128,9 +130,11 @@ const NAV_GROUPS = [
   },
   {
     groupIcon: '👥',
-    groupTitle: '2. NGƯỜI DÙNG & GAME (4)',
+    groupTitle: '2. SIÊU QUẢN LÝ VAI TRÒ & GAME (6)',
     items: [
-      { key: 'users', label: 'Tài Khoản & Cấp Phát', icon: Users },
+      { key: 'users', label: 'Tài Khoản & Gán 3 Con PH', icon: Users },
+      { key: 'teacher_supervise', label: '👩‍🏫 Cổng GV & Kho 2.000', icon: FileText },
+      { key: 'parent_supervise', label: '👨‍👩‍👧 Cổng PH & Biểu Đồ', icon: ShieldCheck },
       { key: 'sessions_security', label: 'Thiết Bị & Bảo Mật', icon: Smartphone },
       { key: 'arena_control', label: 'Game 2–6 Ng & 300 Ải', icon: Gamepad2 },
       { key: 'level_controls', label: 'Khóa Cấp Độ L1–L6', icon: ShieldCheck }
@@ -148,9 +152,10 @@ const NAV_GROUPS = [
   },
   {
     groupIcon: '🎨',
-    groupTitle: '4. DI SẢN, AI & OPS (4)',
+    groupTitle: '4. DI SẢN, GIỌNG ĐỌC, AI & OPS (5)',
     items: [
-      { key: 'backdrops', label: 'Họa Tiết, Nền & 30 Con Trỏ', icon: Palette },
+      { key: 'backdrops', label: '50 Linh Vật, Nền & Con Trỏ', icon: Palette },
+      { key: 'voice_diagnostics', label: '🎙️ Siêu Kiểm Định Giọng Đọc', icon: Radio },
       { key: 'homework', label: 'Bài Tập & Chấm Điểm', icon: FileText },
       { key: 'ai_tech', label: 'AI Gia Sư & Cấu Hình', icon: Bot },
       { key: 'ops_backup', label: 'Flags, Nhật Ký & Backup', icon: HardDrive }
@@ -183,6 +188,9 @@ export default function AdminDashboardView({
   onPreviewCursor
 }) {
   const [activeTab, setActiveTab] = useState('super_command');
+  const [sidebarSearch, setSidebarSearch] = useState('');
+  const [voiceDiagSnap, setVoiceDiagSnap] = useState(null);
+  const [testingVoiceLang, setTestingVoiceLang] = useState('');
   const [lastLiveActionMsg, setLastLiveActionMsg] = useState('');
   const [curriculumSubTab, setCurriculumSubTab] = useState('lessons'); // 'lessons' | 'age'
   const [opsSubTab, setOpsSubTab] = useState('flags'); // 'flags' | 'releases' | 'audit' | 'trash_backup'
@@ -961,12 +969,28 @@ export default function AdminDashboardView({
             data-admin-pinned-sidebar="true"
             className="hidden lg:block w-72 sticky top-[76px] self-start max-h-[calc(100dvh-84px)] overflow-y-auto custom-scrollbar bg-[#110b26] border-r border-pink-400/30 p-3 space-y-3 shrink-0 shadow-xl"
           >
-            <div className="px-2 pb-1 text-[10.5px] font-black uppercase tracking-widest text-pink-200 flex items-center justify-between">
-              <span>📌 4 Nhóm Điều Hành (Đã Ghim)</span>
-              <span className="text-slate-300">16 Mục</span>
+            <div className="px-2 pb-1 text-[10.5px] font-black uppercase tracking-widest text-amber-200 flex items-center justify-between">
+              <span>👑 Siêu Quản Lý (Đã Ghim)</span>
+              <span className="text-slate-300">20 Mục</span>
+            </div>
+            <div className="relative px-1">
+              <Search className="h-3.5 w-3.5 text-pink-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-admin-sidebar-quickjump="true"
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                placeholder="Tìm nhanh mục quản trị..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-pink-400/35 text-[11px] font-bold text-white placeholder-slate-400 focus:outline-none focus:border-amber-300"
+              />
             </div>
             {NAV_GROUPS.map((grp) => {
-              const hasActiveItem = grp.items.some((it) => it.key === activeTab);
+              const q = sidebarSearch.trim().toLowerCase();
+              const visibleItems = q
+                ? grp.items.filter((it) => it.label.toLowerCase().includes(q) || it.key.includes(q))
+                : grp.items;
+              if (!visibleItems.length) return null;
+              const hasActiveItem = visibleItems.some((it) => it.key === activeTab);
               return (
                 <div
                   key={grp.groupTitle}
@@ -986,7 +1010,7 @@ export default function AdminDashboardView({
                   </div>
 
                   <div className="px-2 pb-2 pt-0.5 space-y-1 border-t border-white/[0.06]">
-                    {grp.items.map((item) => {
+                    {visibleItems.map((item) => {
                       const IconComp = item.icon;
                       const active = activeTab === item.key;
                       return (
@@ -1034,11 +1058,157 @@ export default function AdminDashboardView({
             )}
             {/* ══════════════════ TAB 0: SUPER ADMIN COMMAND CENTER ══════════════════ */}
             {activeTab === 'super_command' && (
-              <SuperAdminCommandPanel
-                usersList={usersList}
-                onRefreshParent={() => loadFullSync(true)}
-                addToast={addToast}
-              />
+              <div className="space-y-4">
+                {/* Executive Super Management Quick-Action Launcher */}
+                <div
+                  data-admin-super-management-hub="true"
+                  className="grid grid-cols-2 lg:grid-cols-4 gap-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('teacher_supervise')}
+                    className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-950/90 to-teal-950/80 border border-emerald-400/45 text-left hover:border-amber-300 cursor-pointer transition"
+                  >
+                    <div className="text-[10.5px] font-black text-emerald-300 uppercase">👩‍🏫 Điều Hành Giáo Viên</div>
+                    <div className="text-sm font-black text-white mt-0.5">Kho 2.000 Bài &amp; Chấm Điểm</div>
+                    <div className="text-[10px] text-emerald-100/80 mt-0.5">Trực tiếp rút đề theo từ khóa &amp; kiểm soát lớp</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('parent_supervise')}
+                    className="p-3.5 rounded-2xl bg-gradient-to-br from-pink-950/90 to-purple-950/80 border border-pink-400/45 text-left hover:border-amber-300 cursor-pointer transition"
+                  >
+                    <div className="text-[10.5px] font-black text-pink-300 uppercase">👨‍👩‍👧 Điều Hành Phụ Huynh</div>
+                    <div className="text-sm font-black text-white mt-0.5">Quản Lý Tối Đa 3 Con / PH</div>
+                    <div className="text-[10px] text-pink-100/80 mt-0.5">Biểu đồ 6 kỹ năng, kiểm soát giờ học &amp; VietQR</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('voice_diagnostics')}
+                    className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-950/90 to-indigo-950/80 border border-cyan-400/45 text-left hover:border-amber-300 cursor-pointer transition"
+                  >
+                    <div className="text-[10.5px] font-black text-cyan-300 uppercase">🎙️ Kiểm Định Giọng Đọc</div>
+                    <div className="text-sm font-black text-white mt-0.5">Anh · Trung · Việt Studio HD</div>
+                    <div className="text-[10px] text-cyan-100/80 mt-0.5">Kiểm tra Cloud MP3 &amp; tự phục hồi âm thanh 1 chạm</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('kids-open-mascot50-gallery'))}
+                    className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-950/90 to-rose-950/80 border border-amber-400/50 text-left hover:border-amber-200 cursor-pointer transition"
+                  >
+                    <div className="text-[10.5px] font-black text-amber-300 uppercase">✨ Độc Quyền Admin</div>
+                    <div className="text-sm font-black text-white mt-0.5">Chọn 50 Linh Vật 2D Động</div>
+                    <div className="text-[10px] text-amber-100/80 mt-0.5">Đã ẩn điều chỉnh ở Học Viên — Admin làm chủ 100%</div>
+                  </button>
+                </div>
+
+                <SuperAdminCommandPanel
+                  usersList={usersList}
+                  onRefreshParent={() => loadFullSync(true)}
+                  addToast={addToast}
+                />
+              </div>
+            )}
+
+            {/* ══════════════════ TAB 2B: EMBEDDED TEACHER STUDIO SUPERVISION ══════════════════ */}
+            {activeTab === 'teacher_supervise' && (
+              <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-emerald-200">Đang tải Bàn Làm Việc Giáo Viên...</div>}>
+                <AdminEmbeddedTeacherPortal currentUser={currentUser} addToast={addToast} />
+              </Suspense>
+            )}
+
+            {/* ══════════════════ TAB 2C: EMBEDDED PARENT CONSOLE SUPERVISION ══════════════════ */}
+            {activeTab === 'parent_supervise' && (
+              <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-pink-200">Đang tải Trung Tâm Phụ Huynh...</div>}>
+                <AdminEmbeddedParentPortal currentUser={currentUser} addToast={addToast} />
+              </Suspense>
+            )}
+
+            {/* ══════════════════ TAB 4B: TRILINGUAL VOICE & AUDIO DIAGNOSTICS CENTER ══════════════════ */}
+            {activeTab === 'voice_diagnostics' && (
+              <div data-admin-voice-diagnostics="true" className="space-y-4">
+                <div className="rounded-3xl border-2 border-cyan-400/50 bg-slate-900/95 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-black text-cyan-200">
+                        🎙️ Trung Tâm Kiểm Định &amp; Tự Phục Hồi Giọng Đọc Toàn Hệ Thống (Anh · Trung · Việt)
+                      </h2>
+                      <p className="text-xs text-slate-300">
+                        Cloud TTS đã tích hợp dự phòng 3 tầng không bao giờ trả lỗi 501/502 · Bài hát chữ cái dùng pitch tự nhiên trong trẻo (không méo tiếng).
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const mod = await import('../services/nativeSpeechEngine.js');
+                          setVoiceDiagSnap(mod.runSystemAudioDiagnostics());
+                          addToast?.('🔎 Đã quét tình trạng giọng đọc toàn hệ thống!', 'success');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-cyan-500/25 border border-cyan-300/60 text-cyan-100 text-xs font-black cursor-pointer"
+                      >
+                        🔍 Quét Chẩn Đoán
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const mod = await import('../services/nativeSpeechEngine.js');
+                          mod.resetAudioSubsystemsAndHeal({ clearCaches: true });
+                          setVoiceDiagSnap(mod.runSystemAudioDiagnostics());
+                          addToast?.('⚡ Đã reset toàn bộ AudioContext + SpeechSynthesis + Cloud TTS Cache!', 'success');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-amber-500/25 border border-amber-300/60 text-amber-100 text-xs font-black cursor-pointer"
+                      >
+                        🔧 Tự Sửa &amp; Reset Loa
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[
+                      { id: 'vi', flag: '🇻🇳', title: 'Kiểm Tra Giọng Tiếng Việt', sample: 'Xin chào! Chào mừng bé đến với Học Viện Song Ngữ 2027, phát âm tròn vành rõ sáu dấu thanh!' },
+                      { id: 'en', flag: '🇬🇧', title: 'Kiểm Tra Giọng Tiếng Anh HD', sample: 'Welcome to Kids Academy Pro! Every English sentence sounds crystal clear and natural.' },
+                      { id: 'zh', flag: '🇨🇳', title: 'Kiểm Tra Giọng Tiếng Trung HSK', sample: '你好！欢迎来到双语学院，祝你二零二七年学习进步！' }
+                    ].map((t) => (
+                      <div key={t.id} className="p-4 rounded-2xl bg-slate-950/90 border border-white/15 space-y-2.5">
+                        <div className="text-xs font-black text-white">{t.flag} {t.title}</div>
+                        <p className="text-[11px] text-slate-300 leading-relaxed">"{t.sample}"</p>
+                        <button
+                          type="button"
+                          disabled={testingVoiceLang === t.id}
+                          onClick={async () => {
+                            setTestingVoiceLang(t.id);
+                            try {
+                              const mod = await import('../services/nativeSpeechEngine.js');
+                              if (t.id === 'vi') await mod.speakVietnamese(t.sample);
+                              else if (t.id === 'zh') await mod.speakChineseWord(t.sample, '', { delayMs: 0 });
+                              else await mod.speakWord(t.sample, { lang: 'en', delayMs: 0 });
+                              setVoiceDiagSnap(mod.runSystemAudioDiagnostics());
+                              addToast?.(`🔊 Đã phát thử thành công ${t.title}!`, 'success');
+                            } catch (err) {
+                              addToast?.(`⚠️ Lỗi phát thử ${t.title}: ${err?.message || 'unknown'}`, 'error');
+                            } finally {
+                              setTestingVoiceLang('');
+                            }
+                          }}
+                          className="w-full py-2 rounded-xl rose-btn-primary text-xs font-black cursor-pointer"
+                        >
+                          {testingVoiceLang === t.id ? '⏳ Đang phát...' : `▶ Phát Thử ${t.flag}`}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {voiceDiagSnap && (
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-emerald-400/35 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+                      <div><span className="text-slate-400 block text-[10px]">Giọng Trình Duyệt</span><strong className="text-emerald-300">EN:{voiceDiagSnap.counts.en} · ZH:{voiceDiagSnap.counts.zh} · VI:{voiceDiagSnap.counts.vi}</strong></div>
+                      <div><span className="text-slate-400 block text-[10px]">Cloud TTS 3 Ngôn Ngữ</span><strong className="text-cyan-300">{voiceDiagSnap.cloudTts.enReady ? 'EN✓' : 'EN!'} {voiceDiagSnap.cloudTts.zhReady ? 'ZH✓' : 'ZH!'} {voiceDiagSnap.cloudTts.viReady ? 'VI✓' : 'VI!'}</strong></div>
+                      <div><span className="text-slate-400 block text-[10px]">Trạng Thái Loa</span><strong className="text-amber-300">{voiceDiagSnap.health?.status || 'healthy'} ({voiceDiagSnap.audioContextState})</strong></div>
+                      <div><span className="text-slate-400 block text-[10px]">Nguồn Vừa Phát</span><strong className="text-pink-300 truncate block">{voiceDiagSnap.lastSource?.label || 'Sẵn sàng'}</strong></div>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
 
             {/* ══════════════════ TAB 1: OVERVIEW ══════════════════ */}

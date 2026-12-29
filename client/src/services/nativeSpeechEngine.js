@@ -950,14 +950,43 @@ export function stopSpeaking() {
         window.speechSynthesis.paused ||
         activeUtterances.size > 0
       );
-      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-      window.speechSynthesis.cancel();
-      if (wasActive) lastSynthCancelAt = Date.now();
+      if (wasActive) {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.cancel();
+        lastSynthCancelAt = Date.now();
+      }
     } catch {}
   }
   activeUtterances.clear();
 
   setSpeakingState(false, null);
+}
+
+/**
+ * Full Trilingual Voice & Audio Health Diagnostic Snapshot (used by Super Admin & Voice Studio).
+ */
+export function runSystemAudioDiagnostics() {
+  const voices = getRawSpeechVoices();
+  const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+  const zhVoices = voices.filter((v) => v.lang && /^(zh|yue|cmn)/i.test(v.lang));
+  const viVoices = voices.filter((v) => v.lang && /^vi\b|^vi[-_]/i.test(v.lang));
+  return {
+    checkedAt: new Date().toISOString(),
+    speechSynthesisSupported: typeof window !== 'undefined' && 'speechSynthesis' in window,
+    audioContextState: sharedAudioCtx?.state || 'standby',
+    totalBrowserVoices: voices.length,
+    counts: { en: enVoices.length, zh: zhVoices.length, vi: viVoices.length },
+    cloudTts: {
+      enReady: isEnCloudAvailableNow(),
+      zhReady: isZhCloudAvailableNow(),
+      viReady: isViCloudAvailableNow(),
+      enCacheSize: cloudAudioCache.size,
+      zhCacheSize: zhCloudBufferCache.size
+    },
+    quarantinedCount: quarantinedVoiceURIs.size,
+    health: getAudioHealthSnapshot(),
+    lastSource: lastPlaybackSource
+  };
 }
 
 /**
@@ -2564,10 +2593,16 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
     if (myToken !== playbackToken || typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return false;
     }
-    // Chromium bug fix: calling speak() in the exact same tick as cancel() silently drops/freezes the utterance!
+    // Wait briefly if browser voice list has not hydrated yet on cold page load
+    if (getRawSpeechVoices().length === 0) {
+      await new Promise((r) => setTimeout(r, 180));
+      updateVoices();
+      if (myToken !== playbackToken) return false;
+    }
+    // Chromium bug fix: calling speak() within 85ms of cancel() silently drops/freezes the utterance!
     const sinceCancel = Date.now() - lastSynthCancelAt;
-    if (sinceCancel < 55) {
-      await new Promise((r) => setTimeout(r, 60 - sinceCancel));
+    if (sinceCancel < 85) {
+      await new Promise((r) => setTimeout(r, 90 - sinceCancel));
       if (myToken !== playbackToken) return false;
     }
 
@@ -2695,7 +2730,13 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
         }
       });
 
-    const first = await runAttempt(chosenVoice);
+    let first = await runAttempt(chosenVoice);
+    if (!first.ok && myToken === playbackToken && (first.reason === 'webspeech_interrupted' || first.reason === 'webspeech_canceled')) {
+      // Transient Chromium interruption while still current utterance -> 1 calm retry after 95ms!
+      await new Promise((r) => setTimeout(r, 95));
+      if (myToken !== playbackToken) return false;
+      first = await runAttempt(chosenVoice);
+    }
     if (first.ok || myToken !== playbackToken || skipAltRetry) {
       return first.ok;
     }
@@ -2991,7 +3032,7 @@ export async function speakWord(text, options = {}) {
         ...options,
         lang: options.lang || 'en',
         instant: options.instant !== undefined ? options.instant : true,
-        fastFallbackMs: options.fastFallbackMs !== undefined ? options.fastFallbackMs : (cleanText.length <= 95 ? 850 : 1800)
+        fastFallbackMs: options.fastFallbackMs !== undefined ? options.fastFallbackMs : (cleanText.length <= 95 ? 1550 : 2400)
       }
     : options;
 
