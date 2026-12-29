@@ -25,6 +25,7 @@ import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
 import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
+import { QuickNoteShortcutButton, openQuickNoteAppShortcut } from './QuickNoteAppShortcut.jsx';
 import {
   RESTRUCTURED_COURSE_TRACKS,
   LOGICAL_VOCAB_TOPICS,
@@ -628,6 +629,21 @@ export default function MobileNativeHomeApp({
           >
             <Bot className="w-4 h-4 text-fuchsia-300" strokeWidth={2.4} />
             <span className="text-[10px] font-black truncate max-w-full">Gia Sư AI</span>
+          </button>
+        </div>
+
+        {/* Dedicated 2-Column App Quick Note & Planner Shortcut Row (Strictly Even Mobile Grid) */}
+        <div data-even-mobile="true" className="grid grid-cols-2 gap-2">
+          <QuickNoteShortcutButton variant="mobile_tile" className="!flex-row !py-2 !px-3 !justify-start !gap-2" />
+          <button
+            type="button"
+            onClick={() => (canUseDailyPlanner ? onNavigateTab?.('daily_planner') : openQuickNoteAppShortcut({ source: 'mobile_reminder' }))}
+            className="rounded-2xl py-2 px-3 bg-gradient-to-br from-emerald-500/20 via-teal-500/15 to-cyan-500/20 border border-emerald-300/50 hover:border-emerald-200 flex items-center justify-start gap-2 text-emerald-100 active:scale-95 transition cursor-pointer"
+          >
+            <Calendar className="w-4 h-4 text-emerald-300 shrink-0" />
+            <span className="text-[10.5px] font-black truncate">
+              {canUseDailyPlanner ? 'Kế Hoạch & Nhắc Ẩn' : 'Hẹn Giờ Nhắc Ẩn'}
+            </span>
           </button>
         </div>
 

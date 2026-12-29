@@ -306,11 +306,17 @@ async function parseXlsxRows(arrayBuffer) {
 function mapMatrixToPlanItems(matrix) {
   if (!Array.isArray(matrix) || matrix.length === 0) return [];
 
-  // Detect header row (first row containing time/title/nhóm/giờ keywords)
+  // Detect header row (scan up to first 8 rows so cute merged title banners on rows 1-2 are skipped cleanly)
   let headerIdx = 0;
-  for (let i = 0; i < Math.min(5, matrix.length); i++) {
-    const joined = matrix[i].join(' ').toLowerCase();
-    if (/giờ|gio|time|start|tiêu đề|tieu de|công việc|cong viec|title|task|nhóm|nhom|category/.test(joined)) {
+  for (let i = 0; i < Math.min(8, matrix.length); i++) {
+    const rowCells = (matrix[i] || []).map((c) => String(c || '').toLowerCase().trim());
+    const nonEmptyCount = rowCells.filter(Boolean).length;
+    const joined = rowCells.join(' ');
+    if (
+      nonEmptyCount >= 3 &&
+      /giờ bắt đầu|gio bat dau|start|tiêu đề|tieu de|công việc|cong viec/.test(joined) &&
+      /nhóm|nhom|chi tiết|chi tiet|ưu tiên|uu tien|category|title/.test(joined)
+    ) {
       headerIdx = i;
       break;
     }
@@ -355,6 +361,10 @@ function mapMatrixToPlanItems(matrix) {
 
     const title = String(rawTitle || '').trim();
     if (!title && !startTime) return;
+    // Skip cute summary footer rows (e.g., "🌸 TỔNG KẾT LỊCH TRÌNH") or decorative divider rows
+    const rowJoinedLower = row.join(' ').toLowerCase();
+    if (/tổng kết lịch trình|tong ket lich trinh|tổng cộng|tong cong|mẫu chuẩn nhập lịch/.test(rowJoinedLower)) return;
+    if (!startTime && /^(ghi chú|hướng dẫn|lưu ý)/i.test(title)) return;
 
     const category = normalizeCategory(row[colCat] || title);
     const bellTone = normalizeBellTone(row[colBell], category);
@@ -530,14 +540,43 @@ function idxToColLetter(idx) {
 }
 
 const CAT_VI_LABEL = {
-  work: 'Việc làm',
-  study: 'Học tập',
-  meal: 'Ăn uống',
-  health: 'Sức khỏe',
-  personal: 'Cá nhân'
+  work: '💼 Việc làm',
+  study: '📚 Học tập',
+  meal: '🍱 Ăn uống',
+  health: '💪 Sức khỏe',
+  personal: '🌸 Cá nhân'
 };
 
-export function downloadPlannerExcelXlsx(items = [], filename = 'Ke_Hoach_Hang_Ngay_KidsAcademy.xlsx') {
+const CAT_STYLE_INDEX = {
+  health: 6,
+  meal: 7,
+  study: 8,
+  work: 9,
+  personal: 10
+};
+
+function estimateWrappedRowHeight(cells = [], widths = []) {
+  let maxLines = 1;
+  for (let i = 0; i < cells.length; i += 1) {
+    const txt = String(cells[i] ?? '');
+    if (!txt) continue;
+    const colW = Math.max(8, (widths[i] || 16) - 2);
+    const explicitLines = txt.split(/\r?\n/);
+    let totalLines = 0;
+    for (const part of explicitLines) {
+      totalLines += Math.max(1, Math.ceil(part.length / colW));
+    }
+    if (totalLines > maxLines) maxLines = totalLines;
+  }
+  return Math.min(110, Math.max(25, maxLines * 16 + 10));
+}
+
+/**
+ * Pure OOXML file entries builder for our Ultra-Cute Times New Roman Styled 2-Sheet `.xlsx` workbook.
+ * Exported for automated unit verification + browser download.
+ */
+export function buildStyledPlannerXlsxEntries(items = []) {
+  const safeItems = Array.isArray(items) && items.length > 0 ? items : [];
   const headers = [
     'Giờ bắt đầu',
     'Giờ kết thúc',
@@ -551,69 +590,227 @@ export function downloadPlannerExcelXlsx(items = [], filename = 'Ke_Hoach_Hang_N
     'Nước uống (ml)',
     'Các ngày lặp'
   ];
+  const colWidths = [13.5, 13.5, 15.5, 36, 56, 14, 16, 17, 13.5, 15, 17];
+  const lastColLetter = idxToColLetter(headers.length - 1); // K
 
-  const rows = [
-    headers,
-    ...items.map((it) => [
-      it.startTime || '07:00',
-      it.endTime || '',
-      CAT_VI_LABEL[it.category] || 'Việc làm',
-      it.title || '',
-      it.detail || '',
-      it.priority === 'high' ? 'Cao' : it.priority === 'low' ? 'Thấp' : 'Trung bình',
-      String(it.remindBefore ?? 5),
-      it.bellTone || 'music_box',
-      String(it.calories || 0),
-      String(it.waterMl || 0),
-      Array.isArray(it.days) && it.days[0] !== 'daily' ? it.days.join(', ') : 'Mỗi ngày'
-    ])
-  ];
+  // Row 1: Royal Cute Title Banner | Row 2: Subtitle & Auto-Replace Hint | Row 3: Styled Header Row
+  const dataStartRow = 4;
+  const totalDataRows = safeItems.length;
+  const summaryRowNum = dataStartRow + totalDataRows;
 
-  const sheetRowsXml = rows
-    .map((r, rIdx) => {
-      const style = rIdx === 0 ? ' s="1"' : '';
-      const cells = r
-        .map(
-          (val, cIdx) =>
-            `<c r="${idxToColLetter(cIdx)}${rIdx + 1}" t="inlineStr"${style}><is><t>${escapeXml(val)}</t></is></c>`
-        )
+  const titleBannerRowXml = `<row r="1" ht="34" customHeight="1"><c r="A1" t="inlineStr" s="1"><is><t>${escapeXml('🌸 KẾ HOẠCH HẰNG NGÀY SIÊU CHI TIẾT • KIDS ACADEMY PRO (MẪU EXCEL CHUẨN)')}</t></is></c>${Array.from({ length: headers.length - 1 }, (_, i) => `<c r="${idxToColLetter(i + 1)}1" s="1"/>`).join('')}</row>`;
+
+  const subBannerRowXml = `<row r="2" ht="24" customHeight="1"><c r="A2" t="inlineStr" s="2"><is><t>${escapeXml('✨ Font Times New Roman • Kẻ ô pastel siêu dễ thương • Điền lịch từ dòng 4 trở đi — Khi nhập vào App sẽ TỰ ĐỘNG XÓA LỊCH CŨ & CẬP NHẬT LỊCH MỚI tức thì!')}</t></is></c>${Array.from({ length: headers.length - 1 }, (_, i) => `<c r="${idxToColLetter(i + 1)}2" s="2"/>`).join('')}</row>`;
+
+  const headerRowXml = `<row r="3" ht="30" customHeight="1">${headers
+    .map((h, cIdx) => `<c r="${idxToColLetter(cIdx)}3" t="inlineStr" s="3"><is><t>${escapeXml(h)}</t></is></c>`)
+    .join('')}</row>`;
+
+  const dataRowsXml = safeItems
+    .map((it, idx) => {
+      const rNum = dataStartRow + idx;
+      const isAlt = idx % 2 === 1;
+      const baseTextStyle = isAlt ? 5 : 4;
+      const baseCenterStyle = isAlt ? 15 : 14;
+      const catStyle = CAT_STYLE_INDEX[it.category] || 9;
+      const priStyle = it.priority === 'high' ? 11 : it.priority === 'low' ? 13 : 12;
+
+      const vals = [
+        it.startTime || '07:00',
+        it.endTime || '',
+        CAT_VI_LABEL[it.category] || '💼 Việc làm',
+        it.title || '',
+        it.detail || '',
+        it.priority === 'high' ? '★ Cao' : it.priority === 'low' ? '• Thấp' : '◆ Trung bình',
+        Number(it.remindBefore ?? 5) || 0,
+        it.bellTone || 'music_box',
+        Number(it.calories || 0) || 0,
+        Number(it.waterMl || 0) || 0,
+        Array.isArray(it.days) && it.days[0] !== 'daily' ? it.days.join(', ') : 'Mỗi ngày'
+      ];
+      const rowHeight = estimateWrappedRowHeight(vals, colWidths);
+
+      const cellsXml = vals
+        .map((val, cIdx) => {
+          const ref = `${idxToColLetter(cIdx)}${rNum}`;
+          let styleId = baseTextStyle;
+          if (cIdx === 0 || cIdx === 1 || cIdx === 6 || cIdx === 7 || cIdx === 8 || cIdx === 9 || cIdx === 10) {
+            styleId = baseCenterStyle;
+          }
+          if (cIdx === 2) styleId = catStyle;
+          if (cIdx === 5) styleId = priStyle;
+
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            return `<c r="${ref}" s="${styleId}"><v>${val}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr" s="${styleId}"><is><t>${escapeXml(val)}</t></is></c>`;
+        })
         .join('');
-      return `<row r="${rIdx + 1}">${cells}</row>`;
+
+      return `<row r="${rNum}" ht="${rowHeight}" customHeight="1">${cellsXml}</row>`;
     })
     .join('');
 
-  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  // Cute Summary Footer Row with live Excel Formulas (COUNTA + SUM kcal + SUM water ml)
+  const lastDataRow = Math.max(dataStartRow, summaryRowNum - 1);
+  const summaryRowXml = `<row r="${summaryRowNum}" ht="28" customHeight="1">
+    <c r="A${summaryRowNum}" t="inlineStr" s="16"><is><t>${escapeXml('🌸 TỔNG KẾT LỊCH TRÌNH')}</t></is></c>
+    <c r="B${summaryRowNum}" s="16"/>
+    <c r="C${summaryRowNum}" s="16"/>
+    <c r="D${summaryRowNum}" t="inlineStr" s="16"><is><t>${escapeXml(`Tổng số mốc lịch: ${totalDataRows} mục`)}</t></is></c>
+    <c r="E${summaryRowNum}" t="inlineStr" s="16"><is><t>${escapeXml('Mẹo: Nhập lại file này vào App để tự động thay lịch mới & bật nhắc ẩn mọi thiết bị!')}</t></is></c>
+    <c r="F${summaryRowNum}" s="16"/>
+    <c r="G${summaryRowNum}" s="16"/>
+    <c r="H${summaryRowNum}" t="inlineStr" s="16"><is><t>${escapeXml('Tổng dinh dưỡng:')}</t></is></c>
+    <c r="I${summaryRowNum}" s="17">${totalDataRows > 0 ? `<f>SUM(I${dataStartRow}:I${lastDataRow})</f>` : '<v>0</v>'}</c>
+    <c r="J${summaryRowNum}" s="17">${totalDataRows > 0 ? `<f>SUM(J${dataStartRow}:J${lastDataRow})</f>` : '<v>0</v>'}</c>
+    <c r="K${summaryRowNum}" t="inlineStr" s="16"><is><t>${escapeXml('Chuẩn Times New Roman')}</t></is></c>
+  </row>`;
+
+  const sheet1Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews>
+    <sheetView tabSelected="1" workbookViewId="0">
+      <pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/>
+    </sheetView>
+  </sheetViews>
+  <sheetFormatPr defaultRowHeight="24"/>
   <cols>
-    <col min="1" max="2" width="14" customWidth="1"/>
-    <col min="3" max="3" width="14" customWidth="1"/>
-    <col min="4" max="4" width="32" customWidth="1"/>
-    <col min="5" max="5" width="48" customWidth="1"/>
-    <col min="6" max="11" width="16" customWidth="1"/>
+    ${colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('\n    ')}
   </cols>
-  <sheetData>${sheetRowsXml}</sheetData>
+  <sheetData>${titleBannerRowXml}${subBannerRowXml}${headerRowXml}${dataRowsXml}${summaryRowXml}</sheetData>
+  <autoFilter ref="A3:${lastColLetter}${Math.max(3, lastDataRow)}"/>
+  <mergeCells count="3">
+    <mergeCell ref="A1:${lastColLetter}1"/>
+    <mergeCell ref="A2:${lastColLetter}2"/>
+    <mergeCell ref="A${summaryRowNum}:C${summaryRowNum}"/>
+  </mergeCells>
+  <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>
+  <pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 </worksheet>`;
 
+  // Sheet 2: Ultra-Cute Visual Guide & Ringtone / Category Dictionary (100% Times New Roman + Borders)
+  const guideRows = [
+    ['Cột / Trường Dữ Liệu', 'Quy Tắc Nhập Chuẩn', 'Giá Trị Hợp Lệ & Ví Dụ Siêu Cute'],
+    ['Giờ bắt đầu & Kết thúc (A–B)', 'Định dạng 24h HH:MM (Excel tự hiểu cả dạng số thời gian)', 'Ví dụ: 06:15, 07:30, 12:00, 21:30'],
+    ['Nhóm (Cột C)', 'Chọn 1 trong 5 nhóm màu tự động nhận diện', 'Sức khỏe • Ăn uống • Học tập • Việc làm • Cá nhân'],
+    ['Tiêu đề & Chi tiết (D–E)', 'Ghi ngắn gọn tiêu đề, chi tiết thực đơn / bài học ở cột E', 'Tự động xuống dòng (Wrap Text), không bao giờ bị cắt chữ!'],
+    ['Ưu tiên (Cột F)', 'Đánh dấu mức độ ưu tiên nhắc nhở', 'Cao • Trung bình • Thấp'],
+    ['Nhắc trước (Cột G)', 'Số phút báo nhắc ẩn trước khi đến giờ (0 đến 60)', '0 = đúng giờ • 5 = nhắc trước 5 phút • 15 = trước 15 phút'],
+    ['Chuông Cute (Cột H)', 'Chọn giai điệu khi bật chế độ Dịu Nhẹ / Đầy Đủ', 'music_box • kitty_bell • fairy_sparkle • morning_bird • anime_chime • candy_bubble'],
+    ['Calo & Nước uống (I–J)', 'Nhập số nguyên để App tự cộng tổng dinh dưỡng trong ngày', 'Ví dụ: Calo = 450, Nước uống = 250'],
+    ['Các ngày lặp (Cột K)', 'Nhập "Mỗi ngày" hoặc các thứ trong tuần', 'Mỗi ngày • Mon, Wed, Fri • T2, T4, T6 • Sat, Sun'],
+    ['🔄 Tự Động Xóa Lịch Cũ', 'Khi tải file này vào App ở chế độ Mặc Định', 'App tự động XÓA SẠCH lịch cũ + nhắc nhở cũ trên mọi thiết bị và đồng bộ lịch mới!']
+  ];
+  const guideWidths = [30, 44, 58];
+  const guideRowsXml = [
+    `<row r="1" ht="32" customHeight="1"><c r="A1" t="inlineStr" s="1"><is><t>${escapeXml('🎀 HƯỚNG DẪN NHẬP KẾ HOẠCH HẰNG NGÀY SIÊU CHI TIẾT (TIMES NEW ROMAN)')}</t></is></c><c r="B1" s="1"/><c r="C1" s="1"/></row>`,
+    `<row r="2" ht="28" customHeight="1">${guideRows[0].map((h, i) => `<c r="${idxToColLetter(i)}2" t="inlineStr" s="3"><is><t>${escapeXml(h)}</t></is></c>`).join('')}</row>`,
+    ...guideRows.slice(1).map((r, idx) => {
+      const rNum = idx + 3;
+      const st = idx % 2 === 1 ? 5 : 4;
+      const ht = estimateWrappedRowHeight(r, guideWidths);
+      return `<row r="${rNum}" ht="${ht}" customHeight="1">${r.map((val, cIdx) => `<c r="${idxToColLetter(cIdx)}${rNum}" t="inlineStr" s="${cIdx === 0 ? 10 : st}"><is><t>${escapeXml(val)}</t></is></c>`).join('')}</row>`;
+    })
+  ].join('');
+
+  const sheet2Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+  <cols>
+    ${guideWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('\n    ')}
+  </cols>
+  <sheetData>${guideRowsXml}</sheetData>
+  <mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells>
+  <pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+
+  // 100% Times New Roman Fonts + Ultra-Cute Pastel Rose/Plum Borders + Category & Priority Fills
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="2">
-    <font><sz val="11"/><name val="Calibri"/></font>
-    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+  <fonts count="10">
+    <font><sz val="11"/><color rgb="FF1F1633"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Times New Roman"/></font>
+    <font><i/><sz val="10.5"/><color rgb="FF831843"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF166534"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF9A3412"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF5B21B6"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF075985"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FF9D174D"/><name val="Times New Roman"/></font>
+    <font><b/><sz val="11"/><color rgb="FFBE123C"/><name val="Times New Roman"/></font>
   </fonts>
-  <fills count="3">
+  <fills count="14">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF6D28D9"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF881337"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFCE7F3"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFBE185D"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFF5FA"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFEDD5"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFEDE9FE"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE0F2FE"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFE4E6"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFDF2F8"/><bgColor indexed="64"/></patternFill></fill>
   </fills>
-  <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+  <borders count="5">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFD8B4CE"/></left>
+      <right style="thin"><color rgb="FFD8B4CE"/></right>
+      <top style="thin"><color rgb="FFD8B4CE"/></top>
+      <bottom style="thin"><color rgb="FFD8B4CE"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left style="thin"><color rgb="FFF9A8D4"/></left>
+      <right style="thin"><color rgb="FFF9A8D4"/></right>
+      <top style="medium"><color rgb="FF881337"/></top>
+      <bottom style="medium"><color rgb="FF881337"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left style="medium"><color rgb="FF9D174D"/></left>
+      <right style="medium"><color rgb="FF9D174D"/></right>
+      <top style="medium"><color rgb="FF9D174D"/></top>
+      <bottom style="thin"><color rgb="FF9D174D"/></bottom>
+      <diagonal/>
+    </border>
+    <border>
+      <left style="thin"><color rgb="FFBE185D"/></left>
+      <right style="thin"><color rgb="FFBE185D"/></right>
+      <top style="medium"><color rgb="FFBE185D"/></top>
+      <bottom style="double"><color rgb="FF881337"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="2">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+  <cellXfs count="18">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="9" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="7" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="8" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="9" fillId="11" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="12" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="8" fillId="13" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="3" fontId="9" fillId="13" borderId="4" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
   </cellXfs>
 </styleSheet>`;
 
-  const blob = buildZipStore([
+  return [
     {
       name: '[Content_Types].xml',
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -622,6 +819,7 @@ export function downloadPlannerExcelXlsx(items = [], filename = 'Ke_Hoach_Hang_N
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`
     },
@@ -636,7 +834,10 @@ export function downloadPlannerExcelXlsx(items = [], filename = 'Ke_Hoach_Hang_N
       name: 'xl/workbook.xml',
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="KeHoachHangNgay" sheetId="1" r:id="rId1"/></sheets>
+  <sheets>
+    <sheet name="KeHoachHangNgay" sheetId="1" r:id="rId1"/>
+    <sheet name="HuongDanVaMeoCute" sheetId="2" r:id="rId2"/>
+  </sheets>
 </workbook>`
     },
     {
@@ -644,13 +845,18 @@ export function downloadPlannerExcelXlsx(items = [], filename = 'Ke_Hoach_Hang_N
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`
     },
     { name: 'xl/styles.xml', content: stylesXml },
-    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
-  ]);
+    { name: 'xl/worksheets/sheet1.xml', content: sheet1Xml },
+    { name: 'xl/worksheets/sheet2.xml', content: sheet2Xml }
+  ];
+}
 
+export function downloadPlannerExcelXlsx(items = [], filename = 'Mau_Ke_Hoach_Hang_Ngay_TimesNewRoman_KidsAcademy.xlsx') {
+  const blob = buildZipStore(buildStyledPlannerXlsxEntries(items));
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

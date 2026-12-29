@@ -172,15 +172,17 @@ function buildRichNotificationOptions(data = {}) {
   }
 
   const targetUrl = data.url || '/#/ke-hoach-ngay';
+  const isSilentStealth = Boolean(data.silent);
+  const isStealthHidden = Boolean(data.stealthHidden || isSilentStealth);
   return {
-    body: data.body || 'Chuông báo siêu cute reng rồi nè! Bấm "✅ Đánh Dấu Hoàn Thành" ngay khi xong nhé ✨',
+    body: data.body || 'Nhắc nhở ẩn siêu chi tiết • Bấm "✅ Hoàn Thành" hoặc "📝 Mở Note" ngay nhé ✨',
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-96.png',
-    vibrate: [180, 90, 180, 90, 260],
-    tag: data.tag || `kids-planner-${data.itemId || Date.now()}`,
-    renotify: true,
-    requireInteraction: true,
-    silent: false,
+    vibrate: isSilentStealth ? undefined : isStealthHidden ? [120, 70, 120] : [180, 90, 180, 90, 260],
+    tag: data.tag || `kids-planner-${data.itemId || data.noteId || Date.now()}`,
+    renotify: !isSilentStealth,
+    requireInteraction: !isStealthHidden,
+    silent: isSilentStealth,
     data: {
       kind: 'planner',
       url: targetUrl,
@@ -191,9 +193,9 @@ function buildRichNotificationOptions(data = {}) {
       title: data.title || ''
     },
     actions: [
-      { action: 'mark_done', title: '✅ Đánh Dấu Hoàn Thành' },
-      { action: 'snooze', title: '⏰ Nhắc lại 5p' },
-      { action: 'open', title: '✨ Mở Kế Hoạch' }
+      { action: 'mark_done', title: '✅ Hoàn Thành' },
+      { action: 'snooze', title: '⏰ +5p' },
+      { action: 'open_note', title: '📝 Mở Note' }
     ]
   };
 }
@@ -286,13 +288,15 @@ self.addEventListener('notificationclick', (event) => {
 
   const baseUrl = notifData.url || '/#/ke-hoach-ngay';
   const deepUrl =
-    action === 'mark_done' && notifData.markDoneUrl
-      ? notifData.markDoneUrl
-      : action === 'mark_done' && (notifData.itemId || notifData.noteId)
-        ? `/#/ke-hoach-ngay?${notifData.noteId ? `mark_note=${encodeURIComponent(notifData.noteId)}` : `mark_done=${encodeURIComponent(notifData.itemId)}`}&date=${encodeURIComponent(notifData.dateStr || '')}&from=notif`
-        : action === 'snooze' && notifData.itemId
-          ? `/#/ke-hoach-ngay?snooze=${encodeURIComponent(notifData.itemId)}`
-          : baseUrl;
+    action === 'open_note'
+      ? '/#/ke-hoach-ngay?tab=notes&quick_note=1'
+      : action === 'mark_done' && notifData.markDoneUrl
+        ? notifData.markDoneUrl
+        : action === 'mark_done' && (notifData.itemId || notifData.noteId)
+          ? `/#/ke-hoach-ngay?${notifData.noteId ? `mark_note=${encodeURIComponent(notifData.noteId)}` : `mark_done=${encodeURIComponent(notifData.itemId)}`}&date=${encodeURIComponent(notifData.dateStr || '')}&from=notif`
+          : action === 'snooze' && notifData.itemId
+            ? `/#/ke-hoach-ngay?snooze=${encodeURIComponent(notifData.itemId)}`
+            : baseUrl;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
@@ -300,11 +304,13 @@ self.addEventListener('notificationclick', (event) => {
         if ('focus' in client) {
           client.focus();
           const msgType =
-            action === 'mark_done'
-              ? 'PLANNER_MARK_DONE_FROM_NOTIF'
-              : action === 'snooze'
-                ? 'PLANNER_SNOOZE_FROM_NOTIF'
-                : 'PLANNER_OPEN_FROM_NOTIF';
+            action === 'open_note'
+              ? 'OPEN_QUICK_NOTE_SHORTCUT'
+              : action === 'mark_done'
+                ? 'PLANNER_MARK_DONE_FROM_NOTIF'
+                : action === 'snooze'
+                  ? 'PLANNER_SNOOZE_FROM_NOTIF'
+                  : 'PLANNER_OPEN_FROM_NOTIF';
           client.postMessage({
             type: msgType,
             itemId: notifData.itemId,

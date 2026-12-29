@@ -38,6 +38,13 @@
   "categories": ["education", "books"],
   "shortcuts": [
     {
+      "name": "Ghi Chú Nhanh (Lối Tắt Note)",
+      "short_name": "Note Nhanh",
+      "description": "Mở ngay sổ Note siêu chi tiết, checklist & nhắc ẩn mọi thiết bị",
+      "url": "/#/ke-hoach-ngay?tab=notes&quick_note=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Lộ Trình Học Song Ngữ",
       "short_name": "Lộ Trình",
       "description": "Học tiếp đúng bài Anh CEFR & Trung HSK 1–9",

@@ -46,6 +46,7 @@ import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
 import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
 import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import { openQuickNoteAppShortcut } from './QuickNoteAppShortcut.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
 import {
@@ -888,8 +889,8 @@ export default function HomeHubPage({
       <RoleActorSyncBanner activeActorRole="student" compact />
       {canAccessSystemOps && <Mascot50ShowcaseStrip addToast={addToast} />}
 
-      {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET STUDIO & EXCLUSIVE 3-TIER COURSES */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET, EXCLUSIVE 3-TIER COURSES & QUICK NOTE APP SHORTCUT */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         <button
           type="button"
           data-home-alphabet-shortcut="true"
@@ -904,8 +905,8 @@ export default function HomeHubPage({
               🔤
             </span>
             <div className="min-w-0">
-              <div className="text-[12px] font-black text-white leading-tight truncate">Bảng Chữ Cái Việt–Anh–Trung &amp; 7 Bài Hát Cute</div>
-              <div className="text-[10px] text-pink-200/90 truncate">29 Việt · 26 A–Z · Pinyin · 37 Chú âm · Giọng Em Bé</div>
+              <div className="text-[12px] font-black text-white leading-tight truncate">Bảng Chữ Cái Việt–Anh–Trung</div>
+              <div className="text-[10px] text-pink-200/90 truncate">29 Việt · 26 A–Z · Pinyin · 7 Bài Hát</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
@@ -923,10 +924,48 @@ export default function HomeHubPage({
             </span>
             <div className="min-w-0">
               <div className="text-[12px] font-black text-white leading-tight truncate">Khóa Học Riêng Biệt 3 Gói</div>
-              <div className="text-[10px] text-pink-200/90 truncate">Cơ Bản · 🔒 Nâng Cao · 🔒 VIP Pro (chỉ nâng cấp mới mở)</div>
+              <div className="text-[10px] text-pink-200/90 truncate">Cơ Bản · 🔒 Nâng Cao · 🔒 VIP Pro</div>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-pink-200 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-home-quick-note-shortcut="true"
+          onClick={() => openQuickNoteAppShortcut({ source: 'home_hub' })}
+          className="rose-luxury-card text-left rounded-2xl px-3.5 py-2.5 border border-amber-300/55 bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-rose-500/20 hover:border-amber-200 transition flex items-center justify-between gap-2.5 cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950 text-base flex items-center justify-center shrink-0 shadow">
+              📝
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12px] font-black text-white leading-tight truncate">Lối Tắt Note Nhanh (Alt+N)</div>
+              <div className="text-[10px] text-amber-200/90 truncate">Ghi chú · Checklist · Nhắc ẩn &amp; Word</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-200 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          data-home-hidden-reminder-shortcut="true"
+          onClick={() => (canUseDailyPlanner ? onNavigateTab?.('daily_planner') : openQuickNoteAppShortcut({ source: 'home_reminder' }))}
+          className="rose-luxury-card text-left rounded-2xl px-3.5 py-2.5 border border-emerald-300/50 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/20 hover:border-emerald-200 transition flex items-center justify-between gap-2.5 cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 text-base flex items-center justify-center shrink-0 shadow">
+              🔇
+            </span>
+            <div className="min-w-0">
+              <div className="text-[12px] font-black text-white leading-tight truncate">
+                {canUseDailyPlanner ? 'Kế Hoạch & Nhắc Ẩn Mọi Máy' : 'Hẹn Giờ Nhắc Ẩn Toàn Thiết Bị'}
+              </div>
+              <div className="text-[10px] text-emerald-200/90 truncate">Excel Times New Roman · Tự xóa lịch cũ</div>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-emerald-200 shrink-0" />
         </button>
       </div>
 

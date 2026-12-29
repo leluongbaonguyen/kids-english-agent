@@ -65,6 +65,12 @@ import {
   downloadIphoneCalendarIcs
 } from '../utils/plannerExcelEngine.js';
 import { CUTE_BELL_TONES, playCuteBellTone, unlockCuteBellAudio } from '../utils/cuteBellAudio.js';
+import {
+  STEALTH_REMINDER_MODES,
+  getHiddenReminderLogs,
+  HIDDEN_REMINDER_EVENT
+} from '../services/hiddenReminderEngine.js';
+import { openQuickNoteAppShortcut } from './QuickNoteAppShortcut.jsx';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { getCloudSyncStatus, syncCloudVaultNow } from '../services/userStateVault.js';
 import { playClickSound, playMatchSound } from '../utils/gameAudio.js';
@@ -163,7 +169,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     }
     return 'schedule';
   }); // 'schedule' | 'columns' | 'summary' | 'notes' | 'bmi'
-  const [showInlineColumns, setShowInlineColumns] = useState(true);
+  const [showInlineColumns, setShowInlineColumns] = useState(false);
+  const [showCompactFilters, setShowCompactFilters] = useState(false);
+  const [hiddenReminderLogs, setHiddenReminderLogs] = useState(() => getHiddenReminderLogs());
   const [expandedRowId, setExpandedRowId] = useState(null);
   const [syncStatus, setSyncStatus] = useState(() => getCloudSyncStatus());
   const [isSyncing, setIsSyncing] = useState(false);
@@ -179,7 +187,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
   const [excelOpen, setExcelOpen] = useState(false);
   const [excelPreview, setExcelPreview] = useState([]);
   const [excelFileName, setExcelFileName] = useState('');
-  const [excelImportMode, setExcelImportMode] = useState('merge');
+  const [excelImportMode, setExcelImportMode] = useState('replace');
   const [excelError, setExcelError] = useState('');
   const [iphoneStudioOpen, setIphoneStudioOpen] = useState(false);
   const fileInputRef = useRef(null);
@@ -202,6 +210,9 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
       setSyncStatus((prev) => (isSameSyncStatus(prev, nextStatus) ? prev : nextStatus));
     });
 
+    const onHiddenLog = () => setHiddenReminderLogs(getHiddenReminderLogs());
+    window.addEventListener(HIDDEN_REMINDER_EVENT, onHiddenLog);
+
     // Refresh minute boundary (seconds tick strictly inside LivePlannerClock)
     const minuteTick = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -217,6 +228,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
 
     return () => {
       unsub();
+      window.removeEventListener(HIDDEN_REMINDER_EVENT, onHiddenLog);
       clearInterval(minuteTick);
       clearInterval(statusTick);
     };
@@ -445,7 +457,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     }
   };
 
-  const handleCommitExcelImport = async () => {
+    const handleCommitExcelImport = async () => {
     if (excelPreview.length === 0) return;
     const saved = await batchImportDailyPlan(excelPreview, excelImportMode);
     setItems(saved);
@@ -453,7 +465,12 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
     setExcelPreview([]);
     setExcelFileName('');
     playCuteBellTone('fairy_sparkle', settings.bellVolume, 1);
-    addToast?.(`🚀 Đã nạp ${excelPreview.length} mục từ Excel & đồng bộ Cloudflare!`, 'success');
+    addToast?.(
+      excelImportMode === 'replace'
+        ? `🔄 Đã tự động XÓA SẠCH lịch cũ & cập nhật ${excelPreview.length} mốc mới lên mọi thiết bị!`
+        : `🚀 Đã gộp thêm ${excelPreview.length} mục từ Excel & đồng bộ Cloudflare!`,
+      'success'
+    );
   };
 
   const handleEnableIphoneNotif = async () => {
@@ -537,78 +554,69 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
 
   return (
     <div className="w-full mx-auto space-y-3 sm:space-y-4 pb-4 sm:pb-10 font-sans">
-      {/* 1. COMPACT HEADER, LIVE SYNC BAR & MODE SWITCHER */}
-      <section className="studio-surface rounded-2xl p-3 sm:p-4 space-y-2.5 sm:space-y-3 border border-white/12">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* 1. COMPACT PROFESSIONAL EXECUTIVE HEADER & STREAMLINED MODE SWITCHER */}
+      <section data-compact-daily-planner="v129" className="studio-surface rounded-2xl p-3 sm:p-3.5 space-y-2.5 border border-amber-300/35">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => handleTestCuteBell(settings.defaultBellTone)}
-              className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 via-fuchsia-500 to-amber-400 border border-white/60 flex items-center justify-center shrink-0 cursor-pointer shadow"
-              title="Nghe thử chuông báo cute"
+              onClick={() => setIphoneStudioOpen(true)}
+              className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-pink-500 to-amber-400 border border-amber-200/70 flex items-center justify-center shrink-0 cursor-pointer shadow"
+              title="Cấu hình Hệ Thống Nhắc Nhở Ẩn Toàn Thiết Bị"
             >
-              <Bell className="w-5 h-5 text-white" />
+              <Bell className="w-4 h-4 text-white" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-xl font-black text-white font-heading leading-tight truncate">
-                📅 Bảng Kế Hoạch Hằng Ngày
-              </h1>
-              <p className="text-[11px] sm:text-xs text-slate-300 capitalize truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-sm sm:text-lg font-black text-white font-heading leading-tight truncate">
+                  📅 Kế Hoạch Hằng Ngày
+                </h1>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-black">
+                  {dayStats.done}/{dayStats.total} ({dayStats.pct}%)
+                </span>
+                <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-300/40 text-amber-200 text-[10px] font-black">
+                  🔇 {STEALTH_REMINDER_MODES.find((m) => m.id === (settings.reminderStealthMode || 'stealth_hidden'))?.shortLabel || 'Nhắc Ẩn'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 capitalize truncate">
                 {dateLabel}
+                {nextUpcoming
+                  ? ` • ⏰ Kế tiếp ${nextUpcoming.item.startTime}: ${nextUpcoming.item.title}`
+                  : ' • 🌟 Đã hoàn thành hết mốc hôm nay'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <LivePlannerClock />
-            {nextUpcoming ? (
-              <div className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 max-w-[230px] truncate">
-                ⏰ {nextUpcoming.diffMin === 0 ? 'Ngay bây giờ' : `Còn ${nextUpcoming.diffMin}p`}:{' '}
-                <strong className="text-white">{nextUpcoming.item.startTime}</strong> {nextUpcoming.item.title}
-              </div>
-            ) : (
-              <div className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-200">
-                🌟 Xong hết mốc hôm nay
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => openQuickNoteAppShortcut({ source: 'daily_planner' })}
+              className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/50 text-amber-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+              title="Mở Lối Tắt Note Nhanh (Alt+N)"
+            >
+              <StickyNote className="w-3.5 h-3.5" />
+              <span>Note Nhanh</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleForceSync}
+              disabled={isSyncing}
+              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
+              title={syncStatus.authMode === 'cloud_jwt' ? `Đồng bộ tức thì (${Math.max(1, syncStatus.activePeers || 1)} thiết bị)` : 'Đồng bộ cục bộ'}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Đồng bộ ({Math.max(1, syncStatus.activePeers || 1)})</span>
+            </button>
           </div>
         </div>
 
-        {/* Live Cross-Device Sync Status Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/75 border border-white/10">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                syncStatus.authMode === 'cloud_jwt' ? 'bg-emerald-400' : 'bg-amber-400'
-              }`}
-            />
-            <span className="text-[11px] font-bold text-slate-200 truncate">
-              {syncStatus.authMode === 'cloud_jwt'
-                ? `⚡ Lưu & đồng bộ tự động mọi thiết bị (${Math.max(1, syncStatus.activePeers || 1)} máy online)`
-                : '💾 Đang lưu cục bộ — Đăng nhập tài khoản để đồng bộ toàn thiết bị'}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleForceSync}
-            disabled={isSyncing}
-            className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[11px] font-black flex items-center gap-1 cursor-pointer transition"
-          >
-            <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>Đồng bộ</span>
-          </button>
-        </div>
-
-        {/* 4 Ultra-Compact KPI Pills */}
+        {/* Clean 4-Cell Compact Progress & Water Strip (Strictly Even 2->4 Grid) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <div className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 space-y-1">
+          <div className="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-1.5 space-y-1">
             <div className="flex items-center justify-between text-[10px] font-bold text-slate-400">
-              <span>🎯 TIẾN ĐỘ</span>
+              <span>🎯 TIẾN ĐỘ HÔM NAY</span>
               <span className="text-emerald-300 font-black">{dayStats.pct}%</span>
-            </div>
-            <div className="text-sm sm:text-base font-black text-white">
-              {dayStats.done}/{dayStats.total}{' '}
-              <span className="text-[11px] font-semibold text-slate-400">mục</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
               <div
@@ -859,7 +867,18 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                   }}
                   className="min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Smartphone className="w-3.5 h-3.5 shrink-0" /> <span>Chuông iPhone</span>
+                  <Smartphone className="w-3.5 h-3.5 shrink-0" /> <span>Nhắc Ẩn Mọi Máy</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCompactFilters((v) => !v)}
+                  className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 rounded-xl sm:rounded-lg border font-black text-[11px] flex items-center justify-center gap-1 cursor-pointer ${
+                    showCompactFilters
+                      ? 'bg-pink-500/25 border-pink-300 text-pink-100'
+                      : 'bg-slate-950/80 border-white/15 text-slate-300'
+                  }`}
+                >
+                  <span>🎛️ {showCompactFilters ? 'Ẩn lọc' : 'Bộ lọc'}</span>
                 </button>
                 <button
                   type="button"
@@ -886,7 +905,8 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               </div>
             </div>
 
-            {/* Row 2: Category + Status Filter + Batch Check */}
+            {/* Row 2: Category + Status Filter + Batch Check (Collapsible for ultra-clean focus!) */}
+            {showCompactFilters && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
               <div className="flex flex-wrap items-center gap-1">
                 <button
@@ -958,6 +978,7 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 )}
               </div>
             </div>
+            )}
 
             {/* Row 3: 1-Line Quick Add Bar */}
             <form onSubmit={handleQuickAdd} className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 pt-1">
@@ -1387,14 +1408,14 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 type="button"
                 onClick={() => {
                   downloadPlannerExcelXlsx(items, 'Mau_Ke_Hoach_Hang_Ngay_KidsAcademy.xlsx');
-                  addToast?.('📥 Đã tải xuống File Mẫu Excel (.xlsx) chuẩn tiếng Việt!', 'success');
+                  addToast?.('📥 Đã tải File Mẫu Excel Times New Roman kẻ ô siêu dễ thương (.xlsx)!', 'success');
                 }}
-                className="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-left flex items-center gap-3 cursor-pointer transition"
+                className="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/45 text-left flex items-center gap-3 cursor-pointer transition"
               >
                 <Download className="w-5 h-5 text-emerald-300 shrink-0" />
                 <div>
-                  <div className="text-xs font-black text-white">Tải File Mẫu Excel (.xlsx)</div>
-                  <div className="text-[10px] text-emerald-200/80">Gồm lịch hiện tại + đủ 11 cột chuẩn</div>
+                  <div className="text-xs font-black text-white">🌸 File Mẫu Excel Times New Roman (.xlsx)</div>
+                  <div className="text-[10px] text-emerald-200/85">Kẻ ô pastel siêu dễ thương · 2 Sheet · Tự động cộng Calo &amp; Nước</div>
                 </div>
               </button>
 
@@ -1451,28 +1472,34 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                   <div className="flex items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
+                      data-excel-auto-replace-btn="true"
+                      onClick={() => setExcelImportMode('replace')}
+                      className={`px-2.5 py-1 rounded-lg border font-black cursor-pointer ${
+                        excelImportMode === 'replace'
+                          ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'
+                          : 'bg-slate-900 border-white/10 text-slate-400'
+                      }`}
+                    >
+                      🔄 Tự động xóa lịch cũ &amp; thay lịch mới (Mặc định)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setExcelImportMode('merge')}
                       className={`px-2.5 py-1 rounded-lg border font-black cursor-pointer ${
                         excelImportMode === 'merge'
-                          ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100'
+                          ? 'bg-amber-500/30 border-amber-400 text-amber-100'
                           : 'bg-slate-900 border-white/10 text-slate-400'
                       }`}
                     >
                       ➕ Gộp thêm
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setExcelImportMode('replace')}
-                      className={`px-2.5 py-1 rounded-lg border font-black cursor-pointer ${
-                        excelImportMode === 'replace'
-                          ? 'bg-amber-500/30 border-amber-400 text-amber-100'
-                          : 'bg-slate-900 border-white/10 text-slate-400'
-                      }`}
-                    >
-                      🔄 Thay thế toàn bộ
-                    </button>
                   </div>
                 </div>
+                {excelImportMode === 'replace' && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-950/60 border border-emerald-400/40 text-[11px] text-emerald-100 font-bold">
+                    ✨ Chế độ Tự Động Dọn Sạch: khi xác nhận nạp, hệ thống sẽ xóa sạch toàn bộ lịch cũ + bộ nhớ nhắc nhở cũ trên mọi thiết bị đang đăng nhập và đồng bộ lịch mới tức thì!
+                  </div>
+                )}
 
                 <div className="max-h-56 overflow-y-auto custom-scrollbar rounded-2xl border border-white/10 bg-slate-950/90 divide-y divide-white/[0.06]">
                   {excelPreview.map((row, idx) => {
@@ -1530,10 +1557,10 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-white font-heading">
-                    Thông Báo iPhone Chuẩn App &amp; Chuông Siêu Cute
+                    🔇 Hệ Thống Nhắc Nhở Ẩn Siêu Chi Tiết Toàn Bộ Thiết Bị
                   </h3>
                   <p className="text-[11px] text-pink-200 font-bold">
-                    Hệ thống nhắc nhở 3 lớp — Không bao giờ bị iPhone chặn kể cả khi tắt Safari!
+                    Chạy ngầm êm ái trên iPhone, Android, Windows &amp; macOS — chống trùng nhiều tab, có Giờ Yên Lặng &amp; Lịch Gốc .ics!
                   </p>
                 </div>
               </div>
@@ -1544,6 +1571,80 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            {/* Stealth Delivery Mode Selector (3 Modes + Quiet Hours) */}
+            <div data-hidden-reminder-studio="true" className="p-4 rounded-2xl bg-slate-950/85 border border-amber-300/45 space-y-3">
+              <div className="text-xs sm:text-sm font-black text-amber-200">
+                🛡️ Chọn Chế Độ Nhắc Nhở Ẩn Trên Toàn Thiết Bị:
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {STEALTH_REMINDER_MODES.map((m) => {
+                  const active = (settings.reminderStealthMode || 'stealth_hidden') === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-stealth-mode-btn={m.id}
+                      onClick={() => {
+                        setSettings(savePlannerSettings({ reminderStealthMode: m.id }));
+                        addToast?.(`${m.icon} Đã chuyển sang chế độ: ${m.label}`, 'success');
+                      }}
+                      className={`p-2.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                        active
+                          ? 'border-amber-300 bg-amber-500/20 text-white shadow'
+                          : 'border-white/10 bg-slate-900/80 text-slate-300 hover:border-amber-300/40'
+                      }`}
+                    >
+                      <div className="text-xs font-black text-white">{m.icon} {m.shortLabel}</div>
+                      <div className="text-[10px] text-slate-300 mt-1 leading-snug">{m.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
+                <label className="inline-flex items-center gap-2 font-bold text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settings.quietHoursEnabled !== false}
+                    onChange={(e) => setSettings(savePlannerSettings({ quietHoursEnabled: e.target.checked }))}
+                    className="accent-amber-400 w-4 h-4"
+                  />
+                  <span>🌙 Giờ Yên Lặng (chỉ đẩy nhắc ẩn không âm thanh):</span>
+                </label>
+                <div className="flex items-center gap-1.5 font-mono text-xs">
+                  <input
+                    type="time"
+                    value={settings.quietStart || '22:30'}
+                    onChange={(e) => setSettings(savePlannerSettings({ quietStart: e.target.value }))}
+                    className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-amber-200 font-bold"
+                  />
+                  <span className="text-slate-400">→</span>
+                  <input
+                    type="time"
+                    value={settings.quietEnd || '06:00'}
+                    onChange={(e) => setSettings(savePlannerSettings({ quietEnd: e.target.value }))}
+                    className="px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-amber-200 font-bold"
+                  />
+                </div>
+              </div>
+
+              {hiddenReminderLogs.length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1">
+                  <div className="text-[10.5px] font-black text-slate-300">
+                    📜 Nhật ký nhắc ẩn gần đây ({hiddenReminderLogs.length}):
+                  </div>
+                  <div className="max-h-24 overflow-y-auto custom-scrollbar space-y-1 text-[10.5px]">
+                    {hiddenReminderLogs.slice(0, 6).map((log) => (
+                      <div key={log.id} className="px-2 py-1 rounded-lg bg-slate-900/90 border border-white/5 flex items-center justify-between gap-2">
+                        <span className="truncate text-slate-200">🔇 [{log.timeLabel}] {log.title}</span>
+                        <span className="text-[9.5px] font-mono text-amber-300 shrink-0">{log.mode}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950/80 border border-cyan-400/35 space-y-3">

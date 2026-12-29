@@ -21,6 +21,11 @@ import {
   recordNotifCompletionReceipt,
   markReceiptUndone
 } from '../services/notesService.js';
+import {
+  claimHiddenReminderSlot,
+  clearHiddenReminderFiredCache,
+  resolveReminderDeliveryProfile
+} from '../services/hiddenReminderEngine.js';
 import { CUTE_BELL_TONES, unlockCuteBellAudio, playCuteBellTone } from '../utils/cuteBellAudio.js';
 import { awardLearningStars } from '../services/learningProgressHub.js';
 import { playMatchSound } from '../utils/gameAudio.js';
@@ -54,7 +59,7 @@ function stripHashQueryParams() {
 }
 
 export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
-  const [activeAlarm, setActiveAlarm] = useState(null); // { item, advanceMinutes, isTest, kind }
+  const [activeAlarm, setActiveAlarm] = useState(null); // { item, advanceMinutes, isTest, kind, stealthPill }
   const [completionBanner, setCompletionBanner] = useState(null); // { receiptId, itemId, kind, title, dateStr }
   const firedKeysRef = useRef(new Set());
   const snoozeQueueRef = useRef([]); // [{ item, triggerAtMs, kind }]
@@ -179,7 +184,11 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
     const handleSwMessage = (event) => {
       const msg = event?.data;
       if (!msg) return;
-      if (msg.type === 'PLANNER_OPEN_FROM_NOTIF') {
+      if (msg.type === 'OPEN_QUICK_NOTE_SHORTCUT') {
+        try {
+          window.dispatchEvent(new CustomEvent('kids-open-quick-note-shortcut', { detail: { presetTitle: msg.title || '' } }));
+        } catch {}
+      } else if (msg.type === 'PLANNER_OPEN_FROM_NOTIF') {
         onNavigateTab?.('daily_planner');
       } else if (msg.type === 'PLANNER_MARK_DONE_FROM_NOTIF' && msg.itemId) {
         onNavigateTab?.('daily_planner');
@@ -198,8 +207,16 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
       }
     };
 
+    const handleScheduleReplaced = () => {
+      firedKeysRef.current.clear();
+      snoozeQueueRef.current = [];
+      clearHiddenReminderFiredCache();
+      setActiveAlarm((prev) => (prev?.isTest ? prev : null));
+    };
+
     window.addEventListener('hashchange', processDeepLinkParams);
     window.addEventListener('kids-trigger-cute-alarm', handleManualTrigger);
+    window.addEventListener('kids-planner-schedule-replaced', handleScheduleReplaced);
     navigator.serviceWorker?.addEventListener?.('message', handleSwMessage);
 
     // Lightweight precision tick every 5 seconds
@@ -214,18 +231,20 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
       const currentMin = now.getHours() * 60 + now.getMinutes();
       const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
+      const delivery = resolveReminderDeliveryProfile(settings, now);
+
       // 1. Check snoozed alarms first
       if (snoozeQueueRef.current.length > 0) {
         const readyIdx = snoozeQueueRef.current.findIndex((s) => nowMs >= s.triggerAtMs);
         if (readyIdx !== -1) {
           const [due] = snoozeQueueRef.current.splice(readyIdx, 1);
           dispatchRichPlannerNotification(due.item, { advanceMinutes: 0, playSound: true });
-          setActiveAlarm({ item: due.item, advanceMinutes: 0, isTest: false, kind: due.kind || 'planner' });
+          setActiveAlarm({ item: due.item, advanceMinutes: 0, isTest: false, kind: due.kind || 'planner', stealthPill: !delivery.showFullModal });
           return;
         }
       }
 
-      // 2. Check today's scheduled planner items
+      // 2. Check today's scheduled planner items (cross-tab deduplicated via hiddenReminderEngine)
       const items = getLocalPlanItems();
       for (const item of items) {
         if (!isItemActiveOnDay(item, dayCode)) continue;
@@ -237,42 +256,42 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
         const remindBefore = Math.max(0, Number(item.remindBefore) || 0);
         if (remindBefore > 0 && currentMin === targetMin - remindBefore) {
           const key = `${todayStr}:${item.id}:pre:${remindBefore}`;
-          if (!firedKeysRef.current.has(key)) {
+          if (!firedKeysRef.current.has(key) && claimHiddenReminderSlot(key)) {
             firedKeysRef.current.add(key);
             dispatchRichPlannerNotification(item, { advanceMinutes: remindBefore, playSound: true });
-            setActiveAlarm({ item, advanceMinutes: remindBefore, isTest: false, kind: 'planner' });
+            setActiveAlarm({ item, advanceMinutes: remindBefore, isTest: false, kind: 'planner', stealthPill: !delivery.showFullModal });
             break;
           }
         }
         if (currentMin === targetMin) {
           const key = `${todayStr}:${item.id}:exact`;
-          if (!firedKeysRef.current.has(key)) {
+          if (!firedKeysRef.current.has(key) && claimHiddenReminderSlot(key)) {
             firedKeysRef.current.add(key);
             dispatchRichPlannerNotification(item, { advanceMinutes: 0, playSound: true });
-            setActiveAlarm({ item, advanceMinutes: 0, isTest: false, kind: 'planner' });
+            setActiveAlarm({ item, advanceMinutes: 0, isTest: false, kind: 'planner', stealthPill: !delivery.showFullModal });
             break;
           }
         }
       }
 
-      // 3. Check due Smart Notes (iPhone Notes reminders)
+      // 3. Check due Smart Notes (Quick Note hidden reminders)
       const dueNotes = getDueNotesAtTime(currentHHMM, todayStr);
       for (const note of dueNotes) {
         const key = `${todayStr}:note:${note.id}:${currentHHMM}`;
-        if (!firedKeysRef.current.has(key)) {
+        if (!firedKeysRef.current.has(key) && claimHiddenReminderSlot(key)) {
           firedKeysRef.current.add(key);
           const noteAsAlarmItem = {
             id: note.id,
             startTime: note.reminderTime,
             category: 'personal',
-            title: `📝 Ghi chú iPhone: ${note.title}`,
+            title: `📝 Ghi chú Note: ${note.title}`,
             detail: [note.content, note.bilingualTag ? `🌐 ${note.bilingualTag}` : ''].filter(Boolean).join('\n'),
             bellTone: settings.defaultBellTone || 'kitty_bell',
             calories: 0,
             waterMl: 0
           };
           dispatchRichPlannerNotification(noteAsAlarmItem, { advanceMinutes: 0, playSound: true });
-          setActiveAlarm({ item: noteAsAlarmItem, advanceMinutes: 0, isTest: false, kind: 'note' });
+          setActiveAlarm({ item: noteAsAlarmItem, advanceMinutes: 0, isTest: false, kind: 'note', stealthPill: !delivery.showFullModal });
           break;
         }
       }
@@ -291,6 +310,7 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
       clearInterval(timer);
       window.removeEventListener('hashchange', processDeepLinkParams);
       window.removeEventListener('kids-trigger-cute-alarm', handleManualTrigger);
+      window.removeEventListener('kids-planner-schedule-replaced', handleScheduleReplaced);
       window.removeEventListener(PLANNER_UPDATED_EVENT, onPlanUpdate);
       navigator.serviceWorker?.removeEventListener?.('message', handleSwMessage);
     };
@@ -317,6 +337,7 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
   const item = activeAlarm?.item || null;
   const advanceMinutes = activeAlarm?.advanceMinutes || 0;
   const isTest = Boolean(activeAlarm?.isTest);
+  const isStealthPill = Boolean(activeAlarm?.stealthPill && !isTest);
   const alarmKind = activeAlarm?.kind || 'planner';
   const catMeta = item
     ? (PLANNER_CATEGORIES.find((c) => c.id === item.category) || PLANNER_CATEGORIES[0])
@@ -406,7 +427,63 @@ export function DailyAlarmOverlay({ onNavigateTab, addToast }) {
         </div>
       )}
 
-      {item && (
+      {item && isStealthPill && (
+        <div
+          data-hidden-stealth-reminder-pill="true"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] md:bottom-5 left-3 right-3 sm:right-auto sm:left-5 sm:w-[375px] z-[999988] rounded-2xl border border-amber-300/60 bg-[#1a0d26]/95 p-3 shadow-[0_14px_36px_rgba(0,0,0,0.55)] text-left flex items-start gap-2.5"
+        >
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-300/45 flex items-center justify-center shrink-0 text-base">
+            🔇
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wide text-amber-300 truncate">
+                {advanceMinutes > 0 ? `Nhắc ẩn trước ${advanceMinutes}p • ${item.startTime}` : `Nhắc ẩn nền • ${item.startTime}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveAlarm(null)}
+                className="p-0.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Ẩn nhắc nhở"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-xs font-black text-white truncate">{catMeta.emoji} {item.title}</p>
+            {item.detail && <p className="text-[10.5px] text-slate-300 line-clamp-1">{item.detail}</p>}
+            <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={handleMarkDone}
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-[10.5px] font-black text-emerald-200 cursor-pointer"
+              >
+                ✅ Xong (+10⭐)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSnooze(5)}
+                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10.5px] font-bold text-amber-200 cursor-pointer"
+              >
+                ⏰ +5p
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAlarm(null);
+                  try {
+                    window.dispatchEvent(new CustomEvent('kids-open-quick-note-shortcut', { detail: { presetTitle: item.title } }));
+                  } catch {}
+                }}
+                className="px-2 py-1 rounded-lg bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/40 text-[10.5px] font-bold text-pink-200 cursor-pointer"
+              >
+                📝 Note
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {item && !isStealthPill && (
         <ViewportModalPortal
           onClose={() => setActiveAlarm(null)}
           zIndexClass="z-[999990]"

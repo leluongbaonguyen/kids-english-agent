@@ -157,6 +157,7 @@ const DailyHomeworkStudioModal = lazyWithRetry(() =>
 );
 const TeacherPortalPage = lazyWithRetry(() => import('./components/TeacherPortalPage.jsx'));
 const ParentPortalPage = lazyWithRetry(() => import('./components/ParentPortalPage.jsx'));
+const QuickNoteAppShortcutDrawer = lazyWithRetry(() => import('./components/QuickNoteAppShortcut.jsx'));
 
 function LazyZoomClassroomHost({ addToast }) {
   const zoom = useZoomClassroom();
@@ -2246,6 +2247,19 @@ export default function App() {
               />
             </Suspense>
             <LazyZoomClassroomHost addToast={addToast} />
+            <Suspense fallback={null}>
+              <QuickNoteAppShortcutDrawer
+                canUseDailyPlanner={(() => {
+                  try {
+                    const raw = localStorage.getItem('v5_user_info');
+                    return raw ? isMinhAnhPlannerAccount(JSON.parse(raw)) : false;
+                  } catch {
+                    return false;
+                  }
+                })()}
+                addToast={addToast}
+              />
+            </Suspense>
             <VietnameseTtsStatusPill />
           </ZoomClassroomProvider>
         </CoStudyRoomProvider>

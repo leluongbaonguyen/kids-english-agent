@@ -4160,11 +4160,22 @@ export class SystemAdminDO extends DurableObject {
     return { ok: true, item: this._formatPlannerRow(saved) };
   }
 
-  batchSaveDailyPlan(ownerId = 'global', items = [], mode = 'merge') {
+  batchSaveDailyPlan(ownerId = 'global', items = [], mode = 'replace') {
     const sql = this.ctx.storage.sql;
     const key = String(ownerId || 'global');
-    if (mode === 'replace') {
+    const cleanMode = mode === 'merge' ? 'merge' : 'replace';
+    let purgedOldCount = 0;
+    if (cleanMode === 'replace') {
+      const prevCnt = Number(sql.exec('SELECT COUNT(*) AS cnt FROM daily_planner_items WHERE owner_id = ?', key).toArray()[0]?.cnt || 0);
+      purgedOldCount = prevCnt;
       sql.exec('DELETE FROM daily_planner_items WHERE owner_id = ?', key);
+      // Purge stale push dedup logs for this owner's devices so replaced schedules fire freshly with zero ghost alerts
+      try {
+        const ownerSubs = sql.exec('SELECT id FROM push_subscriptions WHERE owner_id = ?', key).toArray();
+        for (const s of ownerSubs) {
+          if (s?.id) sql.exec('DELETE FROM push_sent_log WHERE sent_key LIKE ?', `${s.id}:%`);
+        }
+      } catch {}
     }
     const savedItems = [];
     for (const raw of (Array.isArray(items) ? items : []).slice(0, 120)) {
@@ -4172,11 +4183,27 @@ export class SystemAdminDO extends DurableObject {
       const res = this.saveDailyPlanItem(key, raw);
       if (res?.item) savedItems.push(res.item);
     }
+    const snapshot = this.getDailyPlan(key);
+    const replacedAt = Date.now();
+    // Instant cross-device push: immediately wipe old cached schedule on all signed-in phones/laptops/tablets
+    if (cleanMode === 'replace') {
+      try {
+        this._sendToUserWebSockets(key, {
+          type: 'planner_schedule_replaced',
+          ownerId: key,
+          purgedOldCount,
+          items: snapshot.items || [],
+          replacedAt
+        });
+      } catch {}
+    }
     return {
       ok: true,
-      mode,
+      mode: cleanMode,
+      purgedOldCount,
+      replacedAt,
       importedCount: savedItems.length,
-      ...this.getDailyPlan(key)
+      ...snapshot
     };
   }
 
@@ -4740,6 +4767,7 @@ export class SystemAdminDO extends DurableObject {
               if (item.waterMl > 0) meta.push(`💧 ${item.waterMl}ml nước`);
               if (meta.length) bodyParts.push(meta.join(' • '));
 
+              const isQuietWindow = localMin >= 22 * 60 + 30 || localMin < 6 * 60;
               const res = await sendWebPushNotification(
                 { endpoint: sub.endpoint, keys },
                 {
@@ -4749,7 +4777,9 @@ export class SystemAdminDO extends DurableObject {
                   dateStr: occDateStr,
                   markDoneUrl: `/#/ke-hoach-ngay?mark_done=${encodeURIComponent(item.id)}&date=${encodeURIComponent(occDateStr)}`,
                   url: '/#/ke-hoach-ngay',
-                  tag: `planner-${item.id}-${triggerKind}`
+                  tag: `planner-${item.id}-${triggerKind}`,
+                  silent: isQuietWindow,
+                  stealthHidden: true
                 },
                 vapidKeys
               );

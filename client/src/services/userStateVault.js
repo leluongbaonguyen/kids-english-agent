@@ -1867,6 +1867,10 @@ function connectCloudVaultWebSocket() {
           } catch {}
         } else if (msg?.type === 'role_sync_event') {
           publishIncomingRoleSyncEvent(msg);
+        } else if (msg?.type === 'planner_schedule_replaced' && Array.isArray(msg.items)) {
+          try {
+            window.dispatchEvent(new CustomEvent('kids-planner-schedule-replaced', { detail: msg }));
+          } catch {}
         } else if (msg?.type === 'subscription_updated') {
           try {
             window.dispatchEvent(new CustomEvent('kids-subscription-ws-push', { detail: msg }));

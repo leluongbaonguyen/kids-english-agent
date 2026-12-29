@@ -4,6 +4,11 @@
 
 import { playCuteBellTone } from '../utils/cuteBellAudio.js';
 import { getAuthHeaders } from '../utils/authHeaders.js';
+import {
+  clearHiddenReminderFiredCache,
+  resolveReminderDeliveryProfile,
+  recordHiddenReminderLog
+} from './hiddenReminderEngine.js';
 
 function isPlannerFeatureAllowed() {
   if (typeof window === 'undefined') return false;
@@ -326,6 +331,13 @@ export const DEFAULT_PLANNER_SETTINGS = {
   bellVolume: 0.88,
   defaultBellTone: 'kitty_bell',
   osNotificationsEnabled: true,
+  reminderStealthMode: 'stealth_hidden', // 'stealth_hidden' | 'gentle_whisper' | 'full_alarm'
+  quietHoursEnabled: true,
+  quietStart: '22:30',
+  quietEnd: '06:00',
+  allDevicesBackgroundPush: true,
+  autoReplaceOldSchedule: true,
+  scheduleReplacedAt: 0,
   dailyWaterGoalMl: 2000,
   dailyCalorieGoal: 1850
 };
@@ -733,13 +745,24 @@ export function subscribeDailyPlannerUpdates(callback) {
       refresh();
     }
   };
+  const onScheduleReplaced = (ev) => {
+    const incoming = ev?.detail?.items;
+    if (Array.isArray(incoming) && ev?.detail?.source !== 'local_import') {
+      clearHiddenReminderFiredCache();
+      saveLocalPlanItems(incoming);
+      savePlannerSettings({ scheduleReplacedAt: Number(ev?.detail?.replacedAt) || Date.now() });
+    }
+    refresh();
+  };
   window.addEventListener(PLANNER_UPDATED_EVENT, refresh);
+  window.addEventListener('kids-planner-schedule-replaced', onScheduleReplaced);
   window.addEventListener('kids-account-switched', refresh);
   window.addEventListener('kids-vault-restored', refresh);
   window.addEventListener('kids-vault-updated', onVaultUpdated);
   window.addEventListener('storage', onStorage);
   return () => {
     window.removeEventListener(PLANNER_UPDATED_EVENT, refresh);
+    window.removeEventListener('kids-planner-schedule-replaced', onScheduleReplaced);
     window.removeEventListener('kids-account-switched', refresh);
     window.removeEventListener('kids-vault-restored', refresh);
     window.removeEventListener('kids-vault-updated', onVaultUpdated);
@@ -902,16 +925,32 @@ export async function upsertDailyPlanItem(item) {
   return normalized;
 }
 
-export async function batchImportDailyPlan(items, mode = 'merge') {
+export async function batchImportDailyPlan(items, mode = 'replace') {
   if (!isPlannerFeatureAllowed()) return [];
+  const cleanMode = mode === 'merge' ? 'merge' : 'replace';
   const current = getLocalPlanItems();
-  const next = mode === 'replace' ? items : [...current, ...items];
+  const prevCount = current.length;
+  const next = cleanMode === 'replace' ? (Array.isArray(items) ? items : []) : [...current, ...(Array.isArray(items) ? items : [])];
+  if (cleanMode === 'replace') {
+    clearHiddenReminderFiredCache();
+  }
   const saved = saveLocalPlanItems(next);
+  if (cleanMode === 'replace') {
+    const replacedAt = Date.now();
+    savePlannerSettings({ scheduleReplacedAt: replacedAt });
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('kids-planner-schedule-replaced', {
+          detail: { items: saved, purgedOldCount: prevCount, replacedAt, source: 'local_import' }
+        }));
+      } catch {}
+    }
+  }
   try {
     await fetch('/api/v1/planner/batch', {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ items, mode })
+      body: JSON.stringify({ items: next, mode: cleanMode, purgeOldLogs: cleanMode === 'replace' })
     });
   } catch { }
   return saved;
@@ -1157,8 +1196,9 @@ export async function requestIphoneRichNotifications() {
   };
 }
 
-export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0, playSound = true } = {}) {
+export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0, playSound = true, forceFullAlarm = false } = {}) {
   const settings = getPlannerSettings();
+  const delivery = resolveReminderDeliveryProfile(settings, new Date(), { forceModal: forceFullAlarm });
   const catMeta = PLANNER_CATEGORIES.find((c) => c.id === item.category) || PLANNER_CATEGORIES[0];
   const title =
     advanceMinutes > 0
@@ -1174,9 +1214,24 @@ export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0
   if (tags.length > 0) bodyLines.push(tags.join(' • '));
   const body = bodyLines.join('\n') || 'Bấm để mở trang Kế Hoạch Hằng Ngày siêu chi tiết!';
 
-  if (playSound) {
-    playCuteBellTone(item.bellTone || settings.defaultBellTone || 'kitty_bell', settings.bellVolume, 2);
+  recordHiddenReminderLog({
+    itemId: item.id,
+    kind: 'planner',
+    title: item.title,
+    detail: body,
+    timeLabel: item.startTime || '',
+    mode: delivery.mode
+  });
+
+  if (playSound && delivery.playChime && delivery.chimeVolume > 0.01) {
+    playCuteBellTone(item.bellTone || settings.defaultBellTone || 'kitty_bell', delivery.chimeVolume, delivery.mode === 'gentle_whisper' ? 1 : 2);
   }
+
+  try {
+    if (typeof navigator !== 'undefined' && 'setAppBadge' in navigator) {
+      navigator.setAppBadge(1).catch(() => {});
+    }
+  } catch {}
 
   // Send OS / iPhone PWA Service Worker Notification if granted
   if (settings.osNotificationsEnabled && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
@@ -1189,18 +1244,21 @@ export async function dispatchRichPlannerNotification(item, { advanceMinutes = 0
             title,
             body,
             itemId: item.id,
+            silent: delivery.silentOs,
+            stealthHidden: delivery.mode === 'stealth_hidden',
             url: '/#/ke-hoach-ngay'
           });
-          return true;
+          return delivery;
         }
       }
       new Notification(title, {
         body,
         icon: '/icons/icon-192.png',
         badge: '/icons/icon-96.png',
-        tag: `planner-${item.id}`
+        tag: `planner-${item.id}`,
+        silent: delivery.silentOs
       });
     } catch { }
   }
-  return true;
+  return delivery;
 }

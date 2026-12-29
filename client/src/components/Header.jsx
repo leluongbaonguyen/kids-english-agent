@@ -24,6 +24,7 @@ import {
 } from '../services/systemAutopilotEngine.js';
 import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
 import { NewYearThemeTogglePill } from './NewYear2027FestiveLayer.jsx';
+import { QuickNoteShortcutButton } from './QuickNoteAppShortcut.jsx';
 import {
   LAYOUT_MOTIFS_CATALOG,
   applyLayoutMotifToDocument
@@ -494,6 +495,7 @@ export const Header = memo(function Header({
 
           {/* Right: Sleek Rose-Pink Luxury Action Strip (New Year 2027 + Direct 20 Backdrops + 3-Tier Plan + Live Update Pill!) */}
           <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
+            <QuickNoteShortcutButton variant="header" />
             <NewYearThemeTogglePill
               onToggle={(next) =>
                 addToast?.(
