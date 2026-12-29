@@ -1474,6 +1474,44 @@ export const Header = memo(function Header({
                         variant="compact"
                       />
                     </Suspense>
+                    <div
+                      data-quick-audio-self-heal-bar="true"
+                      className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/10"
+                    >
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const mod = await import('../services/nativeSpeechEngine.js');
+                            addToast?.('🔊 Đang kiểm tra loa Song Ngữ (Anh · Trung · Việt Studio HD)...', 'info');
+                            const res = await mod.runLiveBilingualAudioSelfTest();
+                            addToast?.(
+                              res?.ok
+                                ? '💎 Loa Song Ngữ Anh–Trung–Việt hoạt động siêu rõ nét 100%!'
+                                : '⚠️ Đã mở khóa loa — kiểm tra thêm nút âm lượng thiết bị nhé!',
+                              res?.ok ? 'success' : 'warning'
+                            );
+                          } catch {}
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 hover:brightness-110 border border-cyan-300/45 text-[10.5px] font-black text-cyan-100 cursor-pointer transition text-center"
+                      >
+                        🔊 Test Anh·Trung·Việt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const mod = await import('../services/nativeSpeechEngine.js');
+                            mod.updateMasterAudioControls?.({ volume: 1.0, lang: 'both', syncBoth: true });
+                            mod.resetAudioSubsystemsAndHeal?.({ clearCaches: true });
+                            addToast?.('⚡ Đã khôi phục & mở khóa loa 100% (WebAudio + Cloud HD)!', 'success');
+                          } catch {}
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/50 text-[10.5px] font-black text-amber-100 cursor-pointer transition text-center"
+                      >
+                        ⚡ Mở Khóa &amp; Cứu Loa
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

@@ -337,6 +337,7 @@ function getAuthToken() {
   if (typeof window === 'undefined') return '';
   try {
     return (
+      window.localStorage.getItem('v5_auth_token') ||
       window.localStorage.getItem('v5_token') ||
       window.localStorage.getItem('auth_token') ||
       ''
@@ -529,6 +530,8 @@ export async function buildCrystalExamAudioFile({
   return result;
 }
 
+let activeCrystalBufferSource = null;
+
 export function stopCrystalAudioPlayback() {
   if (activeCrystalHtmlAudio) {
     try {
@@ -537,19 +540,58 @@ export function stopCrystalAudioPlayback() {
     } catch {}
     activeCrystalHtmlAudio = null;
   }
+  if (activeCrystalBufferSource) {
+    try {
+      activeCrystalBufferSource.stop();
+      activeCrystalBufferSource.disconnect();
+    } catch {}
+    activeCrystalBufferSource = null;
+  }
 }
 
 registerExamAudioStopHook(stopCrystalAudioPlayback);
 
 /**
- * Plays a mastered Crystal-Clear WAV track via native HTMLAudioElement with exact rate & end callback.
+ * Plays a mastered Crystal-Clear WAV track via native HTMLAudioElement with exact rate,
+ * plus automatic WebAudio AudioBufferSource failover if mobile/Safari blocks async <audio>.play()!
  */
 export function playCrystalWavUrl(blobUrl, { rate = 1.0, onEnd, onError } = {}) {
   stopCrystalAudioPlayback();
   if (!blobUrl || typeof Audio === 'undefined') return false;
+  const safeRate = Math.max(0.65, Math.min(1.4, Number(rate) || 1.0));
+
+  const tryWebAudioFallback = async () => {
+    try {
+      const AudioCtxCtor = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
+      if (!AudioCtxCtor || typeof fetch !== 'function') {
+        onError?.();
+        return;
+      }
+      const res = await fetch(blobUrl);
+      const arrBuf = await res.arrayBuffer();
+      const ctx = new AudioCtxCtor();
+      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+      const decoded = await ctx.decodeAudioData(arrBuf);
+      const src = ctx.createBufferSource();
+      src.buffer = decoded;
+      src.playbackRate.value = safeRate;
+      src.connect(ctx.destination);
+      activeCrystalBufferSource = src;
+      src.onended = () => {
+        if (activeCrystalBufferSource === src) activeCrystalBufferSource = null;
+        try { ctx.close().catch(() => {}); } catch {}
+        onEnd?.();
+      };
+      src.start(0);
+    } catch {
+      onError?.();
+    }
+  };
+
   try {
     const audio = new Audio(blobUrl);
-    audio.playbackRate = Math.max(0.65, Math.min(1.4, Number(rate) || 1.0));
+    audio.playsInline = true;
+    audio.playbackRate = safeRate;
     audio.preservesPitch = true;
     activeCrystalHtmlAudio = audio;
     audio.onended = () => {
@@ -558,19 +600,19 @@ export function playCrystalWavUrl(blobUrl, { rate = 1.0, onEnd, onError } = {}) 
     };
     audio.onerror = () => {
       if (activeCrystalHtmlAudio === audio) activeCrystalHtmlAudio = null;
-      onError?.();
+      tryWebAudioFallback();
     };
     const p = audio.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         if (activeCrystalHtmlAudio === audio) activeCrystalHtmlAudio = null;
-        onError?.();
+        tryWebAudioFallback();
       });
     }
     return true;
   } catch {
-    onError?.();
-    return false;
+    tryWebAudioFallback();
+    return true;
   }
 }
 

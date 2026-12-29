@@ -39,7 +39,7 @@ function getAudioContext() {
   if (typeof window === 'undefined') return null;
   if (getLiveSystemSnapshot()?.systemConfig?.soundEffectsEnabled === false) return null;
   try {
-    if (!audioCtx || audioCtx.state === 'closed') {
+    if (!audioCtx || audioCtx.state === 'closed' || audioCtx.state === 'interrupted') {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (AudioContextClass) {
         audioCtx = new AudioContextClass();
@@ -53,12 +53,42 @@ function getAudioContext() {
       if (audioIdleTimer) clearTimeout(audioIdleTimer);
       audioIdleTimer = setTimeout(() => {
         suspendOrReleaseSfxAudio(false);
-      }, 15000);
+      }, 45000);
     }
     return audioCtx;
   } catch {
     return null;
   }
+}
+
+export function unlockSfxAudioContext() {
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const tiny = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = tiny;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {}
+  return ctx;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  const warmSfx = () => {
+    unlockSfxAudioContext();
+    window.removeEventListener('pointerdown', warmSfx, true);
+    window.removeEventListener('touchstart', warmSfx, true);
+    window.removeEventListener('keydown', warmSfx, true);
+  };
+  try {
+    window.addEventListener('pointerdown', warmSfx, { capture: true, passive: true });
+    window.addEventListener('touchstart', warmSfx, { capture: true, passive: true });
+    window.addEventListener('keydown', warmSfx, { capture: true, passive: true });
+  } catch {}
 }
 
 // Sound Settings Store

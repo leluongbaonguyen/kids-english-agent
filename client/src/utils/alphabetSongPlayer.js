@@ -172,15 +172,36 @@ export async function speakWithCuteVoice(text, { lang = 'en', voiceStyle = 'baby
 
       liveSongUtterances.add(u);
       let settled = false;
+      let started = false;
       const done = (ok) => {
         if (settled) return;
         settled = true;
         clearTimeout(guard);
+        clearTimeout(startWatchdog);
         liveSongUtterances.delete(u);
         resolve(ok);
       };
+      // Real onstart watchdog: if browser speechSynthesis silently deadlocks (Chrome/iOS bug),
+      // resolve FALSE immediately so we escalate straight to Cloud Studio HD instead of hanging in silence!
+      const startWatchdog = setTimeout(() => {
+        if (settled || started) return;
+        if (synth.speaking) {
+          started = true;
+          return;
+        }
+        try {
+          if (synth.paused) synth.resume();
+          synth.cancel();
+          lastSongCancelAt = Date.now();
+        } catch {}
+        done(false);
+      }, 1850);
+      u.onstart = () => {
+        started = true;
+        clearTimeout(startWatchdog);
+      };
       const maxWait = Math.min(6000, Math.max(1800, clean.length * (isTonal ? 240 : 145) + 1200));
-      const guard = setTimeout(() => done(true), maxWait);
+      const guard = setTimeout(() => done(started), maxWait);
       u.onend = () => done(true);
       u.onerror = () => done(false);
       synth.speak(u);

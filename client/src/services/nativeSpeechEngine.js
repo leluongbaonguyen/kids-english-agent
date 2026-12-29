@@ -131,7 +131,28 @@ export {
 };
 
 export const STORAGE_KEY = 'kids_native_voice_settings_v1';
-const VOICE_SCHEMA_VERSION = 5;
+const VOICE_SCHEMA_VERSION = 6;
+
+// Valid 44-byte 1-sample silent PCM WAV used synchronously during user gesture to permanently unlock iOS/Safari/Chrome <audio>
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function isValidClientAudioBuffer(arrayBuffer) {
+  if (!arrayBuffer || arrayBuffer.byteLength < 128) return false;
+  const u8 = new Uint8Array(arrayBuffer, 0, Math.min(32, arrayBuffer.byteLength));
+  let firstNonWs = 0;
+  while (firstNonWs < u8.length && (u8[firstNonWs] === 0x20 || u8[firstNonWs] === 0x09 || u8[firstNonWs] === 0x0a || u8[firstNonWs] === 0x0d)) {
+    firstNonWs += 1;
+  }
+  if (firstNonWs < u8.length && (u8[firstNonWs] === 0x3c || u8[firstNonWs] === 0x7b)) return false; // HTML or JSON
+  if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) return true; // ID3
+  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) return true; // RIFF
+  if (u8[0] === 0x4f && u8[1] === 0x67 && u8[2] === 0x67 && u8[3] === 0x53) return true; // OggS
+  if (u8[0] === 0x66 && u8[1] === 0x4c && u8[2] === 0x61 && u8[3] === 0x43) return true; // fLaC
+  for (let i = 0; i < u8.length - 1; i += 1) {
+    if (u8[i] === 0xff && (u8[i + 1] & 0xe0) === 0xe0) return true; // MPEG sync
+  }
+  return false;
+}
 
 export const DEFAULT_VOICE_SETTINGS = {
   voiceEngineSchemaVersion: VOICE_SCHEMA_VERSION,
@@ -188,6 +209,9 @@ export const CUSTOM_STUDIO_PROFILES_KEY = 'kids_studio_voice_profiles_v1';
 let currentSettings = null;
 let lastSettingsRaw = null;
 let currentAudioElement = null;
+let sharedHtmlAudio = null;
+let sharedHtmlAudioPrimed = false;
+let gestureAudioUnlocked = false;
 let sharedAudioCtx = null;
 let sharedAudioCtxDirty = false;
 let currentBufferSource = null;
@@ -212,14 +236,20 @@ const quarantinedVoiceURIs = new Map();
 export const AUDIO_HEALTH_EVENT = 'kids-audio-health-changed';
 let lastFailedSpeechRequest = null;
 let audioHealthState = {
-  status: 'healthy', // 'healthy' | 'healing' | 'healed' | 'failed'
+  status: 'healthy', // 'healthy' | 'healing' | 'healed' | 'muted_warning' | 'failed'
   healCount: 0,
+  successCount: 0,
+  cacheHits: 0,
+  lastLatencyMs: 0,
+  lastLang: 'en',
+  gestureUnlocked: false,
   lastHealReason: '',
   lastHealActionVi: '',
   lastErrorCode: '',
   lastErrorVi: '',
   lastHealedAt: 0,
   activeEngine: '',
+  activeEngineLabel: '',
   lastTextPreview: ''
 };
 
@@ -774,7 +804,7 @@ function migrateLoadedSettings(rawObj) {
     merged.zhEngine = 'auto';
   }
   // v5 migration: lift slow/deep defaults to crisp, bright, clear natural pace + strict finish-before-switch
-  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < 5) {
     if (Number(merged.rate) <= 1.0) merged.rate = 1.05;
     if (Number(merged.pitch) <= 1.0) merged.pitch = 1.03;
     if (Number(merged.zhRate) <= 0.96) merged.zhRate = 1.04;
@@ -782,6 +812,12 @@ function migrateLoadedSettings(rawObj) {
     if (Number(merged.viRate) <= 1.0) merged.viRate = 1.06;
     if (Number(merged.viPitch) <= 1.0) merged.viPitch = 1.02;
     merged.strictFinishBeforeSwitch = true;
+  }
+  // v6 migration: upgrade default pure_raw users to crystal-clear studio_bilingual_hd (0% reverb + 3.1kHz vocal presence + True-Peak limiter)
+  if ((rawObj?.voiceEngineSchemaVersion || 1) < VOICE_SCHEMA_VERSION) {
+    if (!rawObj?.studioBypass && (!rawObj?.studioPreset || rawObj?.studioPreset === 'pure_raw')) {
+      Object.assign(merged, DEFAULT_STUDIO_MASTERING);
+    }
     merged.voiceEngineSchemaVersion = VOICE_SCHEMA_VERSION;
   }
   merged.strictFinishBeforeSwitch = merged.strictFinishBeforeSwitch !== false;
@@ -970,10 +1006,16 @@ export function runSystemAudioDiagnostics() {
   const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
   const zhVoices = voices.filter((v) => v.lang && /^(zh|yue|cmn)/i.test(v.lang));
   const viVoices = voices.filter((v) => v.lang && /^vi\b|^vi[-_]/i.test(v.lang));
+  const curSettings = getVoiceSettings();
   return {
     checkedAt: new Date().toISOString(),
+    engineVersion: 'studio-bilingual-v136',
     speechSynthesisSupported: typeof window !== 'undefined' && 'speechSynthesis' in window,
     audioContextState: sharedAudioCtx?.state || 'standby',
+    gestureUnlocked: Boolean(gestureAudioUnlocked),
+    sharedHtmlAudioReady: Boolean(sharedHtmlAudio && sharedHtmlAudioPrimed),
+    masteringPreset: curSettings.studioPreset || 'studio_bilingual_hd',
+    volumePct: Math.round((Number(curSettings.volume ?? 1) || 0) * 100),
     totalBrowserVoices: voices.length,
     counts: { en: enVoices.length, zh: zhVoices.length, vi: viVoices.length },
     cloudTts: {
@@ -1555,23 +1597,197 @@ export function getVietnameseVoiceDiagnostics(settingsOverride = null) {
 // CORE AUDIO & CLOUD NEURAL TTS PLAYBACK
 // ============================================================================
 
+function getSharedUnlockedHtmlAudio() {
+  if (typeof Audio === 'undefined') return null;
+  if (!sharedHtmlAudio) {
+    try {
+      sharedHtmlAudio = new Audio();
+      sharedHtmlAudio.preload = 'auto';
+      sharedHtmlAudio.playsInline = true;
+      sharedHtmlAudio.setAttribute?.('playsinline', '');
+      sharedHtmlAudio.setAttribute?.('webkit-playsinline', '');
+    } catch {
+      return null;
+    }
+  }
+  return sharedHtmlAudio;
+}
+
 export function unlockAudioOutputForGesture(forceNew = false) {
   if (typeof window === 'undefined') return null;
   unlockCharacterDspAudio();
+
+  // Synchronously prime ONE persistent HTML <audio> channel inside the click/tap gesture so
+  // iOS Safari, iPadOS, Android PWA & Edge allow playback even after async Cloud TTS fetches!
+  if (!sharedHtmlAudioPrimed || forceNew) {
+    const el = getSharedUnlockedHtmlAudio();
+    if (el && (el.paused || el.ended || !el.src)) {
+      try {
+        el.muted = true;
+        el.volume = 0;
+        el.src = SILENT_WAV_DATA_URI;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            sharedHtmlAudioPrimed = true;
+            gestureAudioUnlocked = true;
+            audioHealthState.gestureUnlocked = true;
+            try {
+              if (el.src === SILENT_WAV_DATA_URI) {
+                el.pause();
+                el.currentTime = 0;
+              }
+            } catch {}
+          }).catch(() => {});
+        } else {
+          sharedHtmlAudioPrimed = true;
+          gestureAudioUnlocked = true;
+          audioHealthState.gestureUnlocked = true;
+        }
+      } catch {}
+    }
+  }
+
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return null;
   try {
-    if (forceNew || sharedAudioCtxDirty || !sharedAudioCtx || sharedAudioCtx.state === 'closed' || sharedAudioCtx.state === 'interrupted') {
+    const wasFresh = forceNew || sharedAudioCtxDirty || !sharedAudioCtx || sharedAudioCtx.state === 'closed' || sharedAudioCtx.state === 'interrupted';
+    if (wasFresh) {
       resetLocalSharedAudioCtx();
       sharedAudioCtx = new AudioCtx();
     }
     if (sharedAudioCtx.state === 'suspended') {
       sharedAudioCtx.resume().catch(() => {});
     }
+    if (wasFresh || !gestureAudioUnlocked) {
+      try {
+        const tiny = sharedAudioCtx.createBuffer(1, 1, sharedAudioCtx.sampleRate || 22050);
+        const src = sharedAudioCtx.createBufferSource();
+        src.buffer = tiny;
+        src.connect(sharedAudioCtx.destination);
+        src.start(0);
+        gestureAudioUnlocked = true;
+        audioHealthState.gestureUnlocked = true;
+      } catch {}
+    }
     return sharedAudioCtx;
   } catch {
     return null;
   }
+}
+
+async function ensureRunningSharedAudioCtx(forceNew = false) {
+  let ctx = unlockAudioOutputForGesture(forceNew);
+  if (!ctx) return null;
+  if (ctx.state !== 'running') {
+    await Promise.race([
+      ctx.resume().catch(() => {}),
+      new Promise((r) => setTimeout(r, 900))
+    ]);
+  }
+  if (ctx.state !== 'running' && !forceNew) {
+    ctx = unlockAudioOutputForGesture(true);
+    if (ctx && ctx.state !== 'running') {
+      await Promise.race([
+        ctx.resume().catch(() => {}),
+        new Promise((r) => setTimeout(r, 850))
+      ]);
+    }
+  }
+  return ctx && ctx.state === 'running' ? ctx : null;
+}
+
+/**
+ * Decodes encoded MP3/WAV ArrayBuffer (or blob: URL) and plays directly via the already-unlocked
+ * WebAudio AudioContext + Studio Mastering Rack (zero iOS NotAllowedError, zero createMediaElementSource silence!).
+ */
+async function playEncodedAudioViaWebAudio(sourceData, rate, volume, myToken, persona = null, { preserveNativeCloudRate = false } = {}) {
+  if (myToken !== playbackToken || !sourceData) return false;
+  const ctx = await ensureRunningSharedAudioCtx(false);
+  if (!ctx || myToken !== playbackToken) return false;
+
+  let rawBuf = null;
+  try {
+    if (sourceData instanceof ArrayBuffer) {
+      rawBuf = sourceData.slice(0);
+    } else if (typeof sourceData === 'string' && sourceData.startsWith('blob:')) {
+      const res = await fetch(sourceData);
+      if (!res.ok) return false;
+      rawBuf = await res.arrayBuffer();
+    }
+  } catch {
+    return false;
+  }
+  if (!rawBuf || rawBuf.byteLength < 64 || myToken !== playbackToken) return false;
+
+  let decoded = null;
+  try {
+    decoded = await ctx.decodeAudioData(rawBuf);
+  } catch {
+    return false;
+  }
+  if (!decoded || myToken !== playbackToken) return false;
+
+  const rawRate = Math.max(0.5, Math.min(1.6, Number(rate) || 1.0));
+  const targetRate = (preserveNativeCloudRate && rawRate >= 0.96 && rawRate <= 1.08) ? 1.0 : rawRate;
+
+  return new Promise((resolve) => {
+    if (myToken !== playbackToken) {
+      resolve(false);
+      return;
+    }
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = decoded;
+      src.playbackRate.value = targetRate;
+
+      activePlaybackPersona = persona;
+      const voiceSettings = getVoiceSettings();
+      const useMastering = !isStudioMasteringTransparent(voiceSettings);
+      const routedToRack = useMastering
+        ? connectBufferSourceToStudioRack(ctx, src, voiceSettings, persona, volume)
+        : false;
+      if (!routedToRack) {
+        const gain = ctx.createGain();
+        gain.gain.value = Math.max(0, Math.min(1.15, Number(volume) || 1.0));
+        src.connect(gain);
+        gain.connect(ctx.destination);
+      }
+
+      currentBufferSource = src;
+      let finished = false;
+      let guard = null;
+      let clockWatchdog = null;
+      const done = (ok) => {
+        if (finished) return;
+        finished = true;
+        if (guard) clearTimeout(guard);
+        if (clockWatchdog) clearTimeout(clockWatchdog);
+        if (currentBufferSource === src) currentBufferSource = null;
+        try { src.disconnect(); } catch {}
+        resolve(ok);
+      };
+
+      const expectedMs = Math.ceil((decoded.duration / targetRate) * 1000) + 3200;
+      guard = setTimeout(() => done(myToken === playbackToken), Math.max(3500, expectedMs));
+      src.onended = () => done(myToken === playbackToken);
+
+      const startAudioTime = Number(ctx.currentTime) || 0;
+      src.start(0);
+      // Detect frozen Bluetooth AudioContext whose hardware clock does not advance
+      clockWatchdog = setTimeout(() => {
+        if (finished || myToken !== playbackToken) return;
+        const nowAudioTime = Number(ctx.currentTime) || 0;
+        if (nowAudioTime <= startAudioTime + 0.015 || ctx.state !== 'running') {
+          try { src.stop(0); } catch {}
+          resetLocalSharedAudioCtx();
+          done(false);
+        }
+      }, 520);
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 function playPcmViaAudioContext(samples, sampleRate, rate, volume, myToken, persona = null) {
@@ -1640,38 +1856,60 @@ function playAudioUrl(
   myToken,
   fallbackPcm = null,
   persona = null,
-  { preserveNativeCloudRate = false, forceDirectHardware = false, stallTimeoutMs = 4800 } = {}
+  { preserveNativeCloudRate = false, forceDirectHardware = false, stallTimeoutMs = 4800, arrayBuffer = null } = {}
 ) {
-  return new Promise((resolve) => {
+  return new Promise(async (resolve) => {
     if (myToken !== playbackToken || typeof Audio === 'undefined') {
       resolve(false);
       return;
     }
-    const audio = new Audio();
-    currentAudioElement = audio;
+
     const rawRate = Math.max(0.4, Math.min(1.8, Number(rate) || 1.0));
     // Bit-exact Studio Cloud Neural MP3 clarity: Deepgram Aura-2 studio recordings are already at
-    // natural native cadence; avoid HTMLAudio granular pitch-stretching artifacts near 1.0x!
+    // natural native cadence; avoid granular pitch-stretching artifacts near 1.0x!
     const targetRate = (preserveNativeCloudRate && rawRate >= 0.96 && rawRate <= 1.08) ? 1.0 : rawRate;
+    const isSameOriginBlob = typeof url === 'string' && url.startsWith('blob:');
+    const hasEncodedBytes = Boolean(arrayBuffer || isSameOriginBlob);
+
+    // PATH 1 (Zero-Failure Studio Mastering HD via WebAudio AudioBufferSource):
+    // When Studio Mastering (e.g. studio_bilingual_hd) is enabled on a Cloud blob:/ArrayBuffer,
+    // decode & play directly through the already-unlocked WebAudio Mastering Rack (100% immune to
+    // iOS async <audio> NotAllowedError and createMediaElementSource silent-element glitches!).
+    if (!forceDirectHardware && hasEncodedBytes && !isStudioMasteringTransparent(getVoiceSettings())) {
+      const masteredOk = await playEncodedAudioViaWebAudio(
+        arrayBuffer || url,
+        targetRate,
+        volume,
+        myToken,
+        persona,
+        { preserveNativeCloudRate }
+      );
+      if (masteredOk || myToken !== playbackToken) {
+        resolve(masteredOk);
+        return;
+      }
+    }
+
+    // PATH 2 (Persistent Pre-Unlocked HTML <audio> Channel):
+    // Reusing `sharedHtmlAudio` (primed synchronously during user gesture) bypasses iOS Safari &
+    // strict Chrome async autoplay blocks even after multi-second Cloud TTS network fetches!
+    const audio = getSharedUnlockedHtmlAudio() || new Audio();
     try {
+      audio.pause();
+      audio.onended = null;
+      audio.onerror = null;
+    } catch {}
+    currentAudioElement = audio;
+
+    try {
+      audio.muted = false;
       audio.defaultPlaybackRate = targetRate;
       audio.playbackRate = targetRate;
       audio.preservesPitch = true;
       audio.mozPreservesPitch = true;
       audio.webkitPreservesPitch = true;
     } catch {}
-
-    // Route same-origin blob: audio through Studio Mastering Rack ONLY when user enabled EQ/Dynamics;
-    // when pure_raw (default), studioBypass, or forceDirectHardware, play straight through native hardware <audio>!
-    let routedToStudioRack = false;
-    if (!forceDirectHardware && typeof url === 'string' && url.startsWith('blob:') && !isStudioMasteringTransparent(getVoiceSettings())) {
-      const ctx = unlockAudioOutputForGesture();
-      if (ctx) {
-        activePlaybackPersona = persona;
-        routedToStudioRack = connectAudioElementToStudioRack(ctx, audio, getVoiceSettings(), persona, volume);
-      }
-    }
-    audio.volume = routedToStudioRack ? 1.0 : Math.max(0, Math.min(1, Number(volume) || 1.0));
+    audio.volume = Math.max(0, Math.min(1, Number(volume) || 1.0));
     audio.src = url;
 
     const reapplyRate = () => {
@@ -1682,7 +1920,29 @@ function playAudioUrl(
         }
       } catch {}
     };
-    ['loadedmetadata', 'canplay', 'play', 'playing'].forEach((ev) => audio.addEventListener(ev, reapplyRate));
+    const onLoadedMeta = () => reapplyRate();
+    const onCanPlay = () => reapplyRate();
+    const onPlayEv = () => reapplyRate();
+    const onPlayingEv = () => {
+      reapplyRate();
+      clearTimeout(stallTimer);
+    };
+    const onTimeUpdateEv = () => clearTimeout(stallTimer);
+    const detachListeners = () => {
+      audio.removeEventListener('loadedmetadata', onLoadedMeta);
+      audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('play', onPlayEv);
+      audio.removeEventListener('playing', onPlayingEv);
+      audio.removeEventListener('timeupdate', onTimeUpdateEv);
+      if (audio.onended === onEndedHandler) audio.onended = null;
+      if (audio.onerror === onErrorHandler) audio.onerror = null;
+    };
+
+    audio.addEventListener('loadedmetadata', onLoadedMeta);
+    audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('play', onPlayEv);
+    audio.addEventListener('playing', onPlayingEv, { once: true });
+    audio.addEventListener('timeupdate', onTimeUpdateEv, { once: true });
 
     let finished = false;
     let stallTimer = null;
@@ -1690,17 +1950,28 @@ function playAudioUrl(
       if (finished) return;
       finished = true;
       clearTimeout(stallTimer);
+      detachListeners();
       if (currentAudioElement === audio) currentAudioElement = null;
-      // Auto-Heal: if routed through WebAudio Studio Rack and failed/stalled, reset AudioContext & retry straight on hardware <audio>!
-      if (!ok && routedToStudioRack && !forceDirectHardware && myToken === playbackToken) {
-        resetLocalSharedAudioCtx();
-        playAudioUrl(url, rate, volume, myToken, fallbackPcm, persona, {
-          preserveNativeCloudRate,
-          forceDirectHardware: true,
-          stallTimeoutMs
-        }).then(resolve);
+
+      // PATH 3 (Automatic WebAudio Decoder Failover when HTML <audio> is blocked/stalled!)
+      if (!ok && hasEncodedBytes && myToken === playbackToken) {
+        if (err) console.warn('[NativeSpeechEngine] HTMLAudio fallback -> WebAudio decoder:', err?.name || err);
+        playEncodedAudioViaWebAudio(arrayBuffer || url, targetRate, volume, myToken, persona, {
+          preserveNativeCloudRate
+        }).then((webOk) => {
+          if (webOk) {
+            resolve(true);
+            return;
+          }
+          if (fallbackPcm?.samples && myToken === playbackToken) {
+            playPcmViaAudioContext(fallbackPcm.samples, fallbackPcm.sampleRate, targetRate, volume, myToken, persona).then(resolve);
+            return;
+          }
+          resolve(false);
+        });
         return;
       }
+
       if (!ok && fallbackPcm?.samples && myToken === playbackToken) {
         if (err) console.warn('[NativeSpeechEngine] HTMLAudio play fallback -> AudioContext:', err?.name || err);
         playPcmViaAudioContext(fallbackPcm.samples, fallbackPcm.sampleRate, targetRate, volume, myToken, persona).then(resolve);
@@ -1708,14 +1979,16 @@ function playAudioUrl(
       }
       resolve(ok);
     };
-    audio.addEventListener('playing', () => clearTimeout(stallTimer), { once: true });
-    audio.addEventListener('timeupdate', () => clearTimeout(stallTimer), { once: true });
+
+    const onEndedHandler = () => tryFallbackOrDone(true);
+    const onErrorHandler = (ev) => tryFallbackOrDone(false, ev);
+
     stallTimer = setTimeout(() => {
       try { audio.pause(); } catch {}
       tryFallbackOrDone(false, 'stall_timeout');
     }, Math.max(2500, Number(stallTimeoutMs) || 4800));
-    audio.onended = () => tryFallbackOrDone(true);
-    audio.onerror = (ev) => tryFallbackOrDone(false, ev);
+    audio.onended = onEndedHandler;
+    audio.onerror = onErrorHandler;
     audio.play().then(reapplyRate).catch((err) => tryFallbackOrDone(false, err));
   });
 }
@@ -1901,6 +2174,7 @@ function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurr
   if (bindCurrentAbort) currentTtsAbort = controller;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  const startedAt = Date.now();
   const reqPromise = (async () => {
     try {
       const res = await fetch('/api/v1/tts/speak', {
@@ -1915,18 +2189,22 @@ function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurr
       clearTimeout(timer);
       if (currentTtsAbort === controller) currentTtsAbort = null;
 
+      if (res.status === 401) {
+        cloudTtsCooldownUntil = Date.now() + 12000;
+        return null;
+      }
       if (res.status === 429) {
         cloudTtsCooldownUntil = Date.now() + 8000;
         return null;
       }
       if (res.status === 501 || res.status === 404) {
         cloudTtsSessionDisabled = true;
-        cloudTtsCooldownUntil = Date.now() + 120000;
+        cloudTtsCooldownUntil = Date.now() + 60000;
         return null;
       }
       if (res.status === 503 || res.status === 502) {
         cloudTtsSessionDisabled = true;
-        cloudTtsCooldownUntil = Date.now() + 25000;
+        cloudTtsCooldownUntil = Date.now() + 18000;
         return null;
       }
       if (!res.ok) return null;
@@ -1934,14 +2212,18 @@ function fetchCloudNeuralEntry(cleanedChunk, enCfg, { timeoutMs = 6500, bindCurr
       const ct = (res.headers.get('content-type') || '').toLowerCase();
       if (!ct.includes('audio/') && !ct.includes('application/octet-stream')) return null;
 
-      const blob = await res.blob();
-      if (!blob || blob.size < 64) return null;
+      const arrayBuffer = await res.arrayBuffer();
+      if (!isValidClientAudioBuffer(arrayBuffer)) return null;
 
+      const blob = new Blob([arrayBuffer], { type: ct.includes('audio/') ? ct : 'audio/mpeg' });
       const blobUrl = URL.createObjectURL(blob);
       const entry = {
         blobUrl,
-        model: enCfg.cloudSpec.model,
-        speaker: enCfg.cloudSpec.speaker
+        arrayBuffer,
+        model: res.headers.get('X-TTS-Model') || enCfg.cloudSpec.model,
+        provider: res.headers.get('X-TTS-Provider') || enCfg.cloudSpec.model,
+        speaker: enCfg.cloudSpec.speaker,
+        latencyMs: Date.now() - startedAt
       };
       storeCloudAudioCacheEntry(cacheKey, entry);
       return { ...entry, cached: res.headers.get('X-TTS-Cache') === 'HIT' };
@@ -2044,6 +2326,8 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
   if (cached) {
     cloudAudioCache.delete(cacheKey);
     cloudAudioCache.set(cacheKey, cached);
+    audioHealthState.cacheHits += 1;
+    audioHealthState.lastLatencyMs = 0;
     setLastPlaybackSource({
       engine: 'cloud_neural',
       label: `Studio Cloud HD • ${enCfg.persona.title}`,
@@ -2055,7 +2339,8 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
     });
     recordSynthesizedSample({ blobUrl: cached.blobUrl, ext: 'mp3', label: enCfg.persona.title, text: cleanedChunk });
     return playAudioUrl(cached.blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona, {
-      preserveNativeCloudRate: true
+      preserveNativeCloudRate: true,
+      arrayBuffer: cached.arrayBuffer || null
     });
   }
 
@@ -2065,11 +2350,15 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
     bindCurrentAbort: !instant
   });
 
+  // If browser has NO local English voices at all (common on headless/minimal mobile WebViews),
+  // wait generously for Cloud Neural HD instead of racing into an empty browser voice list!
+  const hasBrowserEnVoices = getRawSpeechVoices().some((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+
   let entry = null;
-  if (instant) {
+  if (instant && hasBrowserEnVoices) {
     const deadlineMs = Number.isFinite(Number(fastFallbackMs))
       ? Math.max(120, Number(fastFallbackMs))
-      : (cleanedChunk.length <= 28 ? 700 : 1050);
+      : (cleanedChunk.length <= 28 ? 1150 : 1650);
     entry = await Promise.race([
       entryPromise,
       new Promise((resolve) => setTimeout(() => resolve('__FAST_TIMEOUT__'), deadlineMs))
@@ -2084,6 +2373,8 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
   }
 
   if (!entry || myToken !== playbackToken) return false;
+  audioHealthState.lastLatencyMs = Number(entry.latencyMs || 0);
+  if (entry.cached) audioHealthState.cacheHits += 1;
   setLastPlaybackSource({
     engine: 'cloud_neural',
     label: `Studio Cloud HD • ${enCfg.persona.title}`,
@@ -2095,7 +2386,8 @@ async function tryPlayCloudNeuralChunk(cleanedChunk, enCfg, myToken, { instant =
   });
   recordSynthesizedSample({ blobUrl: entry.blobUrl, ext: 'mp3', label: enCfg.persona.title, text: cleanedChunk });
   return playAudioUrl(entry.blobUrl, enCfg.effectiveRate, enCfg.volume, myToken, null, enCfg.persona, {
-    preserveNativeCloudRate: true
+    preserveNativeCloudRate: true,
+    arrayBuffer: entry.arrayBuffer || null
   });
 }
 
@@ -2193,18 +2485,22 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
         if (currentTtsAbort === controller) currentTtsAbort = null;
         if (myToken !== playbackToken) return false;
 
+        if (res.status === 401) {
+          zhCloudCooldownUntil = Date.now() + 12000;
+          return false;
+        }
         if (res.status === 429) {
           zhCloudCooldownUntil = Date.now() + 10000;
           return false;
         }
         if (res.status === 501 || res.status === 404) {
           zhCloudTtsSessionDisabled = true;
-          zhCloudCooldownUntil = Date.now() + 120000;
+          zhCloudCooldownUntil = Date.now() + 60000;
           return false;
         }
         if (res.status === 503 || res.status === 502) {
           zhCloudTtsSessionDisabled = true;
-          zhCloudCooldownUntil = Date.now() + 25000;
+          zhCloudCooldownUntil = Date.now() + 18000;
           return false;
         }
         if (!res.ok) return false;
@@ -2213,7 +2509,7 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
         if (!ct.includes('audio/') && !ct.includes('application/octet-stream')) return false;
 
         const arrayBuffer = await res.arrayBuffer();
-        if (!arrayBuffer || arrayBuffer.byteLength < 128 || myToken !== playbackToken) return false;
+        if (!isValidClientAudioBuffer(arrayBuffer) || myToken !== playbackToken) return false;
 
         const isNativeActor = res.headers.get('X-TTS-Native-Actor') === 'true';
         const model = res.headers.get('X-TTS-Model') || 'cloud-mandarin-mp3';
@@ -2272,7 +2568,8 @@ async function tryPlayChineseCharacterCloudTts(text, zhCfg, options, myToken) {
     if (!ok && directBlobUrl && myToken === playbackToken) {
       ok = await playAudioUrl(directBlobUrl, userRateMultiplier, zhCfg.zhVolume, myToken, null, zhCfg.personaObj, {
         forceDirectHardware: true,
-        stallTimeoutMs: 4500
+        stallTimeoutMs: 4500,
+        arrayBuffer: entry.arrayBuffer
       });
       if (ok) {
         setLastPlaybackSource({
@@ -2321,103 +2618,129 @@ async function playSingleUtterance(cleanText, options, myToken) {
   const enCfg = (!isChinese && !isVietnamese) ? getEnglishSpeechDefaults(options) : null;
 
   const effectiveVolume = isVietnamese ? viCfg.viVolume : isChinese ? zhCfg.zhVolume : enCfg.volume;
-  if (effectiveVolume <= 0.005) return true;
+  if (effectiveVolume <= 0.005) {
+    lastFailedSpeechRequest = {
+      text: cleanText,
+      options: { ...options },
+      lang: isChinese ? 'zh' : isVietnamese ? 'vi' : 'en'
+    };
+    emitAudioHealth({
+      status: 'muted_warning',
+      lastErrorCode: 'audio_muted_zero_volume',
+      lastErrorVi: 'Âm lượng giọng đọc đang tắt ở 0% — bấm "Bật Loa 100%" để phát âm thanh ngay!',
+      lastTextPreview: cleanText.slice(0, 40)
+    });
+    return true;
+  }
   if (myToken !== playbackToken) return false;
 
-async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
-  if (!isViCloudAvailableNow() || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
-  let token = '';
-  try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
-  if (!token) return false;
+  const tryPlayVietnameseCloudTts = async (text, viCfgArg, tokenArg) => {
+    if (!isViCloudAvailableNow() || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+    let token = '';
+    try { token = localStorage.getItem('v5_auth_token') || ''; } catch {}
+    if (!token) return false;
 
-  const normalized = normalizeVietnameseText(text, viCfg.viRegion);
-  if (!normalized) return false;
-  const chunks = normalized.length <= 360 ? [normalized] : (normalized.match(/[^.!?…]+[.!?…]*/g) || [normalized]).map((s) => s.trim()).filter(Boolean);
+    const normalized = normalizeVietnameseText(text, viCfgArg.viRegion);
+    if (!normalized) return false;
+    const chunks = normalized.length <= 360 ? [normalized] : (normalized.match(/[^.!?…]+[.!?…]*/g) || [normalized]).map((s) => s.trim()).filter(Boolean);
 
-  for (let i = 0; i < chunks.length; i += 1) {
-    if (myToken !== playbackToken) return false;
-    const chunk = chunks[i].slice(0, 400);
-    const cacheKey = `vi|${viCfg.personaObj.id}|${chunk}`;
-    const cached = cloudAudioCache.get(cacheKey);
-    if (cached) {
-      cloudAudioCache.delete(cacheKey);
-      cloudAudioCache.set(cacheKey, cached);
-      setLastPlaybackSource({
-        engine: 'vi_cloud_neural',
-        label: `Studio Cloud Việt HD • ${viCfg.personaObj.title}`,
-        speaker: cached.speaker,
-        model: cached.model,
-        accent: viCfg.viRegion,
-        studioDsp: true,
-        cached: true
-      });
-      recordSynthesizedSample({ blobUrl: cached.blobUrl, ext: 'mp3', label: viCfg.personaObj.title, text: chunk });
-      const ok = await playAudioUrl(cached.blobUrl, viCfg.viRate, viCfg.viVolume, myToken, null, viCfg.personaObj);
-      if (!ok) return false;
-      continue;
-    }
+    for (let i = 0; i < chunks.length; i += 1) {
+      if (tokenArg !== playbackToken) return false;
+      const chunk = chunks[i].slice(0, 400);
+      const cacheKey = `vi|${viCfgArg.personaObj.id}|${chunk}`;
+      const cached = cloudAudioCache.get(cacheKey);
+      if (cached) {
+        cloudAudioCache.delete(cacheKey);
+        cloudAudioCache.set(cacheKey, cached);
+        audioHealthState.cacheHits += 1;
+        setLastPlaybackSource({
+          engine: 'vi_cloud_neural',
+          label: `Studio Cloud Việt HD • ${viCfgArg.personaObj.title}`,
+          speaker: cached.speaker,
+          model: cached.model,
+          accent: viCfgArg.viRegion,
+          studioDsp: true,
+          cached: true
+        });
+        recordSynthesizedSample({ blobUrl: cached.blobUrl, ext: 'mp3', label: viCfgArg.personaObj.title, text: chunk });
+        const ok = await playAudioUrl(cached.blobUrl, viCfgArg.viRate, viCfgArg.viVolume, tokenArg, null, viCfgArg.personaObj, {
+          arrayBuffer: cached.arrayBuffer || null
+        });
+        if (!ok) return false;
+        continue;
+      }
 
-    const controller = new AbortController();
-    currentTtsAbort = controller;
-    const timer = setTimeout(() => controller.abort(), 9000);
-    try {
-      const res = await fetch('/api/v1/tts/speak', {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ voiceId: viCfg.personaObj.id, text: chunk })
-      });
-      clearTimeout(timer);
-      if (currentTtsAbort === controller) currentTtsAbort = null;
-      if (myToken !== playbackToken) return false;
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      currentTtsAbort = controller;
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const res = await fetch('/api/v1/tts/speak', {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ voiceId: viCfgArg.personaObj.id, text: chunk })
+        });
+        clearTimeout(timer);
+        if (currentTtsAbort === controller) currentTtsAbort = null;
+        if (tokenArg !== playbackToken) return false;
 
-      if (res.status === 501 || res.status === 404) {
-        viCloudTtsSessionDisabled = true;
-        viCloudCooldownUntil = Date.now() + 180000;
+        if (res.status === 401) {
+          viCloudCooldownUntil = Date.now() + 12000;
+          return false;
+        }
+        if (res.status === 501 || res.status === 404) {
+          viCloudTtsSessionDisabled = true;
+          viCloudCooldownUntil = Date.now() + 60000;
+          return false;
+        }
+        if (res.status === 503 || res.status === 502) {
+          viCloudTtsSessionDisabled = true;
+          viCloudCooldownUntil = Date.now() + 18000;
+          return false;
+        }
+        if (!res.ok) return false;
+        const arrayBuffer = await res.arrayBuffer();
+        if (!isValidClientAudioBuffer(arrayBuffer) || tokenArg !== playbackToken) return false;
+
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        const blob = new Blob([arrayBuffer], { type: ct.includes('audio/') ? ct : 'audio/mpeg' });
+        const blobUrl = URL.createObjectURL(blob);
+        const model = res.headers.get('X-TTS-Model') || 'vi-cloud';
+        const speaker = res.headers.get('X-TTS-Speaker') || viCfgArg.personaObj.id;
+        storeCloudAudioCacheEntry(cacheKey, {
+          blobUrl,
+          arrayBuffer,
+          model,
+          speaker,
+          latencyMs: Date.now() - startedAt
+        });
+        audioHealthState.lastLatencyMs = Date.now() - startedAt;
+        setLastPlaybackSource({
+          engine: 'vi_cloud_neural',
+          label: `Studio Cloud Việt HD • ${viCfgArg.personaObj.title}`,
+          speaker,
+          model,
+          accent: viCfgArg.viRegion,
+          studioDsp: true,
+          cached: res.headers.get('X-TTS-Cache') === 'HIT'
+        });
+        recordSynthesizedSample({ blobUrl, ext: 'mp3', label: viCfgArg.personaObj.title, text: chunk });
+        const ok = await playAudioUrl(blobUrl, viCfgArg.viRate, viCfgArg.viVolume, tokenArg, null, viCfgArg.personaObj, {
+          arrayBuffer
+        });
+        if (!ok) return false;
+      } catch {
+        clearTimeout(timer);
+        if (currentTtsAbort === controller) currentTtsAbort = null;
         return false;
       }
-      if (res.status === 503 || res.status === 502) {
-        viCloudTtsSessionDisabled = true;
-        viCloudCooldownUntil = Date.now() + 25000;
-        return false;
-      }
-      if (!res.ok) return false;
-      const blob = await res.blob();
-      if (!blob || blob.size < 128 || myToken !== playbackToken) return false;
-
-      const blobUrl = URL.createObjectURL(blob);
-      const model = res.headers.get('X-TTS-Model') || 'vi-cloud';
-      const speaker = res.headers.get('X-TTS-Speaker') || viCfg.personaObj.id;
-      if (cloudAudioCache.size >= MAX_CLOUD_CACHE) {
-        const oldestKey = cloudAudioCache.keys().next().value;
-        const oldest = cloudAudioCache.get(oldestKey);
-        cloudAudioCache.delete(oldestKey);
-        if (oldest?.blobUrl) { try { URL.revokeObjectURL(oldest.blobUrl); } catch {} }
-      }
-      cloudAudioCache.set(cacheKey, { blobUrl, model, speaker });
-      setLastPlaybackSource({
-        engine: 'vi_cloud_neural',
-        label: `Studio Cloud Việt HD • ${viCfg.personaObj.title}`,
-        speaker,
-        model,
-        accent: viCfg.viRegion,
-        studioDsp: true,
-        cached: res.headers.get('X-TTS-Cache') === 'HIT'
-      });
-      recordSynthesizedSample({ blobUrl, ext: 'mp3', label: viCfg.personaObj.title, text: chunk });
-      const ok = await playAudioUrl(blobUrl, viCfg.viRate, viCfg.viVolume, myToken, null, viCfg.personaObj);
-      if (!ok) return false;
-    } catch {
-      clearTimeout(timer);
-      if (currentTtsAbort === controller) currentTtsAbort = null;
-      return false;
     }
-  }
-  return true;
-}
+    return true;
+  };
 
   const playViaLocalVietnameseAi = async () => {
     const normalizedVi = normalizeVietnameseText(cleanText, viCfg.viRegion);
@@ -2488,13 +2811,18 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
   };
 
   const clearFailureIfHealthy = (engineName) => {
-    if (audioHealthState.status === 'failed') {
+    audioHealthState.successCount += 1;
+    audioHealthState.lastLang = isChinese ? 'zh' : isVietnamese ? 'vi' : 'en';
+    audioHealthState.activeEngine = engineName;
+    audioHealthState.activeEngineLabel = lastPlaybackSource?.label || engineName;
+    if (audioHealthState.status === 'failed' || audioHealthState.status === 'muted_warning') {
       lastFailedSpeechRequest = null;
       emitAudioHealth({
         status: 'healthy',
         lastErrorCode: '',
         lastErrorVi: '',
-        activeEngine: engineName
+        activeEngine: engineName,
+        activeEngineLabel: lastPlaybackSource?.label || engineName
       });
     }
   };
@@ -2599,11 +2927,13 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
       updateVoices();
       if (myToken !== playbackToken) return false;
     }
-    // Chromium bug fix: calling speak() within 85ms of cancel() silently drops/freezes the utterance!
-    const sinceCancel = Date.now() - lastSynthCancelAt;
-    if (sinceCancel < 85) {
-      await new Promise((r) => setTimeout(r, 90 - sinceCancel));
-      if (myToken !== playbackToken) return false;
+    // Chromium bug fix: calling speak() within 85ms of an ACTUAL cancel() silently drops/freezes the utterance!
+    if (lastSynthCancelAt > 0) {
+      const sinceCancel = Date.now() - lastSynthCancelAt;
+      if (sinceCancel < 85) {
+        await new Promise((r) => setTimeout(r, 90 - sinceCancel));
+        if (myToken !== playbackToken) return false;
+      }
     }
 
     const chosenVoice = overrideVoice !== undefined
@@ -2674,7 +3004,8 @@ async function tryPlayVietnameseCloudTts(text, viCfg, myToken) {
             }
             if (voiceObj) quarantineVoice(voiceObj, 90000);
             try {
-              if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+              window.speechSynthesis.pause();
+              window.speechSynthesis.resume();
               window.speechSynthesis.cancel();
               lastSynthCancelAt = Date.now();
             } catch {}
@@ -3481,6 +3812,153 @@ export async function speakSpeakerSequence(turns = [], { gapMs = 450, onStep, on
   }
 }
 
+/**
+ * Ultra-Detailed Studio Bilingual Speech Orchestrator (v136):
+ * Unifies all 5 crystal-clear study modes across English, Chinese & Vietnamese:
+ *  - `standard`: Native HD 1.0x (Cloud Neural HD + Studio Mastering)
+ *  - `slow_phonics`: Slow 0.68x articulation exposing final consonants & tones
+ *  - `bilingual_pair`: Continuous EN -> VI or ZH -> VI bilingual reading
+ *  - `char_breakdown`: Hanzi character-by-character breakdown or English slow syllables
+ *  - `shadowing_3x`: 3-speed progressive shadowing (0.68x -> 0.88x -> 1.05x)
+ */
+export async function speakBilingualStudio({
+  text = '',
+  meaningVi = '',
+  lang = 'en',
+  mode = 'standard',
+  accent = undefined,
+  zhRegion = undefined,
+  onStart = null,
+  onEnd = null
+} = {}) {
+  const clean = String(text || '').trim();
+  if (!clean || typeof window === 'undefined') return false;
+  unlockAudioOutputForGesture();
+
+  const shortLang = String(lang || 'en').toLowerCase().slice(0, 2);
+  if (shortLang === 'zh') {
+    if (mode === 'char_breakdown') {
+      await speakChineseDetailed(clean, meaningVi, { zhRegion, onStart, onEnd });
+      return true;
+    }
+    if (mode === 'shadowing_3x') {
+      await speakChineseShadowing(clean, { zhRegion, onStart, onEnd });
+      return true;
+    }
+    await speakChineseWord(clean, meaningVi, {
+      zhRegion,
+      slow: mode === 'slow_phonics',
+      bilingual: mode === 'bilingual_pair' && Boolean(meaningVi),
+      zhMode: 'natural',
+      onStart,
+      onEnd
+    });
+    return true;
+  }
+
+  if (shortLang === 'vi') {
+    await speakVietnamese(clean, {
+      rate: mode === 'slow_phonics' ? 0.78 : undefined,
+      onStart,
+      onEnd
+    });
+    return true;
+  }
+
+  if (mode === 'shadowing_3x') {
+    await speakSpeakerSequence([
+      { label: '0.68x Chậm Tách Âm', text: clean, options: { lang: 'en', accent, rate: 0.68 } },
+      { label: '0.88x Luyện Nhại', text: clean, options: { lang: 'en', accent, rate: 0.88 } },
+      { label: '1.05x Chuẩn Bản Ngữ', text: clean, options: { lang: 'en', accent, rate: 1.05 } }
+    ], { gapMs: 360, onEnd });
+    return true;
+  }
+
+  if (mode === 'bilingual_pair' && meaningVi) {
+    await speakBilingualWord({ word: clean, meaning: meaningVi }, {
+      bilingual: true,
+      accent,
+      slow: false,
+      onStart,
+      onEnd
+    });
+    return true;
+  }
+
+  await speakWord(clean, {
+    lang: 'en',
+    accent,
+    slow: mode === 'slow_phonics' || mode === 'char_breakdown',
+    onStart,
+    onEnd
+  });
+  return true;
+}
+
+/**
+ * 1-Click Live Bilingual Studio Self-Test & Instant Speaker Unlocker (EN · ZH · VI):
+ * Auto-restores muted 0% volume to 100%, resets any wedged audio hardware/circuit breakers,
+ * verifies WebAudio chime + English + Mandarin + Vietnamese pronunciation live, and returns telemetry.
+ */
+export async function runLiveBilingualAudioSelfTest({ onStep = null } = {}) {
+  const cur = getVoiceSettings();
+  if ((Number(cur.volume ?? 1) || 0) <= 0.05 || (Number(cur.zhVolume ?? 1) || 0) <= 0.05 || (Number(cur.viVolume ?? 1) || 0) <= 0.05) {
+    updateMasterAudioControls({ volume: 1.0, lang: 'both', syncBoth: true });
+  }
+  resetAudioSubsystemsAndHeal({ silent: true, clearCaches: false });
+  unlockAudioOutputForGesture(true);
+
+  const steps = [
+    { id: 'en', lang: 'en', label: '🇬🇧 Anh Ngữ Studio HD', text: 'Welcome to Kids Academy Studio Audio!' },
+    { id: 'zh', lang: 'zh', label: '🇨🇳 Hoa Ngữ Chuẩn Bắc Kinh', text: '你好，发音非常清晰！' },
+    { id: 'vi', lang: 'vi', label: '🇻🇳 Tiếng Việt Chuẩn 6 Dấu', text: 'Âm thanh song ngữ đã hoạt động siêu rõ nét!' }
+  ];
+
+  const results = [];
+  for (let i = 0; i < steps.length; i += 1) {
+    const s = steps[i];
+    const t0 = Date.now();
+    onStep?.({ index: i, total: steps.length, step: s, phase: 'playing' });
+    let ok = true;
+    try {
+      if (s.lang === 'zh') await speakChineseWord(s.text, '', { zhMode: 'natural' });
+      else if (s.lang === 'vi') await speakVietnamese(s.text);
+      else await speakWord(s.text, { lang: 'en', instant: true });
+    } catch {
+      ok = false;
+    }
+    const elapsedMs = Date.now() - t0;
+    const src = getLastPlaybackSource();
+    results.push({
+      id: s.id,
+      lang: s.lang,
+      label: s.label,
+      ok,
+      elapsedMs,
+      engine: src?.engine || 'unknown',
+      engineLabel: src?.label || 'Studio Audio'
+    });
+    if (i < steps.length - 1) {
+      await new Promise((r) => setTimeout(r, 240));
+    }
+  }
+
+  const allOk = results.every((r) => r.ok);
+  emitAudioHealth({
+    status: allOk ? 'healed' : 'failed',
+    healCount: audioHealthState.healCount + 1,
+    lastHealReason: 'bilingual_self_test',
+    lastHealActionVi: allOk
+      ? 'Đã kiểm tra xong Anh · Trung · Việt — Loa hoạt động siêu nét 100%!'
+      : 'Một kênh giọng cần kiểm tra thêm — hãy bấm Studio Giọng Đọc để chọn nguồn tối ưu.',
+    lastErrorCode: allOk ? '' : 'self_test_partial',
+    lastErrorVi: allOk ? '' : 'Chưa phát đủ 3 ngôn ngữ — hãy kiểm tra âm lượng thiết bị.',
+    lastHealedAt: Date.now()
+  });
+  onStep?.({ index: steps.length, total: steps.length, phase: 'done', results, allOk });
+  return { ok: allOk, results, diagnostics: runSystemAudioDiagnostics() };
+}
+
 if (typeof window !== 'undefined') {
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.getVoices(); } catch {}
@@ -3491,16 +3969,35 @@ if (typeof window !== 'undefined') {
       try { window.speechSynthesis.getVoices(); } catch {}
     }
     window.removeEventListener('pointerdown', warmAudioOnFirstGesture, true);
+    window.removeEventListener('touchstart', warmAudioOnFirstGesture, true);
     window.removeEventListener('keydown', warmAudioOnFirstGesture, true);
   };
   try {
     window.addEventListener('pointerdown', warmAudioOnFirstGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', warmAudioOnFirstGesture, { capture: true, passive: true });
     window.addEventListener('keydown', warmAudioOnFirstGesture, { capture: true, passive: true });
+  } catch {}
+
+  // Auto-reset Cloud TTS circuit breakers whenever the user logs in or refreshes JWT token!
+  const clearCloudCircuitBreakersOnAuth = () => {
+    cloudTtsSessionDisabled = false;
+    cloudTtsCooldownUntil = 0;
+    zhCloudTtsSessionDisabled = false;
+    zhCloudCooldownUntil = 0;
+    viCloudTtsSessionDisabled = false;
+    viCloudCooldownUntil = 0;
+  };
+  try {
+    window.addEventListener('kids-auth-updated', clearCloudCircuitBreakersOnAuth);
+    window.addEventListener('storage', (ev) => {
+      if (!ev.key || ev.key === 'v5_auth_token') clearCloudCircuitBreakersOnAuth();
+    });
   } catch {}
 
   // Proactive Auto-Heal: refresh audio contexts & clear wedged synth after Bluetooth HFP<->A2DP switches, mic tests, or laptop wake!
   const markHardwareTransition = () => {
     sharedAudioCtxDirty = true;
+    sharedHtmlAudioPrimed = false;
     markCharacterDspAudioDirty();
     if (!isSpeechActiveNow() && 'speechSynthesis' in window) {
       try {

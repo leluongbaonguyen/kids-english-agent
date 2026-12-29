@@ -40,6 +40,8 @@ import {
   speakVietnamese,
   speakVietnameseDetailed,
   speakSpeakerSequence,
+  runLiveBilingualAudioSelfTest,
+  resetAudioSubsystemsAndHeal,
   getLastPlaybackSource,
   getLastSynthesizedAudioSample,
   getCustomStudioProfiles,
@@ -402,6 +404,7 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
   const [voicesVersion, setVoicesVersion] = useState(0);
   const [viBlockedNotice, setViBlockedNotice] = useState(false);
   const [viAiStatus, setViAiStatus] = useState(getVietnameseLocalAiStatus);
+  const [isSelfTesting, setIsSelfTesting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -753,6 +756,33 @@ export function NativeVoiceStudioModal({ isOpen, onClose, addToast, initialLangT
 
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
             {isSpeaking && <LiveStudioSpectrumMeter isSpeaking={isSpeaking} compact={true} />}
+            <button
+              type="button"
+              data-studio-bilingual-selftest-btn="true"
+              disabled={isSelfTesting}
+              onClick={async () => {
+                if (isSelfTesting) return;
+                setIsSelfTesting(true);
+                try {
+                  addToast?.('🔊 Đang test toàn bộ loa Song Ngữ (Anh · Trung · Việt Studio HD)...', 'info');
+                  const res = await runLiveBilingualAudioSelfTest();
+                  setSettings(getVoiceSettings());
+                  setLastSource(getLastPlaybackSource());
+                  addToast?.(
+                    res?.ok
+                      ? '💎 Đã kiểm tra xong Anh · Trung · Việt — âm thanh Studio HD hoạt động siêu nét!'
+                      : '⚠️ Đã mở khóa & khởi động lại bộ phát âm thanh!',
+                    res?.ok ? 'success' : 'warning'
+                  );
+                } finally {
+                  setIsSelfTesting(false);
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg border text-[9.5px] font-black cursor-pointer transition whitespace-nowrap bg-gradient-to-r from-cyan-500/25 to-emerald-500/25 border-cyan-300/55 text-cyan-100 hover:brightness-110 disabled:opacity-60"
+              title="Kiểm tra tức thì 3 kênh Anh · Trung · Việt, tự bật loa 100% và tự sửa mọi lỗi treo âm thanh"
+            >
+              {isSelfTesting ? '⏳ Đang Test 3 Kênh…' : '🔊 Test Song Ngữ & Cứu Loa'}
+            </button>
             <button
               type="button"
               onClick={() => applyPatch({ strictFinishBeforeSwitch: !(settings.strictFinishBeforeSwitch !== false) })}

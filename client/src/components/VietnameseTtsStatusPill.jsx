@@ -74,6 +74,9 @@ export default function VietnameseTtsStatusPill() {
     setIsRepairing(true);
     try {
       const mod = await import('../services/nativeSpeechEngine.js');
+      if (audioHealth?.status === 'muted_warning') {
+        mod.updateMasterAudioControls?.({ volume: 1.0, lang: 'both', syncBoth: true });
+      }
       if (audioHealth?.canReplayLast && typeof mod.replayLastFailedSpeech === 'function') {
         await mod.replayLastFailedSpeech();
       } else {
@@ -86,14 +89,17 @@ export default function VietnameseTtsStatusPill() {
 
   const isBusy = ['loading_runtime', 'downloading', 'compiling', 'synthesizing'].includes(aiStatus?.status);
   const isViError = aiStatus?.status === 'error' || Boolean(missingError);
+  const isMutedWarning = audioHealth?.status === 'muted_warning';
   const isAudioFailed = audioHealth?.status === 'failed';
   const isAudioHealed = audioHealth?.status === 'healed' && Boolean(audioHealth?.lastHealActionVi);
 
-  if (dismissed || (!isBusy && !isViError && !isAudioFailed && !isAudioHealed)) return null;
+  if (dismissed || (!isBusy && !isViError && !isAudioFailed && !isMutedWarning && !isAudioHealed)) return null;
 
   const pct = Math.max(6, Math.min(100, Number(aiStatus?.percent) || 12));
-  const showErrorStyle = isViError || isAudioFailed;
-  const label = isAudioFailed
+  const showErrorStyle = isViError || isAudioFailed || isMutedWarning;
+  const label = isMutedWarning
+    ? (audioHealth.lastErrorVi || 'Âm lượng giọng đọc đang tắt ở 0% — bấm "Bật Loa 100%" ngay!')
+    : isAudioFailed
     ? (audioHealth.lastErrorVi || 'Phát âm thanh đang bị lỗi — bấm Tự sửa & Đọc lại ngay!')
     : isViError
     ? `🇻🇳 ${missingError || aiStatus?.message || 'Lỗi nạp giọng đọc tiếng Việt'}`
@@ -149,7 +155,7 @@ export default function VietnameseTtsStatusPill() {
           </div>
         </div>
 
-        {(isAudioFailed || isViError) && (
+        {(isAudioFailed || isViError || isMutedWarning) && (
           <div className="flex items-center justify-end gap-2 pt-0.5">
             <button
               type="button"
@@ -159,7 +165,13 @@ export default function VietnameseTtsStatusPill() {
               className="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition shadow"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRepairing ? 'animate-spin' : ''}`} />
-              <span>{isRepairing ? 'Đang tự sửa…' : 'Tự sửa & Đọc lại ngay'}</span>
+              <span>
+                {isRepairing
+                  ? 'Đang tự sửa…'
+                  : isMutedWarning
+                    ? '🔊 Bật Loa 100% & Đọc lại'
+                    : 'Tự sửa & Đọc lại ngay'}
+              </span>
             </button>
           </div>
         )}

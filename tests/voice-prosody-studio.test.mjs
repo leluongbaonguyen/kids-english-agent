@@ -413,9 +413,9 @@ test('Vietnamese TTS is wired end-to-end across bilingual helpers, roadmap, dict
 });
 
 test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8 ZH Cloud mappings, live spectrum & Mixer Pro UI', () => {
-  // 1. All 6 Broadcast Mastering Presets valid & clamped safely
+  // 1. All 7 Broadcast Mastering Presets valid & clamped safely (incl. v136 flagship studio_bilingual_hd)
   const presets = Object.values(STUDIO_MASTERING_PRESETS);
-  assert.equal(presets.length, 6);
+  assert.equal(presets.length, 7);
   for (const pr of presets) {
     assert.ok(pr.id && pr.title && pr.shortTitle && pr.micModel && pr.params, `Incomplete preset ${pr.id}`);
     const clamped = clampMasteringConfig({ studioPreset: pr.id, ...pr.params });
@@ -427,9 +427,9 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
     assert.ok(clamped.studioCompression >= 0 && clamped.studioCompression <= 1);
     assert.ok(clamped.studioRoomAmbience >= 0 && clamped.studioRoomAmbience <= 0.35);
   }
-  assert.equal(DEFAULT_STUDIO_MASTERING.studioPreset, 'pure_raw');
-  assert.equal(DEFAULT_VOICE_SETTINGS.studioPreset, 'pure_raw');
-  assert.equal(isStudioMasteringTransparent(DEFAULT_VOICE_SETTINGS), true, 'Default studio audio must be 100% transparent straight-wire with zero reverb or harsh EQ');
+  assert.equal(DEFAULT_STUDIO_MASTERING.studioPreset, 'studio_bilingual_hd');
+  assert.equal(DEFAULT_VOICE_SETTINGS.studioPreset, 'studio_bilingual_hd');
+  assert.equal(isStudioMasteringTransparent({ studioPreset: 'pure_raw', ...STUDIO_MASTERING_PRESETS.pure_raw.params }), true, 'pure_raw preset must remain 100% transparent straight-wire');
   assert.equal(DEFAULT_STUDIO_MASTERING.studioRoomAmbience, 0);
 
   // Every optional preset must stay musical & gentle (never harsh > 2dB EQ or loud bathroom reverb!)
@@ -451,7 +451,7 @@ test('Studio Master Pro V30.0: 7-stage Web Audio DSP presets, persona DNA, all 8
     studioRoomAmbience: 5,
     studioDeEsser: -2
   });
-  assert.equal(extreme.studioPreset, 'pure_raw');
+  assert.equal(extreme.studioPreset, 'studio_bilingual_hd');
   assert.equal(extreme.studioBassDb, 6);
   assert.equal(extreme.studioPresenceDb, -4);
   assert.equal(extreme.studioRoomAmbience, 0.35);

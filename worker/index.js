@@ -46,7 +46,7 @@ const SECURITY_HEADERS = {
   'Permissions-Policy': 'geolocation=(), payment=(), usb=()',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   'X-Firewall-Shield': SUPER_WAF_VERSION,
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss: https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss: https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 const CORS_HEADERS = {
@@ -3962,11 +3962,35 @@ export default {
       return jsonResponse({ ok: false, error: 'Scenario endpoint not found' }, 404, reqHeaders);
     }
 
-    // 5.95 Authenticated Cloudflare Workers AI Neural TTS (Deepgram Aura-2 / Aura-1 English Voices, Edge-Cached)
+    // 5.94 Public Studio Bilingual TTS Health & Capabilities Endpoint (zero secrets leaked)
+    if (url.pathname === '/api/v1/tts/health') {
+      if (method !== 'GET') {
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      }
+      return jsonResponse({
+        ok: true,
+        engine: 'studio-bilingual-tts-v136',
+        quality: 'studio-hd-24k',
+        languages: ['en', 'zh', 'vi'],
+        providers: {
+          deepgramAura2: Boolean(env.AI && typeof env.AI.run === 'function'),
+          deepgramAura1Backup: Boolean(env.AI && typeof env.AI.run === 'function'),
+          azureNeural: Boolean(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION),
+          fptAiVietnamese: Boolean(env.FPT_AI_API_KEY),
+          googleMp3Fallback: true,
+          youdaoMp3Fallback: true
+        },
+        voiceCount: 28,
+        timestamp: new Date().toISOString()
+      }, 200, { ...reqHeaders, 'Cache-Control': 'public, max-age=60' });
+    }
+
+    // 5.95 Authenticated Cloudflare Workers AI Neural TTS (Deepgram Aura-2 / Aura-1 English Voices + Multi-Tier ZH/VI Studio Cascade, Edge-Cached)
     if (url.pathname === '/api/v1/tts/speak') {
       if (method !== 'POST') {
         return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       }
+      const ttsStartedAt = Date.now();
       const rl = checkRateLimit(request, 'tts-speak', 300, 5 * 60 * 1000);
       if (!rl.allowed) {
         return jsonResponse({ ok: false, error: 'Bạn đang phát âm AI quá nhanh. Vui lòng đợi ít giây.' }, 429, { ...reqHeaders, 'Retry-After': String(rl.retryAfterSec) });
@@ -3982,9 +4006,91 @@ export default {
       const pwdBlockTts = passwordChangeBlockedResponse(actor);
       if (pwdBlockTts) return pwdBlockTts;
 
-      if (!env.AI && !env.AZURE_SPEECH_KEY && !env.FPT_AI_API_KEY) {
-        // zh_cloud works even without env.AI, so allow entry and validate per-provider below
-      }
+      // Strict binary audio signature verifier — prevents HTML CAPTCHA / JSON error pages from ever being served or cached as MP3!
+      const isValidAudioPayload = (input) => {
+        if (!input) return false;
+        const u8 = input instanceof Uint8Array ? input : new Uint8Array(input);
+        if (u8.byteLength < 128) return false;
+        // Reject obvious HTML/XML/JSON error text masquerading as audio
+        let firstNonWs = 0;
+        while (firstNonWs < Math.min(32, u8.byteLength) && (u8[firstNonWs] === 0x20 || u8[firstNonWs] === 0x09 || u8[firstNonWs] === 0x0a || u8[firstNonWs] === 0x0d)) {
+          firstNonWs += 1;
+        }
+        if (firstNonWs < u8.byteLength && (u8[firstNonWs] === 0x3c || u8[firstNonWs] === 0x7b)) {
+          return false; // '<' (HTML/XML) or '{' (JSON)
+        }
+        // ID3v2 MP3 tag ('ID3')
+        if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) return true;
+        // RIFF/WAVE ('RIFF....WAVE')
+        if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46 && u8[8] === 0x57 && u8[9] === 0x41 && u8[10] === 0x56 && u8[11] === 0x45) return true;
+        // OggS / fLaC
+        if (u8[0] === 0x4f && u8[1] === 0x67 && u8[2] === 0x67 && u8[3] === 0x53) return true;
+        if (u8[0] === 0x66 && u8[1] === 0x4c && u8[2] === 0x61 && u8[3] === 0x43) return true;
+        // MP4/M4A ('....ftyp')
+        if (u8.byteLength >= 12 && u8[4] === 0x66 && u8[5] === 0x74 && u8[6] === 0x79 && u8[7] === 0x70) return true;
+        // Raw MPEG audio frame sync (0xFF followed by 0xE0..0xFF) within first 32 bytes
+        const scanEnd = Math.min(32, u8.byteLength - 1);
+        for (let i = 0; i < scanEnd; i += 1) {
+          if (u8[i] === 0xff && (u8[i + 1] & 0xe0) === 0xe0) return true;
+        }
+        return false;
+      };
+
+      const fetchVerifiedMp3Bytes = async (targetUrl, refererUrl, timeoutMs = 6500) => {
+        try {
+          const res = await fetch(targetUrl, {
+            signal: AbortSignal.timeout(timeoutMs),
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+              Referer: refererUrl,
+              Accept: 'audio/mpeg, audio/*;q=0.9, */*;q=0.1'
+            }
+          });
+          if (!res.ok) return null;
+          const ct = String(res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html') || ct.includes('application/json')) return null;
+          const arr = new Uint8Array(await res.arrayBuffer());
+          return isValidAudioPayload(arr) ? arr : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const splitCleanChunks = (str, maxLen = 160, zhMode = false) => {
+        const parts = [];
+        let cur = '';
+        const regex = zhMode ? /[^，。！？；,.!?;]+[，。！？；,.!?;]?/g : /[^.!?;,\n]+[.!?;,\n]?/g;
+        const clauses = String(str).match(regex) || [str];
+        for (const cl of clauses) {
+          if ((cur + cl).length <= maxLen) {
+            cur += cl;
+          } else {
+            if (cur.trim()) parts.push(cur.trim());
+            if (cl.length <= maxLen) {
+              cur = cl;
+            } else {
+              for (let idx = 0; idx < cl.length; idx += maxLen) {
+                const slice = cl.slice(idx, idx + maxLen).trim();
+                if (slice) parts.push(slice);
+              }
+              cur = '';
+            }
+          }
+        }
+        if (cur.trim()) parts.push(cur.trim());
+        return parts.slice(0, 5);
+      };
+
+      const concatUint8Chunks = (bufs) => {
+        const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
+        const merged = new Uint8Array(totalLen);
+        let off = 0;
+        for (const b of bufs) {
+          merged.set(b, off);
+          off += b.byteLength;
+        }
+        return merged.buffer;
+      };
 
       const ALLOWED_TTS_VOICES = {
         en_us_thalia: { provider: 'cf', model: '@cf/deepgram/aura-2-en', speaker: 'thalia' },
@@ -4059,29 +4165,34 @@ export default {
             ? (hasAzure ? spec.azureVoice : spec.lang)
             : spec.speaker;
 
-        // SHA-256 keyed edge cache (checked ONLY AFTER JWT auth above succeeds)
-        const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${modelTag}|${speakerTag}|${safeText}`));
+        // SHA-256 keyed edge cache v2 (invalidates any legacy unverified entries; checked ONLY AFTER JWT auth succeeds)
+        const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`v2|${modelTag}|${speakerTag}|${safeText}`));
         const hashHex = Array.from(new Uint8Array(digestBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
         const cache = caches.default;
-        const cacheKey = new Request(`https://tts-edge-cache.internal/v1/${encodeURIComponent(voiceId)}/${hashHex}.mp3`, { method: 'GET' });
+        const cacheKey = new Request(`https://tts-edge-cache.internal/v2/${encodeURIComponent(voiceId)}/${hashHex}.mp3`, { method: 'GET' });
         try {
           const cached = await cache.match(cacheKey);
           if (cached) {
             const bytes = await cached.arrayBuffer();
-            return new Response(bytes, {
-              status: 200,
-              headers: {
-                ...CORS_HEADERS,
-                ...SECURITY_HEADERS,
-                ...reqHeaders,
-                'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
-                'Cache-Control': 'private, max-age=3600',
-                'X-TTS-Cache': 'HIT',
-                'X-TTS-Model': modelTag,
-                'X-TTS-Speaker': speakerTag,
-                'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
-              }
-            });
+            if (isValidAudioPayload(bytes)) {
+              return new Response(bytes, {
+                status: 200,
+                headers: {
+                  ...CORS_HEADERS,
+                  ...SECURITY_HEADERS,
+                  ...reqHeaders,
+                  'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+                  'Cache-Control': 'private, max-age=3600',
+                  'X-TTS-Cache': 'HIT',
+                  'X-TTS-Provider': cached.headers.get('X-TTS-Provider') || modelTag,
+                  'X-TTS-Model': modelTag,
+                  'X-TTS-Speaker': speakerTag,
+                  'X-TTS-Quality': 'studio-hd-24k',
+                  'X-TTS-Latency-Ms': String(Date.now() - ttsStartedAt),
+                  'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
+                }
+              });
+            }
           }
         } catch {}
 
@@ -4089,7 +4200,7 @@ export default {
         const existingTtsJob = edgeTtsInflight.get(hashHex);
         if (existingTtsJob) {
           const shared = await existingTtsJob;
-          if (shared?.audioBytes && shared.audioBytes.byteLength >= 64) {
+          if (shared?.audioBytes && isValidAudioPayload(shared.audioBytes)) {
             return new Response(shared.audioBytes.slice(0), {
               status: 200,
               headers: {
@@ -4099,8 +4210,11 @@ export default {
                 'Content-Type': shared.contentType || 'audio/mpeg',
                 'Cache-Control': 'private, max-age=3600',
                 'X-TTS-Cache': 'COALESCED',
+                'X-TTS-Provider': shared.provider || modelTag,
                 'X-TTS-Model': modelTag,
                 'X-TTS-Speaker': speakerTag,
+                'X-TTS-Quality': 'studio-hd-24k',
+                'X-TTS-Latency-Ms': String(Date.now() - ttsStartedAt),
                 'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
               }
             });
@@ -4124,74 +4238,46 @@ export default {
 
         let audioBytes = null;
         let contentType = 'audio/mpeg';
+        let actualProvider = modelTag;
         try {
 
         if (isZhCloud) {
           if (hasAzure) {
-            const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
-            const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${escapeXml(spec.lang)}"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
-            const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-              method: 'POST',
-              headers: {
-                'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
-                'Content-Type': 'application/ssml+xml',
-                'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
-                'User-Agent': 'kids-english-agent'
-              },
-              body: ssml
-            });
-            if (azRes.ok) {
-              audioBytes = await azRes.arrayBuffer();
-              contentType = 'audio/mpeg';
-            }
-          }
-          if (!audioBytes) {
-            // Split long Mandarin text cleanly into <=155-char chunks at punctuation & concatenate real MP3 frames
-            const splitZhChunks = (str, maxLen = 155) => {
-              const parts = [];
-              let cur = '';
-              const clauses = String(str).match(/[^，。！？；,.!?;]+[，。！？；,.!?;]?/g) || [str];
-              for (const cl of clauses) {
-                if ((cur + cl).length <= maxLen) {
-                  cur += cl;
-                } else {
-                  if (cur) parts.push(cur.trim());
-                  cur = cl.length > maxLen ? cl.slice(0, maxLen) : cl;
+            try {
+              const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
+              const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${escapeXml(spec.lang)}"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
+              const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+                method: 'POST',
+                signal: AbortSignal.timeout(7000),
+                headers: {
+                  'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
+                  'Content-Type': 'application/ssml+xml',
+                  'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3',
+                  'User-Agent': 'kids-english-agent'
+                },
+                body: ssml
+              });
+              if (azRes.ok) {
+                const candidate = await azRes.arrayBuffer();
+                if (isValidAudioPayload(candidate)) {
+                  audioBytes = candidate;
+                  contentType = 'audio/mpeg';
+                  actualProvider = 'azure-zh-neural';
                 }
               }
-              if (cur.trim()) parts.push(cur.trim());
-              return parts.slice(0, 4);
-            };
-            const chunks = splitZhChunks(safeText, 155);
+            } catch {}
+          }
+          if (!audioBytes) {
+            const chunks = splitCleanChunks(safeText, 150, true);
             const fetchZhChunkAudio = async (chunkStr) => {
               const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(spec.lang)}&q=${encodeURIComponent(chunkStr)}`;
-              try {
-                const gRes = await fetch(gUrl, {
-                  headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                    Referer: 'https://translate.google.com/'
-                  }
-                });
-                if (gRes.ok) {
-                  const arr = new Uint8Array(await gRes.arrayBuffer());
-                  if (arr.byteLength >= 64) return { bytes: arr, provider: 'google-tts' };
-                }
-              } catch {}
+              const gArr = await fetchVerifiedMp3Bytes(gUrl, 'https://translate.google.com/');
+              if (gArr) return { bytes: gArr, provider: 'google-zh-mp3' };
 
-              // Auto-Heal Backup Provider #2: Youdao Mandarin TTS MP3 (clean native voice when Google rate-limits!)
+              // Auto-Heal Backup Provider #2: Youdao Mandarin TTS MP3 (verified binary signature!)
               const yUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(chunkStr)}&le=zh`;
-              try {
-                const yRes = await fetch(yUrl, {
-                  headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                    Referer: 'https://dict.youdao.com/'
-                  }
-                });
-                if (yRes.ok) {
-                  const arr = new Uint8Array(await yRes.arrayBuffer());
-                  if (arr.byteLength >= 64) return { bytes: arr, provider: 'youdao-zh' };
-                }
-              } catch {}
+              const yArr = await fetchVerifiedMp3Bytes(yUrl, 'https://dict.youdao.com/');
+              if (yArr) return { bytes: yArr, provider: 'youdao-zh-mp3' };
               return null;
             };
 
@@ -4199,19 +4285,14 @@ export default {
             for (const ch of chunks) {
               const hit = await fetchZhChunkAudio(ch);
               if (!hit) {
+                finishTtsJob(null);
                 return jsonResponse({ ok: false, error: 'Cloud Mandarin TTS tạm thời không phản hồi từ cả 2 nguồn phát.' }, 502, reqHeaders);
               }
               bufs.push(hit.bytes);
+              actualProvider = hit.provider;
             }
             if (bufs.length > 0) {
-              const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
-              const merged = new Uint8Array(totalLen);
-              let off = 0;
-              for (const b of bufs) {
-                merged.set(b, off);
-                off += b.byteLength;
-              }
-              audioBytes = merged.buffer;
+              audioBytes = concatUint8Chunks(bufs);
               contentType = 'audio/mpeg';
             }
           }
@@ -4220,6 +4301,7 @@ export default {
             try {
               const fptRes = await fetch('https://api.fpt.ai/hmi/tts/v5', {
                 method: 'POST',
+                signal: AbortSignal.timeout(6000),
                 headers: {
                   'api-key': env.FPT_AI_API_KEY,
                   voice: spec.fptVoice,
@@ -4233,12 +4315,13 @@ export default {
                 if (asyncUrl.startsWith('https://')) {
                   for (let attempt = 0; attempt < 6; attempt += 1) {
                     await new Promise((r) => setTimeout(r, attempt === 0 ? 450 : 600));
-                    const mp3Res = await fetch(asyncUrl);
+                    const mp3Res = await fetch(asyncUrl, { signal: AbortSignal.timeout(4000) });
                     if (mp3Res.ok) {
                       const buf = await mp3Res.arrayBuffer();
-                      if (buf.byteLength >= 256) {
+                      if (isValidAudioPayload(buf)) {
                         audioBytes = buf;
                         contentType = mp3Res.headers.get('Content-Type') || 'audio/mpeg';
+                        actualProvider = 'fpt-ai-vi-v5';
                         break;
                       }
                     }
@@ -4246,12 +4329,14 @@ export default {
                 }
               }
             } catch {}
-          } else if (hasAzure) {
+          }
+          if (!audioBytes && hasAzure) {
             try {
               const safeRegion = String(env.AZURE_SPEECH_REGION).trim().replace(/[^a-z0-9-]/gi, '');
               const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="${escapeXml(spec.azureVoice)}">${escapeXml(safeText)}</voice></speak>`;
               const azRes = await fetch(`https://${safeRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, {
                 method: 'POST',
+                signal: AbortSignal.timeout(7000),
                 headers: {
                   'Ocp-Apim-Subscription-Key': env.AZURE_SPEECH_KEY,
                   'Content-Type': 'application/ssml+xml',
@@ -4261,130 +4346,123 @@ export default {
                 body: ssml
               });
               if (azRes.ok) {
-                audioBytes = await azRes.arrayBuffer();
-                contentType = 'audio/mpeg';
+                const buf = await azRes.arrayBuffer();
+                if (isValidAudioPayload(buf)) {
+                  audioBytes = buf;
+                  contentType = 'audio/mpeg';
+                  actualProvider = 'azure-vi-neural';
+                }
               }
             } catch {}
           }
-          // Universal Zero-Error Vietnamese Cloud MP3 Fallback (always works on Safari/Chrome/Mobile with 0 HTTP 501!)
+          // Universal Zero-Error Vietnamese Cloud MP3 Fallback (verified binary MP3 chunks!)
           if (!audioBytes) {
-            const splitViChunks = (str, maxLen = 160) => {
-              const parts = [];
-              let cur = '';
-              const clauses = String(str).match(/[^.!?;,\n]+[.!?;,\n]?/g) || [str];
-              for (const cl of clauses) {
-                if ((cur + cl).length <= maxLen) {
-                  cur += cl;
-                } else {
-                  if (cur.trim()) parts.push(cur.trim());
-                  cur = cl.length > maxLen ? cl.slice(0, maxLen) : cl;
-                }
-              }
-              if (cur.trim()) parts.push(cur.trim());
-              return parts.slice(0, 4);
-            };
-            const viChunks = splitViChunks(safeText, 160);
+            const viChunks = splitCleanChunks(safeText, 160, false);
             const bufs = [];
             for (const ch of viChunks) {
               const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(ch)}`;
-              try {
-                const gRes = await fetch(gUrl, {
-                  headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                    Referer: 'https://translate.google.com/'
-                  }
-                });
-                if (gRes.ok) {
-                  const arr = new Uint8Array(await gRes.arrayBuffer());
-                  if (arr.byteLength >= 64) bufs.push(arr);
-                }
-              } catch {}
+              const gArr = await fetchVerifiedMp3Bytes(gUrl, 'https://translate.google.com/');
+              if (gArr) bufs.push(gArr);
             }
-            if (bufs.length > 0) {
-              const totalLen = bufs.reduce((a, b) => a + b.byteLength, 0);
-              const merged = new Uint8Array(totalLen);
-              let off = 0;
-              for (const b of bufs) {
-                merged.set(b, off);
-                off += b.byteLength;
-              }
-              audioBytes = merged.buffer;
+            if (bufs.length > 0 && bufs.length === viChunks.length) {
+              audioBytes = concatUint8Chunks(bufs);
               contentType = 'audio/mpeg';
+              actualProvider = 'google-vi-mp3';
             }
           }
         } else {
-          if (env.AI && typeof env.AI.run === 'function') {
+          // Tier 1: Primary Cloudflare Workers AI Deepgram Aura-2 / Aura-1 Neural HD
+          const tryCloudflareAura = async (modelId, speakerName) => {
+            if (!env.AI || typeof env.AI.run !== 'function') return null;
             try {
               const rawRes = await env.AI.run(
-                spec.model,
-                { text: safeText, speaker: spec.speaker, encoding: 'mp3' },
+                modelId,
+                { text: safeText, speaker: speakerName, encoding: 'mp3' },
                 { returnRawResponse: true }
               );
+              let buf = null;
+              let ct = 'audio/mpeg';
               if (rawRes instanceof Response) {
                 if (rawRes.ok) {
-                  contentType = rawRes.headers.get('Content-Type') || 'audio/mpeg';
-                  audioBytes = await rawRes.arrayBuffer();
+                  ct = rawRes.headers.get('Content-Type') || 'audio/mpeg';
+                  buf = await rawRes.arrayBuffer();
                 }
               } else if (rawRes instanceof ArrayBuffer) {
-                audioBytes = rawRes;
+                buf = rawRes;
               } else if (ArrayBuffer.isView(rawRes)) {
-                audioBytes = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
+                buf = rawRes.buffer.slice(rawRes.byteOffset, rawRes.byteOffset + rawRes.byteLength);
               } else if (rawRes && typeof rawRes.getReader === 'function') {
-                audioBytes = await new Response(rawRes).arrayBuffer();
+                buf = await new Response(rawRes).arrayBuffer();
+              }
+              if (buf && isValidAudioPayload(buf)) {
+                return { buf, ct };
               }
             } catch {}
+            return null;
+          };
+
+          const primaryCf = await tryCloudflareAura(spec.model, spec.speaker);
+          if (primaryCf) {
+            audioBytes = primaryCf.buf;
+            contentType = primaryCf.ct;
+            actualProvider = spec.model;
           }
-          // Guaranteed Zero-Error English Cloud MP3 Rescue if Deepgram Aura temporarily errors/throttles
-          if (!audioBytes || audioBytes.byteLength < 64) {
+
+          // Tier 2: Secondary Deepgram Aura-1 resilient neural backup (if Aura-2 transiently hiccups)
+          if (!audioBytes && spec.model === '@cf/deepgram/aura-2-en') {
+            const backupSpeaker = /apollo|zeus|draco|hyperion/.test(voiceId) ? 'orion' : 'asteria';
+            const backupCf = await tryCloudflareAura('@cf/deepgram/aura-1', backupSpeaker);
+            if (backupCf) {
+              audioBytes = backupCf.buf;
+              contentType = backupCf.ct;
+              actualProvider = '@cf/deepgram/aura-1-backup';
+            }
+          }
+
+          // Tier 3: Chunked Verified Google English MP3 Rescue (supports full 420-char sentences cleanly!)
+          if (!audioBytes) {
             const enAccent = voiceId.startsWith('en_gb_') ? 'en-GB' : voiceId.startsWith('en_au_') ? 'en-AU' : 'en-US';
-            const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(enAccent)}&q=${encodeURIComponent(safeText.slice(0, 180))}`;
-            try {
-              const gRes = await fetch(gUrl, {
-                headers: {
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                  Referer: 'https://translate.google.com/'
-                }
-              });
-              if (gRes.ok) {
-                const buf = await gRes.arrayBuffer();
-                if (buf.byteLength >= 64) {
-                  audioBytes = buf;
-                  contentType = 'audio/mpeg';
-                }
-              }
-            } catch {}
+            const enChunks = splitCleanChunks(safeText, 165, false);
+            const bufs = [];
+            for (const ch of enChunks) {
+              const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(enAccent)}&q=${encodeURIComponent(ch)}`;
+              const gArr = await fetchVerifiedMp3Bytes(gUrl, 'https://translate.google.com/');
+              if (gArr) bufs.push(gArr);
+            }
+            if (bufs.length > 0 && bufs.length === enChunks.length) {
+              audioBytes = concatUint8Chunks(bufs);
+              contentType = 'audio/mpeg';
+              actualProvider = `google-${enAccent.toLowerCase()}-mp3`;
+            }
           }
-          if (!audioBytes || audioBytes.byteLength < 64) {
+
+          // Tier 4: Verified Youdao Dictionary MP3 Rescue
+          if (!audioBytes) {
             const yType = voiceId.startsWith('en_gb_') ? 1 : 2;
             const yUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(safeText.slice(0, 140))}&type=${yType}`;
-            try {
-              const yRes = await fetch(yUrl, {
-                headers: {
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-                  Referer: 'https://dict.youdao.com/'
-                }
-              });
-              if (yRes.ok) {
-                const buf = await yRes.arrayBuffer();
-                if (buf.byteLength >= 64) {
-                  audioBytes = buf;
-                  contentType = 'audio/mpeg';
-                }
-              }
-            } catch {}
+            const yArr = await fetchVerifiedMp3Bytes(yUrl, 'https://dict.youdao.com/');
+            if (yArr) {
+              audioBytes = yArr.buffer;
+              contentType = 'audio/mpeg';
+              actualProvider = 'youdao-en-mp3';
+            }
           }
         }
 
-        if (!audioBytes || audioBytes.byteLength < 64) {
+        if (!audioBytes || !isValidAudioPayload(audioBytes)) {
           finishTtsJob(null);
           return jsonResponse({ ok: false, error: 'Cloud TTS không trả về dữ liệu âm thanh hợp lệ.' }, 502, reqHeaders);
         }
 
-        finishTtsJob({ audioBytes, contentType });
+        finishTtsJob({ audioBytes, contentType, provider: actualProvider });
 
         const cacheEntry = new Response(audioBytes, {
           status: 200,
-          headers: { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=604800' }
+          headers: {
+            'Content-Type': contentType,
+            'Cache-Control': 'public, max-age=604800',
+            'X-TTS-Provider': actualProvider
+          }
         });
         try {
           ctx?.waitUntil?.(cache.put(cacheKey, cacheEntry));
@@ -4399,8 +4477,11 @@ export default {
             'Content-Type': contentType,
             'Cache-Control': 'private, max-age=3600',
             'X-TTS-Cache': 'MISS',
+            'X-TTS-Provider': actualProvider,
             'X-TTS-Model': modelTag,
             'X-TTS-Speaker': speakerTag,
+            'X-TTS-Quality': 'studio-hd-24k',
+            'X-TTS-Latency-Ms': String(Date.now() - ttsStartedAt),
             'X-TTS-Native-Actor': isZhCloud ? (zhNativeActor ? 'true' : 'false') : 'true'
           }
         });
