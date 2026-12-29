@@ -37,6 +37,12 @@ import {
 import {
   SUBSCRIPTION_TIERS,
   SYSTEM_FEATURE_MATRIX,
+  BASIC_STARTER_OPTIONS,
+  STAGE_PRICING_MATRIX,
+  getStagePriceVnd,
+  getSelectedBasicStarterOption,
+  setSelectedBasicStarterOption,
+  hasVipFullSystemUnlock,
   getLocalSubscriptionState,
   subscribeSubscriptionState,
   fetchMySubscriptionFromServer,
@@ -50,17 +56,26 @@ import {
   sanitizeTierId,
   getTierMeta
 } from '../services/subscriptionTierEngine.js';
+import {
+  LEARNER_STAGES_CATALOG,
+  sanitizeLearnerStage
+} from '../services/learnerStageEngine.js';
 
 export default function SubscriptionUpgradeModal({
   isOpen,
   initialTier = 'advanced',
+  initialStage = '',
   reasonText = '',
   currentUser = null,
   onClose,
   addToast
 }) {
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
-  const [modalTab, setModalTab] = useState('plans'); // 'plans' | 'matrix'
+  const [modalTab, setModalTab] = useState('plans'); // 'plans' | 'stages_compare' | 'matrix'
+  const [selectedStage, setSelectedStage] = useState(() =>
+    sanitizeLearnerStage(initialStage || currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup)
+  );
+  const [basicStarterId, setBasicStarterId] = useState(() => getSelectedBasicStarterOption());
   const [selectedTier, setSelectedTier] = useState(() =>
     sanitizeTierId(initialTier) === 'basic' ? 'advanced' : sanitizeTierId(initialTier)
   );
@@ -82,18 +97,27 @@ export default function SubscriptionUpgradeModal({
     if (initialTier && sanitizeTierId(initialTier) !== 'basic') {
       setSelectedTier(sanitizeTierId(initialTier));
     }
+    if (initialStage || currentUser?.learnerStage) {
+      setSelectedStage(sanitizeLearnerStage(initialStage || currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup));
+    }
     fetchMySubscriptionFromServer().then((r) => {
       if (!r?.ok && r?.error && r.error !== 'offline') {
         setModalError(r.error);
       }
     });
     return subscribeSubscriptionState(setSubState);
-  }, [isOpen, initialTier]);
+  }, [isOpen, initialTier, initialStage, currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup]);
 
   const effectiveTier = getEffectiveUserTier(currentUser);
   const effectiveMeta = getTierMeta(effectiveTier);
+  const isVipFullActive = hasVipFullSystemUnlock(currentUser);
+  const activeStagePricing = STAGE_PRICING_MATRIX[selectedStage] || STAGE_PRICING_MATRIX.stage_2_middle;
   const cfg = subState.billingConfig || {};
-  const prices = cfg.pricesVnd || { basic: 0, advanced: 199000, vip_pro: 499000 };
+  const prices = {
+    basic: 0,
+    advanced: getStagePriceVnd(selectedStage, 'advanced', cfg),
+    vip_pro: getStagePriceVnd(selectedStage, 'vip_pro', cfg)
+  };
   const isNewStudent = subState.isNewStudent !== undefined
     ? Boolean(subState.isNewStudent)
     : !(subState.orders || []).some((o) => o.status === 'approved');
@@ -109,11 +133,12 @@ export default function SubscriptionUpgradeModal({
       computeUpgradePayableVnd({
         currentTier: effectiveTier,
         targetTier: selectedTier,
+        stageId: selectedStage,
         expiresAt: subState.expiresAt,
         walletBalance: subState.walletBalance,
         billingConfig: cfg
       }),
-    [effectiveTier, selectedTier, subState.expiresAt, subState.walletBalance, cfg]
+    [effectiveTier, selectedTier, selectedStage, subState.expiresAt, subState.walletBalance, cfg]
   );
 
   const activePromoObj = useMemo(
@@ -133,9 +158,13 @@ export default function SubscriptionUpgradeModal({
   const finalPayableVnd = promoCalc.applied ? promoCalc.finalPriceVnd : payable.netPriceVnd;
   const canPayFinalWithWallet = selectedTier !== 'basic' && finalPayableVnd > 0 && payable.walletBalance >= finalPayableVnd;
 
+  const stageShortCode =
+    selectedStage === 'stage_1_kids' ? 'C1' :
+    selectedStage === 'stage_2_middle' ? 'C2' :
+    selectedStage === 'stage_3_hs_uni' ? 'C3' : 'C4';
   const previewTransferCode =
     createdOrder?.orderCode ||
-    `KA-${selectedTier === 'vip_pro' ? 'VIP' : 'ADV'}-${String(currentUser?.username || 'USER').toUpperCase().slice(0, 6)}${promoCalc.applied ? `-${promoCalc.code.slice(0, 6)}` : ''}`;
+    `KA-${selectedTier === 'vip_pro' ? 'VIPFULL' : `ADV${stageShortCode}`}-${String(currentUser?.username || 'USER').toUpperCase().slice(0, 6)}${promoCalc.applied ? `-${promoCalc.code.slice(0, 6)}` : ''}`;
 
   const resolvedBank = useMemo(
     () =>
@@ -235,9 +264,10 @@ export default function SubscriptionUpgradeModal({
     try {
       const res = await createTopUpOrder({
         targetTier: selectedTier,
+        stageId: selectedStage,
         paymentMethod: 'vietqr',
         promoCode: promoCalc.applied ? promoCalc.code : '',
-        transferNote: transferNote.trim() || `Chuyển khoản nâng cấp gói ${selectedTier === 'vip_pro' ? 'VIP Pro' : 'Nâng Cao'}`
+        transferNote: transferNote.trim() || `Chuyển khoản mở gói ${selectedTier === 'vip_pro' ? 'VIP Pro (Full 4 Cấp)' : `Nâng Cao · ${activeStagePricing.label}`}`
       });
       if (res?.order) {
         setCreatedOrder(res.order);
@@ -256,7 +286,7 @@ export default function SubscriptionUpgradeModal({
   const handleWalletPurchase = async () => {
     setBuyingWallet(true);
     try {
-      const res = await purchaseTierWithWallet(selectedTier, promoCalc.applied ? promoCalc.code : '');
+      const res = await purchaseTierWithWallet(selectedTier, promoCalc.applied ? promoCalc.code : '', selectedStage);
       addToast?.(res?.message || '🎉 Mở khóa gói bằng số dư ví thành công!', 'success');
       onClose?.();
     } catch (err) {
@@ -304,10 +334,10 @@ export default function SubscriptionUpgradeModal({
             </span>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-lg font-black text-white font-heading truncate">
-                Hệ Thống 3 Gói Học Toàn Diện — Cơ Bản · Nâng Cao · VIP Pro
+                Bảng Giá 4 Cấp Độ × 3 Gói Học — Cơ Bản · Nâng Cao · VIP Pro Full
               </h2>
               <p className="text-[11px] text-pink-200/90 truncate">
-                {reasonText || 'Gói Nâng Cao & VIP Pro được khóa bảo mật — nộp tiền, dùng ví, mã Voucher hoặc Admin duyệt sẽ mở khóa live tức thì'}
+                {reasonText || 'Chọn đúng Cấp độ để tối ưu chi phí — hoặc chọn 👑 VIP Pro để MỞ FULL 100% TẤT CẢ 4 CẤP & TOÀN HỆ THỐNG!'}
               </p>
             </div>
           </div>
@@ -321,7 +351,17 @@ export default function SubscriptionUpgradeModal({
                   modalTab === 'plans' ? 'rose-btn-primary' : 'text-pink-100/80 hover:text-white'
                 }`}
               >
-                💳 Gói &amp; Nạp Tiền
+                💳 Bảng Giá 4 Chế Độ
+              </button>
+              <button
+                type="button"
+                data-subscription-compare4-tab="true"
+                onClick={() => setModalTab('stages_compare')}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                  modalTab === 'stages_compare' ? 'rose-btn-primary' : 'text-pink-100/80 hover:text-white'
+                }`}
+              >
+                🎓 So Sánh 4 Cấp
               </button>
               <button
                 type="button"
@@ -332,7 +372,7 @@ export default function SubscriptionUpgradeModal({
                 }`}
               >
                 <Table2 className="w-3 h-3" />
-                <span>Ma Trận 16 Phân Hệ</span>
+                <span className="hidden sm:inline">16 Phân Hệ</span>
               </button>
             </div>
 
@@ -392,7 +432,90 @@ export default function SubscriptionUpgradeModal({
             </div>
           )}
 
-          {modalTab === 'matrix' ? (
+          {modalTab === 'stages_compare' ? (
+            <div data-subscription-stages-compare="true" className="space-y-4">
+              <div className="rounded-2xl border border-amber-300/45 bg-gradient-to-r from-amber-500/15 via-pink-500/15 to-violet-500/15 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-sm font-black text-amber-200">👑 Cơ Chế Đặc Quyền Gói VIP Pro Cao Nhất — MỞ FULL 100% CẢ 4 CẤP ĐỘ</div>
+                  <p className="text-xs text-slate-200">
+                    Mỗi Chế Độ (Cấp 1 → 4) có giá gói Nâng Cao riêng phù hợp từng độ tuổi (chỉ từ 149.000đ). Riêng gói <strong>👑 VIP Pro (499.000đ/năm)</strong> tự động mở toàn quyền cả 4 không gian độc lập, 32 chuyên đề Lý Thuyết, bỏ khóa tuần tự, Zoom Live &amp; AI không giới hạn!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTier('vip_pro');
+                    setModalTab('plans');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 font-black text-xs cursor-pointer shrink-0 shadow"
+                >
+                  👑 Chọn VIP Pro Full 4 Cấp →
+                </button>
+              </div>
+
+              <div className="rounded-2xl border border-pink-300/35 overflow-hidden bg-[#160f2d]/90">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[11.5px]">
+                    <thead>
+                      <tr className="bg-pink-500/18 border-b border-pink-300/30 text-white">
+                        <th className="py-3 px-3.5 font-black">Chế Độ / Độ Tuổi</th>
+                        <th className="py-3 px-3 font-black text-pink-200">🌸 Cơ Bản (3 lựa chọn)</th>
+                        <th className="py-3 px-3 font-black text-cyan-200">💎 Nâng Cao (90 ngày)</th>
+                        <th className="py-3 px-3 font-black text-amber-200">👑 VIP Pro (Full 4 Cấp · 365 ngày)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-pink-300/15">
+                      {LEARNER_STAGES_CATALOG.map((st) => {
+                        const sp = STAGE_PRICING_MATRIX[st.id];
+                        const advP = getStagePriceVnd(st.id, 'advanced', cfg);
+                        const vipP = getStagePriceVnd(st.id, 'vip_pro', cfg);
+                        return (
+                          <tr key={st.id} className="hover:bg-white/[0.04] transition">
+                            <td className="py-3 px-3.5 font-black text-white">
+                              <div>{st.icon} {st.shortLabel}</div>
+                              <div className="text-[10px] font-semibold text-slate-400">{st.ageRangeLabel}</div>
+                            </td>
+                            <td className="py-3 px-3 text-slate-200">
+                              <div className="font-black text-emerald-300">0đ (Miễn phí)</div>
+                              <div className="text-[10px] text-slate-300">{sp?.tiers?.basic?.headline}</div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedStage(st.id);
+                                  setSelectedTier('advanced');
+                                  setModalTab('plans');
+                                }}
+                                className="text-left group cursor-pointer"
+                              >
+                                <div className="font-black font-mono-code text-cyan-200 group-hover:underline">{formatVnd(advP)}</div>
+                                <div className="text-[10px] text-slate-300">{sp?.tiers?.advanced?.headline}</div>
+                              </button>
+                            </td>
+                            <td className="py-3 px-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedStage(st.id);
+                                  setSelectedTier('vip_pro');
+                                  setModalTab('plans');
+                                }}
+                                className="text-left group cursor-pointer"
+                              >
+                                <div className="font-black font-mono-code text-amber-300 group-hover:underline">{formatVnd(vipP)}</div>
+                                <div className="text-[10px] text-amber-100/90 font-bold">Mở Full 100% cả 4 Cấp + Toàn hệ thống</div>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : modalTab === 'matrix' ? (
             <div data-subscription-matrix-view="true" className="space-y-4">
               <div className="rounded-2xl border border-pink-300/35 overflow-hidden bg-[#160f2d]/90">
                 <div className="overflow-x-auto">
@@ -434,10 +557,94 @@ export default function SubscriptionUpgradeModal({
             </div>
           ) : (
             <>
-              {/* 3-Tier Cards Grid */}
+              {/* 4-Mode Stage Selector Bar (4 Chế Độ Cấp Độ Độc Lập -> Bảng Giá Tối Ưu Từng Chế Độ!) */}
+              <div
+                data-pricing-stage-selector="true"
+                className="rounded-2xl border border-pink-300/35 bg-[#17102f]/90 p-3 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black text-white flex items-center gap-1.5">
+                    <span>🎯</span>
+                    <span>Bước 1 — Chọn Chế Độ Cấp Độ Học Tập (Bảng giá riêng cho 4 đối tượng):</span>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[10px] font-black text-amber-200">
+                    {activeStagePricing.badge}
+                  </span>
+                </div>
+                <div data-even-grid="true" className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                  {LEARNER_STAGES_CATALOG.map((st) => {
+                    const active = selectedStage === st.id;
+                    const advPrice = getStagePriceVnd(st.id, 'advanced', cfg);
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        data-pricing-stage-btn={st.id}
+                        onClick={() => setSelectedStage(st.id)}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          active
+                            ? `bg-gradient-to-r ${st.pillGradient} text-slate-950 border-white shadow-lg`
+                            : 'bg-slate-950/75 border-white/12 text-slate-100 hover:border-pink-300/60'
+                        }`}
+                      >
+                        <div className="text-xs font-black truncate">{st.icon} {st.shortLabel}</div>
+                        <div className={`text-[10px] font-bold mt-0.5 ${active ? 'text-slate-900' : 'text-pink-200/80'}`}>
+                          Nâng Cao: {formatVnd(advPrice)} · VIP: {formatVnd(getStagePriceVnd(st.id, 'vip_pro', cfg))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-300">{activeStagePricing.subtitle}</p>
+              </div>
+
+              {/* 3 Lựa Chọn Gói Cơ Bản Miễn Phí (Basic Starter Focus Picker) */}
+              <div
+                data-basic-3-options="true"
+                className="rounded-2xl border border-pink-300/25 bg-[#150e2b]/80 p-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-black text-pink-200">
+                    🌸 3 Lựa Chọn Gói Cơ Bản Miễn Phí (0đ trọn đời — chọn hướng học yêu thích):
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-300">Đổi miễn phí bất cứ lúc nào</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  {BASIC_STARTER_OPTIONS.map((opt) => {
+                    const chosen = basicStarterId === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-basic-starter-option={opt.id}
+                        onClick={() => {
+                          setBasicStarterId(setSelectedBasicStarterOption(opt.id));
+                          addToast?.(`${opt.icon} Đã chọn chế độ khởi đầu: ${opt.name}!`, 'success');
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer space-y-1 ${
+                          chosen
+                            ? 'bg-pink-500/22 border-pink-300 text-white shadow'
+                            : 'bg-slate-950/60 border-white/10 text-slate-200 hover:border-pink-300/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[11.5px] font-black truncate">{opt.icon} {opt.name}</span>
+                          <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0 ${chosen ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 text-pink-200'}`}>
+                            {chosen ? '✓ Đang chọn' : opt.badge}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 line-clamp-2">{opt.tagline}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3-Tier Cards Grid (Tailored to Selected Stage + VIP Pro Master Full-Unlock!) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 {SUBSCRIPTION_TIERS.map((tier) => {
-                  const price = Number(prices[tier.id] ?? tier.defaultPriceVnd) || 0;
+                  const stageTierInfo = activeStagePricing?.tiers?.[tier.id];
+                  const price = Number(prices[tier.id] ?? stageTierInfo?.priceVnd ?? tier.defaultPriceVnd) || 0;
                   const isCurrent = effectiveTier === tier.id;
                   const isUnlockedForUser =
                     effectiveTier === 'vip_pro' ||
@@ -445,28 +652,34 @@ export default function SubscriptionUpgradeModal({
                     tier.id === 'basic';
                   const isSelected = selectedTier === tier.id;
                   const canSelect = tier.id !== 'basic';
+                  const isVipCard = tier.id === 'vip_pro';
 
                   return (
                     <div
                       key={tier.id}
+                      data-pricing-tier-card={`${selectedStage}:${tier.id}`}
                       onClick={() => canSelect && setSelectedTier(tier.id)}
                       className={`rounded-2xl p-4 border transition flex flex-col justify-between gap-3.5 ${
                         canSelect ? 'cursor-pointer' : ''
                       } ${
                         isSelected
-                          ? 'border-pink-400 bg-gradient-to-b from-pink-500/20 to-[#18102f]/90 shadow-[0_0_28px_rgba(244,114,182,0.22)]'
-                          : 'border-pink-300/25 bg-[#16102b]/70 hover:border-pink-300/55'
+                          ? isVipCard
+                            ? 'border-amber-300 bg-gradient-to-b from-amber-500/22 via-pink-500/18 to-[#18102f]/95 shadow-[0_0_30px_rgba(251,191,36,0.24)]'
+                            : 'border-pink-400 bg-gradient-to-b from-pink-500/20 to-[#18102f]/90 shadow-[0_0_28px_rgba(244,114,182,0.22)]'
+                          : isVipCard
+                            ? 'border-amber-300/45 bg-gradient-to-b from-amber-500/10 to-[#16102b]/85 hover:border-amber-300/80'
+                            : 'border-pink-300/25 bg-[#16102b]/70 hover:border-pink-300/55'
                       }`}
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-sm font-black text-white">
                             <span>{tier.icon}</span>
-                            <span>Gói {tier.name}</span>
+                            <span>{isVipCard ? 'VIP Pro · FULL 4 CẤP' : `Gói ${tier.name}`}</span>
                           </span>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border inline-flex items-center gap-1 ${tier.pillCls}`}>
                             {!isUnlockedForUser && <Lock className="w-2.5 h-2.5" />}
-                            <span>{isCurrent ? '✓ Đang dùng' : isUnlockedForUser ? '✓ Đã mở' : 'Đang khóa'}</span>
+                            <span>{isCurrent ? '✓ Đang dùng' : isUnlockedForUser ? '✓ Đã mở' : isVipCard ? 'Mở Full 100%' : 'Đang khóa'}</span>
                           </span>
                         </div>
 
@@ -474,36 +687,36 @@ export default function SubscriptionUpgradeModal({
                           <div className="text-xl sm:text-2xl font-black text-white font-mono-code">
                             {formatVnd(price)}
                           </div>
-                          <div className="text-[10.5px] text-pink-200/80 font-semibold">
-                            {tier.id === 'basic'
-                              ? 'Miễn phí khởi đầu • Mở tuần tự từ Cấp 1'
-                              : `${cfg.durationDays?.[tier.id] || (tier.id === 'vip_pro' ? 365 : 90)} ngày • Nộp tiền hoặc Admin mở`}
+                          <div className="text-[10.5px] text-pink-200/85 font-semibold">
+                            {stageTierInfo?.durationLabel || tier.defaultDurationLabel}
+                          </div>
+                          <div className="text-[11px] font-black text-amber-200 mt-1">
+                            {stageTierInfo?.headline || tier.tagline}
                           </div>
                         </div>
 
-                        <div className="space-y-2 pt-2 border-t border-pink-300/15 text-[11px] leading-relaxed">
-                          <div className="flex items-start gap-2 text-slate-100">
-                            <BookOpen className="w-3.5 h-3.5 text-pink-300 shrink-0 mt-0.5" />
-                            <span><strong className="text-pink-200">Khóa học:</strong> {tier.division.courses}</span>
+                        <ul className="space-y-1.5 pt-2 border-t border-pink-300/15 text-[11px] leading-relaxed">
+                          {(stageTierInfo?.bullets || []).map((b, bIdx) => (
+                            <li key={bIdx} className="flex items-start gap-1.5 text-slate-100">
+                              <Check className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isVipCard ? 'text-amber-300' : 'text-emerald-300'}`} />
+                              <span>{b}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {isVipCard && (
+                          <div
+                            data-vip-master-unlock-badge="true"
+                            className="rounded-xl px-2.5 py-2 bg-amber-400/15 border border-amber-300/55 text-[10.5px] font-black text-amber-100"
+                          >
+                            ⚡ Cơ chế Master Pass: Mở thẳng 100% cả 4 Cấp + bỏ khóa tuần tự + công tắc Mở Full/Gọn trên Menu!
                           </div>
-                          <div className="flex items-start gap-2 text-slate-100">
-                            <Gamepad2 className="w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" />
-                            <span><strong className="text-pink-200">Bài tập &amp; Game:</strong> {tier.division.exercises}</span>
-                          </div>
-                          <div className="flex items-start gap-2 text-slate-100">
-                            <GraduationCap className="w-3.5 h-3.5 text-fuchsia-300 shrink-0 mt-0.5" />
-                            <span><strong className="text-pink-200">Đề thi:</strong> {tier.division.exams}</span>
-                          </div>
-                          <div className="flex items-start gap-2 text-slate-100">
-                            <Bot className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
-                            <span><strong className="text-pink-200">AI &amp; Tiện ích:</strong> {tier.division.aiAndTools}</span>
-                          </div>
-                        </div>
+                        )}
                       </div>
 
                       {tier.id === 'basic' ? (
                         <div className="w-full py-2 rounded-xl bg-white/5 border border-pink-300/20 text-center text-[11px] font-bold text-slate-300">
-                          {isCurrent ? 'Gói hiện tại của bạn' : 'Đã bao gồm trong gói cao hơn'}
+                          {isCurrent ? '✓ Đang dùng Gói Cơ Bản (Miễn phí)' : 'Đã bao gồm trong gói cao hơn'}
                         </div>
                       ) : (
                         <button
@@ -511,12 +724,22 @@ export default function SubscriptionUpgradeModal({
                           onClick={() => setSelectedTier(tier.id)}
                           className={`w-full py-2.5 rounded-xl font-black text-xs transition cursor-pointer flex items-center justify-center gap-1.5 ${
                             isSelected
-                              ? 'rose-btn-primary'
+                              ? isVipCard
+                                ? 'bg-gradient-to-r from-amber-400 via-rose-400 to-pink-500 text-slate-950 shadow-lg'
+                                : 'rose-btn-primary'
                               : 'bg-pink-500/18 border border-pink-300/45 text-pink-100 hover:bg-pink-500/30'
                           }`}
                         >
                           {isSelected ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                          <span>{isSelected ? `Đang chọn mở Gói ${tier.name}` : `Chọn mở khóa Gói ${tier.name}`}</span>
+                          <span>
+                            {isSelected
+                              ? isVipCard
+                                ? 'Đang chọn 👑 VIP Pro Mở Full 4 Cấp'
+                                : `Đang chọn Nâng Cao (${activeStagePricing.icon} ${formatVnd(price)})`
+                              : isVipCard
+                                ? 'Chọn 👑 VIP Pro Mở Full Tất Cả'
+                                : `Chọn Nâng Cao (${formatVnd(price)})`}
+                          </span>
                         </button>
                       )}
                     </div>

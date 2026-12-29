@@ -1864,11 +1864,13 @@ export class SystemAdminDO extends DurableObject {
       safeJsonParse(row.stage_permissions_json, {}),
       globalStagePolicies
     );
+    const subRow = this._getUserSubscriptionRow(row.id, row.role);
     const stageAccess = evaluateStageAccessSnapshot({
       role: row.role,
       learnerStage,
       age: Number(row.age) || 6,
       ageGroup: row.age_group || '',
+      subscriptionTier: subRow?.tier || row.subscription_tier || 'basic',
       stagePermissions,
       globalStagePolicies
     });
@@ -7825,6 +7827,12 @@ export class SystemAdminDO extends DurableObject {
       qrEnabled: true,
       qrTemplate: 'compact2',
       pricesVnd: { basic: 0, advanced: 199000, vip_pro: 499000 },
+      stagePricesVnd: {
+        stage_1_kids: { basic: 0, advanced: 149000, vip_pro: 499000 },
+        stage_2_middle: { basic: 0, advanced: 199000, vip_pro: 499000 },
+        stage_3_hs_uni: { basic: 0, advanced: 249000, vip_pro: 499000 },
+        stage_4_pro_abroad: { basic: 0, advanced: 299000, vip_pro: 499000 }
+      },
       durationDays: { basic: 0, advanced: 90, vip_pro: 365 }
     };
   }
@@ -7848,10 +7856,18 @@ export class SystemAdminDO extends DurableObject {
           bankAccountName: def.bankAccountName
         }
       : saved;
+    const mergedStagePrices = {};
+    for (const sk of ['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad']) {
+      mergedStagePrices[sk] = {
+        ...def.stagePricesVnd[sk],
+        ...(mergedSaved?.stagePricesVnd?.[sk] || {})
+      };
+    }
     return {
       ...def,
       ...(mergedSaved && typeof mergedSaved === 'object' ? mergedSaved : {}),
       pricesVnd: { ...def.pricesVnd, ...(mergedSaved?.pricesVnd || {}) },
+      stagePricesVnd: mergedStagePrices,
       durationDays: { ...def.durationDays, ...(mergedSaved?.durationDays || {}) }
     };
   }
@@ -7886,6 +7902,20 @@ export class SystemAdminDO extends DurableObject {
         advanced: Math.max(0, Number(updates?.pricesVnd?.advanced ?? current.pricesVnd.advanced) || 199000),
         vip_pro: Math.max(0, Number(updates?.pricesVnd?.vip_pro ?? current.pricesVnd.vip_pro) || 499000)
       },
+      stagePricesVnd: Object.fromEntries(
+        ['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad'].map((sk) => {
+          const curS = current.stagePricesVnd?.[sk] || { basic: 0, advanced: 199000, vip_pro: 499000 };
+          const updS = updates?.stagePricesVnd?.[sk] || {};
+          return [
+            sk,
+            {
+              basic: 0,
+              advanced: Math.max(0, Number(updS.advanced ?? curS.advanced) || curS.advanced),
+              vip_pro: Math.max(0, Number(updS.vip_pro ?? updates?.pricesVnd?.vip_pro ?? curS.vip_pro) || curS.vip_pro)
+            }
+          ];
+        })
+      ),
       durationDays: {
         basic: 0,
         advanced: Math.max(7, Number(updates?.durationDays?.advanced ?? current.durationDays.advanced) || 90),
@@ -7956,9 +7986,11 @@ export class SystemAdminDO extends DurableObject {
     const daysRemaining = sub.expires_at
       ? Math.max(0, Math.ceil((Date.parse(sub.expires_at) - Date.now()) / 86400000))
       : null;
+    const cleanTier = this._sanitizeTier(sub.tier);
     return {
       ok: true,
-      tier: this._sanitizeTier(sub.tier),
+      tier: cleanTier,
+      vipFullSystemUnlock: user.role === 'admin' || cleanTier === 'vip_pro',
       expiresAt: sub.expires_at || null,
       daysRemaining,
       walletBalance: Number(sub.wallet_balance) || 0,
@@ -8050,7 +8082,16 @@ export class SystemAdminDO extends DurableObject {
     };
   }
 
-  purchaseTierWithWallet(user, rawTargetTier, rawPromoCode = '') {
+  _resolveStageTierPriceVnd(cfg, stageId, targetTier) {
+    const sk = ['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad'].includes(stageId)
+      ? stageId
+      : 'stage_2_middle';
+    const stagePrice = cfg?.stagePricesVnd?.[sk]?.[targetTier];
+    if (stagePrice !== undefined && Number(stagePrice) >= 0) return Number(stagePrice);
+    return Number(cfg?.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+  }
+
+  purchaseTierWithWallet(user, rawTargetTier, rawPromoCode = '', rawStageId = '') {
     const sql = this.ctx.storage.sql;
     const targetTier = this._sanitizeTier(rawTargetTier);
     if (targetTier === 'basic') {
@@ -8059,12 +8100,15 @@ export class SystemAdminDO extends DurableObject {
     const sub = this._getUserSubscriptionRow(user.id, user.role);
     const currentTier = this._sanitizeTier(sub.tier);
     const cfg = this.getBillingConfig();
-    const fullPrice = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    const stageId = ['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad'].includes(rawStageId)
+      ? rawStageId
+      : (user.learnerStage || 'stage_2_middle');
+    const fullPrice = this._resolveStageTierPriceVnd(cfg, stageId, targetTier);
     let prorationCredit = 0;
     if (currentTier === 'advanced' && targetTier === 'vip_pro' && sub.expires_at) {
       const remMs = Math.max(0, Date.parse(sub.expires_at) - Date.now());
       const advDays = Math.max(1, Number(cfg.durationDays?.advanced) || 90);
-      const advPrice = Number(cfg.pricesVnd?.advanced) || 199000;
+      const advPrice = this._resolveStageTierPriceVnd(cfg, stageId, 'advanced');
       prorationCredit = Math.min(Math.round(advPrice * Math.min(1, remMs / (advDays * 86400000)) * 0.85), Math.round(fullPrice * 0.45));
     }
     const baseNet = Math.max(0, fullPrice - prorationCredit);
@@ -8132,7 +8176,10 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 400, error: 'Gói Cơ Bản đã miễn phí sẵn.' };
     }
     const cfg = this.getBillingConfig();
-    const baseAmountVnd = Number(cfg.pricesVnd?.[targetTier]) || (targetTier === 'vip_pro' ? 499000 : 199000);
+    const stageId = ['stage_1_kids', 'stage_2_middle', 'stage_3_hs_uni', 'stage_4_pro_abroad'].includes(payload.stageId)
+      ? payload.stageId
+      : (user.learnerStage || 'stage_2_middle');
+    const baseAmountVnd = this._resolveStageTierPriceVnd(cfg, stageId, targetTier);
     let promoEval = { ok: true, applied: false, code: '', discountPercent: 0, discountVnd: 0, finalPriceVnd: baseAmountVnd };
     if (String(payload.promoCode || '').trim()) {
       promoEval = this.validatePromoVoucher(user, payload.promoCode, targetTier, baseAmountVnd);
@@ -10679,11 +10726,13 @@ export class SystemAdminDO extends DurableObject {
     const policies = this.getLearnerStagePolicies();
     const learnerStage = sanitizeLearnerStage(row.learner_stage, row.age, row.age_group);
     const stagePermissions = normalizeStagePermissions(learnerStage, safeJsonParse(row.stage_permissions_json, {}), policies);
+    const subRow = this._getUserSubscriptionRow(row.id, row.role);
     const stageAccess = evaluateStageAccessSnapshot({
       role: row.role,
       learnerStage,
       age: Number(row.age) || 6,
       ageGroup: row.age_group || '',
+      subscriptionTier: subRow?.tier || row.subscription_tier || 'basic',
       stagePermissions,
       globalStagePolicies: policies
     });

@@ -12,9 +12,22 @@ import { useState, useEffect, useMemo } from 'react';
 import { getLiveSystemSnapshot, subscribeLiveSystemConfig } from './liveSystemConfig.js';
 import { apiRequest } from './apiClient.js';
 import { canAccessSystemOperations } from './accountSessionEngine.js';
+import {
+  hasVipFullSystemUnlock,
+  getVipShowAllModulesPref,
+  subscribeSubscriptionState
+} from './subscriptionTierEngine.js';
 
 export const LEARNER_STAGE_EVENT = 'kids-learner-stage-updated';
 export const STAGE_PREVIEW_STORAGE_KEY = 'kids_staff_stage_preview_v132';
+
+export const ALL_PLATFORM_TABS = Object.freeze([
+  'home', 'phonetics', 'flashcards', 'poster', 'detailed_path',
+  'english_theory', 'english_exams', 'exam_guide',
+  'chinese_dict', 'chinese_theory', 'chinese_writing', 'daily_scenarios',
+  'super_arena', 'memory_game', 'games', 'co_study',
+  'video_academy', 'video_composer'
+]);
 
 export const STAGE_IDS = Object.freeze([
   'stage_1_kids',
@@ -122,10 +135,11 @@ export const LEARNER_STAGES_CATALOG = Object.freeze([
     defaultTheoryMode: 'kids_alphabet_only',
     defaultAllowedTabs: [
       'home', 'phonetics', 'flashcards', 'poster', 'chinese_dict',
-      'detailed_path', 'super_arena', 'memory_game', 'games',
-      'video_academy', 'english_theory', 'chinese_theory', 'co_study'
+      'super_arena', 'memory_game', 'games',
+      'video_academy', 'english_theory', 'chinese_theory'
     ],
-    hiddenNoiseTabs: ['english_exams', 'exam_guide', 'video_composer', 'daily_scenarios', 'chinese_writing'],
+    hiddenNoiseTabs: ['english_exams', 'exam_guide', 'video_composer', 'daily_scenarios', 'chinese_writing', 'detailed_path', 'co_study'],
+    defaultAllowedTools: ['tool_ai_copilot', 'tool_voice_studio', 'tool_vocab_book', 'tool_homework', 'tool_parent_report', 'tool_community_chat'],
     foundationCards: [
       { id: 'alphabet', tab: 'phonetics', phoneticsSubTab: 'alphabet', icon: '🔤', title: 'Bảng Chữ Cái Việt–Anh–Trung', sub: '29 Việt · 26 A–Z · Pinyin + 7 Bài Hát Em Bé', estMin: '5p', badge: 'Cơ Bản #1' },
       { id: 'vocab_3d', tab: 'flashcards', icon: '🧸', title: 'Từ Vựng Tranh 3D (L1–L2)', sub: 'Màu sắc, Con vật, Gia đình, Số đếm có giọng đọc', estMin: '8p', badge: 'Nền Tảng' },
@@ -162,10 +176,11 @@ export const LEARNER_STAGES_CATALOG = Object.freeze([
     defaultAllowedTabs: [
       'home', 'english_theory', 'chinese_theory', 'flashcards', 'chinese_dict',
       'chinese_writing', 'detailed_path', 'phonetics', 'daily_scenarios',
-      'english_exams', 'exam_guide', 'super_arena', 'memory_game', 'games',
+      'english_exams', 'exam_guide', 'super_arena',
       'video_academy', 'co_study'
     ],
-    hiddenNoiseTabs: ['poster', 'video_composer'],
+    hiddenNoiseTabs: ['poster', 'video_composer', 'memory_game', 'games'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_voice_studio', 'tool_vocab_book', 'tool_homework', 'tool_community_chat', 'tool_command_palette'],
     foundationCards: [
       { id: 'en_theory_full', tab: 'english_theory', icon: '📖', title: 'Full Lý Thuyết Tiếng Anh (A0→C2)', sub: 'Đã mở 100%: 12 Thì, Bị Động, Điều Kiện, Mệnh Đề', estMin: '12p', badge: 'Mở Full' },
       { id: 'zh_theory_full', tab: 'chinese_theory', icon: '🏮', title: 'Full Lý Thuyết Tiếng Trung (HSK 1–9)', sub: 'Đã mở 100%: Pinyin, 的地得, Bổ ngữ, Câu 把/被', estMin: '12p', badge: 'Mở Full' },
@@ -202,9 +217,10 @@ export const LEARNER_STAGES_CATALOG = Object.freeze([
     defaultAllowedTabs: [
       'home', 'english_exams', 'exam_guide', 'english_theory', 'chinese_theory',
       'chinese_dict', 'chinese_writing', 'phonetics', 'flashcards', 'detailed_path',
-      'daily_scenarios', 'video_academy', 'video_composer', 'super_arena', 'co_study'
+      'video_academy', 'video_composer'
     ],
-    hiddenNoiseTabs: ['poster', 'memory_game', 'games'],
+    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena', 'daily_scenarios', 'co_study'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_google_translate', 'tool_voice_studio', 'tool_vocab_book', 'tool_zoom_classroom', 'tool_command_palette'],
     foundationCards: [
       { id: 'uni_en_theory', tab: 'english_theory', icon: '📖', title: 'Full Lý Thuyết Học Thuật A0→C2', sub: 'Đã mở 100%: Đảo ngữ, Giả định, Writing Band 8.5+', estMin: '15p', badge: 'Mở Full' },
       { id: 'uni_zh_theory', tab: 'chinese_theory', icon: '🏮', title: 'Full Lý Thuyết HSK 1–9 (CTI 3.0)', sub: 'Đã mở 100%: Câu phức, Bổ ngữ, Cú pháp luận văn', estMin: '15p', badge: 'Mở Full' },
@@ -241,10 +257,10 @@ export const LEARNER_STAGES_CATALOG = Object.freeze([
     defaultAllowedTabs: [
       'home', 'daily_scenarios', 'english_exams', 'exam_guide',
       'english_theory', 'chinese_theory', 'chinese_dict', 'phonetics',
-      'video_academy', 'video_composer', 'chinese_writing', 'flashcards',
-      'detailed_path', 'co_study'
+      'video_academy', 'video_composer', 'flashcards'
     ],
-    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena'],
+    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena', 'detailed_path', 'chinese_writing', 'co_study'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_google_translate', 'tool_voice_studio', 'tool_zoom_classroom', 'tool_community_chat', 'tool_command_palette'],
     foundationCards: [
       { id: 'pro_connected', tab: 'phonetics', phoneticsSubTab: 'connected', icon: '🗣️', title: '97 Mẫu Nối Từ – Bỏ Từ & Phát Âm Chuẩn', sub: 'Nghe kịp bản xứ trong họp công sở & đời sống', estMin: '10p', badge: 'Cơ Bản #1' },
       { id: 'pro_en_theory', tab: 'english_theory', icon: '📖', title: 'Full Lý Thuyết Tiếng Anh & Công Sở AI', sub: 'Đã mở 100%: Ngữ pháp chuẩn + 12 lỗi người Việt', estMin: '10p', badge: 'Mở Full' },
@@ -341,7 +357,9 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
   const role = String(user?.role || 'student').toLowerCase();
   const isStaff = role === 'admin' || role === 'teacher';
   const isParent = role === 'parent';
-  const canPreviewAllStages = isStaff || isParent || canAccessSystemOperations(user);
+  const isVipFullUnlock = hasVipFullSystemUnlock(user);
+  const vipFullAllModulesMode = isVipFullUnlock && getVipShowAllModulesPref();
+  const canPreviewAllStages = isStaff || isParent || isVipFullUnlock || canAccessSystemOperations(user);
   const previewStage = canPreviewAllStages ? getStaffStagePreview() : '';
   const realStage = sanitizeLearnerStage(user?.learnerStage, user?.age, user?.ageGroup);
   const stage = previewStage || realStage;
@@ -351,7 +369,8 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
   const stagePolicy = liveCfg && typeof liveCfg === 'object' ? liveCfg[stage] : null;
   const rawPerms = previewStage ? {} : (user?.stagePermissions || {});
   const isKids = stage === 'stage_1_kids';
-  const enforceKidsRestriction = isKids && (!isStaff || Boolean(previewStage));
+  const parentSafeLock = Boolean(rawPerms.parentSafeLock);
+  const enforceKidsRestriction = isKids && (!isStaff || Boolean(previewStage)) && !(isVipFullUnlock && !parentSafeLock && !previewStage);
 
   const validModes = new Set(['kids_alphabet_only', 'kids_foundation_plus', 'custom_domains', 'full_theory']);
   const rawMode = String(rawPerms.theoryMode || '').trim().toLowerCase();
@@ -362,6 +381,7 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
   const isFullTheoryOpen =
     (!enforceKidsRestriction && stage !== 'stage_1_kids') ||
     theoryMode === 'full_theory' ||
+    (isVipFullUnlock && !parentSafeLock) ||
     (isStaff && !previewStage);
 
   const allowedEnDomains = new Set();
@@ -388,9 +408,11 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
     (Array.isArray(rawPerms.unlockedZhDomains) ? rawPerms.unlockedZhDomains : []).forEach((id) => allowedZhDomains.add(id));
   }
 
-  const baseTabs = Array.isArray(stagePolicy?.allowedTabs) && stagePolicy.allowedTabs.length > 0
-    ? stagePolicy.allowedTabs
-    : meta.defaultAllowedTabs;
+  const baseTabs = vipFullAllModulesMode
+    ? ALL_PLATFORM_TABS
+    : (Array.isArray(stagePolicy?.allowedTabs) && stagePolicy.allowedTabs.length > 0
+      ? stagePolicy.allowedTabs
+      : meta.defaultAllowedTabs);
   const visibleTabSet = new Set(baseTabs);
   if (rawPerms.allowWritingStudio || theoryMode === 'kids_foundation_plus' || isFullTheoryOpen) {
     if (!isKids || rawPerms.allowWritingStudio || theoryMode === 'kids_foundation_plus' || theoryMode === 'full_theory') {
@@ -410,11 +432,18 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
   visibleTabSet.add('home');
   visibleTabSet.add('phonetics');
 
+  const allowedToolSet = vipFullAllModulesMode
+    ? null
+    : new Set(Array.isArray(meta.defaultAllowedTools) ? meta.defaultAllowedTools : []);
+
   return {
     stage,
     realStage,
     isPreviewingStage: Boolean(previewStage),
     canPreviewAllStages,
+    canSwitchAllStages: canPreviewAllStages,
+    isVipFullUnlock,
+    vipFullAllModulesMode,
     meta,
     role,
     isStaff,
@@ -428,16 +457,22 @@ export function resolveActiveStageAccess(userObj = null, globalPoliciesOverride 
     visibleTabSet,
     visibleTabs: Array.from(visibleTabSet),
     hiddenNoiseTabs: meta.hiddenNoiseTabs.filter((t) => !visibleTabSet.has(t)),
-    allowConnectedSpeech: !enforceKidsRestriction || Boolean(rawPerms.allowConnectedSpeech) || isFullTheoryOpen,
-    allowWritingStudio: !enforceKidsRestriction || Boolean(rawPerms.allowWritingStudio) || theoryMode === 'kids_foundation_plus' || isFullTheoryOpen,
-    allowExams: !enforceKidsRestriction || Boolean(rawPerms.allowExams),
-    allowScenarios: !enforceKidsRestriction || Boolean(rawPerms.allowScenarios),
-    allowStudyAbroad: (!enforceKidsRestriction && (stage === 'stage_3_hs_uni' || stage === 'stage_4_pro_abroad')) || Boolean(rawPerms.allowStudyAbroad),
+    allowConnectedSpeech: !enforceKidsRestriction || isVipFullUnlock || Boolean(rawPerms.allowConnectedSpeech) || isFullTheoryOpen,
+    allowWritingStudio: !enforceKidsRestriction || isVipFullUnlock || Boolean(rawPerms.allowWritingStudio) || theoryMode === 'kids_foundation_plus' || isFullTheoryOpen,
+    allowExams: !enforceKidsRestriction || isVipFullUnlock || Boolean(rawPerms.allowExams),
+    allowScenarios: !enforceKidsRestriction || isVipFullUnlock || Boolean(rawPerms.allowScenarios),
+    allowStudyAbroad: (!enforceKidsRestriction && (stage === 'stage_3_hs_uni' || stage === 'stage_4_pro_abroad')) || isVipFullUnlock || Boolean(rawPerms.allowStudyAbroad),
     permissions: rawPerms,
     canViewTab(tabId) {
       if (!tabId || tabId === 'home' || tabId === 'phonetics' || tabId === 'daily_planner') return true;
-      if (isStaff && !previewStage) return true;
+      if (vipFullAllModulesMode) return true;
       return visibleTabSet.has(tabId);
+    },
+    canViewTool(toolId) {
+      if (!toolId) return true;
+      if (vipFullAllModulesMode) return true;
+      if (!allowedToolSet || allowedToolSet.size === 0) return true;
+      return allowedToolSet.has(toolId);
     },
     canAccessEnTheoryDomain(domainId, domainTier = '') {
       if (isFullTheoryOpen) return true;
@@ -501,12 +536,14 @@ export function useLearnerStageAccess(currentUser = null) {
   useEffect(() => {
     const bump = () => setTick((n) => n + 1);
     const unsubLive = subscribeLiveSystemConfig(bump);
+    const unsubSub = subscribeSubscriptionState(bump);
     if (typeof window !== 'undefined') {
       window.addEventListener(LEARNER_STAGE_EVENT, bump);
       window.addEventListener('storage', bump);
     }
     return () => {
       unsubLive();
+      unsubSub();
       if (typeof window !== 'undefined') {
         window.removeEventListener(LEARNER_STAGE_EVENT, bump);
         window.removeEventListener('storage', bump);

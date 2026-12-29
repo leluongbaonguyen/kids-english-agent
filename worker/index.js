@@ -5345,7 +5345,7 @@ export default {
       const user = await verifyTokenCached(getAdminStub, token);
       if (!user || !user.id) return jsonResponse({ ok: false, error: 'Vui lòng đăng nhập.' }, 401, reqHeaders);
       const body = await safeReadBody(request, 2048);
-      const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '', body?.promoCode || '');
+      const res = await getAdminStub().purchaseTierWithWallet(user, body?.targetTier || '', body?.promoCode || '', body?.stageId || '');
       invalidateUserBillingEdgeCache(user.id);
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }

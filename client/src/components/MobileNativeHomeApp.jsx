@@ -57,6 +57,7 @@ import {
   openSubscriptionUpgradeModal,
   getTierMeta
 } from '../services/subscriptionTierEngine.js';
+import { useLearnerStageAccess } from '../services/learnerStageEngine.js';
 
 /**
  * MobileNativeHomeApp — Purpose-Built Standalone Mobile Learning App Home (<768px)
@@ -102,10 +103,15 @@ export default function MobileNativeHomeApp({
   const [pwaState, setPwaState] = useState(() => getMobileAppRuntimeState());
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   const [roadmap] = useState(() => loadLocalRoadmapState());
+  const stageAccess = useLearnerStageAccess();
 
   useEffect(() => subscribeMobileAppRuntime(setPwaState), []);
   useEffect(() => subscribeSubscriptionState(setSubState), []);
   const tierMeta = getTierMeta(subState?.tier || 'basic');
+  const activeStageId = stageAccess.stage;
+  const isStage1 = activeStageId === 'stage_1_kids';
+  const isStage3 = activeStageId === 'stage_3_hs_uni';
+  const isStage4 = activeStageId === 'stage_4_pro_abroad';
 
   const masteredEnSet = useMemo(() => {
     if (masteredCards instanceof Set && masteredCards.size > 0) return masteredCards;
@@ -525,10 +531,14 @@ export default function MobileNativeHomeApp({
             </div>
           </button>
 
-          {/* Core 3: Bilingual Roadmap */}
+          {/* Core 3: Stage-Adaptive Pillar (Kids: 18 Poster 3D · THCS/HS-Uni: Full Lý Thuyết · Pro: 1,000 Giao Tiếp) */}
           <button
             type="button"
-            onClick={() => onNavigateTab?.('detailed_path')}
+            onClick={() =>
+              onNavigateTab?.(
+                isStage1 ? 'poster' : isStage4 ? 'daily_scenarios' : 'english_theory'
+              )
+            }
             className="mob-bento-card mob-bento-path text-left rounded-[20px] p-3 border border-amber-300/35 flex flex-col justify-between gap-2.5 min-h-[106px] cursor-pointer active:scale-[0.97] transition"
           >
             <div className="flex items-center justify-between">
@@ -536,21 +546,23 @@ export default function MobileNativeHomeApp({
                 <MapIcon className="w-5 h-5" strokeWidth={2.4} />
               </span>
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200">
-                Chuẩn
+                {isStage1 ? '18 Tranh' : isStage4 ? '1,000 Mẫu' : 'Full 100%'}
               </span>
             </div>
             <div>
-              <div className="text-[13px] font-black text-white leading-tight">Lộ Trình Học</div>
+              <div className="text-[13px] font-black text-white leading-tight">
+                {isStage1 ? '18 Poster 3D' : isStage4 ? 'Giao Tiếp Thực Chiến' : 'Lý Thuyết Song Ngữ'}
+              </div>
               <div className="text-[10.5px] font-bold text-amber-200/90 mt-0.5 truncate">
-                {placement.currentCefr} → {placement.targetCefr} · HSK {placement.targetHsk}
+                {isStage1 ? 'Chạm hình đọc to siêu dễ' : isStage4 ? 'Công sở · Sân bay · Đời sống' : 'Mở Full Anh A0–C2 · HSK'}
               </div>
             </div>
           </button>
 
-          {/* Core 4: Super Arena 3D Games */}
+          {/* Core 4: Stage-Adaptive Pillar (Kids/THCS: Đấu Trường 3D · HS-Uni/Pro: Phòng Thi Chứng Chỉ) */}
           <button
             type="button"
-            onClick={() => onNavigateTab?.('super_arena')}
+            onClick={() => onNavigateTab?.(isStage3 || isStage4 ? 'english_exams' : 'super_arena')}
             className="mob-bento-card mob-bento-arena text-left rounded-[20px] p-3 border border-violet-300/35 flex flex-col justify-between gap-2.5 min-h-[106px] cursor-pointer active:scale-[0.97] transition"
           >
             <div className="flex items-center justify-between">
@@ -558,63 +570,89 @@ export default function MobileNativeHomeApp({
                 <Trophy className="w-5 h-5" strokeWidth={2.4} />
               </span>
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-violet-400/20 text-violet-200">
-                300 Ải
+                {isStage3 || isStage4 ? '2,000+ Đề' : '300 Ải'}
               </span>
             </div>
             <div>
-              <div className="text-[13px] font-black text-white leading-tight">Đấu Trường 3D</div>
+              <div className="text-[13px] font-black text-white leading-tight">
+                {isStage3 || isStage4 ? 'Phòng Thi Chứng Chỉ' : 'Đấu Trường 3D'}
+              </div>
               <div className="text-[10.5px] font-bold text-violet-200/90 mt-0.5 truncate">
-                8 Game &amp; Bài Tập 3,000+
+                {isStage3 || isStage4 ? 'IELTS · TOEIC · VSTEP · HSK' : 'Vườn Cây · PvZ · 8 Game'}
               </div>
             </div>
           </button>
         </div>
       </section>
 
-      {/* 3.5 EVEN 2-COLUMN ALPHABET SONGS & EXCLUSIVE 3-TIER COURSES STRIP */}
+      {/* 3.5 EVEN 2-COLUMN STAGE-ADAPTIVE SPOTLIGHT & 4-STAGE PRICING STRIP */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => {
-            try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
-            onNavigateTab?.('phonetics');
+            if (isStage1) {
+              try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
+              onNavigateTab?.('phonetics');
+            } else if (isStage3) {
+              onNavigateTab?.('exam_guide');
+            } else if (isStage4) {
+              try { sessionStorage.setItem('kids_phonetics_target_tab', 'connected'); } catch {}
+              onNavigateTab?.('phonetics');
+            } else {
+              onNavigateTab?.('english_exams');
+            }
           }}
           className="mob-app-card p-2.5 rounded-[18px] border border-pink-300/45 bg-gradient-to-br from-pink-500/20 to-rose-500/12 text-left flex items-center gap-2 cursor-pointer active:scale-95 transition"
         >
-          <span className="w-8 h-8 rounded-xl rose-btn-primary text-sm flex items-center justify-center shrink-0">🔤</span>
+          <span className="w-8 h-8 rounded-xl rose-btn-primary text-sm flex items-center justify-center shrink-0">
+            {isStage1 ? '🔤' : isStage3 ? '📘' : isStage4 ? '🎙️' : '🏛️'}
+          </span>
           <div className="min-w-0">
-            <div className="text-[11px] font-black text-white leading-tight truncate">Chữ Cái &amp; Hát</div>
-            <div className="text-[9.5px] text-pink-200/90 truncate">Việt·Anh·Trung Cute</div>
+            <div className="text-[11px] font-black text-white leading-tight truncate">
+              {isStage1 ? 'Chữ Cái & Hát' : isStage3 ? 'Cẩm Nang Đề Thi' : isStage4 ? '97 Nối–Bỏ Từ' : 'Ôn Thi Vào 10'}
+            </div>
+            <div className="text-[9.5px] text-pink-200/90 truncate">
+              {isStage1 ? 'Việt·Anh·Trung Cute' : isStage3 ? 'Luật IELTS · HSK 3.0' : isStage4 ? 'Phản xạ bản xứ' : 'KET · PET · HSK'}
+            </div>
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => openSubscriptionUpgradeModal({ tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro' })}
+          onClick={() =>
+            openSubscriptionUpgradeModal({
+              stageId: activeStageId,
+              tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro'
+            })
+          }
           className="mob-app-card p-2.5 rounded-[18px] border border-fuchsia-300/45 bg-gradient-to-br from-fuchsia-500/20 to-pink-500/12 text-left flex items-center gap-2 cursor-pointer active:scale-95 transition"
         >
           <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-fuchsia-400 to-pink-500 text-white text-sm flex items-center justify-center shrink-0 shadow">{tierMeta.icon}</span>
           <div className="min-w-0">
-            <div className="text-[11px] font-black text-white leading-tight truncate">Gói {tierMeta.name}</div>
-            <div className="text-[9.5px] text-pink-200/90 truncate">Mở khóa VietQR 247</div>
+            <div className="text-[11px] font-black text-white leading-tight truncate">
+              {stageAccess.isVipFullUnlock ? 'VIP Full 4 Cấp' : `Bảng Giá ${stageAccess.meta.shortLabel}`}
+            </div>
+            <div className="text-[9.5px] text-pink-200/90 truncate">3 Gói · VietQR 247</div>
           </div>
         </button>
       </div>
 
-      {/* 4. FOUR CORE QUICK UTILITY PILLS (1 CLEAN ROW x 4) */}
+      {/* 4. FOUR CORE QUICK UTILITY PILLS (1 CLEAN ROW x 4 — STAGE-ADAPTIVE!) */}
       <section data-mobile-native-quickbar="true" className="space-y-2">
         <div className="grid grid-cols-4 gap-2">
           <button
             type="button"
-            onClick={() => setExamPickerOpen((p) => !p)}
+            onClick={() => (isStage1 && !stageAccess.allowExams ? onNavigateTab?.('memory_game') : setExamPickerOpen((p) => !p))}
             className={`mob-quick-pill rounded-[16px] py-2.5 px-1 border flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition ${
               examPickerOpen
                 ? 'border-amber-300/75 bg-amber-500/20 text-amber-100'
                 : 'border-white/20 bg-white/[0.06] text-slate-100'
             }`}
           >
-            <span className="text-base leading-none">🏛️</span>
-            <span className="text-[10px] font-black truncate max-w-full">Phòng Thi</span>
+            <span className="text-base leading-none">{isStage1 && !stageAccess.allowExams ? '🃏' : '🏛️'}</span>
+            <span className="text-[10px] font-black truncate max-w-full">
+              {isStage1 && !stageAccess.allowExams ? 'Lật Thẻ' : 'Phòng Thi'}
+            </span>
           </button>
 
           <button

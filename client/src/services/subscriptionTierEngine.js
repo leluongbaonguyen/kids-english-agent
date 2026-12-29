@@ -21,6 +21,8 @@ import { DEFAULT_20_PROMO_VOUCHERS } from '../constants/promoVouchers20.js';
 export const SUBSCRIPTION_STATE_KEY = 'kids_subscription_state_v115';
 export const SUBSCRIPTION_EVENT = 'kids-subscription-updated';
 export const OPEN_SUBSCRIPTION_MODAL_EVENT = 'kids-open-subscription-modal';
+export const BASIC_STARTER_PREF_KEY = 'kids_basic_starter_mode_v135';
+export const VIP_FULL_MODE_PREF_KEY = 'kids_vip_full_all_modules_v135';
 
 export const TIER_RANK = Object.freeze({
   basic: 1,
@@ -30,6 +32,296 @@ export const TIER_RANK = Object.freeze({
 
 export const EN_LEVEL_ORDER = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
 export const EN_ENRICHMENT_TRACKS = new Set(['COLOR', 'NUM', 'BIO', 'ENC']);
+
+export const DEFAULT_STAGE_PRICES_VND = Object.freeze({
+  stage_1_kids: { basic: 0, advanced: 149000, vip_pro: 499000 },
+  stage_2_middle: { basic: 0, advanced: 199000, vip_pro: 499000 },
+  stage_3_hs_uni: { basic: 0, advanced: 249000, vip_pro: 499000 },
+  stage_4_pro_abroad: { basic: 0, advanced: 299000, vip_pro: 499000 }
+});
+
+/**
+ * 3 Lựa Chọn Gói Cơ Bản Miễn Phí (Basic Starter Modes) — cho học viên & phụ huynh chọn đúng trọng tâm ngay từ đầu
+ */
+export const BASIC_STARTER_OPTIONS = Object.freeze([
+  {
+    id: 'basic_bilingual',
+    icon: '🌟',
+    name: 'Cơ Bản · Song Ngữ Anh–Trung',
+    badge: 'Khuyên Dùng',
+    priceVnd: 0,
+    tagline: 'Kết hợp hài hòa cả Tiếng Anh 3D & Tiếng Trung HSK theo đúng Cấp độ của bạn',
+    highlights: [
+      'Đủ Bảng Chữ Cái Việt–Anh–Trung + 44 IPA & Pinyin 4 thanh điệu',
+      'Khởi động L1–L2 & HSK 1–2 + 20 đề chuẩn + Full 10/10 Siêu Game 3D',
+      'Gia sư AI 30 lượt/ngày · Đọc tự động toàn hệ thống · Không mất phí'
+    ]
+  },
+  {
+    id: 'basic_en',
+    icon: '🇬🇧',
+    name: 'Cơ Bản · Tiếng Anh Cốt Lõi',
+    badge: 'Chuyên Anh',
+    priceVnd: 0,
+    tagline: 'Tập trung tối đa vào Tiếng Anh 3D, IPA, Từ vựng & Đề mẫu Anh ngữ',
+    highlights: [
+      '26 Chữ cái A–Z, 44 Âm IPA chuẩn Anh–Mỹ & 300+ từ vựng 3D L1–L2',
+      '20 bộ đề IELTS / TOEIC / VSTEP / Thi vào 10 mức Cơ Bản & Chuẩn',
+      'Full 10/10 Siêu Game 3D học từ + 3 Poster 3D + Sổ chữa lỗi cơ bản'
+    ]
+  },
+  {
+    id: 'basic_zh',
+    icon: '🇨🇳',
+    name: 'Cơ Bản · Tiếng Trung HSK 1–2',
+    badge: 'Chuyên Trung',
+    priceVnd: 0,
+    tagline: 'Tập trung chuyên sâu vào Pinyin, Thanh điệu, 30 bài HSK 3.0 & Từ điển',
+    highlights: [
+      '23 Thanh mẫu, 24 Vận mẫu, 4+1 Thanh điệu & phiên âm tiếng Việt dễ đọc',
+      '30 bài giáo trình HSK 3.0 đầu tiên + Từ điển HSK 1–2 có giọng Bắc Kinh',
+      'Đề thi thử HSK 1–2 CTI 3.0 + Game học Hán tự + Gia sư AI 30 lượt/ngày'
+    ]
+  }
+]);
+
+/**
+ * Bảng Giá Siêu Chi Tiết Cho 4 Chế Độ Cấp Độ × 3 Gói (12 Lựa Chọn Rõ Ràng + VIP Pro Mở Full 100% Cả 4 Cấp)
+ */
+export const STAGE_PRICING_MATRIX = Object.freeze({
+  stage_1_kids: {
+    stageId: 'stage_1_kids',
+    icon: '🧸',
+    label: 'Cấp 1 · 1 Tuổi → Lớp 5',
+    subtitle: 'Mầm Non & Tiểu Học · Không gian an toàn, không nhiễu, tối ưu cho bé & phụ huynh kiểm soát',
+    badge: 'Tiết kiệm nhất cho Bé',
+    accentCls: 'from-pink-500/25 via-rose-500/15 to-amber-500/15 border-pink-300/55',
+    tiers: {
+      basic: {
+        priceVnd: 0,
+        durationLabel: 'Miễn phí trọn đời',
+        headline: 'Khởi Đầu Tuổi Thơ (3 lựa chọn Cơ Bản)',
+        bullets: [
+          'Bảng Chữ Cái Việt–Anh–Trung & 7 Bài Hát Em Bé giọng cực dễ thương',
+          'Từ vựng 3D L1–L2 (Màu sắc, Con vật, Gia đình) & HSK 1 nhập môn',
+          'Mở FULL 10/10 Siêu Game 3D (Vườn 500 Cây, PvZ, Lật Thẻ 3D)',
+          'Lý thuyết khóa an toàn đúng tuổi — ẩn toàn bộ đề IELTS/Công sở gây rối'
+        ]
+      },
+      advanced: {
+        priceVnd: 149000,
+        durationLabel: '90 ngày (chỉ ~1.650đ/ngày)',
+        headline: 'Tiểu Học Bứt Phá (Đúng Cấp 1)',
+        bullets: [
+          'Trọn bộ Tiếng Anh L1–L4 + 4 Kho Bổ Trợ + Full 18 Poster Tranh 3D',
+          '70 bài HSK 1–3 + Studio Tập Viết Chữ Hán ô Mễ Tự Cách cho bé',
+          '50 Video Thiếu Nhi Song Ngữ HD + Chấm phát âm AI + Ải 1–180',
+          'Gia sư AI 200 lượt/ngày + Cổng Phụ Huynh quản lý chuyên sâu từng bài'
+        ]
+      },
+      vip_pro: {
+        priceVnd: 499000,
+        durationLabel: '365 ngày · MỞ FULL TẤT CẢ 4 CẤP',
+        headline: 'VIP Pro Toàn Hệ Thống (Mở Full 100%)',
+        bullets: [
+          '👑 MỞ FULL TẤT CẢ 4 CẤP ĐỘ (Cấp 1 + Cấp 2 + Cấp 3 + Cấp 4) dùng chung 1 tài khoản',
+          'Mở 100% 32 chuyên đề Lý thuyết Anh–Trung (có công tắc Khóa An Toàn cho Phụ Huynh)',
+          'Full L1–L6, HSK 1–9 CTI 3.0, 4.400+ Đề, 1.000 Tình huống, 100 Video, 300 Ải',
+          'Phòng Học Zoom Live + Dịch Video AI + Xuất Word + Gia Sư AI 24/7 Không Giới Hạn'
+        ]
+      }
+    }
+  },
+  stage_2_middle: {
+    stageId: 'stage_2_middle',
+    icon: '🚀',
+    label: 'Cấp 2 · Lớp 6 → Lớp 9',
+    subtitle: 'Trung Học Cơ Sở · Mở 100% Lý thuyết, trọng tâm điểm 10 THCS, Thi vào 10 & KET/PET',
+    badge: 'Phổ biến nhất THCS',
+    accentCls: 'from-cyan-500/25 via-sky-500/15 to-indigo-500/15 border-cyan-300/55',
+    tiers: {
+      basic: {
+        priceVnd: 0,
+        durationLabel: 'Miễn phí trọn đời',
+        headline: 'Nền Tảng THCS (3 lựa chọn Cơ Bản)',
+        bullets: [
+          'MỞ HẾT 100% Bách Khoa Lý Thuyết Tiếng Anh (A0→C2) & Tiếng Trung (HSK 1–9)',
+          '44 Âm IPA chuẩn Anh–Mỹ, Pinyin 4 thanh điệu & Từ vựng L1–L2, HSK 1–2',
+          '20 bộ đề mẫu vào 10 / Cambridge KET–PET & Full 10/10 Game 3D giải trí',
+          'Ẩn các mục mầm non & công sở không dùng đến để học sinh tập trung 100%'
+        ]
+      },
+      advanced: {
+        priceVnd: 199000,
+        durationLabel: '90 ngày (chỉ ~2.200đ/ngày)',
+        headline: 'Chinh Phục Điểm 10 & Thi Vào 10',
+        bullets: [
+          'Full Tiếng Anh L1–L4 (A0→B2) + HSK 1–5 (70 bài 3.0) + 214 Bộ thủ Khang Hy',
+          '500 đề vào 10 / Cambridge KET–PET / HSK 1–5 (4 mức khó) + Xuất file Word',
+          'Full 97 mẫu Nối–Bỏ từ + Sổ Chữa Lỗi AI 6 tầng + 500 Tình huống học đường',
+          'Phòng Học & Thi Đấu 2–6 Máy P2P + 50 Video HD + Gia sư AI 200 lượt/ngày'
+        ]
+      },
+      vip_pro: {
+        priceVnd: 499000,
+        durationLabel: '365 ngày · MỞ FULL TẤT CẢ 4 CẤP',
+        headline: 'VIP Pro Toàn Hệ Thống (Mở Full 100%)',
+        bullets: [
+          '👑 MỞ FULL TẤT CẢ 4 CẤP ĐỘ — học vượt cấp thẳng lên Cấp 3 IELTS/VSTEP & Cấp 4',
+          'Full 4.400+ bộ đề (IELTS · TOEIC · VSTEP · Cambridge HSG · HSK 1–9 đủ 8 mức khó)',
+          'Studio Dịch Video Bài Giảng Whisper AI + Phòng Học Zoom Live + 300/300 Ải',
+          'Gia sư AI Omni Không Giới Hạn 24/7 + Xuất Word không giới hạn'
+        ]
+      }
+    }
+  },
+  stage_3_hs_uni: {
+    stageId: 'stage_3_hs_uni',
+    icon: '🎓',
+    label: 'Cấp 3 · Lớp 10 → Đại Học',
+    subtitle: 'THPT & Sinh Viên · Không gian khảo thí học thuật cao độ, IELTS · TOEIC · VSTEP · HSK 1–9',
+    badge: 'Tối ưu Luyện Thi',
+    accentCls: 'from-indigo-500/25 via-violet-500/15 to-cyan-500/15 border-indigo-300/55',
+    tiers: {
+      basic: {
+        priceVnd: 0,
+        durationLabel: 'Miễn phí trọn đời',
+        headline: 'Học Thuật Khởi Động (3 lựa chọn Cơ Bản)',
+        bullets: [
+          'MỞ HẾT 100% Lý Thuyết Học Thuật A0→C2 & HSK 1–9 (Đảo ngữ, Giả định, Bổ ngữ)',
+          'Cẩm Nang Cấu Trúc Đề Thi Toàn Tập + 20 đề mẫu IELTS · TOEIC · VSTEP · HSK 1–2',
+          'Từ điển Song Ngữ Anh–Trung + 44 IPA & Nối âm cơ bản + 15 Video HD',
+          'Ẩn hoàn toàn khu vui chơi trẻ em & poster mầm non gây xao nhãng'
+        ]
+      },
+      advanced: {
+        priceVnd: 249000,
+        durationLabel: '90 ngày (chỉ ~2.750đ/ngày)',
+        headline: 'Lò Luyện Đề IELTS · VSTEP · HSK 5',
+        bullets: [
+          '500 đề/kỳ IELTS · TOEIC · VSTEP · THPT/HSG & HSK 1–5 CBT + Xuất Word .docx',
+          'Sổ Phân Tích & Chữa Lỗi 6 Tầng + Chấm Phát Âm AI không giới hạn',
+          '97 mẫu Nối–Bỏ từ học thuật + 214 Bộ thủ + 50 Video bài giảng chuyên sâu',
+          'Phòng Ôn Thi Nhóm 2–6 Máy + Gia sư AI 200 lượt/ngày'
+        ]
+      },
+      vip_pro: {
+        priceVnd: 499000,
+        durationLabel: '365 ngày · MỞ FULL TẤT CẢ 4 CẤP',
+        headline: 'VIP Pro Toàn Hệ Thống (Mở Full 100%)',
+        bullets: [
+          '👑 MỞ FULL TẤT CẢ 4 CẤP ĐỘ — bao gồm cả Cấp 4 Du Học CSC & Giao Tiếp Đi Làm',
+          'Full 4.400+ đề IELTS 8.5+ · TOEIC 990 · VSTEP C1 · HSK 1–9 (8 mức khó tới Siêu Cấp)',
+          'Full 10.896 từ HSK 3.0 + Hồ sơ Du Học CSC + Dịch Video Bài Giảng Whisper AI',
+          'Phòng Học Zoom Live + Xuất Word không giới hạn + Siêu AI 24/7 Không Giới Hạn'
+        ]
+      }
+    }
+  },
+  stage_4_pro_abroad: {
+    stageId: 'stage_4_pro_abroad',
+    icon: '💼',
+    label: 'Cấp 4 · Đi Làm · Thi Bằng · Du Học',
+    subtitle: 'Người Đi Làm & Du Học · Tối giản cho người bận rộn, thực chiến Giao tiếp & Chứng chỉ cấp tốc',
+    badge: 'Thực Chiến Sự Nghiệp',
+    accentCls: 'from-amber-500/25 via-orange-500/15 to-rose-500/15 border-amber-300/55',
+    tiers: {
+      basic: {
+        priceVnd: 0,
+        durationLabel: 'Miễn phí trọn đời',
+        headline: 'Giao Tiếp Khởi Đầu (3 lựa chọn Cơ Bản)',
+        bullets: [
+          'MỞ HẾT 100% Lý Thuyết Tiếng Anh Công Sở AI & Hoa Ngữ Thương Mại',
+          '100 tình huống giao tiếp đời sống, sân bay, nhà hàng + Từ điển nhanh 3.800+ từ',
+          '20 đề thi lấy bằng mẫu (IELTS · TOEIC · VSTEP · HSK 1–2) & Cẩm nang rút gọn',
+          'Giao diện Executive tối giản — ẩn toàn bộ game thiếu nhi & bảng chữ mầm non'
+        ]
+      },
+      advanced: {
+        priceVnd: 299000,
+        durationLabel: '90 ngày (chỉ ~3.300đ/ngày)',
+        headline: 'Thực Chiến Công Sở & Bằng Cấp Tốc',
+        bullets: [
+          '500 Tình Huống Giao Tiếp Công Sở, Họp Hành, Đàm Phán, Du Học (SQLite chuẩn)',
+          '500 đề/kỳ IELTS · TOEIC · VSTEP · HSK 1–5 cấp tốc + Chữa lỗi 6 tầng + Xuất Word',
+          'Full 97 mẫu Nối từ–Nuốt âm bản xứ + Chấm khẩu hình & phát âm AI',
+          '50 Video Shadowing thực chiến + Gia sư AI 200 lượt/ngày'
+        ]
+      },
+      vip_pro: {
+        priceVnd: 499000,
+        durationLabel: '365 ngày · MỞ FULL TẤT CẢ 4 CẤP',
+        headline: 'VIP Pro Toàn Hệ Thống (Mở Full 100%)',
+        bullets: [
+          '👑 MỞ FULL TẤT CẢ 4 CẤP ĐỘ — dùng được cho cả gia đình (từ Bé Cấp 1 tới Đi Làm Cấp 4)',
+          'Full 1.000 Tình Huống SQLite + AI Roleplay 2 chiều + Bộ Phỏng Vấn Du Học CSC',
+          'Full 4.400+ đề Chứng Chỉ Quốc Tế & HSK 1–9 + Studio Dịch Video Họp/Bài Giảng AI',
+          'Lớp Học Zoom Live + Xuất Word không giới hạn + Siêu AI Omni 24/7 Không Giới Hạn'
+        ]
+      }
+    }
+  }
+});
+
+export function getStagePriceVnd(stageId = 'stage_2_middle', tierId = 'advanced', billingConfig = DEFAULT_BILLING_CONFIG) {
+  const tier = sanitizeTierId(tierId);
+  if (tier === 'basic') return 0;
+  const stageKey = STAGE_PRICING_MATRIX[stageId] ? stageId : 'stage_2_middle';
+  const stageCfg = billingConfig?.stagePricesVnd?.[stageKey];
+  if (stageCfg && stageCfg[tier] !== undefined) {
+    return Math.max(0, Number(stageCfg[tier]) || 0);
+  }
+  const defStage = DEFAULT_STAGE_PRICES_VND[stageKey];
+  if (defStage && defStage[tier] !== undefined) {
+    if (tier === 'vip_pro' && billingConfig?.pricesVnd?.vip_pro) {
+      return Math.max(0, Number(billingConfig.pricesVnd.vip_pro) || defStage.vip_pro);
+    }
+    return defStage[tier];
+  }
+  return Math.max(0, Number(billingConfig?.pricesVnd?.[tier] ?? (tier === 'vip_pro' ? 499000 : 199000)) || 0);
+}
+
+export function getSelectedBasicStarterOption() {
+  if (!hasWindow()) return 'basic_bilingual';
+  try {
+    const v = window.localStorage?.getItem(BASIC_STARTER_PREF_KEY) || 'basic_bilingual';
+    return BASIC_STARTER_OPTIONS.some((o) => o.id === v) ? v : 'basic_bilingual';
+  } catch {
+    return 'basic_bilingual';
+  }
+}
+
+export function setSelectedBasicStarterOption(optId = 'basic_bilingual') {
+  const clean = BASIC_STARTER_OPTIONS.some((o) => o.id === optId) ? optId : 'basic_bilingual';
+  if (hasWindow()) {
+    try {
+      window.localStorage?.setItem(BASIC_STARTER_PREF_KEY, clean);
+      window.dispatchEvent(new CustomEvent(SUBSCRIPTION_EVENT, { detail: { basicStarterMode: clean } }));
+    } catch {}
+  }
+  return clean;
+}
+
+export function getVipShowAllModulesPref() {
+  if (!hasWindow()) return false;
+  try {
+    return window.localStorage?.getItem(VIP_FULL_MODE_PREF_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setVipShowAllModulesPref(enabled = false) {
+  const val = Boolean(enabled);
+  if (hasWindow()) {
+    try {
+      window.localStorage?.setItem(VIP_FULL_MODE_PREF_KEY, val ? '1' : '0');
+      window.dispatchEvent(new CustomEvent(SUBSCRIPTION_EVENT, { detail: { vipFullModulesMode: val } }));
+      window.dispatchEvent(new CustomEvent('kids-learner-stage-updated', { detail: { vipFullModulesMode: val } }));
+    } catch {}
+  }
+  return val;
+}
 
 export const DEFAULT_BILLING_CONFIG = Object.freeze({
   lockPaidTiers: true,
@@ -51,6 +343,7 @@ export const DEFAULT_BILLING_CONFIG = Object.freeze({
     advanced: 199000,
     vip_pro: 499000
   },
+  stagePricesVnd: DEFAULT_STAGE_PRICES_VND,
   durationDays: {
     basic: 0,
     advanced: 90,
@@ -555,22 +848,22 @@ export function evaluateCapabilityAccess(capabilityKey, { userTier = 'basic', is
 export function computeUpgradePayableVnd({
   currentTier = 'basic',
   targetTier = 'advanced',
+  stageId = 'stage_2_middle',
   expiresAt = null,
   walletBalance = 0,
   billingConfig = DEFAULT_BILLING_CONFIG
 } = {}) {
   const cur = sanitizeTierId(currentTier);
   const target = sanitizeTierId(targetTier);
-  const prices = billingConfig?.pricesVnd || DEFAULT_BILLING_CONFIG.pricesVnd;
   const durations = billingConfig?.durationDays || DEFAULT_BILLING_CONFIG.durationDays;
-  const fullPriceVnd = Math.max(0, Number(prices[target] ?? (target === 'vip_pro' ? 499000 : 199000)) || 0);
+  const fullPriceVnd = getStagePriceVnd(stageId, target, billingConfig);
 
   let prorationCreditVnd = 0;
   if (cur === 'advanced' && target === 'vip_pro' && expiresAt) {
     const remainingMs = Math.max(0, Date.parse(expiresAt) - Date.now());
     const totalDays = Math.max(1, Number(durations.advanced) || 90);
     const remainingRatio = Math.min(1, remainingMs / (totalDays * 86400000));
-    const advPrice = Math.max(0, Number(prices.advanced) || 199000);
+    const advPrice = getStagePriceVnd(stageId, 'advanced', billingConfig);
     prorationCreditVnd = Math.min(Math.round(advPrice * remainingRatio * 0.85), Math.round(fullPriceVnd * 0.45));
   }
 
@@ -609,7 +902,7 @@ export function evaluateEnglishCourseAccess({
   const requiredTier = getRequiredTierForEnTrack(id);
   const tierMeta = getTierMeta(requiredTier);
 
-  if (isAdmin) {
+  if (isAdmin || sanitizeTierId(userTier) === 'vip_pro') {
     return {
       allowed: true,
       reason: 'ok',
@@ -618,7 +911,7 @@ export function evaluateEnglishCourseAccess({
       prevLevelId: null,
       prevProgressPct: 100,
       thresholdPct,
-      summaryText: 'Quyền Siêu Admin (Mở toàn bộ)'
+      summaryText: isAdmin ? 'Quyền Siêu Admin (Mở toàn bộ)' : '👑 VIP Pro — Mở Full toàn bộ cấp độ ngay lập tức'
     };
   }
 
@@ -723,7 +1016,7 @@ export function evaluateHskLevelAccess({
   const requiredTier = getRequiredTierForHskLevel(lv);
   const tierMeta = getTierMeta(requiredTier);
 
-  if (isAdmin || lv <= 1) {
+  if (isAdmin || sanitizeTierId(userTier) === 'vip_pro' || lv <= 1) {
     return {
       allowed: true,
       reason: 'ok',
@@ -732,7 +1025,11 @@ export function evaluateHskLevelAccess({
       prevHskLevel: null,
       prevReadinessPct: 100,
       thresholdPct,
-      summaryText: lv <= 1 ? 'HSK 1 — Cấp đầu tiên luôn mở sẵn' : 'Quyền Siêu Admin'
+      summaryText: lv <= 1
+        ? 'HSK 1 — Cấp đầu tiên luôn mở sẵn'
+        : isAdmin
+          ? 'Quyền Siêu Admin'
+          : '👑 VIP Pro — Mở Full HSK 1–9 ngay lập tức'
     };
   }
 
@@ -861,6 +1158,16 @@ export function getEffectiveUserTier(currentUser = null) {
 
 export function isAdminUnrestricted(currentUser = null) {
   return Boolean(currentUser?.role === 'admin' && !cachedState.previewTierOverride);
+}
+
+/**
+ * VIP Pro Master All-Access Mechanism (v135):
+ * True when account owns the highest VIP Pro tier (paid/approved/admin-granted) OR is Admin unrestricted.
+ * Unlocks 100% of ALL 4 Stages, ALL 32 Theory Domains, ALL Courses/Exams/Videos/Scenarios/Zoom/AI.
+ */
+export function hasVipFullSystemUnlock(currentUser = null) {
+  if (isAdminUnrestricted(currentUser)) return true;
+  return getEffectiveUserTier(currentUser) === 'vip_pro';
 }
 
 export function setAdminPreviewTier(tierOrEmpty = '') {
@@ -1137,6 +1444,10 @@ export async function fetchMySubscriptionFromServer() {
             ...DEFAULT_BILLING_CONFIG.pricesVnd,
             ...(payload.billingConfig?.pricesVnd || {})
           },
+          stagePricesVnd: {
+            ...DEFAULT_STAGE_PRICES_VND,
+            ...(payload.billingConfig?.stagePricesVnd || {})
+          },
           durationDays: {
             ...DEFAULT_BILLING_CONFIG.durationDays,
             ...(payload.billingConfig?.durationDays || {})
@@ -1153,11 +1464,12 @@ export async function fetchMySubscriptionFromServer() {
   }
 }
 
-export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', transferNote = '', promoCode = '' }) {
+export async function createTopUpOrder({ targetTier, stageId = 'stage_2_middle', paymentMethod = 'vietqr', transferNote = '', promoCode = '' }) {
   const { data: rawBody } = await apiRequest('/api/v1/billing/orders', {
     method: 'POST',
     body: JSON.stringify({
       targetTier: sanitizeTierId(targetTier),
+      stageId: STAGE_PRICING_MATRIX[stageId] ? stageId : 'stage_2_middle',
       paymentMethod,
       promoCode: String(promoCode || '').trim().toUpperCase(),
       transferNote: String(transferNote || '').trim().slice(0, 220)
@@ -1168,11 +1480,12 @@ export async function createTopUpOrder({ targetTier, paymentMethod = 'vietqr', t
   return payload;
 }
 
-export async function purchaseTierWithWallet(targetTier, promoCode = '') {
+export async function purchaseTierWithWallet(targetTier, promoCode = '', stageId = 'stage_2_middle') {
   const { data: rawBody } = await apiRequest('/api/v1/billing/purchase-wallet', {
     method: 'POST',
     body: JSON.stringify({
       targetTier: sanitizeTierId(targetTier),
+      stageId: STAGE_PRICING_MATRIX[stageId] ? stageId : 'stage_2_middle',
       promoCode: String(promoCode || '').trim().toUpperCase()
     })
   });

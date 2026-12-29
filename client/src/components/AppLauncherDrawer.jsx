@@ -129,7 +129,7 @@ export function AppLauncherDrawer({
 
   const filteredGroups = useMemo(() => {
     const q = normText(filterText);
-    const shouldScopeByStage = stageAccess.role === 'student' || stageAccess.isPreviewingStage;
+    const shouldScopeByStage = !stageAccess.vipFullAllModulesMode;
     const scopedGroups = FEATURE_GROUPS.map((g) => ({
       ...g,
       items: g.items
@@ -137,6 +137,8 @@ export function AppLauncherDrawer({
         .filter((item) => {
           if (!shouldScopeByStage) return true;
           if (item.id.startsWith('__guide_')) return stageAccess.allowExams;
+          if (item.id === '__mistake_book__') return stageAccess.canViewTool('tool_mistake_notebook');
+          if (item.id === '__longman__') return stageAccess.canViewTool('tool_bilingual_dict');
           if (item.id.startsWith('__')) return true;
           return stageAccess.canViewTab(item.id);
         })

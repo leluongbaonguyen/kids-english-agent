@@ -45,6 +45,8 @@ import {
   getTierMeta,
   getEffectiveUserTier,
   isAdminUnrestricted,
+  hasVipFullSystemUnlock,
+  setVipShowAllModulesPref,
   evaluateCapabilityAccess
 } from '../services/subscriptionTierEngine.js';
 import {
@@ -501,20 +503,9 @@ export const Header = memo(function Header({
             </button>
           </div>
 
-          {/* Right: Sleek Rose-Pink Luxury Action Strip (New Year 2027 + Direct 20 Backdrops + 3-Tier Plan + Live Update Pill!) */}
-          <div className="flex items-center justify-end gap-1 sm:gap-1.5 min-w-0 shrink-0">
-            <QuickNoteShortcutButton variant="header" />
-            <NewYearThemeTogglePill
-              onToggle={(next) =>
-                addToast?.(
-                  next
-                    ? '🧧 Đã bật Chủ Đề Năm Mới 2027 toàn hệ thống!'
-                    : '✨ Đã tạm tắt trang trí Năm Mới 2027 (bấm lại để bật bất cứ lúc nào).',
-                  'info'
-                )
-              }
-            />
-            {/* 0.5. Instant Live Update Pill (Visible to ALL users whenever a newer Cloudflare build is detected!) */}
+          {/* Right: Ultra-Clean Minimalist Top Bar (v135 — ONLY 5 Core Controls! Note, Tân Xuân, Tự Đọc, Zoom, Chat Chung, 20 Nền & Auto are neatly tucked inside Tiện Ích!) */}
+          <div className="flex items-center justify-end gap-1.5 min-w-0 shrink-0">
+            {/* 0.5. Instant Live Update Pill (Only when newer Cloudflare build is detected) */}
             {updateState.hasUpdate && (
               <button
                 type="button"
@@ -524,17 +515,17 @@ export const Header = memo(function Header({
                 title="Đã có bản nâng cấp giao diện mới — bấm để đồng bộ ngay!"
               >
                 <DownloadCloud className="h-3.5 w-3.5 shrink-0" />
-                <span>Cập nhật mới ✨</span>
+                <span>Cập nhật ✨</span>
               </button>
             )}
 
-            {/* 0.55. V133 Active Stage World Badge & 1-Tap 4-Interface Switcher (Switchable by Staff/Parent/SystemOps; Read-only Stage Pill for regular students) */}
+            {/* 1. Active Stage World Pill + 4-Stage & VIP Full-All Switcher */}
             <div className="relative">
               <button
                 type="button"
                 data-header-stage-pill={stageAccess.stage}
                 onClick={() => {
-                  if (stageAccess.canPreviewAllStages) {
+                  if (stageAccess.canSwitchAllStages) {
                     setIsToolsFolderOpen(false);
                     setIsBackdropPopoverOpen(false);
                     setIsStagePickerOpen((v) => !v);
@@ -544,337 +535,142 @@ export const Header = memo(function Header({
                 }}
                 className={`inline-flex h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl sm:rounded-2xl text-[10.5px] sm:text-[11px] font-black border items-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap transition ${stageAccess.meta.badgeCls}`}
                 title={
-                  stageAccess.canPreviewAllStages
-                    ? `Đang ở ${stageAccess.meta.label} — Bấm để chuyển nhanh giữa 4 Giao Diện Độc Lập`
+                  stageAccess.canSwitchAllStages
+                    ? `Đang ở ${stageAccess.meta.label} — Bấm để chuyển 4 Giao Diện Độc Lập hoặc bật chế độ VIP Mở Full`
                     : `Không gian học riêng của bạn: ${stageAccess.meta.label}`
                 }
               >
                 <span>{stageAccess.meta.icon}</span>
                 <span className="hidden md:inline">{stageAccess.meta.shortLabel}</span>
-                {stageAccess.canPreviewAllStages && (
+                {stageAccess.vipFullAllModulesMode && (
+                  <span className="px-1 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[8.5px] font-black leading-none">FULL</span>
+                )}
+                {stageAccess.canSwitchAllStages && (
                   <ChevronDown className={`h-3 w-3 transition-transform ${isStagePickerOpen ? 'rotate-180' : ''}`} />
                 )}
               </button>
 
-              {isStagePickerOpen && stageAccess.canPreviewAllStages && (
+              {isStagePickerOpen && stageAccess.canSwitchAllStages && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setIsStagePickerOpen(false)} />
                   <div
                     data-header-stage-dropdown="true"
-                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[320px] z-[95] rounded-2xl bg-[#0e1226]/98 border border-amber-300/55 shadow-2xl p-2.5 space-y-1.5"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[332px] z-[95] rounded-2xl bg-[#0e1226]/98 border border-amber-300/55 shadow-2xl p-2.5 space-y-2"
                   >
-                    <div className="px-2 py-1 text-[10.5px] font-black uppercase tracking-wide text-amber-200 border-b border-white/10">
-                      🎓 Chuyển 4 Giao Diện Độc Lập Theo Cấp Độ
+                    <div className="px-2 py-1 text-[10.5px] font-black uppercase tracking-wide text-amber-200 border-b border-white/10 flex items-center justify-between gap-2">
+                      <span>🎓 4 Chế Độ Cấp Độ Độc Lập</span>
+                      {stageAccess.isVipFullUnlock && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/55 text-[9px] text-amber-200">
+                          👑 VIP Full
+                        </span>
+                      )}
                     </div>
-                    {LEARNER_STAGES_CATALOG.map((st) => {
-                      const active = stageAccess.stage === st.id;
-                      return (
+                    <div className="space-y-1.5">
+                      {LEARNER_STAGES_CATALOG.map((st) => {
+                        const active = stageAccess.stage === st.id;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => {
+                              setStaffStagePreview(st.id);
+                              setIsStagePickerOpen(false);
+                              navigateSafe('home', `Mở không gian ${st.shortLabel}`);
+                              addToast?.(`${st.icon} Đã mở Giao Diện Độc Lập: ${st.label}`, 'info');
+                            }}
+                            className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                              active
+                                ? `bg-gradient-to-r ${st.pillGradient} text-slate-950 border-white font-black`
+                                : 'bg-slate-900/90 border-white/10 text-slate-100 hover:border-white/35'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-black truncate">{st.icon} {st.label}</div>
+                              <div className={`text-[10px] truncate ${active ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                                {st.workspaceName}
+                              </div>
+                            </div>
+                            {active && <span className="text-xs shrink-0">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* VIP Pro Master All-Access Toggle */}
+                    {stageAccess.isVipFullUnlock && (
+                      <div className="pt-2 border-t border-white/10">
                         <button
-                          key={st.id}
                           type="button"
+                          data-vip-full-modules-toggle="true"
                           onClick={() => {
-                            setStaffStagePreview(st.id);
-                            setIsStagePickerOpen(false);
-                            navigateSafe('home', `Mở không gian ${st.shortLabel}`);
-                            addToast?.(`${st.icon} Đã mở Giao Diện Độc Lập: ${st.label}`, 'info');
+                            const next = setVipShowAllModulesPref(!stageAccess.vipFullAllModulesMode);
+                            addToast?.(
+                              next
+                                ? '👑 VIP Pro: Đã MỞ FULL 100% toàn bộ phân hệ & công cụ của cả 4 cấp độ trên Menu!'
+                                : '🎯 Đã bật lại chế độ Gọn Sạch Đúng Cấp Độ (chỉ hiện mục đang dùng).',
+                              'success'
+                            );
                           }}
-                          className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
-                            active
-                              ? `bg-gradient-to-r ${st.pillGradient} text-slate-950 border-white font-black`
-                              : 'bg-slate-900/90 border-white/10 text-slate-100 hover:border-white/35'
+                          className={`w-full px-3 py-2 rounded-xl border text-[11px] font-black flex items-center justify-between gap-2 cursor-pointer transition ${
+                            stageAccess.vipFullAllModulesMode
+                              ? 'bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 border-white'
+                              : 'bg-amber-500/15 border-amber-300/50 text-amber-100 hover:bg-amber-500/25'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="text-xs font-black truncate">{st.icon} {st.label}</div>
-                            <div className={`text-[10px] truncate ${active ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
-                              {st.workspaceName}
-                            </div>
-                          </div>
-                          {active && <span className="text-xs shrink-0">✓</span>}
+                          <span>👑 Mở Full Tất Cả Phân Hệ (VIP)</span>
+                          <span className="px-1.5 py-0.5 rounded-md bg-black/25 text-[9.5px]">
+                            {stageAccess.vipFullAllModulesMode ? 'ĐANG MỞ' : 'ĐANG GỌN'}
+                          </span>
                         </button>
-                      );
-                    })}
+                      </div>
+                    )}
                   </div>
                 </>
               )}
             </div>
 
-            {/* 0.65. Role-Specific Portal Shortcut (Teacher / Parent / Admin) */}
-            {(resolvedCurrentUser?.role === 'teacher' || resolvedCurrentUser?.role === 'admin') && (
-              <button
-                type="button"
-                data-header-teacher-portal-btn="true"
-                onClick={() => navigateSafe('teacher_portal', 'Mở Cổng Giáo Viên')}
-                className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
-                  activeTab === 'teacher_portal'
-                    ? 'rose-btn-primary'
-                    : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:border-pink-300/80'
-                }`}
-                title="Mở Cổng Chuyên Môn Giáo Viên"
-              >
-                <span>👩‍🏫</span>
-                <span className="hidden xl:inline">Giáo Viên</span>
-              </button>
-            )}
-            {(resolvedCurrentUser?.role === 'parent' || resolvedCurrentUser?.role === 'admin') && (
-              <button
-                type="button"
-                data-header-parent-portal-btn="true"
-                onClick={() => navigateSafe('parent_portal', 'Mở Cổng Phụ Huynh')}
-                className={`hidden md:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap ${
-                  activeTab === 'parent_portal'
-                    ? 'rose-btn-primary'
-                    : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:border-pink-300/80'
-                }`}
-                title="Mở Cổng Theo Dõi Phụ Huynh"
-              >
-                <span>👨‍👩‍👧</span>
-                <span className="hidden xl:inline">Phụ Huynh</span>
-              </button>
-            )}
-
-            {/* 0.7. Direct 1-Tap 3-Tier Subscription Badge (Cơ Bản · Nâng Cao · VIP Pro) */}
+            {/* 2. 1-Tap 4-Stage × 3-Tier Pricing & VIP Pro Pill */}
             <button
               type="button"
               data-header-top-tier-btn="true"
-              onClick={() => openSubscriptionUpgradeModal({ tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro' })}
-              className="hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black rose-btn-soft hover:brightness-110 transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
-              title={`Gói hiện tại: ${activeTierMeta.name} — Bấm để xem 3 gói Cơ Bản · Nâng Cao · VIP Pro & Nạp mở khóa`}
+              onClick={() =>
+                openSubscriptionUpgradeModal({
+                  tier: subState?.tier === 'basic' ? 'advanced' : 'vip_pro',
+                  stageId: stageAccess.stage
+                })
+              }
+              className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap border ${
+                hasVipFullSystemUnlock(resolvedCurrentUser)
+                  ? 'bg-gradient-to-r from-amber-400/25 via-pink-500/25 to-rose-500/25 border-amber-300/70 text-amber-100 hover:brightness-110'
+                  : 'rose-btn-soft hover:brightness-110 border-pink-300/50'
+              }`}
+              title={`Gói hiện tại: ${activeTierMeta.name} — Bấm để xem Bảng Giá 4 Cấp Độ × 3 Gói & Quyền VIP Full`}
             >
               <span>{activeTierMeta.icon}</span>
-              <span>{activeTierMeta.name}</span>
+              <span>{hasVipFullSystemUnlock(resolvedCurrentUser) ? 'VIP Full' : activeTierMeta.name}</span>
             </button>
 
-            {/* 0.72. Full-System Auto-Read Toggle (Learning Audio Helper — Visible to ALL Learners!) */}
-            <button
-              type="button"
-              data-header-autoread-btn="true"
-              aria-pressed={Boolean(autoReadSnap.enabled)}
-              onClick={() => {
-                const next = toggleGlobalAutoRead();
-                addToast?.(
-                  next ? '🔊 Đã bật Đọc Tự Động toàn hệ thống!' : '🔇 Đã tạm tắt Đọc Tự Động.',
-                  'info'
-                );
-              }}
-              className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                autoReadSnap.enabled
-                  ? 'bg-emerald-500/20 border-emerald-300/60 text-emerald-100 hover:bg-emerald-500/30'
-                  : 'bg-[#1b1033]/70 border-pink-300/35 text-slate-300 hover:text-white'
-              }`}
-              title={
-                autoReadSnap.enabled
-                  ? 'Đọc Tự Động toàn hệ thống ĐANG BẬT (tự đọc từ vựng, chữ cái, lý thuyết, đề thi) — bấm để tắt'
-                  : 'Bấm để bật Đọc Tự Động toàn hệ thống'
-              }
-            >
-              {autoReadSnap.enabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-              ) : (
-                <VolumeX className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              )}
-              <span className="hidden lg:inline">{autoReadSnap.enabled ? 'Tự Đọc' : 'Tắt Đọc'}</span>
-            </button>
-
-            {/* 0.8. Direct 1-Tap 20 Backdrops & Visual FX Picker Popover (Admin System Setting Only) */}
-            {canAccessSystemOps && (
-              <div className="relative">
-                <button
-                  type="button"
-                  data-header-quick-backdrop-btn="true"
-                  aria-expanded={isBackdropPopoverOpen}
-                  onClick={() => {
-                    setIsToolsFolderOpen(false);
-                    setIsQuickAudioOpen(false);
-                    setIsBackdropPopoverOpen((prev) => !prev);
-                  }}
-                  className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                    isBackdropPopoverOpen
-                      ? 'rose-btn-primary'
-                      : 'bg-[#1b1033]/70 border-pink-300/45 text-pink-100 hover:text-white hover:border-pink-300/80'
-                  }`}
-                  title="Chọn ngay 1 trong 20 Bộ Nền Nghệ Thuật & Hiệu Ứng Toàn Hệ Thống"
-                >
-                  <span>🎨</span>
-                  <span className="hidden lg:inline">20 Nền</span>
-                </button>
-
-                {isBackdropPopoverOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40 bg-slate-950/45 sm:bg-transparent" onClick={() => setIsBackdropPopoverOpen(false)} />
-                    <div
-                      data-header-backdrop-popover="true"
-                      className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[360px] max-w-[96vw] max-h-[80dvh] overflow-y-auto custom-scrollbar mx-auto z-[95] rounded-2xl sm:rounded-3xl bg-[#150c2b]/96 border border-pink-300/55 shadow-2xl p-3.5 space-y-3 animate-fadeIn"
-                    >
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-pink-300/20">
-                        <span className="text-xs font-black text-pink-100 flex items-center gap-1.5">
-                          <span>🎨</span>
-                          <span>20 Bộ Nền Nghệ Thuật &amp; Hiệu Ứng</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsBackdropPopoverOpen(false)}
-                          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-pink-100 cursor-pointer"
-                        >
-                          Đóng
-                        </button>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="text-[10px] font-bold text-pink-200/85">✨ Chế độ Hiệu Ứng Vào &amp; Lấp Lánh:</div>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {VISUAL_FX_MODES.map((m) => {
-                            const active = visualCfg.fxMode === m.id;
-                            return (
-                              <button
-                                key={m.id}
-                                type="button"
-                                title={m.desc}
-                                onClick={() => {
-                                  const applied = applyVisualStudioToDocument({ fxMode: m.id }, { persistUser: true });
-                                  setVisualCfg(applied);
-                                  addToast?.(`${m.icon} Hiệu ứng toàn hệ thống: "${m.label}"!`, 'success');
-                                }}
-                                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
-                                  active
-                                    ? 'rose-btn-primary'
-                                    : 'bg-[#1f133b]/80 border-pink-300/25 text-pink-100 hover:border-pink-300/60'
-                                }`}
-                              >
-                                {m.icon} {m.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {BACKDROP_CLARITY_MODES.map((cm) => {
-                          const active = visualCfg.backdropClarity === cm.id;
-                          return (
-                            <button
-                              key={cm.id}
-                              type="button"
-                              title={cm.desc}
-                              onClick={() => {
-                                const applied = applyVisualStudioToDocument({ backdropClarity: cm.id }, { persistUser: true });
-                                setVisualCfg(applied);
-                                addToast?.(`${cm.icon} Đã bật "${cm.label}"!`, 'success');
-                              }}
-                              className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border text-center cursor-pointer transition ${
-                                active
-                                  ? 'bg-pink-500/30 border-pink-300 text-white'
-                                  : 'bg-[#1f133b]/80 border-pink-300/20 text-pink-100/80 hover:border-pink-300/50'
-                              }`}
-                            >
-                              {cm.icon} {cm.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-bold text-pink-200/85">
-                          <span>🌌 Chọn 1 trong 20 Bộ Nền (áp dụng tức thì):</span>
-                          <span className="text-pink-300 font-black">20/20 mở sẵn</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
-                          {KAWAII_BACKDROPS_CATALOG.map((bg) => {
-                            const active = visualCfg.effectiveBackdropId === bg.id;
-                            return (
-                              <button
-                                key={bg.id}
-                                type="button"
-                                onClick={() => {
-                                  const applied = applyVisualStudioToDocument(
-                                    { userBackdropId: bg.id, backdropClarity: 'crisp' },
-                                    { persistUser: true }
-                                  );
-                                  setVisualCfg(applied);
-                                  addToast?.(`${bg.icon} Đã đổi nền sang "${bg.name}"!`, 'success');
-                                }}
-                                className={`px-2.5 py-2 rounded-xl text-[10.5px] font-bold border text-left flex items-center gap-2 cursor-pointer truncate transition ${
-                                  active
-                                    ? 'bg-pink-500/30 border-pink-300 text-white shadow'
-                                    : 'bg-[#1f133b]/75 border-pink-300/20 text-pink-100/90 hover:border-pink-300/60 hover:text-white'
-                                }`}
-                              >
-                                <span
-                                  className="h-4 w-4 rounded-full shrink-0 border border-white/70 shadow-sm"
-                                  style={{ background: bg.previewSwatch || '#f472b6' }}
-                                />
-                                <span className="truncate">
-                                  #{String(bg.number).padStart(2, '0')} {bg.name}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+            {/* Show Zoom badge inline ONLY when actively inside a live Zoom class */}
+            {zoomInClass && (
+              <button
+                type="button"
+                data-header-zoom-btn="true"
+                onClick={handleOpenZoomSafe}
+                className="inline-flex h-8 sm:h-9 px-2.5 rounded-xl sm:rounded-2xl text-[11px] font-black bg-emerald-500/30 border border-emerald-300 text-emerald-100 items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                title="Đang ở trong lớp Zoom — Bấm để mở lại toàn màn hình"
+              >
+                <Video className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                <span className="hidden lg:inline">Đang Học Zoom</span>
+              </button>
             )}
 
-            {/* 0.9. Live Zoom Classroom Button (Shown inline on sm+; tucked inside Tiện Ích on narrow phones for ultra-clean top bar!) */}
-            <button
-              type="button"
-              data-header-zoom-btn="true"
-              onClick={handleOpenZoomSafe}
-              className={`hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                zoomInClass
-                  ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100'
-                  : zoomLiveCount > 0
-                    ? 'rose-btn-soft text-pink-100 hover:text-white'
-                    : 'bg-[#1b1033]/70 border-pink-300/35 text-pink-100 hover:text-white hover:border-pink-300/75'
-              }`}
-              title={
-                zoomInClass
-                  ? 'Đang ở trong lớp Zoom — Bấm để mở toàn màn hình'
-                  : zoomCanHost
-                    ? 'Mở Phòng Học Zoom (Quyền Giáo viên / Admin / Minh Anh), Bảng Trắng & Ghi Chú'
-                    : 'Tham gia lớp học Zoom đang mở cùng Giáo viên'
-              }
-              aria-label="Phòng học Zoom trực tuyến"
-            >
-              <Video className={`h-3.5 w-3.5 shrink-0 ${zoomInClass ? 'text-emerald-300' : 'text-cyan-300'}`} />
-              <span className="hidden lg:inline">{zoomInClass ? 'Đang Học Zoom' : 'Zoom'}</span>
-              {(zoomInClass || zoomLiveCount > 0) && (
-                <span className={`absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full text-white text-[8.5px] font-black leading-none text-center border border-slate-950 ${zoomInClass ? 'bg-emerald-500' : 'bg-cyan-500'}`}>
-                  {zoomInClass ? '●' : zoomLiveCount}
-                </span>
-              )}
-            </button>
-
-            {/* 1. Global Real-Time Community Chat (Shown inline on sm+; tucked inside Tiện Ích on narrow phones!) */}
-            <button
-              type="button"
-              data-header-community-chat-btn="true"
-              onClick={() => {
-                setChatUnreadCount(0);
-                window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
-              }}
-              className="hidden sm:inline-flex relative h-9 px-3 rounded-2xl text-[11px] font-black bg-[#1b1033]/70 border border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80 transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap"
-              title="Mở Kênh Chat Chung Toàn Hệ Thống (Học viên, Phụ huynh & Mời chơi 2–6 người)"
-              aria-label="Kênh Chat Chung"
-            >
-              <MessageCircle className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-              <span>Chat Chung</span>
-              {chatUnreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] px-1 py-[1px] rounded-full bg-rose-500 text-white text-[8.5px] font-black leading-none text-center border border-white">
-                  {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
-                </span>
-              )}
-            </button>
-
-            {/* 1.2. Ultra-Detailed Live Web Notification Bell (Always visible on Mobile & Desktop!) */}
+            {/* 3. Live Web Notification Bell */}
             <NotificationBellButton compact />
 
-            {/* 2. Live Study Clock Badge (Only shown inline when timer is actively ticking; otherwise tucked inside Tiện Ích!) */}
+            {/* Live Study Clock Badge ONLY while timer is actively running */}
             {isTimerActive && <HeaderStudyClockButton />}
 
-            {/* 3. User Profile + Live Learner Identity + Stars / Streak */}
+            {/* 4. User Profile + Stars / Streak */}
             {onOpenUserProfile && (
               <button
                 type="button"
@@ -883,7 +679,7 @@ export const Header = memo(function Header({
                 title={`Hồ sơ của ${learner.fullName} — Sao thành tích & Chuỗi ngày học`}
               >
                 {learner.hasRealUser && (
-                  <span className="hidden lg:inline-flex items-center gap-1 pr-1.5 border-r border-white/15 text-pink-100 max-w-[116px] truncate">
+                  <span className="hidden lg:inline-flex items-center gap-1 pr-1.5 border-r border-white/15 text-pink-100 max-w-[108px] truncate">
                     <span className="shrink-0">{learner.avatar}</span>
                     <span className="truncate">{learner.shortName}</span>
                   </span>
@@ -899,47 +695,7 @@ export const Header = memo(function Header({
               </button>
             )}
 
-            {/* 3.5. 1-Tap System-Wide Automatic Autopilot Toggle (Admin & Minh Anh ONLY; tucked in Tiện Ích on narrow phones) */}
-            {canAccessSystemOps && (
-              <button
-                type="button"
-                data-header-autopilot-btn="true"
-                aria-pressed={Boolean(autopilotCfg.masterEnabled)}
-                onClick={() => {
-                  const next = toggleMasterAutopilot();
-                  setAutopilotCfg(next);
-                  addToast?.(
-                    next.masterEnabled
-                      ? '⚡ Đã bật Tự Động Hóa Toàn Hệ Thống (Tự đọc, Tự chuyển câu/trang, Tự bật Mic đối thoại, Tự chống lag)!'
-                      : '⏸️ Đã chuyển sang chế độ điều khiển thủ công.',
-                    'info'
-                  );
-                }}
-                className={`hidden sm:inline-flex h-9 px-2.5 rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
-                  autopilotCfg.masterEnabled
-                    ? 'bg-gradient-to-r from-emerald-500/30 to-cyan-500/30 border-emerald-300/70 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]'
-                    : 'bg-slate-900/90 border-white/15 text-slate-400 hover:text-white'
-                }`}
-                title={
-                  autopilotCfg.masterEnabled
-                    ? 'Chế độ Automatic Toàn Hệ Thống ĐANG BẬT (giảm tối đa thao tác) — Bấm để tạm tắt'
-                    : 'Bấm để bật Tự Động Toàn Hệ Thống (tự đọc, tự chuyển trang/câu, tự bật mic)'
-                }
-                aria-label="Bật tắt chế độ tự động toàn hệ thống"
-              >
-                <Zap className={`h-3.5 w-3.5 shrink-0 ${autopilotCfg.masterEnabled ? 'text-emerald-300 fill-emerald-300' : 'text-slate-400'}`} />
-                <span className="hidden lg:inline">{autopilotCfg.masterEnabled ? 'Auto' : 'Thủ công'}</span>
-              </button>
-            )}
-
-            {/* 3.8. 1-Click Dual Theme Switcher (Admin System Setting Only — hidden on student accounts!) */}
-            {canAccessSystemOps && (
-              <div className="hidden sm:inline-flex">
-                <ThemeModeToggle variant="pill" addToast={addToast} />
-              </div>
-            )}
-
-            {/* 4. Collapsible Popover: "Tiện Ích" (Clean 36×36 icon on phones, labeled pill on sm+) */}
+            {/* 5. Consolidated "Tiện Ích" Popover (Holds Note, Tân Xuân 2027, Tự Đọc, Zoom, Chat Chung, Cổng GV/PH, Kho Menu & Cài Đặt!) */}
             <div className="relative">
               <button
                 type="button"
@@ -947,6 +703,7 @@ export const Header = memo(function Header({
                 aria-expanded={isToolsFolderOpen}
                 onClick={() => {
                   setIsQuickAudioOpen(false);
+                  setIsStagePickerOpen(false);
                   setIsToolsFolderOpen((prev) => !prev);
                 }}
                 className={`relative inline-flex h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-xl sm:rounded-2xl text-[11px] font-black border transition items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 touch-manipulation whitespace-nowrap ${
@@ -954,17 +711,13 @@ export const Header = memo(function Header({
                     ? 'rose-btn-primary shadow-md'
                     : 'bg-[#1b1033]/70 border-pink-300/40 text-pink-100 hover:text-white hover:border-pink-300/80'
                 }`}
-                title={
-                  canAccessSystemOps
-                    ? 'Mở bảng Tiện Ích & Cài Đặt Hệ Thống (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Thu gọn, Cập nhật, Khóa bé)'
-                    : 'Mở bảng Tiện Ích Học Tập & Cập Nhật (Đồng hồ 3D, Tìm nhanh, Giọng đọc, Cập nhật App)'
-                }
+                title="Mở bảng Tiện Ích Gọn (Note, Tân Xuân, Tự Đọc, Chat Chung, Zoom, Tìm nhanh, Giọng đọc & Menu)"
                 aria-label="Mở tiện ích nhanh"
               >
                 <SlidersHorizontal className={`h-4 w-4 sm:h-3.5 sm:w-3.5 shrink-0 ${isToolsFolderOpen ? 'text-white' : 'text-pink-300'}`} />
                 <span className="hidden sm:inline">Tiện Ích</span>
                 <ChevronDown className={`hidden sm:inline h-3 w-3 opacity-80 transition-transform ${isToolsFolderOpen ? 'rotate-180' : ''}`} />
-                {(updateState.hasUpdate || (canAccessSystemOps && isChildLocked) || aiReminderCount > 0) && (
+                {(updateState.hasUpdate || chatUnreadCount > 0 || (canAccessSystemOps && isChildLocked) || aiReminderCount > 0) && (
                   <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-slate-950 ${canAccessSystemOps && isChildLocked ? 'bg-amber-400' : updateState.hasUpdate ? 'bg-emerald-400' : 'bg-rose-400'}`} />
                 )}
               </button>
@@ -974,7 +727,7 @@ export const Header = memo(function Header({
                   <div className="fixed inset-0 z-40 bg-slate-950/50 sm:bg-transparent" onClick={() => setIsToolsFolderOpen(false)} />
                   <div
                     data-header-tools-folder-panel="true"
-                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[340px] max-w-[96vw] max-h-[78dvh] overflow-y-auto custom-scrollbar mx-auto z-[90] rounded-2xl sm:rounded-3xl bg-[#110c2b]/98 border border-amber-300/45 shadow-2xl p-3 sm:p-3.5 space-y-2.5 animate-fadeIn"
+                    className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[calc(env(safe-area-inset-top,0px)+62px)] sm:top-full sm:mt-2 sm:w-[356px] max-w-[96vw] max-h-[82dvh] overflow-y-auto custom-scrollbar mx-auto z-[90] rounded-2xl sm:rounded-3xl bg-[#110c2b]/98 border border-amber-300/45 shadow-2xl p-3 sm:p-3.5 space-y-2.5 animate-fadeIn"
                   >
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
                       <span className="text-xs font-black text-amber-200 flex items-center gap-1.5">
@@ -986,15 +739,77 @@ export const Header = memo(function Header({
                       </span>
                     </div>
 
-                    {/* Mobile-Only Quick Access Row (Zoom & Chat Chung; Theme toggle strictly Admin-only!) */}
-                    <div className="grid grid-cols-2 sm:hidden gap-1.5">
+                    {/* Moved from Top Header to Keep Header Ultra-Clean: Note, Tân Xuân 2027, Tự Đọc, Zoom, Chat Chung & Role Portals */}
+                    <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/10">
+                      <QuickNoteShortcutButton variant="header" />
+                      <NewYearThemeTogglePill
+                        onToggle={(next) =>
+                          addToast?.(
+                            next
+                              ? '🧧 Đã bật Chủ Đề Năm Mới 2027 toàn hệ thống!'
+                              : '✨ Đã tạm tắt trang trí Năm Mới 2027.',
+                            'info'
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        data-header-autoread-btn="true"
+                        aria-pressed={Boolean(autoReadSnap.enabled)}
+                        onClick={() => {
+                          const next = toggleGlobalAutoRead();
+                          addToast?.(
+                            next ? '🔊 Đã bật Đọc Tự Động toàn hệ thống!' : '🔇 Đã tạm tắt Đọc Tự Động.',
+                            'info'
+                          );
+                        }}
+                        className={`inline-flex h-8 px-2.5 rounded-xl text-[10.5px] font-black border transition items-center gap-1 cursor-pointer ${
+                          autoReadSnap.enabled
+                            ? 'bg-emerald-500/20 border-emerald-300/60 text-emerald-100'
+                            : 'bg-slate-900/90 border-white/15 text-slate-300'
+                        }`}
+                      >
+                        {autoReadSnap.enabled ? <Volume2 className="h-3.5 w-3.5 text-emerald-300" /> : <VolumeX className="h-3.5 w-3.5 text-slate-400" />}
+                        <span>{autoReadSnap.enabled ? 'Tự Đọc: BẬT' : 'Tự Đọc: TẮT'}</span>
+                      </button>
+                      {(resolvedCurrentUser?.role === 'teacher' || resolvedCurrentUser?.role === 'admin') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            navigateSafe('teacher_portal', 'Mở Cổng Giáo Viên');
+                          }}
+                          className="inline-flex h-8 px-2.5 rounded-xl text-[10.5px] font-black bg-cyan-500/20 border border-cyan-300/50 text-cyan-100 items-center gap-1 cursor-pointer"
+                        >
+                          <span>👩‍🏫</span>
+                          <span>Cổng GV</span>
+                        </button>
+                      )}
+                      {(resolvedCurrentUser?.role === 'parent' || resolvedCurrentUser?.role === 'admin') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsToolsFolderOpen(false);
+                            navigateSafe('parent_portal', 'Mở Cổng Phụ Huynh');
+                          }}
+                          className="inline-flex h-8 px-2.5 rounded-xl text-[10.5px] font-black bg-pink-500/20 border border-pink-300/50 text-pink-100 items-center gap-1 cursor-pointer"
+                        >
+                          <span>👨‍👩‍👧</span>
+                          <span>Cổng PH</span>
+                        </button>
+                      )}
+                      {canAccessSystemOps && <ThemeModeToggle variant="pill" addToast={addToast} />}
+                    </div>
+
+                    {/* Communication & Quick Launcher Row (Zoom + Chat Chung + All-Apps Menu) */}
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           setIsToolsFolderOpen(false);
-                          openGlobalZoomClassroom();
+                          handleOpenZoomSafe();
                         }}
-                        className="py-2 px-2.5 rounded-xl bg-cyan-500/20 border border-cyan-300/45 text-cyan-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 px-2.5 rounded-xl bg-cyan-500/18 hover:bg-cyan-500/28 border border-cyan-300/45 text-cyan-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Video className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
                         <span>Lớp Zoom{zoomLiveCount > 0 ? ` (${zoomLiveCount})` : ''}</span>
@@ -1006,16 +821,22 @@ export const Header = memo(function Header({
                           setChatUnreadCount(0);
                           window.dispatchEvent(new CustomEvent('kids-open-community-chat', { detail: { channel: 'general' } }));
                         }}
-                        className="py-2 px-2.5 rounded-xl bg-amber-500/20 border border-amber-300/45 text-amber-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="py-2 px-2.5 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-300/45 text-amber-100 text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <MessageCircle className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                         <span>Chat Chung{chatUnreadCount > 0 ? ` (${chatUnreadCount})` : ''}</span>
                       </button>
-                      {canAccessSystemOps && (
-                        <div className="col-span-2 flex justify-center">
-                          <ThemeModeToggle variant="pill" addToast={addToast} />
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsToolsFolderOpen(false);
+                          setIsLauncherOpen(true);
+                        }}
+                        className="col-span-2 py-2 px-2.5 rounded-xl bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-cyan-500/20 border border-pink-300/45 text-white text-[10.5px] font-black flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5 text-pink-300 shrink-0" />
+                        <span>Mở Toàn Bộ Danh Mục Chức Năng ({stageAccess.meta.shortLabel})</span>
+                      </button>
                     </div>
 
                     <div data-even-mobile="true" className="grid grid-cols-2 gap-2">
@@ -1656,17 +1477,6 @@ export const Header = memo(function Header({
                 </>
               )}
             </div>
-
-            {/* 5. All-in-One App Launcher Button (Desktop/Tablet; Mobile uses Bottom Dock 'Tất Cả') */}
-            <button
-              type="button"
-              onClick={() => setIsLauncherOpen(true)}
-              className="hidden md:inline-flex h-9 items-center gap-1 px-3 rounded-2xl bg-gradient-to-r from-pink-500/25 via-purple-500/25 to-cyan-500/25 border border-pink-300/45 text-white text-[11px] font-black shadow-sm hover:brightness-110 transition cursor-pointer whitespace-nowrap shrink-0"
-              title="Mở Menu Tất Cả Chức Năng & Cài Đặt"
-            >
-              <LayoutGrid className="h-3.5 w-3.5 text-pink-300 shrink-0" />
-              <span>Menu</span>
-            </button>
           </div>
         </div>
       </header>

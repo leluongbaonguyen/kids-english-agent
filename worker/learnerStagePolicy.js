@@ -12,6 +12,21 @@
  *      -> Executive Career & Global Studio; 100% Theory UNLOCKED + 1,000 Scenarios, Connected Speech, Cert Exams & CSC Study Abroad.
  */
 
+export const ALL_PLATFORM_TABS = Object.freeze([
+  'home', 'phonetics', 'flashcards', 'poster', 'detailed_path',
+  'english_theory', 'english_exams', 'exam_guide',
+  'chinese_dict', 'chinese_theory', 'chinese_writing', 'daily_scenarios',
+  'super_arena', 'memory_game', 'games', 'co_study',
+  'video_academy', 'video_composer'
+]);
+
+export const DEFAULT_STAGE_PRICES_VND = Object.freeze({
+  stage_1_kids: { basic: 0, advanced: 149000, vip_pro: 499000 },
+  stage_2_middle: { basic: 0, advanced: 199000, vip_pro: 499000 },
+  stage_3_hs_uni: { basic: 0, advanced: 249000, vip_pro: 499000 },
+  stage_4_pro_abroad: { basic: 0, advanced: 299000, vip_pro: 499000 }
+});
+
 export const STAGE_IDS = Object.freeze([
   'stage_1_kids',
   'stage_2_middle',
@@ -92,16 +107,15 @@ export const LEARNER_STAGE_DEFINITIONS = Object.freeze({
       'flashcards',
       'poster',
       'chinese_dict',
-      'detailed_path',
       'super_arena',
       'memory_game',
       'games',
       'video_academy',
       'english_theory',
-      'chinese_theory',
-      'co_study'
+      'chinese_theory'
     ],
-    hiddenNoiseTabs: ['english_exams', 'exam_guide', 'video_composer', 'daily_scenarios', 'chinese_writing'],
+    hiddenNoiseTabs: ['english_exams', 'exam_guide', 'video_composer', 'daily_scenarios', 'chinese_writing', 'detailed_path', 'co_study'],
+    defaultAllowedTools: ['tool_ai_copilot', 'tool_voice_studio', 'tool_vocab_book', 'tool_homework', 'tool_parent_report', 'tool_community_chat'],
     defaultAllowConnectedSpeech: false,
     defaultAllowWritingStudio: false,
     defaultAllowExams: false,
@@ -149,12 +163,11 @@ export const LEARNER_STAGE_DEFINITIONS = Object.freeze({
       'english_exams',
       'exam_guide',
       'super_arena',
-      'memory_game',
-      'games',
       'video_academy',
       'co_study'
     ],
-    hiddenNoiseTabs: ['poster', 'video_composer'],
+    hiddenNoiseTabs: ['poster', 'video_composer', 'memory_game', 'games'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_voice_studio', 'tool_vocab_book', 'tool_homework', 'tool_community_chat', 'tool_command_palette'],
     defaultAllowConnectedSpeech: true,
     defaultAllowWritingStudio: true,
     defaultAllowExams: true,
@@ -200,13 +213,11 @@ export const LEARNER_STAGE_DEFINITIONS = Object.freeze({
       'phonetics',
       'flashcards',
       'detailed_path',
-      'daily_scenarios',
       'video_academy',
-      'video_composer',
-      'super_arena',
-      'co_study'
+      'video_composer'
     ],
-    hiddenNoiseTabs: ['poster', 'memory_game', 'games'],
+    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena', 'daily_scenarios', 'co_study'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_google_translate', 'tool_voice_studio', 'tool_vocab_book', 'tool_zoom_classroom', 'tool_command_palette'],
     defaultAllowConnectedSpeech: true,
     defaultAllowWritingStudio: true,
     defaultAllowExams: true,
@@ -252,12 +263,10 @@ export const LEARNER_STAGE_DEFINITIONS = Object.freeze({
       'phonetics',
       'video_academy',
       'video_composer',
-      'chinese_writing',
-      'flashcards',
-      'detailed_path',
-      'co_study'
+      'flashcards'
     ],
-    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena'],
+    hiddenNoiseTabs: ['poster', 'memory_game', 'games', 'super_arena', 'detailed_path', 'chinese_writing', 'co_study'],
+    defaultAllowedTools: ['tool_mistake_notebook', 'tool_ai_copilot', 'tool_bilingual_dict', 'tool_google_translate', 'tool_voice_studio', 'tool_zoom_classroom', 'tool_community_chat', 'tool_command_palette'],
     defaultAllowConnectedSpeech: true,
     defaultAllowWritingStudio: true,
     defaultAllowExams: true,
@@ -397,6 +406,7 @@ export function normalizeStagePermissions(stageId, rawPerms = {}, globalStagePol
     allowScenarios: src.allowScenarios !== undefined ? Boolean(src.allowScenarios) : Boolean(def.defaultAllowScenarios),
     allowStudyAbroad: src.allowStudyAbroad !== undefined ? Boolean(src.allowStudyAbroad) : Boolean(def.defaultAllowStudyAbroad),
     allowVideoComposer: src.allowVideoComposer !== undefined ? Boolean(src.allowVideoComposer) : Boolean(def.defaultAllowVideoComposer),
+    parentSafeLock: Boolean(src.parentSafeLock),
     managedBy: String(src.managedBy || ''),
     managedRole: String(src.managedRole || ''),
     updatedAt: src.updatedAt || null
@@ -408,19 +418,24 @@ export function evaluateStageAccessSnapshot({
   learnerStage = 'stage_1_kids',
   age = 6,
   ageGroup = '',
+  subscriptionTier = 'basic',
+  vipFullAllModules = false,
   stagePermissions = {},
   globalStagePolicies = null
 } = {}) {
   const cleanRole = String(role || 'student').toLowerCase();
   const isStaff = cleanRole === 'admin' || cleanRole === 'teacher';
+  const cleanTier = String(subscriptionTier || 'basic').trim().toLowerCase();
+  const isVipFullUnlock = cleanRole === 'admin' || cleanTier === 'vip_pro' || cleanTier === 'vip';
   const stage = sanitizeLearnerStage(learnerStage, age, ageGroup);
   const def = LEARNER_STAGE_DEFINITIONS[stage];
   const policy = (globalStagePolicies && globalStagePolicies[stage]) || DEFAULT_ADMIN_STAGE_POLICIES[stage];
   const perms = normalizeStagePermissions(stage, stagePermissions, globalStagePolicies);
 
-  // Full theory is ALWAYS open for Stages 2, 3, 4 (unless explicitly downgraded by Admin) & Staff!
+  // Full theory is ALWAYS open for Stages 2, 3, 4, Staff, OR VIP Pro Master Pass (unless parent explicitly turned on parentSafeLock!)
   const isFullTheoryOpen =
     isStaff ||
+    (isVipFullUnlock && !perms.parentSafeLock) ||
     perms.theoryMode === 'full_theory' ||
     (stage !== 'stage_1_kids' && perms.theoryMode !== 'kids_alphabet_only' && perms.theoryMode !== 'custom_domains');
 
@@ -452,9 +467,11 @@ export function evaluateStageAccessSnapshot({
     for (const id of perms.unlockedZhDomains) allowedZhDomains.add(id);
   }
 
-  const baseTabs = Array.isArray(policy?.allowedTabs) && policy.allowedTabs.length > 0
-    ? policy.allowedTabs
-    : def.defaultAllowedTabs;
+  const baseTabs = isVipFullUnlock && vipFullAllModules
+    ? ALL_PLATFORM_TABS
+    : (Array.isArray(policy?.allowedTabs) && policy.allowedTabs.length > 0
+      ? policy.allowedTabs
+      : def.defaultAllowedTabs);
   const visibleTabs = new Set(baseTabs);
   if (perms.allowWritingStudio) visibleTabs.add('chinese_writing');
   if (perms.allowExams) {
@@ -474,16 +491,21 @@ export function evaluateStageAccessSnapshot({
     stage,
     meta: def,
     permissions: perms,
-    isKidsRestrictedStage: !isStaff && stage === 'stage_1_kids',
+    subscriptionTier: isVipFullUnlock ? 'vip_pro' : cleanTier,
+    isVipFullUnlock,
+    canSwitchAllStages: isStaff || cleanRole === 'parent' || isVipFullUnlock,
+    vipFullAllModules: Boolean(isVipFullUnlock && vipFullAllModules),
+    isKidsRestrictedStage: !isStaff && !(isVipFullUnlock && !perms.parentSafeLock) && stage === 'stage_1_kids',
     isFullTheoryOpen,
     allowedEnDomainIds: Array.from(allowedEnDomains),
     allowedZhDomainIds: Array.from(allowedZhDomains),
     visibleTabs: Array.from(visibleTabs),
     hiddenNoiseTabs: def.hiddenNoiseTabs.filter((t) => !visibleTabs.has(t)),
-    allowConnectedSpeech: isStaff || stage !== 'stage_1_kids' || Boolean(perms.allowConnectedSpeech) || isFullTheoryOpen,
-    allowWritingStudio: isStaff || stage !== 'stage_1_kids' || Boolean(perms.allowWritingStudio) || perms.theoryMode === 'kids_foundation_plus' || isFullTheoryOpen,
-    allowExams: isStaff || stage !== 'stage_1_kids' || Boolean(perms.allowExams),
-    allowScenarios: isStaff || stage !== 'stage_1_kids' || Boolean(perms.allowScenarios),
-    allowStudyAbroad: isStaff || stage === 'stage_3_hs_uni' || stage === 'stage_4_pro_abroad' || Boolean(perms.allowStudyAbroad)
+    allowedTools: isVipFullUnlock && vipFullAllModules ? null : (def.defaultAllowedTools || []),
+    allowConnectedSpeech: isStaff || isVipFullUnlock || stage !== 'stage_1_kids' || Boolean(perms.allowConnectedSpeech) || isFullTheoryOpen,
+    allowWritingStudio: isStaff || isVipFullUnlock || stage !== 'stage_1_kids' || Boolean(perms.allowWritingStudio) || perms.theoryMode === 'kids_foundation_plus' || isFullTheoryOpen,
+    allowExams: isStaff || isVipFullUnlock || stage !== 'stage_1_kids' || Boolean(perms.allowExams),
+    allowScenarios: isStaff || isVipFullUnlock || stage !== 'stage_1_kids' || Boolean(perms.allowScenarios),
+    allowStudyAbroad: isStaff || isVipFullUnlock || stage === 'stage_3_hs_uni' || stage === 'stage_4_pro_abroad' || Boolean(perms.allowStudyAbroad)
   };
 }

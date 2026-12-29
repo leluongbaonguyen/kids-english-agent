@@ -46,6 +46,7 @@ import {
   subscribeSubscriptionState,
   getEffectiveUserTier,
   isAdminUnrestricted,
+  setVipShowAllModulesPref,
   evaluateModuleRouteAccess
 } from '../services/subscriptionTierEngine.js';
 import {
@@ -520,9 +521,7 @@ function SystemVerticalSidebarInner({
       const scoped = group.items.filter((item) => {
         if (item.minhAnhOnly && !canUseDailyPlanner) return false;
         if (Array.isArray(item.allowedRoles) && !item.allowedRoles.includes(userRole)) return false;
-        if (userRole === 'student' || stageAccess.isPreviewingStage) {
-          if (!stageAccess.canViewTab(item.id)) return false;
-        }
+        if (!stageAccess.vipFullAllModulesMode && !stageAccess.canViewTab(item.id)) return false;
         return true;
       });
       const matched = normalizedQuery
@@ -538,14 +537,17 @@ function SystemVerticalSidebarInner({
   }, [canUseDailyPlanner, normalizedQuery, currentUser?.role, stageAccess]);
 
   const filteredToolItems = useMemo(() => {
-    if (!normalizedQuery) return toolItems;
-    return toolItems.filter(
+    const scoped = stageAccess.vipFullAllModulesMode
+      ? toolItems
+      : toolItems.filter((item) => stageAccess.canViewTool(item.id));
+    if (!normalizedQuery) return scoped;
+    return scoped.filter(
       (item) =>
         normalizeSearchText(item.label).includes(normalizedQuery) ||
         normalizeSearchText(item.desc).includes(normalizedQuery) ||
         normalizeSearchText('siêu công cụ tiện ích').includes(normalizedQuery)
     );
-  }, [toolItems, normalizedQuery]);
+  }, [toolItems, normalizedQuery, stageAccess]);
 
   const filteredSystemItems = useMemo(() => {
     const scoped = systemItems.filter((item) => !item.systemOpsOnly || canAccessSystemOps);
@@ -616,10 +618,10 @@ function SystemVerticalSidebarInner({
           {!isCompactRail && (
             <div className="min-w-0">
               <div className="text-[13.5px] font-black font-heading text-white leading-tight truncate system-vsidebar-title">
-                {canAccessSystemOps ? 'Menu Hệ Thống' : 'Menu Học Tập'}
+                {stageAccess.meta.icon} {stageAccess.meta.shortLabel}
               </div>
               <div className="text-[9.5px] font-bold text-pink-200/85 leading-tight mt-0.5 whitespace-nowrap system-vsidebar-subtitle">
-                {totalVisibleFunctions} chức năng
+                {stageAccess.vipFullAllModulesMode ? `👑 VIP Full · ${totalVisibleFunctions} mục` : `Gọn sạch · ${totalVisibleFunctions} mục`}
               </div>
             </div>
           )}
@@ -649,9 +651,34 @@ function SystemVerticalSidebarInner({
         </div>
       </div>
 
-      {/* 2. Pinned Account Strip + Instant Search Filter (Expanded / Mobile Drawer only) */}
+      {/* 2. Pinned Account Strip + VIP Full-All Toggle + Instant Search Filter */}
       {!isCompactRail && (
         <div className="shrink-0 px-3 pt-2.5 pb-2 space-y-2 border-b border-white/[0.07] system-vsidebar-subbar">
+          {stageAccess.isVipFullUnlock && (
+            <button
+              type="button"
+              data-sidebar-vip-full-toggle="true"
+              onClick={() => {
+                const next = setVipShowAllModulesPref(!stageAccess.vipFullAllModulesMode);
+                addToast?.(
+                  next
+                    ? '👑 VIP Pro: Đã mở hiện FULL 100% toàn bộ 4 cấp độ trên Menu!'
+                    : '🎯 Đã ẩn các mục không dùng — chỉ hiện đúng cấp độ hiện tại.',
+                  'success'
+                );
+              }}
+              className={`w-full px-2.5 py-1.5 rounded-xl border text-[10.5px] font-black flex items-center justify-between gap-2 cursor-pointer transition ${
+                stageAccess.vipFullAllModulesMode
+                  ? 'bg-gradient-to-r from-amber-400 to-pink-400 text-slate-950 border-white'
+                  : 'bg-amber-500/15 border-amber-300/45 text-amber-100 hover:bg-amber-500/25'
+              }`}
+            >
+              <span>👑 VIP Full Tất Cả</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[9px]">
+                {stageAccess.vipFullAllModulesMode ? 'FULL 100%' : 'GỌN CẤP'}
+              </span>
+            </button>
+          )}
           {/* Compact Profile & Live Metrics Card */}
           <button
             type="button"
