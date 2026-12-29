@@ -20,7 +20,8 @@ import {
   Flame,
   Star,
   Droplets,
-  ShieldCheck
+  ShieldCheck,
+  MapPin
 } from 'lucide-react';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
@@ -764,6 +765,24 @@ export default function MobileNativeHomeApp({
                 </span>
               </span>
               <ArrowRight className="w-4 h-4 text-emerald-300 shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              data-mobile-minhanh-gps-pill="true"
+              onClick={() => onNavigateTab?.('iphone_gps')}
+              className="mob-app-card w-full px-3.5 py-2.5 rounded-[18px] border border-cyan-400/55 bg-cyan-950/35 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-400 text-slate-950 flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4" strokeWidth={2.5} />
+                </span>
+                <span className="text-left min-w-0">
+                  <span className="block text-[12px] font-black text-cyan-100 truncate">📍 Giả Lập Vị Trí GPS iPhone (Bản Đồ)</span>
+                  <span className="block text-[10px] text-cyan-200/85 truncate">Locate Here · Joystick 8 hướng · Lộ trình .GPX Apple</span>
+                </span>
+              </span>
+              <ArrowRight className="w-4 h-4 text-cyan-300 shrink-0" />
             </button>
 
             <button

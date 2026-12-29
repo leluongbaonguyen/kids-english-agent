@@ -45,6 +45,13 @@ import {
   resolveProfileTarget,
   buildIosMobileConfigXml
 } from './iosAdblockEngine.js';
+import {
+  IOS_GPS_QUICK_PLACES,
+  parseCoordinateInput,
+  buildAppleGpxXml,
+  buildIphoneGpsBridgePythonScript,
+  buildWindowsOneClickBatScript
+} from './iosGpsSimulatorEngine.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -56,7 +63,7 @@ const SECURITY_HEADERS = {
   'Permissions-Policy': 'geolocation=(), payment=(), usb=()',
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   'X-Firewall-Shield': SUPER_WAF_VERSION,
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss: https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' wss: https: http://127.0.0.1:* http://localhost:*; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 const CORS_HEADERS = {
@@ -3085,6 +3092,141 @@ export default {
       } catch (err) {
         const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
         return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'iOS AdBlock API error' }, status, reqHeaders);
+      }
+    }
+
+    // 4D. iPhone Apple Developer GPS Simulator & GPX Studio API (Strictly Nguyễn Ngọc Minh Anh & Admin ONLY!)
+    if (url.pathname.startsWith('/api/v1/ios-gps/')) {
+      try {
+        const adminStub = getAdminStub();
+        const token = extractBearerToken(request);
+        const user = token ? await adminStub.verifyToken(token) : null;
+        if (!user) {
+          return jsonResponse({ ok: false, success: false, error: 'Yêu cầu đăng nhập để mở Studio Giả Lập Vị Trí GPS iPhone.' }, 401, reqHeaders);
+        }
+        const pwdBlockGps = passwordChangeBlockedResponse(user);
+        if (pwdBlockGps) return pwdBlockGps;
+        const isAllowedGpsOwner = isMinhAnhPlannerAccount(user) || String(user.role || '').toLowerCase() === 'admin';
+        if (!isAllowedGpsOwner) {
+          return jsonResponse({ ok: false, success: false, error: 'Studio Giả Lập Vị Trí GPS iPhone dành riêng cho tài khoản Nguyễn Ngọc Minh Anh.' }, 403, reqHeaders);
+        }
+        const ownerId = 'minh_anh_iphone_gps';
+
+        if (url.pathname === '/api/v1/ios-gps/state' && method === 'GET') {
+          const data = await adminStub.getIosGpsProfile(ownerId);
+          return jsonResponse(data, 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-gps/state' && (method === 'PUT' || method === 'POST')) {
+          const body = await safeReadBody(request, 131072);
+          const data = await adminStub.updateIosGpsProfile(ownerId, body);
+          return jsonResponse(data, 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-gps/geocode' && method === 'GET') {
+          const q = (url.searchParams.get('q') || '').trim().slice(0, 160);
+          if (!q) return jsonResponse({ ok: true, results: [] }, 200, reqHeaders);
+
+          // 1) Direct coordinate or Google/Apple Maps link detection
+          const directCoord = parseCoordinateInput(q);
+          if (directCoord) {
+            return jsonResponse({
+              ok: true,
+              results: [{
+                name: `Tọa độ trực tiếp (${directCoord.lat.toFixed(6)}, ${directCoord.lng.toFixed(6)})`,
+                lat: directCoord.lat,
+                lng: directCoord.lng,
+                source: 'direct_coord'
+              }]
+            }, 200, reqHeaders);
+          }
+
+          // 2) Instant curated Vietnam & World landmark match
+          const normQ = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+          const localMatches = IOS_GPS_QUICK_PLACES.filter((p) => {
+            const normP = p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+            return normP.includes(normQ);
+          }).slice(0, 5).map((p) => ({
+            name: `${p.icon} ${p.name}`,
+            lat: p.lat,
+            lng: p.lng,
+            altitude: p.altitude,
+            source: 'curated'
+          }));
+
+          // 3) Live OpenStreetMap Nominatim lookup (compliant User-Agent + 3.5s timeout)
+          let remoteMatches = [];
+          try {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 3500);
+            const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=vi,en&q=${encodeURIComponent(q)}`;
+            const nomRes = await fetch(nomUrl, {
+              headers: { 'User-Agent': 'KidsAcademyPro-iOS-GPS-Studio/1.40 (https://kids-english-agent.leluongbaonguyen.workers.dev)' },
+              signal: ctrl.signal
+            });
+            clearTimeout(t);
+            if (nomRes.ok) {
+              const arr = await nomRes.json();
+              if (Array.isArray(arr)) {
+                remoteMatches = arr.map((r) => ({
+                  name: String(r.display_name || q).slice(0, 140),
+                  lat: Number(Number(r.lat).toFixed(6)),
+                  lng: Number(Number(r.lon).toFixed(6)),
+                  source: 'openstreetmap'
+                })).filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+              }
+            }
+          } catch {}
+
+          return jsonResponse({ ok: true, results: [...localMatches, ...remoteMatches].slice(0, 8) }, 200, reqHeaders);
+        }
+        if (url.pathname === '/api/v1/ios-gps/export.gpx' && method === 'POST') {
+          const body = await safeReadBody(request, 131072);
+          const gpx = buildAppleGpxXml({
+            waypoints: body?.waypoints,
+            speedKmh: body?.speedKmh,
+            jitterMeters: body?.jitterMeters,
+            routeName: body?.routeName || 'Kids Academy Minh Anh iPhone GPS'
+          });
+          return new Response(gpx, {
+            status: 200,
+            headers: {
+              ...CORS_HEADERS,
+              'Content-Type': 'application/gpx+xml; charset=utf-8',
+              'Content-Disposition': 'attachment; filename="KidsAcademy-MinhAnh-iPhone-GPS.gpx"',
+              'Cache-Control': 'no-store',
+              ...reqHeaders
+            }
+          });
+        }
+        if (url.pathname === '/api/v1/ios-gps/bridge.py' && method === 'GET') {
+          const pyCode = buildIphoneGpsBridgePythonScript();
+          return new Response(pyCode, {
+            status: 200,
+            headers: {
+              ...CORS_HEADERS,
+              'Content-Type': 'text/x-python; charset=utf-8',
+              'Content-Disposition': 'attachment; filename="KidsAcademy-iPhone-GPS-Bridge.py"',
+              'Cache-Control': 'no-store',
+              ...reqHeaders
+            }
+          });
+        }
+        if (url.pathname === '/api/v1/ios-gps/bridge.bat' && method === 'GET') {
+          const batCode = buildWindowsOneClickBatScript();
+          return new Response(batCode, {
+            status: 200,
+            headers: {
+              ...CORS_HEADERS,
+              'Content-Type': 'text/plain; charset=utf-8',
+              'Content-Disposition': 'attachment; filename="Bat-Cau-Noi-GPS-iPhone.bat"',
+              'Cache-Control': 'no-store',
+              ...reqHeaders
+            }
+          });
+        }
+        return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      } catch (err) {
+        const status = err?.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500;
+        return jsonResponse({ ok: false, error: status === 413 ? 'Payload quá lớn' : 'iOS GPS API error' }, status, reqHeaders);
       }
     }
 

@@ -156,6 +156,7 @@ const AdminSuperCrudStudioModal = lazyWithRetry(() => import('./components/Admin
 const AdminDashboardView = lazyWithRetry(() => import('./components/AdminDashboardView.jsx'));
 const DailyPlannerPage = lazyWithRetry(() => import('./components/DailyPlannerPage.jsx'));
 const IphoneAdBlockShieldPage = lazyWithRetry(() => import('./components/IphoneAdBlockShieldPage.jsx'));
+const IphoneFakeGpsPage = lazyWithRetry(() => import('./components/IphoneFakeGpsPage.jsx'));
 const StudyClock3DStudio = lazyWithRetry(() => import('./components/StudyClock3DStudio.jsx'));
 const CommunityChatModal = lazyWithRetry(() => import('./components/CommunityChatModal.jsx'));
 const GlobalZoomClassroomStudio = lazyWithRetry(() => import('./components/GlobalZoomClassroomStudio.jsx'));
@@ -195,7 +196,7 @@ const REMOVED_LEGACY_TABS = new Set(['review_cycles', 'zh_flip_game', 'chu-ky-on
 const sanitizeResolvedTab = (tab) => {
   if (!tab || REMOVED_LEGACY_TABS.has(tab)) return 'home';
   if (tab === 'daily_planner' && !isCurrentUserMinhAnhPlanner()) return 'home';
-  if (tab === 'iphone_adblock' && !isCurrentUserMinhAnhPlanner()) {
+  if ((tab === 'iphone_adblock' || tab === 'iphone_gps') && !isCurrentUserMinhAnhPlanner()) {
     try {
       const rawUser = window.localStorage.getItem('v5_user_info');
       const role = rawUser ? String(JSON.parse(rawUser)?.role || '').toLowerCase() : '';
@@ -1106,7 +1107,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
   const handleOpenDashboardModal = useCallback((modalType) => {
     if (!modalType) return;
-    if (activeTabRef.current === 'daily_planner' || activeTabRef.current === 'iphone_adblock') {
+    if (activeTabRef.current === 'daily_planner' || activeTabRef.current === 'iphone_adblock' || activeTabRef.current === 'iphone_gps') {
       setActiveTab('home');
     }
     setExtraModalReq({ type: modalType, nonce: Date.now() });
@@ -1123,7 +1124,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       }
       return;
     }
-    if (newTab === 'iphone_adblock' && !isMinhAnhPlannerAccount(currentUser) && currentUser?.role !== 'admin') {
+    if ((newTab === 'iphone_adblock' || newTab === 'iphone_gps') && !isMinhAnhPlannerAccount(currentUser) && currentUser?.role !== 'admin') {
       if (activeTabRef.current !== 'home') {
         setActiveTab('home');
         scrollToTop(true);
@@ -1177,7 +1178,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     } else if (activeTab === 'daily_planner' && isAuthenticated && !isMinhAnhPlannerAccount(currentUser)) {
       setActiveTab('home');
       scrollToTop(true);
-    } else if (activeTab === 'iphone_adblock' && isAuthenticated && !isMinhAnhPlannerAccount(currentUser) && currentUser?.role !== 'admin') {
+    } else if ((activeTab === 'iphone_adblock' || activeTab === 'iphone_gps') && isAuthenticated && !isMinhAnhPlannerAccount(currentUser) && currentUser?.role !== 'admin') {
       setActiveTab('home');
       scrollToTop(true);
     }
@@ -1572,13 +1573,13 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
     ? (lockedTarget?.tab && lockedTarget.tab !== 'intro' ? lockedTarget.tab : 'home')
     : (activeTab === 'daily_planner' && !canUseDailyPlanner
       ? 'home'
-      : (activeTab === 'iphone_adblock' && !canUseIphoneAdBlock ? 'home' : activeTab));
+      : ((activeTab === 'iphone_adblock' || activeTab === 'iphone_gps') && !canUseIphoneAdBlock ? 'home' : activeTab));
   const liveSysCfg = liveConfig?.systemConfig || {};
   const isMaintenanceBlocked = Boolean(liveSysCfg.maintenanceMode) && !isAdmin;
   const isCurrentModuleEnabled =
     (effectiveActiveTab !== 'daily_planner' || canUseDailyPlanner) &&
-    (effectiveActiveTab !== 'iphone_adblock' || canUseIphoneAdBlock) &&
-    (effectiveActiveTab === 'iphone_adblock' || isModuleEnabled(effectiveActiveTab, liveConfig));
+    ((effectiveActiveTab !== 'iphone_adblock' && effectiveActiveTab !== 'iphone_gps') || canUseIphoneAdBlock) &&
+    (effectiveActiveTab === 'iphone_adblock' || effectiveActiveTab === 'iphone_gps' || isModuleEnabled(effectiveActiveTab, liveConfig));
   const isAiCopilotAllowed = isModuleEnabled('ai_copilot', liveConfig) && liveSysCfg.aiEnabled !== false;
 
   // 2.5 LIVE MAINTENANCE MODE SCREEN (Triggered by Super Admin on Production)
@@ -2011,6 +2012,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
                 <SectionErrorBoundary sectionName="IphoneAdBlockShield" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
                   <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
                     <IphoneAdBlockShieldPage
+                      key={currentAccountId}
+                      addToast={addToast}
+                      onNavigateTab={handleSafeSetActiveTab}
+                    />
+                  </Suspense>
+                </SectionErrorBoundary>
+              </div>
+            ) : effectiveActiveTab === 'iphone_gps' && canUseIphoneAdBlock ? (
+              <div key={`iphone_gps_${currentAccountId}`} className="w-full route-3d-enter">
+                <SectionErrorBoundary sectionName="IphoneFakeGps" resetKey={effectiveActiveTab} onGoHome={() => handleSafeSetActiveTab('home')}>
+                  <Suspense fallback={<DashboardTabSkeleton variant="planner" />}>
+                    <IphoneFakeGpsPage
                       key={currentAccountId}
                       addToast={addToast}
                       onNavigateTab={handleSafeSetActiveTab}

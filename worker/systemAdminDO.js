@@ -62,6 +62,13 @@ import {
   sanitizeIosAdblockConfig,
   getCuratedBlocklistStats
 } from './iosAdblockEngine.js';
+import {
+  IOS_GPS_VERSION,
+  IOS_GPS_SPEED_PRESETS,
+  IOS_GPS_QUICK_PLACES,
+  sanitizeIosGpsState,
+  buildPymobiledeviceCommands
+} from './iosGpsSimulatorEngine.js';
 
 const VALID_KAWAII_BACKDROP_IDS = new Set([
   'cosmic_velvet_dream',
@@ -624,6 +631,21 @@ export class SystemAdminDO extends DurableObject {
         total_blocked INTEGER NOT NULL DEFAULT 0,
         category_hits_json TEXT NOT NULL DEFAULT '{}',
         recent_blocks_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ios_gps_profiles (
+        owner_id TEXT PRIMARY KEY,
+        current_lat REAL NOT NULL DEFAULT 10.772516,
+        current_lng REAL NOT NULL DEFAULT 106.698021,
+        current_label TEXT NOT NULL DEFAULT 'Chợ Bến Thành · Quận 1, TP.HCM',
+        altitude INTEGER NOT NULL DEFAULT 12,
+        speed_kmh REAL NOT NULL DEFAULT 18,
+        jitter_meters REAL NOT NULL DEFAULT 2,
+        map_style TEXT NOT NULL DEFAULT 'osm',
+        route_waypoints_json TEXT NOT NULL DEFAULT '[]',
+        saved_places_json TEXT NOT NULL DEFAULT '[]',
+        history_json TEXT NOT NULL DEFAULT '[]',
         updated_at TEXT NOT NULL
       );
 
@@ -4599,6 +4621,99 @@ export class SystemAdminDO extends DurableObject {
     return this._formatIosAdblockRow(updated);
   }
 
+  // ============================================================================
+  // iPHONE APPLE DEVELOPER GPS SIMULATOR & GPX ROUTE STUDIO (MINH ANH & ADMIN, v140)
+  // ============================================================================
+  _ensureIosGpsRow(ownerId = 'minh_anh_iphone_gps') {
+    const sql = this.ctx.storage.sql;
+    const owner = String(ownerId || 'minh_anh_iphone_gps').trim() || 'minh_anh_iphone_gps';
+    const existing = sql
+      .exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', owner)
+      .toArray()[0];
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT OR IGNORE INTO ios_gps_profiles
+        (owner_id, current_lat, current_lng, current_label, altitude, speed_kmh, jitter_meters, map_style, route_waypoints_json, saved_places_json, history_json, updated_at)
+       VALUES (?, 10.772516, 106.698021, 'Chợ Bến Thành · Quận 1, TP.HCM', 12, 18, 2, 'osm', '[]', '[]', '[]', ?)`,
+      owner,
+      now
+    );
+    return sql.exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', owner).one();
+  }
+
+  _formatIosGpsRow(row) {
+    if (!row) return null;
+    const safeParse = (txt, fb) => {
+      try {
+        const v = JSON.parse(txt);
+        return v ?? fb;
+      } catch {
+        return fb;
+      }
+    };
+    const state = sanitizeIosGpsState({
+      currentLat: row.current_lat,
+      currentLng: row.current_lng,
+      currentLabel: row.current_label,
+      altitude: row.altitude,
+      speedKmh: row.speed_kmh,
+      jitterMeters: row.jitter_meters,
+      mapStyle: row.map_style,
+      routeWaypoints: safeParse(row.route_waypoints_json, []),
+      savedPlaces: safeParse(row.saved_places_json, []),
+      history: safeParse(row.history_json, [])
+    });
+    return {
+      ok: true,
+      version: IOS_GPS_VERSION,
+      ownerId: row.owner_id,
+      state,
+      commands: buildPymobiledeviceCommands({ lat: state.currentLat, lng: state.currentLng }),
+      catalog: {
+        quickPlaces: IOS_GPS_QUICK_PLACES,
+        speedPresets: IOS_GPS_SPEED_PRESETS
+      },
+      updatedAt: row.updated_at
+    };
+  }
+
+  getIosGpsProfile(ownerId = 'minh_anh_iphone_gps') {
+    const row = this._ensureIosGpsRow(ownerId);
+    return this._formatIosGpsRow(row);
+  }
+
+  updateIosGpsProfile(ownerId = 'minh_anh_iphone_gps', patch = {}) {
+    const sql = this.ctx.storage.sql;
+    const current = this._ensureIosGpsRow(ownerId);
+    const formatted = this._formatIosGpsRow(current);
+    const merged = sanitizeIosGpsState({
+      ...formatted.state,
+      ...(patch && typeof patch === 'object' ? patch : {})
+    });
+    const now = new Date().toISOString();
+    sql.exec(
+      `UPDATE ios_gps_profiles
+       SET current_lat = ?, current_lng = ?, current_label = ?, altitude = ?, speed_kmh = ?, jitter_meters = ?, map_style = ?, route_waypoints_json = ?, saved_places_json = ?, history_json = ?, updated_at = ?
+       WHERE owner_id = ?`,
+      merged.currentLat,
+      merged.currentLng,
+      merged.currentLabel,
+      merged.altitude,
+      merged.speedKmh,
+      merged.jitterMeters,
+      merged.mapStyle,
+      JSON.stringify(merged.routeWaypoints),
+      JSON.stringify(merged.savedPlaces),
+      JSON.stringify(merged.history),
+      now,
+      current.owner_id
+    );
+    const updated = sql.exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', current.owner_id).one();
+    return this._formatIosGpsRow(updated);
+  }
+
   rotateIosAdblockKey(ownerId = 'minh_anh') {
     const sql = this.ctx.storage.sql;
     const current = this._ensureIosAdblockRow(ownerId);
@@ -4612,6 +4727,99 @@ export class SystemAdminDO extends DurableObject {
     );
     const updated = sql.exec('SELECT * FROM ios_adblock_profiles WHERE owner_id = ?', current.owner_id).one();
     return this._formatIosAdblockRow(updated);
+  }
+
+  // ============================================================================
+  // iPHONE APPLE DEVELOPER GPS SIMULATOR & GPX ROUTE STUDIO (MINH ANH & ADMIN, v140)
+  // ============================================================================
+  _ensureIosGpsRow(ownerId = 'minh_anh_iphone_gps') {
+    const sql = this.ctx.storage.sql;
+    const owner = String(ownerId || 'minh_anh_iphone_gps').trim() || 'minh_anh_iphone_gps';
+    const existing = sql
+      .exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', owner)
+      .toArray()[0];
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    sql.exec(
+      `INSERT OR IGNORE INTO ios_gps_profiles
+        (owner_id, current_lat, current_lng, current_label, altitude, speed_kmh, jitter_meters, map_style, route_waypoints_json, saved_places_json, history_json, updated_at)
+       VALUES (?, 10.772516, 106.698021, 'Chợ Bến Thành · Quận 1, TP.HCM', 12, 18, 2, 'osm', '[]', '[]', '[]', ?)`,
+      owner,
+      now
+    );
+    return sql.exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', owner).one();
+  }
+
+  _formatIosGpsRow(row) {
+    if (!row) return null;
+    const safeParse = (txt, fb) => {
+      try {
+        const v = JSON.parse(txt);
+        return v ?? fb;
+      } catch {
+        return fb;
+      }
+    };
+    const state = sanitizeIosGpsState({
+      currentLat: row.current_lat,
+      currentLng: row.current_lng,
+      currentLabel: row.current_label,
+      altitude: row.altitude,
+      speedKmh: row.speed_kmh,
+      jitterMeters: row.jitter_meters,
+      mapStyle: row.map_style,
+      routeWaypoints: safeParse(row.route_waypoints_json, []),
+      savedPlaces: safeParse(row.saved_places_json, []),
+      history: safeParse(row.history_json, [])
+    });
+    return {
+      ok: true,
+      version: IOS_GPS_VERSION,
+      ownerId: row.owner_id,
+      state,
+      commands: buildPymobiledeviceCommands({ lat: state.currentLat, lng: state.currentLng }),
+      catalog: {
+        quickPlaces: IOS_GPS_QUICK_PLACES,
+        speedPresets: IOS_GPS_SPEED_PRESETS
+      },
+      updatedAt: row.updated_at
+    };
+  }
+
+  getIosGpsProfile(ownerId = 'minh_anh_iphone_gps') {
+    const row = this._ensureIosGpsRow(ownerId);
+    return this._formatIosGpsRow(row);
+  }
+
+  updateIosGpsProfile(ownerId = 'minh_anh_iphone_gps', patch = {}) {
+    const sql = this.ctx.storage.sql;
+    const current = this._ensureIosGpsRow(ownerId);
+    const formatted = this._formatIosGpsRow(current);
+    const merged = sanitizeIosGpsState({
+      ...formatted.state,
+      ...(patch && typeof patch === 'object' ? patch : {})
+    });
+    const now = new Date().toISOString();
+    sql.exec(
+      `UPDATE ios_gps_profiles
+       SET current_lat = ?, current_lng = ?, current_label = ?, altitude = ?, speed_kmh = ?, jitter_meters = ?, map_style = ?, route_waypoints_json = ?, saved_places_json = ?, history_json = ?, updated_at = ?
+       WHERE owner_id = ?`,
+      merged.currentLat,
+      merged.currentLng,
+      merged.currentLabel,
+      merged.altitude,
+      merged.speedKmh,
+      merged.jitterMeters,
+      merged.mapStyle,
+      JSON.stringify(merged.routeWaypoints),
+      JSON.stringify(merged.savedPlaces),
+      JSON.stringify(merged.history),
+      now,
+      current.owner_id
+    );
+    const updated = sql.exec('SELECT * FROM ios_gps_profiles WHERE owner_id = ?', current.owner_id).one();
+    return this._formatIosGpsRow(updated);
   }
 
   async getOrCreateVapidKeys() {

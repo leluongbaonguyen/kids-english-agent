@@ -79,6 +79,7 @@ const FEATURE_GROUPS = [
       { id: 'super_arena', icon: '🧠', label: 'Siêu Trí Tuệ 3,000+', desc: '6 Bài Tập, 8 Game 3D & BXH', badge: 'HOT' },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch Hằng Ngày', desc: 'Lịch trình, dinh dưỡng & chuông nhắc' },
       { id: 'iphone_adblock', icon: '🛡️', label: 'Chặn Quảng Cáo iPhone', desc: 'Khiên DNS chặn QC mọi app iOS', badge: 'iOS' },
+      { id: 'iphone_gps', icon: '📍', label: 'Giả Lập GPS iPhone', desc: 'Bản đồ Locate Here, Joystick & GPX', badge: 'GPS' },
       { id: 'video_academy', icon: '🎬', label: 'Video Anh–Trung HD', desc: '100 khóa bài giảng mới nhất' },
       { id: 'video_composer', icon: '✍️', label: 'Dịch Thuật Video AI', desc: 'Tự dịch YouTube/MP4, phụ đề đôi & Word' },
       { id: 'memory_game', icon: '🃏', label: 'Game Lật Thẻ 3D', desc: '10 cấp độ trí nhớ & PvP' },
@@ -135,7 +136,7 @@ export function AppLauncherDrawer({
       ...g,
       items: g.items
         .filter((item) => canAccessSystemOps || item.id !== '__mascot50__')
-        .filter((item) => canUseDailyPlanner || canAccessSystemOps || item.id !== 'iphone_adblock')
+        .filter((item) => canUseDailyPlanner || canAccessSystemOps || (item.id !== 'iphone_adblock' && item.id !== 'iphone_gps'))
         .filter((item) => {
           if (!shouldScopeByStage) return true;
           if (item.id.startsWith('__guide_')) return stageAccess.allowExams;

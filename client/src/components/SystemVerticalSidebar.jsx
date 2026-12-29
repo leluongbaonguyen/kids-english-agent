@@ -98,6 +98,7 @@ export const SIDEBAR_ROUTE_GROUPS = [
       { id: 'parent_portal', icon: '👨‍👩‍👧', label: 'Cổng Phụ Huynh', desc: 'Tiến độ con, giờ học, giáo viên & VietQR', badge: 'PH', allowedRoles: ['parent', 'admin'] },
       { id: 'daily_planner', icon: '📅', label: 'Kế Hoạch & Lịch Học', desc: 'Lịch trình, dinh dưỡng & chuông nhắc', minhAnhOnly: true },
       { id: 'iphone_adblock', icon: '🛡️', label: 'Chặn Quảng Cáo iPhone', desc: 'Khiên DNS chặn quảng cáo mọi app iOS', badge: 'iOS', minhAnhOrAdminOnly: true },
+      { id: 'iphone_gps', icon: '📍', label: 'Giả Lập GPS iPhone', desc: 'Bản đồ Locate Here, Joystick & GPX Apple', badge: 'GPS', minhAnhOrAdminOnly: true },
       { id: 'detailed_path', icon: '🗺️', label: 'Lộ Trình 6 Cấp Độ', desc: '140 Units bài bản từ A0 → C2' }
     ]
   },

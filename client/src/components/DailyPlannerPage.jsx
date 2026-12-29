@@ -15,6 +15,7 @@ import {
   Edit3,
   FileSpreadsheet,
   Flame,
+  MapPin,
   Moon,
   Plus,
   RefreshCw,
@@ -598,6 +599,15 @@ export default function DailyPlannerPage({ addToast, onNavigateTab }) {
             >
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
               <span>Chặn QC iPhone</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('iphone_gps')}
+              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+              title="Mở Studio Bản Đồ Giả Lập Vị Trí GPS iPhone"
+            >
+              <MapPin className="w-3.5 h-3.5 text-cyan-300" />
+              <span>GPS iPhone</span>
             </button>
             <button
               type="button"

@@ -24,7 +24,8 @@ import {
   ExternalLink,
   ArrowLeft,
   Activity,
-  Lock
+  Lock,
+  MapPin
 } from 'lucide-react';
 import { buildQrSvgDataUri } from '../utils/qrCodeGenerator.js';
 
@@ -513,6 +514,15 @@ export default function IphoneAdBlockShieldPage({ addToast, onNavigateTab }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('iphone_gps')}
+              className="px-2.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+              title="Mở Studio Giả Lập Vị Trí GPS iPhone"
+            >
+              <MapPin className="w-3.5 h-3.5 text-cyan-300" />
+              <span>GPS iPhone</span>
+            </button>
             <button
               type="button"
               onClick={() => fetchConfig(true)}

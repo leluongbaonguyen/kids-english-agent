@@ -213,13 +213,23 @@ export default function StageIndependentRouter({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('iphone_adblock')}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 font-black text-xs cursor-pointer hover:brightness-110 active:scale-95 transition shrink-0"
-          >
-            📲 Mở Khiên iPhone →
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('iphone_adblock')}
+              className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 font-black text-xs cursor-pointer hover:brightness-110 active:scale-95 transition shrink-0"
+            >
+              🛡️ Chặn QC iPhone
+            </button>
+            <button
+              type="button"
+              data-desktop-minhanh-gps-btn="true"
+              onClick={() => onNavigateTab?.('iphone_gps')}
+              className="px-3 py-2 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-400 text-slate-950 font-black text-xs cursor-pointer hover:brightness-110 active:scale-95 transition shrink-0"
+            >
+              📍 Fake GPS iPhone
+            </button>
+          </div>
         </div>
       )}
 
