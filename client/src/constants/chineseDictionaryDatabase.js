@@ -556,11 +556,17 @@ export const CHINESE_DICTIONARY_DATABASE = RAW_ENTRIES.reduce((acc, entry) => {
     has3DIcon: Boolean(icon3dUrl),
     hasPixar3DIcon: icon3dSource === 'custom_3d' || icon3dSource === 'pixar_3d',
     vocabItem: {
-      id: resolvedVocabId,
+      id: resolvedVocabId || entry.id,
+      zhId: entry.id,
       word: resolvedEnWord,
+      hanzi: entry.hanzi,
+      meaning: entry.meaning,
+      topic: canonicalTopic,
       image: resolvedEmoji,
+      emoji: resolvedEmoji,
       icon3dUrl,
-      hex: matchedVocab?.hex
+      hex: matchedVocab?.hex || null,
+      hexColor: matchedVocab?.hex || null
     },
     searchIndex
   };

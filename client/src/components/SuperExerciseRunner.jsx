@@ -33,6 +33,7 @@ import { recordWrongExercises, getSuperArenaState } from '../services/superArena
 import { analyzeSessionCognitiveReport } from '../services/arenaAdaptiveDirector.js';
 import { recordDetailedMistake, recordMistakeReviewPass } from '../services/mistakeNotebookService.js';
 import HanziScratchPad from './HanziScratchPad.jsx';
+import VocabSmartIcon from './VocabSmartIcon.jsx';
 import { RadialGauge, KawaiiPetAvatar, CelebrationBurst } from './games/GameStudioHud.jsx';
 import DinoAnswerFeedbackOverlay from './games/DinoAnswerFeedbackOverlay.jsx';
 import {
@@ -1413,38 +1414,37 @@ export default function SuperExerciseRunner({
               <div data-3d-tilt="true" className="arena-card-3d quiz-fit-media relative rounded-3xl bg-gradient-to-br from-pink-500/25 via-indigo-500/30 to-amber-500/25 border-2 border-pink-300/45 flex items-center justify-center shadow-2xl overflow-hidden">
                 {current.colorHex ? (
                   <div className="relative flex flex-col items-center justify-center w-full h-full p-2.5 sm:p-3">
-                    <div
-                      className="quiz-fit-media-orb relative rounded-full border-2 border-white/75"
-                      style={{
-                        backgroundColor: current.colorHex,
-                        backgroundImage: 'radial-gradient(circle at 30% 26%, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.16) 24%, transparent 56%, rgba(0,0,0,0.34) 100%)',
-                        boxShadow: `0 14px 28px -6px ${current.colorHex}aa, inset 0 -8px 16px rgba(0,0,0,0.3)`
+                    <VocabSmartIcon
+                      item={{
+                        id: current.sourceId || current.id,
+                        word: current.word || current.answer || '',
+                        hanzi: current.hanzi || '',
+                        meaning: current.meaning || '',
+                        hex: current.colorHex,
+                        hexColor: current.colorHex,
+                        icon3dUrl: current.icon3dUrl,
+                        image: current.emoji
                       }}
-                      title={`${current.meaning} (${current.colorHex})`}
+                      className="w-20 h-20 sm:w-24 sm:h-24"
                     />
-                    {current.icon3dUrl && !imgErr && (
-                      <img
-                        src={current.icon3dUrl}
-                        alt={current.meaning}
-                        onError={() => setImgErr(true)}
-                        className="absolute top-2 left-2 w-10 h-10 object-contain drop-shadow"
-                        loading="lazy"
-                      />
-                    )}
-                    <span className="mt-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/20 text-[10px] font-mono font-bold text-white/90">
+                    <span className="mt-1 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/20 text-[10px] font-mono font-bold text-white/90">
                       {current.colorHex}
                     </span>
                   </div>
-                ) : current.icon3dUrl && !imgErr ? (
-                  <img
-                    src={current.icon3dUrl}
-                    alt={current.meaning}
-                    onError={() => setImgErr(true)}
-                    className="w-full h-full object-contain p-2.5 sm:p-3"
-                    loading="lazy"
-                  />
                 ) : (
-                  <span className="text-5xl sm:text-7xl select-none">{current.emoji || '🖼️'}</span>
+                  <div className="w-full h-full flex items-center justify-center p-2.5 sm:p-3">
+                    <VocabSmartIcon
+                      item={{
+                        id: current.sourceId || current.id,
+                        word: current.word || current.enWord || current.answer || '',
+                        hanzi: current.hanzi || '',
+                        meaning: current.meaning || '',
+                        icon3dUrl: imgErr ? null : current.icon3dUrl,
+                        image: current.emoji || '🖼️'
+                      }}
+                      className="w-full h-full max-w-[116px] max-h-[116px] text-5xl sm:text-6xl"
+                    />
+                  </div>
                 )}
                 <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/55 text-[9px] sm:text-[10px] font-black text-amber-200">
                   {current.colorHex ? 'COLOR 3D' : '3D'} • {current.lang === 'zh' ? 'TQ' : 'EN'}

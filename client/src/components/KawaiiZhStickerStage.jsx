@@ -230,9 +230,22 @@ const KawaiiZhStickerStage = memo(function KawaiiZhStickerStage({
           <path d="M6 0.5 L7.2 4.8 L11.5 6 L7.2 7.2 L6 11.5 L4.8 7.2 L0.5 6 L4.8 4.8 Z" fill="#ffffff" />
         </svg>
 
-        {/* Main 3D WebP Icon (custom chibi / Pixar / local MIT Fluent 3D / crisp emoji fallback) */}
+        {/* Main 3D Icon (v134 Infinite-DPI 3D Vector / Remastered Pixar 3D / Semantic Fluent 3D / Flag Emoji) */}
         <div className="relative z-10 flex items-center justify-center">
-          <VocabSmartIcon item={entry.vocabItem} className={iconCls} />
+          <VocabSmartIcon
+            item={{
+              ...(entry.vocabItem || {}),
+              id: entry.vocabItem?.id || entry.id,
+              zhId: entry.id,
+              word: entry.vocabItem?.word || entry.enWord || '',
+              hanzi: entry.hanzi || '',
+              meaning: entry.meaning || '',
+              topic: entry.topic || '',
+              hexColor: entry.hexColor || entry.vocabItem?.hex || null,
+              emoji: entry.emoji || entry.vocabItem?.image || ''
+            }}
+            className={iconCls}
+          />
         </div>
 
         {/* Exact hex swatch dot for color vocabulary */}
