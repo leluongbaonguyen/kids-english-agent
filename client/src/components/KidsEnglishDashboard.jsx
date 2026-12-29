@@ -38,7 +38,8 @@ import {
   Pause,
   RotateCcw
 } from 'lucide-react';
-import { COURSE_LEVELS, VOCAB_CATEGORIES, VOCABULARY_DATABASE, ILLUSTRATED_POSTER_PAGES, getSuperDetailedVocabInfo } from '../constants/kidsVocabularyDatabase.js';
+import { COURSE_LEVELS_LIGHT as COURSE_LEVELS } from '../constants/courseMetadataLight.js';
+import { loadSqliteVocabBundle } from '../services/sqliteDataClient.js';
 import LongmanEngine from '../services/longmanDictionary.js';
 import { DBSyncEngine } from '../services/dbSyncEngine.js';
 import { getCustomVocab } from '../services/localPersistentStore.js';
@@ -46,9 +47,28 @@ import { applyVocabOverrides, subscribeLiveSystemConfig } from '../services/live
 import { startUniversalSpeechCapture } from '../services/speechCaptureEngine.js';
 import { SpeechPronunciationReportCard } from './SpeechAssessmentStudio.jsx';
 
-function getCombinedVocabDatabase() {
+let loadedBaseVocabRef = [];
+let loadedVocabDetailFn = null;
+
+function getCombinedVocabDatabase(baseList = loadedBaseVocabRef) {
   const customWords = getCustomVocab();
-  return applyVocabOverrides([...customWords, ...VOCABULARY_DATABASE]);
+  return applyVocabOverrides([...customWords, ...(Array.isArray(baseList) ? baseList : [])]);
+}
+
+function getSuperDetailedVocabInfo(item) {
+  if (!item) return {};
+  if (typeof loadedVocabDetailFn === 'function') {
+    try { return loadedVocabDetailFn(item); } catch {}
+  }
+  return {
+    ...item,
+    syllables: item.syllables || item.word || '',
+    partOfSpeech: item.partOfSpeech || item.pos || 'Danh từ / Từ vựng',
+    vietnamesePhonetic: item.vietnamesePhonetic || item.ipa || '',
+    memoryTip: item.memoryTip || `Nhớ từ "${item.word || ''}" gắn với nghĩa "${item.meaning || ''}".`,
+    example: item.example || `I see a ${item.word || 'word'} every day.`,
+    exampleVi: item.exampleVi || `Mình thấy ${item.meaning || 'từ này'} mỗi ngày.`
+  };
 }
 
 import VocabSmartIcon from './VocabSmartIcon.jsx';
@@ -633,9 +653,42 @@ export function KidsEnglishDashboard({
     scrollToTop(true);
   }, [activePosterPage, gameSubTab]);
 
-  // 900 Vocabulary V6.0 + Persistent Custom Vocab Database Engine
+  // 1,500+ English Vocabulary & Categories hydrated dynamically from MySQLite Edge + IndexedDB (ZERO 1.19MB static boot block!)
   const [vocabDatabase, setVocabDatabase] = useState(() => getCombinedVocabDatabase());
+  const [VOCAB_CATEGORIES, setVocabCategories] = useState([{ id: 'all', name: 'Tất cả chủ đề', level: 'all' }]);
+  const [masterPosterPages, setMasterPosterPages] = useState([]);
   const lastVocabOverrideSigRef = useRef('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const hydrate = () => {
+      loadSqliteVocabBundle()
+        .then((bundle) => {
+          if (cancelled || !bundle) return;
+          const base = Array.isArray(bundle.vocabDatabase) ? bundle.vocabDatabase : [];
+          loadedBaseVocabRef = base;
+          setVocabDatabase(getCombinedVocabDatabase(base));
+          if (Array.isArray(bundle.vocabCategories) && bundle.vocabCategories.length > 0) {
+            setVocabCategories(bundle.vocabCategories);
+          }
+          if (Array.isArray(bundle.posterPages) && bundle.posterPages.length > 0) {
+            setMasterPosterPages(bundle.posterPages);
+          }
+        })
+        .catch(() => {});
+    };
+    const needsNow = activeTab === 'vocab' || activeTab === 'poster' || activeTab === 'quiz' || activeTab === 'games' || activeTab === 'full_vocab';
+    if (needsNow || loadedBaseVocabRef.length > 0) {
+      hydrate();
+    } else if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(hydrate, { timeout: 900 });
+      return () => { cancelled = true; window.cancelIdleCallback?.(id); };
+    } else {
+      const t = setTimeout(hydrate, 160);
+      return () => { cancelled = true; clearTimeout(t); };
+    }
+    return () => { cancelled = true; };
+  }, [activeTab]);
 
   // Ensure Base Words + Live Cloudflare Admin Overrides are continuously synced (only when overrides actually change!)
   useEffect(() => {
@@ -661,17 +714,23 @@ export function KidsEnglishDashboard({
     return map;
   }, [vocabDatabase]);
 
-  const handleReloadMasterVocabDatabase = () => {
+  const handleReloadMasterVocabDatabase = async () => {
     try {
       localStorage.setItem('kids_vocab_version_v6', 'v6.0_final');
       localStorage.removeItem('kids_custom_vocabulary_2000');
       localStorage.removeItem('kids_custom_poster_pages_2000');
       const fullOverrides = { L1: true, L2: true, L3: true, L4: true, L5: true, L6: true };
       localStorage.setItem('kids_admin_level_overrides', JSON.stringify(fullOverrides));
-      setVocabDatabase(VOCABULARY_DATABASE);
-      setPosterPages(ILLUSTRATED_POSTER_PAGES);
+      const bundle = await loadSqliteVocabBundle();
+      const base = bundle?.vocabDatabase || loadedBaseVocabRef;
+      loadedBaseVocabRef = base;
+      setVocabDatabase(getCombinedVocabDatabase(base));
+      if (bundle?.posterPages?.length) {
+        setMasterPosterPages(bundle.posterPages);
+        setPosterPages(bundle.posterPages);
+      }
       setAdminLevelOverrides(fullOverrides);
-      if (addToast) addToast(`⚡ Đã nạp thành công TOÀN BỘ ${VOCABULARY_DATABASE.length} Từ Vựng Siêu Chi Tiết!`, 'success');
+      if (addToast) addToast(`⚡ Đã nạp thành công TOÀN BỘ ${base.length} Từ Vựng Siêu Chi Tiết từ MySQLite!`, 'success');
       playWordAudio('Đã nạp thành công toàn bộ kho từ vựng siêu chi tiết mới nhất!');
     } catch (e) {
       console.error('Lỗi khi nạp từ vựng:', e);
@@ -1303,34 +1362,33 @@ export function KidsEnglishDashboard({
 
 
 
-  // Dynamic Poster Pages State & Database Persistence
+  // Dynamic Poster Pages State & Database Persistence (hydrated from MySQLite!)
   const [posterPages, setPosterPages] = useState(() => {
     try {
       const saved = localStorage.getItem('kids_custom_poster_pages_2000');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length >= ILLUSTRATED_POSTER_PAGES.length) {
-          const isAllValid = parsed.every((p) => Array.isArray(p.sections) && p.sections.length > 0);
-          if (isAllValid) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0 && parsed.every((p) => Array.isArray(p.sections) && p.sections.length > 0)) {
+          return parsed;
         }
       }
-      return ILLUSTRATED_POSTER_PAGES;
+      return [];
     } catch {
-      return ILLUSTRATED_POSTER_PAGES;
+      return [];
     }
   });
 
-  // Auto-sync Guard: Ensure client automatically upgrades to full 12 poster pages if stale 7-page cache exists in localStorage
+  // Auto-sync Guard: Upgrade local poster pages automatically once MySQLite master posters hydrate
   useEffect(() => {
-    if (!Array.isArray(posterPages) || posterPages.length < ILLUSTRATED_POSTER_PAGES.length) {
-      setPosterPages(ILLUSTRATED_POSTER_PAGES);
+    if (masterPosterPages.length > 0 && (!Array.isArray(posterPages) || posterPages.length < masterPosterPages.length)) {
+      setPosterPages(masterPosterPages);
       try {
-        localStorage.setItem('kids_custom_poster_pages_2000', JSON.stringify(ILLUSTRATED_POSTER_PAGES));
+        localStorage.setItem('kids_custom_poster_pages_2000', JSON.stringify(masterPosterPages));
       } catch (e) {
         console.error('Error auto-syncing poster pages:', e);
       }
     }
-  }, [posterPages]);
+  }, [posterPages, masterPosterPages]);
 
   const savePosterPages = (newList) => {
     setPosterPages(newList);
@@ -2382,12 +2440,14 @@ export function KidsEnglishDashboard({
     if (addToast) addToast(`🗑️ Đã xóa từ vựng '${item.word}' khỏi hệ thống!`, 'info');
   };
 
-  const handleResetVocabDatabase = () => {
-    if (!confirm('Bạn có muốn khôi phục kho từ vựng về mặc định ban đầu? Các từ vựng tùy chỉnh sẽ bị đặt lại.')) {
+  const handleResetVocabDatabase = async () => {
+    if (!confirm('Bạn có muốn khôi phục kho từ vựng về mặc định từ MySQLite? Các từ vựng tùy chỉnh sẽ bị đặt lại.')) {
       return;
     }
-    saveVocabDatabase(VOCABULARY_DATABASE);
-    if (addToast) addToast('🔄 Đã khôi phục kho 2,000 từ vựng về mặc định!', 'info');
+    const bundle = await loadSqliteVocabBundle();
+    const base = bundle?.vocabDatabase || loadedBaseVocabRef;
+    saveVocabDatabase(base);
+    if (addToast) addToast(`🔄 Đã khôi phục kho ${base.length} từ vựng từ MySQLite!`, 'info');
   };
 
   const handleExportVocabJson = () => {
@@ -2810,7 +2870,7 @@ export function KidsEnglishDashboard({
   const handleShuffle100Quiz = () => {
     const baseList = (filteredDatabase && filteredDatabase.length > 0)
       ? [...filteredDatabase]
-      : (vocabDatabase && vocabDatabase.length > 0 ? [...vocabDatabase] : [...VOCABULARY_DATABASE]);
+      : (vocabDatabase && vocabDatabase.length > 0 ? [...vocabDatabase] : [...loadedBaseVocabRef]);
 
     // Fisher-Yates Shuffle within current section
     for (let i = baseList.length - 1; i > 0; i--) {
@@ -2839,7 +2899,7 @@ export function KidsEnglishDashboard({
 
   // Quiz Option Generator based on current filtered dataset and selected quiz mode
   const combinedReflexSource = useMemo(() => {
-    const baseVocab = filteredDatabase && filteredDatabase.length > 0 ? filteredDatabase : VOCABULARY_DATABASE;
+    const baseVocab = filteredDatabase && filteredDatabase.length > 0 ? filteredDatabase : vocabDatabase;
     if (quizDeckSource === 'universal_100' && universalReflexCards.length > 0) {
       return universalReflexCards;
     }
@@ -2853,9 +2913,9 @@ export function KidsEnglishDashboard({
       return merged;
     }
     return baseVocab;
-  }, [quizDeckSource, universalReflexCards, filteredDatabase]);
+  }, [quizDeckSource, universalReflexCards, filteredDatabase, vocabDatabase]);
   const activeQuizSource = customShuffledPool && customShuffledPool.length > 0 ? customShuffledPool : combinedReflexSource;
-  const quizPool = activeQuizSource.length > 0 ? activeQuizSource : VOCABULARY_DATABASE;
+  const quizPool = activeQuizSource.length > 0 ? activeQuizSource : vocabDatabase;
   const currentQuizCard = (quizPool && quizPool.length > 0) ? quizPool[quizIndex % quizPool.length] : null;
 
   // Reset quiz states when leaving quiz or games tab
@@ -2992,7 +3052,7 @@ export function KidsEnglishDashboard({
       const correct = currentQuizCard.meaning;
       const distractorSrc = currentQuizCard.isUniversal2000 && universalReflexCards.length >= 10
         ? universalReflexCards
-        : VOCABULARY_DATABASE;
+        : vocabDatabase;
       const others = distractorSrc.filter((c) => c.meaning !== correct).map((c) => c.meaning);
       const shuffledOthers = [...new Set(others)].sort(() => 0.5 - Math.random()).slice(0, 3);
       return [correct, ...shuffledOthers].sort(() => 0.5 - Math.random());
@@ -3001,11 +3061,11 @@ export function KidsEnglishDashboard({
       if (Array.isArray(currentQuizCard.customDistractors) && currentQuizCard.customDistractors.length >= 3) {
         return [correct, ...currentQuizCard.customDistractors.slice(0, 3)].sort(() => 0.5 - Math.random());
       }
-      const others = VOCABULARY_DATABASE.filter((c) => c.word !== correct).map((c) => c.word);
+      const others = vocabDatabase.filter((c) => c.word !== correct).map((c) => c.word);
       const shuffledOthers = [...others].sort(() => 0.5 - Math.random()).slice(0, 3);
       return [correct, ...shuffledOthers].sort(() => 0.5 - Math.random());
     }
-  }, [currentQuizCard, quizIndex, quizMode, universalReflexCards]);
+  }, [currentQuizCard, quizIndex, quizMode, universalReflexCards, vocabDatabase]);
 
   const handleSelectQuizAnswer = (option) => {
     if (quizAnswered) return;

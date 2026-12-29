@@ -47,7 +47,7 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react';
-import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
+import { loadSqliteVideoLessons } from '../services/sqliteDataClient.js';
 import { apiRequest } from '../services/apiClient.js';
 import {
   speakWord,
@@ -138,11 +138,26 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
         const needsExtract = Boolean(first.youtubeId && first.sourceType === 'youtube' && (first.lines?.length || 0) <= 3);
         initialBootRef.current = { doc: first, shouldAutoExtract: needsExtract };
       } else {
-        const starter = createStudyDocFromLibraryVideo(VIDEO_LESSONS_DATABASE[0]);
+        const starter = createNewStudyDoc({
+          title: 'Luyện Phát Âm Chuẩn 44 Âm IPA — Anh Anh (British English)',
+          youtubeId: 'Lpig0AEHZ0E',
+          lang: 'en',
+          level: 'A0–A1 • Nền Tảng',
+          channel: 'English pronunciation with Ms. Vi'
+        });
         initialBootRef.current = { doc: starter, shouldAutoExtract: Boolean(starter.youtubeId) };
       }
     }
   }
+
+  const [libraryVideos, setLibraryVideos] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    loadSqliteVideoLessons().then((res) => {
+      if (!cancelled && Array.isArray(res?.items)) setLibraryVideos(res.items);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const [savedDocs, setSavedDocs] = useState(() => loadSavedVideoDocs());
   const [doc, setDoc] = useState(() => initialBootRef.current.doc);
@@ -1510,20 +1525,20 @@ export default function VideoTranscriptStudioPage({ addToast, onNavigateTab }) {
     });
   };
 
-  // Filtered lists
+  // Filtered lists (loaded dynamically from MySQLite Edge + IndexedDB!)
   const libraryMatches = useMemo(() => {
     const q = libSearch.trim().toLowerCase();
-    return VIDEO_LESSONS_DATABASE.filter((v) => {
+    return libraryVideos.filter((v) => {
       if (libLang !== 'all' && v.lang !== libLang) return false;
       if (!q) return true;
       return (
-        v.title.toLowerCase().includes(q) ||
-        v.category.toLowerCase().includes(q) ||
-        v.channel.toLowerCase().includes(q) ||
-        v.level.toLowerCase().includes(q)
+        String(v.title || '').toLowerCase().includes(q) ||
+        String(v.category || '').toLowerCase().includes(q) ||
+        String(v.channel || '').toLowerCase().includes(q) ||
+        String(v.level || '').toLowerCase().includes(q)
       );
     }).slice(0, 24);
-  }, [libSearch, libLang]);
+  }, [libraryVideos, libSearch, libLang]);
 
   const filteredSavedDocs = useMemo(() => {
     const q = docsSearch.trim().toLowerCase();

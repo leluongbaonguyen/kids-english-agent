@@ -1,5 +1,5 @@
 import { X, Save } from 'lucide-react';
-import { COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
+import { COURSE_LEVELS_LIGHT as COURSE_LEVELS } from '../constants/courseMetadataLight.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 function ModalFrame({ title, subtitle, accent = 'border-purple-500/50', onClose, onSubmit, submitLabel = 'Lưu Lên Hệ Thống Thật', isSaving = false, children }) {

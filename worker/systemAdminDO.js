@@ -2,6 +2,19 @@ import { DurableObject } from 'cloudflare:workers';
 import { generateVapidKeys, isAllowedPushEndpoint, sendWebPushNotification } from './webPushEngine.js';
 import { generate2000SqliteExerciseTemplates } from './exerciseTemplates2000Seed.js';
 import {
+  ensureSqliteDataLakeSchema,
+  getSqliteDataLakeStats as computeSqliteDataLakeStats,
+  bulkUpsertSqliteDataset as execBulkUpsertSqliteDataset,
+  querySqliteDataset as execQuerySqliteDataset,
+  getSqliteDatasetChunk as execGetSqliteDatasetChunk,
+  getSqliteRecord as execGetSqliteRecord,
+  upsertSqliteRecord as execUpsertSqliteRecord,
+  deleteSqliteRecord as execDeleteSqliteRecord,
+  getSqliteBlob as execGetSqliteBlob,
+  setSqliteBlob as execSetSqliteBlob,
+  runSqliteSpaceOptimization as execRunSqliteSpaceOptimization
+} from './sqliteDataLake.js';
+import {
   DAILY_SCENARIO_THEMES,
   SCENARIO_PAGES_PER_STORY,
   SCENARIO_CONTENT_VERSION,
@@ -1125,6 +1138,7 @@ export class SystemAdminDO extends DurableObject {
       );
       CREATE INDEX IF NOT EXISTS idx_captcha_nonces_exp ON consumed_captcha_nonces(expires_at);
     `);
+    ensureSqliteDataLakeSchema(this.ctx.storage.sql);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
     };
@@ -10366,6 +10380,49 @@ export class SystemAdminDO extends DurableObject {
     this.ctx.storage.sql.exec('DELETE FROM waf_security_events');
     this._recordAudit('WAF.CLEAR_EVENTS', 'SECURITY', 'waf_events', 'Admin đã xóa nhật ký cảnh báo tường lửa', actor);
     return { ok: true };
+  }
+
+  // ==================== MYSQLITE DATA LAKE RPC ENGINE (v131) ====================
+  getSqliteDataLakeStats() {
+    return computeSqliteDataLakeStats(this.ctx.storage.sql);
+  }
+
+  bulkUpsertSqliteDataset(options = {}) {
+    return this.ctx.storage.transactionSync(() => execBulkUpsertSqliteDataset(this.ctx.storage.sql, options));
+  }
+
+  querySqliteDataset(options = {}) {
+    return execQuerySqliteDataset(this.ctx.storage.sql, options);
+  }
+
+  getSqliteDatasetChunk(options = {}) {
+    return execGetSqliteDatasetChunk(this.ctx.storage.sql, options);
+  }
+
+  getSqliteRecord(datasetKey, recordId) {
+    return execGetSqliteRecord(this.ctx.storage.sql, datasetKey, recordId);
+  }
+
+  upsertSqliteRecord(options = {}) {
+    return this.ctx.storage.transactionSync(() => execUpsertSqliteRecord(this.ctx.storage.sql, options));
+  }
+
+  deleteSqliteRecord(datasetKey, recordId, actor = 'Admin') {
+    return this.ctx.storage.transactionSync(() => execDeleteSqliteRecord(this.ctx.storage.sql, datasetKey, recordId, actor));
+  }
+
+  getSqliteBlob(blobKey) {
+    return execGetSqliteBlob(this.ctx.storage.sql, blobKey);
+  }
+
+  setSqliteBlob(options = {}) {
+    return this.ctx.storage.transactionSync(() => execSetSqliteBlob(this.ctx.storage.sql, options));
+  }
+
+  runSqliteSpaceOptimization(actor = 'Admin') {
+    const res = execRunSqliteSpaceOptimization(this.ctx.storage.sql);
+    this._recordAudit('SQLITE.OPTIMIZE', 'DATABASE', 'mysqlite', `Tối ưu không gian MySQLite (${Math.round((res.dbSizeBytes || 0) / 1024)} KB)`, actor);
+    return res;
   }
 
   async webSocketClose(ws) {

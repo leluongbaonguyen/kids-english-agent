@@ -269,6 +269,24 @@ export const adminApi = {
   clearFirewallEvents: () =>
     adminRequest('/firewall/clear-events', { method: 'POST' }),
 
+  // Unified MySQLite Data Lake & 2,000+ User Scale Management APIs (v131)
+  getSqliteStats: () => adminRequest('/sqlite/stats', { method: 'GET' }),
+  importSqliteDatasetBatch: (payload) =>
+    adminRequest('/sqlite/import', { method: 'POST', body: JSON.stringify(payload) }),
+  upsertSqliteRecord: (payload) =>
+    adminRequest('/sqlite/record', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteSqliteRecord: (datasetKey, recordId) =>
+    adminRequest(`/sqlite/record/${encodeURIComponent(datasetKey)}/${encodeURIComponent(recordId)}`, {
+      method: 'DELETE'
+    }),
+  setSqliteBlob: (blobKey, payload) =>
+    adminRequest(`/sqlite/blob/${encodeURIComponent(blobKey)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+  optimizeSqliteStorage: () =>
+    adminRequest('/sqlite/optimize', { method: 'POST' }),
+
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {
     const profile = getDeviceProfile();

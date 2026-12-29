@@ -17,7 +17,7 @@ import {
   Loader2,
   ChevronDown,
 } from 'lucide-react';
-import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
+import { loadSqliteVideoLessons } from '../services/sqliteDataClient.js';
 import { registerSubsystem, markSubsystemActive } from '../services/resourceLifecycleManager.js';
 import {
   getLiveSystemSnapshot,
@@ -67,9 +67,25 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'unwatched' | 'watched' | 'bookmarked'
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PLAYLIST_PAGE_SIZE);
-  const [activeVideoId, setActiveVideoId] = useState(VIDEO_LESSONS_DATABASE[0].id);
+  const [baseVideos, setBaseVideos] = useState([]);
+  const [videoDataSource, setVideoDataSource] = useState('loading');
+  const [activeVideoId, setActiveVideoId] = useState('');
   const [isPlayerMounted, setIsPlayerMounted] = useState(false);
   const [fetchingCustomMeta, setFetchingCustomMeta] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSqliteVideoLessons().then((res) => {
+      if (cancelled) return;
+      const list = Array.isArray(res?.items) ? res.items : [];
+      setBaseVideos(list);
+      setVideoDataSource(res?.source || 'sqlite_edge');
+      if (list[0]?.id) {
+        setActiveVideoId((cur) => cur || list[0].id);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const [watchedIds, setWatchedIds] = useState(() => {
     try {
@@ -155,8 +171,8 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
   useEffect(() => subscribeLiveSystemConfig(setLiveSnap), []);
 
   const allVideos = useMemo(
-    () => [...customVideos, ...applyVideoOverrides(VIDEO_LESSONS_DATABASE, liveSnap)],
-    [customVideos, liveSnap]
+    () => [...customVideos, ...applyVideoOverrides(baseVideos, liveSnap)],
+    [customVideos, baseVideos, liveSnap]
   );
 
   const categories = useMemo(() => {
@@ -322,7 +338,7 @@ export default function BilingualVideoAcademyPage({ addToast, onNavigateTab }) {
       localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(next));
     } catch {}
     if (activeVideoId === id) {
-      setActiveVideoId(VIDEO_LESSONS_DATABASE[0].id);
+      setActiveVideoId(baseVideos[0]?.id || '');
       setIsPlayerMounted(false);
     }
     addToast?.('🗑️ Đã xóa video tự thêm.', 'info');

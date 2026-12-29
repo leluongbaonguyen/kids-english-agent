@@ -37,8 +37,12 @@ import {
   Zap
 } from 'lucide-react';
 import { openGlobalZoomClassroom } from '../services/zoomClassroomService.js';
-import { VOCABULARY_DATABASE, COURSE_LEVELS } from '../constants/kidsVocabularyDatabase.js';
-import { VIDEO_LESSONS_DATABASE } from '../data/videoLessonsDatabase.js';
+import { COURSE_LEVELS_LIGHT as COURSE_LEVELS } from '../constants/courseMetadataLight.js';
+import {
+  loadSqliteVocabBundle,
+  loadSqliteVideoLessons,
+  loadSqliteChineseDictionary
+} from '../services/sqliteDataClient.js';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
 import { adminApi } from '../services/adminApi.js';
 import { getStoredAuthToken } from '../services/apiClient.js';
@@ -63,6 +67,7 @@ import AdminArenaControlPanel from './AdminArenaControlPanel.jsx';
 import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import AdminSuperFirewallPanel from './AdminSuperFirewallPanel.jsx';
+import AdminSqliteDataLakePanel from './AdminSqliteDataLakePanel.jsx';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
 import {
   BANNER_FONT_PRESETS,
@@ -121,9 +126,10 @@ function extractYouTubeId(input) {
 const NAV_GROUPS = [
   {
     groupIcon: '👑',
-    groupTitle: '1. SIÊU ADMIN & LIVE (5)',
+    groupTitle: '1. SIÊU ADMIN & LIVE (6)',
     items: [
       { key: 'super_command', label: '👑 Siêu Admin · Gói · 24h', icon: ShieldCheck },
+      { key: 'sqlite_datalake', label: '🗄️ MySQLite & Chống Quá Tải', icon: Database },
       { key: 'overview', label: 'Tổng Quan & Health', icon: Activity },
       { key: 'switchboard', label: 'Phân Hệ & Thông Báo', icon: Radio },
       { key: 'community_chat', label: 'Chat Chung & Logic', icon: Megaphone },
@@ -406,12 +412,37 @@ export default function AdminDashboardView({
     loadFullSync(false);
   }, [loadFullSync]);
 
-  // Lazy-load 2,310+ Chinese dictionary base only when Admin clicks vocab_zh
+  // Lazy-load 1,500+ English, 2,310+ Chinese & 100 Video catalogs from MySQLite Edge ONLY when Admin opens those tabs!
+  const [enBaseDb, setEnBaseDb] = useState([]);
+  const [enDbLoading, setEnDbLoading] = useState(false);
+  const [vidBaseDb, setVidBaseDb] = useState([]);
+  const [vidDbLoading, setVidDbLoading] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === 'vocab_en' && enBaseDb.length === 0 && !enDbLoading) {
+      setEnDbLoading(true);
+      loadSqliteVocabBundle()
+        .then((res) => setEnBaseDb(res?.vocabDatabase || []))
+        .catch(() => {})
+        .finally(() => setEnDbLoading(false));
+    }
+  }, [activeTab, enBaseDb.length, enDbLoading]);
+
+  useEffect(() => {
+    if (activeTab === 'videos' && vidBaseDb.length === 0 && !vidDbLoading) {
+      setVidDbLoading(true);
+      loadSqliteVideoLessons()
+        .then((res) => setVidBaseDb(res?.items || []))
+        .catch(() => {})
+        .finally(() => setVidDbLoading(false));
+    }
+  }, [activeTab, vidBaseDb.length, vidDbLoading]);
+
   useEffect(() => {
     if (activeTab === 'vocab_zh' && zhBaseDb.length === 0 && !zhDbLoading) {
       setZhDbLoading(true);
-      import('../constants/chineseDictionaryDatabase.js')
-        .then((mod) => setZhBaseDb(mod.CHINESE_DICTIONARY_DATABASE || []))
+      loadSqliteChineseDictionary()
+        .then((res) => setZhBaseDb(res?.items || []))
         .catch(() => {})
         .finally(() => setZhDbLoading(false));
     }
@@ -459,18 +490,18 @@ export default function AdminDashboardView({
     }
   };
 
-  // Merged live datasets
+  // Merged live datasets (hydrated on-demand from MySQLite Edge!)
   const mergedEnVocab = useMemo(
-    () => applyVocabOverrides(VOCABULARY_DATABASE, { vocabOverrides }),
-    [vocabOverrides]
+    () => applyVocabOverrides(enBaseDb, { vocabOverrides }),
+    [enBaseDb, vocabOverrides]
   );
   const mergedZhVocab = useMemo(
     () => applyChineseOverrides(zhBaseDb, { chineseOverrides }),
     [zhBaseDb, chineseOverrides]
   );
   const mergedVideos = useMemo(
-    () => applyVideoOverrides(VIDEO_LESSONS_DATABASE, { videoOverrides }),
-    [videoOverrides]
+    () => applyVideoOverrides(vidBaseDb, { videoOverrides }),
+    [vidBaseDb, videoOverrides]
   );
 
   // Active level locks for selected target (global or specific learner)
@@ -1134,6 +1165,11 @@ export default function AdminDashboardView({
               <Suspense fallback={<div className="p-6 text-center text-xs font-bold text-pink-200">Đang tải Trung Tâm Phụ Huynh...</div>}>
                 <AdminEmbeddedParentPortal currentUser={currentUser} addToast={addToast} />
               </Suspense>
+            )}
+
+            {/* ══════════════════ TAB 1B: MYSQLITE DATA LAKE & 2,000+ USER SCALE SHIELD ══════════════════ */}
+            {activeTab === 'sqlite_datalake' && (
+              <AdminSqliteDataLakePanel addToast={addToast} />
             )}
 
             {/* ══════════════════ TAB 2D: SUPER EDGE FIREWALL & CAPTCHA SOC ══════════════════ */}

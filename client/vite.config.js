@@ -137,6 +137,15 @@ export default defineConfig({
             return 'vendor';
           }
           if (
+            normId.includes('learnerIdentityEngine') ||
+            normId.includes('sqliteDataClient') ||
+            normId.includes('courseMetadataLight') ||
+            normId.includes('adminApi') ||
+            normId.includes('apiClient')
+          ) {
+            return 'app-core-services';
+          }
+          if (
             normId.includes('nativeSpeechEngine') ||
             normId.includes('voiceProsodyEngine') ||
             normId.includes('studioAudioMastering') ||

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Unlock, Database, BookOpen, Sparkles, History, Save, Download, RefreshCw, Search, Wrench } from 'lucide-react';
-import { COURSE_LEVELS, VOCAB_CATEGORIES } from '../constants/kidsVocabularyDatabase';
+import { COURSE_LEVELS_LIGHT as COURSE_LEVELS } from '../constants/courseMetadataLight.js';
 import { DBSyncEngine } from '../services/dbSyncEngine';
 import { saveCustomVocabItem, saveCustomCourse } from '../services/localPersistentStore';
 import PaginationControl from './PaginationControl.jsx';
@@ -36,10 +36,17 @@ export default function CMSContentAuthoringModal({
   }, [searchQuery, selectedLevel]);
 
   // Fast Creator State
+  const dynamicCategories = Array.from(
+    new Map(
+      (vocabDatabase || [])
+        .filter((v) => v?.category)
+        .map((v) => [v.category, { id: v.category, level: v.level || 'L1', name: v.categoryName || v.category }])
+    ).values()
+  );
   const [newWord, setNewWord] = useState('');
   const [newMeaning, setNewMeaning] = useState('');
   const [newIPA, setNewIPA] = useState('');
-  const [newCategory, setNewCategory] = useState(() => VOCAB_CATEGORIES.find((c) => c.id !== 'all')?.id || 'L1-U01');
+  const [newCategory, setNewCategory] = useState(() => dynamicCategories[0]?.id || 'L1-U01');
   const [newLevel, setNewLevel] = useState('L1');
   const [newEmoji, setNewEmoji] = useState('🌟');
   const [isFetchingAI, setIsFetchingAI] = useState(false);
@@ -341,7 +348,7 @@ export default function CMSContentAuthoringModal({
                       onChange={(e) => setDraftTopicId(e.target.value)}
                       className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold cursor-pointer"
                     >
-                      {VOCAB_CATEGORIES.filter(c => c.id !== 'all').map(cat => (
+                      {dynamicCategories.filter(c => c.id !== 'all').map(cat => (
                         <option key={cat.id} value={cat.id}>{cat.name}</option>
                       ))}
                     </select>
@@ -382,7 +389,7 @@ export default function CMSContentAuthoringModal({
                   Danh Sách Chủ Đề Bài Học Trọng Tâm:
                 </h3>
                 <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
-                  {VOCAB_CATEGORIES.slice(1, 11).map((cat) => (
+                  {dynamicCategories.slice(0, 10).map((cat) => (
                     <div key={cat.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-900 border border-slate-800">
                       <div className="flex items-center gap-2">
                         <span>{cat.icon}</span>
@@ -473,7 +480,7 @@ export default function CMSContentAuthoringModal({
                     onChange={(e) => setNewCategory(e.target.value)}
                     className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold cursor-pointer"
                   >
-                    {VOCAB_CATEGORIES.filter(c => c.id !== 'all').map(cat => (
+                    {dynamicCategories.filter(c => c.id !== 'all').map(cat => (
                       <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>

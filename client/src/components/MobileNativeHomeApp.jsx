@@ -31,7 +31,6 @@ import {
   LOGICAL_VOCAB_TOPICS,
   getLogicalTopicForItem
 } from '../constants/courseCurriculum.js';
-import { VOCAB_CATEGORIES } from '../constants/kidsVocabularyDatabase.js';
 import {
   loadLocalRoadmapState,
   buildIndexedVocabMetrics,
@@ -114,18 +113,29 @@ export default function MobileNativeHomeApp({
 
   const completedSet = useMemo(() => new Set(roadmap?.completedUnits || []), [roadmap]);
 
+  const dynamicVocabCategories = useMemo(() => {
+    const seen = new Map();
+    for (const item of vocabDatabase || []) {
+      const id = item?.category;
+      if (id && !seen.has(id)) {
+        seen.set(id, { id, level: item.level || 'L1', name: item.categoryName || id });
+      }
+    }
+    return Array.from(seen.values());
+  }, [vocabDatabase]);
+
   const enEval = useMemo(
     () =>
       buildIndexedVocabMetrics({
         vocabDb: vocabDatabase,
-        categories: VOCAB_CATEGORIES,
+        categories: dynamicVocabCategories,
         tracks: RESTRUCTURED_COURSE_TRACKS,
         topics: LOGICAL_VOCAB_TOPICS,
         getLogicalTopicForItem,
         masteredEnSet,
         completedSet
       }),
-    [vocabDatabase, masteredEnSet, completedSet]
+    [vocabDatabase, dynamicVocabCategories, masteredEnSet, completedSet]
   );
 
   const hskEval = useMemo(

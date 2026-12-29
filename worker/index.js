@@ -29,6 +29,12 @@ import {
   listAllRoleplayProfiles
 } from './scenarioAiDialogueEngine.js';
 import { transcribeAndScoreSpeech } from './scenarioSpeechEngine.js';
+import {
+  serveEdgeCachedJson,
+  invalidateEdgeScaleCache,
+  withDoConcurrencyGuard,
+  getEdgeScaleStats
+} from './edgeScaleGuard.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -1872,6 +1878,133 @@ export default {
       }, 200, { ...reqHeaders, 'Cache-Control': 'public, max-age=15, stale-while-revalidate=45' });
     }
 
+    // 1.95. Public High-Concurrency Edge-Cached MySQLite Read APIs (2,000–5,000+ Concurrent Users, 0 DO Stampede!)
+    if (url.pathname.startsWith('/api/v1/sqlite/')) {
+      if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
+      const rlSql = checkRateLimit(request, 'sqlite_read', 240, 60 * 1000);
+      if (!rlSql.allowed) {
+        return jsonResponse(
+          { ok: false, error: 'Tốc độ đọc dữ liệu quá nhanh — vui lòng thử lại sau vài giây.', code: 'RATE_LIMITED' },
+          429,
+          { ...reqHeaders, 'Retry-After': String(rlSql.retryAfterSec) }
+        );
+      }
+      if (!env.SYSTEM_ADMIN) {
+        return jsonResponse({ ok: false, error: 'MySQLite storage binding unavailable' }, 503, reqHeaders);
+      }
+      const sqlSub = url.pathname.slice('/api/v1/sqlite/'.length);
+      const bypass = url.searchParams.get('fresh') === '1';
+
+      if (sqlSub === 'stats') {
+        return serveEdgeCachedJson(request, ctx, {
+          cacheKey: 'sqlite:stats',
+          ttlSec: 45,
+          swrSec: 300,
+          ramTtlMs: 25000,
+          bypass,
+          corsHeaders: CORS_HEADERS,
+          securityHeaders: { ...SECURITY_HEADERS, ...reqHeaders },
+          fetcher: async () => {
+            const st = await getAdminStub().getSqliteDataLakeStats();
+            return { ...st, edgeScale: getEdgeScaleStats() };
+          }
+        });
+      }
+
+      const blobMatch = sqlSub.match(/^blob\/([a-zA-Z0-9_:-]{2,64})$/);
+      if (blobMatch) {
+        const bKey = blobMatch[1].toLowerCase();
+        const revParam = url.searchParams.get('rev') || '';
+        return serveEdgeCachedJson(request, ctx, {
+          cacheKey: `sqlite:blob:${bKey}:r${revParam}`,
+          ttlSec: 300,
+          swrSec: 3600,
+          ramTtlMs: 90000,
+          bypass,
+          corsHeaders: CORS_HEADERS,
+          securityHeaders: { ...SECURITY_HEADERS, ...reqHeaders },
+          fetcher: async () => {
+            const res = await getAdminStub().getSqliteBlob(bKey);
+            return res || { ok: true, blobKey: bKey, seeded: false, payload: null };
+          }
+        });
+      }
+
+      const chunkMatch = sqlSub.match(/^dataset\/([a-z0-9_]{2,48})\/chunk\/(\d+)$/i);
+      if (chunkMatch) {
+        const dKey = chunkMatch[1].toLowerCase();
+        const chunkIndex = Math.max(0, Number(chunkMatch[2]) || 0);
+        const chunkSize = Math.max(10, Math.min(400, Number(url.searchParams.get('size') || 200)));
+        const revParam = url.searchParams.get('rev') || '';
+        return serveEdgeCachedJson(request, ctx, {
+          cacheKey: `sqlite:chunk:${dKey}:${chunkIndex}:${chunkSize}:r${revParam}`,
+          ttlSec: 600,
+          swrSec: 3600,
+          ramTtlMs: 120000,
+          bypass,
+          corsHeaders: CORS_HEADERS,
+          securityHeaders: { ...SECURITY_HEADERS, ...reqHeaders },
+          fetcher: () => getAdminStub().getSqliteDatasetChunk({ datasetKey: dKey, chunkIndex, chunkSize })
+        });
+      }
+
+      const recMatch = sqlSub.match(/^dataset\/([a-z0-9_]{2,48})\/record\/([^/]+)$/i);
+      if (recMatch) {
+        const dKey = recMatch[1].toLowerCase();
+        const decRec = safeDecodeUriComponent(recMatch[2]);
+        if (!decRec.ok) return jsonResponse({ ok: false, error: 'Invalid record id' }, 400, reqHeaders);
+        return serveEdgeCachedJson(request, ctx, {
+          cacheKey: `sqlite:rec:${dKey}:${decRec.value}`,
+          ttlSec: 300,
+          swrSec: 1800,
+          ramTtlMs: 60000,
+          bypass,
+          corsHeaders: CORS_HEADERS,
+          securityHeaders: { ...SECURITY_HEADERS, ...reqHeaders },
+          fetcher: async () => {
+            const row = await getAdminStub().getSqliteRecord(dKey, decRec.value);
+            return row ? { ok: true, record: row } : { ok: false, error: 'Record not found' };
+          }
+        });
+      }
+
+      const dsMatch = sqlSub.match(/^dataset\/([a-z0-9_]{2,48})$/i);
+      if (dsMatch) {
+        const dKey = dsMatch[1].toLowerCase();
+        const page = Math.max(1, Number(url.searchParams.get('page') || 1));
+        const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 40)));
+        const lang = (url.searchParams.get('lang') || '').trim().toLowerCase().slice(0, 16);
+        const level = (url.searchParams.get('level') || '').trim().slice(0, 48);
+        const category = (url.searchParams.get('category') || '').trim().slice(0, 80);
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 80);
+        const includePayload = url.searchParams.get('compact') !== '1';
+        const revParam = url.searchParams.get('rev') || '';
+        const qCacheKey = `sqlite:q:${dKey}:p${page}:l${limit}:${lang}:${level}:${category}:${q}:${includePayload ? 1 : 0}:r${revParam}`;
+        return serveEdgeCachedJson(request, ctx, {
+          cacheKey: qCacheKey,
+          ttlSec: q ? 60 : 300,
+          swrSec: 1800,
+          ramTtlMs: q ? 20000 : 90000,
+          bypass,
+          corsHeaders: CORS_HEADERS,
+          securityHeaders: { ...SECURITY_HEADERS, ...reqHeaders },
+          fetcher: () =>
+            getAdminStub().querySqliteDataset({
+              datasetKey: dKey,
+              page,
+              limit,
+              lang,
+              level,
+              category,
+              q,
+              includePayload
+            })
+        });
+      }
+
+      return jsonResponse({ ok: false, error: 'Unknown SQLite endpoint' }, 404, reqHeaders);
+    }
+
     if (url.pathname === '/api/v1/public/bootstrap') {
       if (method !== 'GET') return jsonResponse({ ok: false, error: 'Method Not Allowed' }, 405, reqHeaders);
       try {
@@ -3167,6 +3300,57 @@ export default {
         if (subPath === 'firewall/clear-events' && method === 'POST') {
           const result = await adminStub.adminClearWafEvents(actorName);
           return jsonResponse(result, 200, reqHeaders);
+        }
+
+        // Unified MySQLite Data Lake & High-Concurrency Admin Management APIs (v131)
+        if (subPath === 'sqlite/stats' && method === 'GET') {
+          const stats = await withDoConcurrencyGuard('read', () => adminStub.getSqliteDataLakeStats());
+          return jsonResponse({ ...stats, edgeScale: getEdgeScaleStats() }, 200, reqHeaders);
+        }
+        if (subPath === 'sqlite/import' && method === 'POST') {
+          const body = await safeReadBody(request, 1_800_000);
+          const result = await withDoConcurrencyGuard('write', () =>
+            adminStub.bulkUpsertSqliteDataset({ ...(body || {}), actor: actorName })
+          );
+          invalidateEdgeScaleCache('sqlite:');
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'sqlite/record' && method === 'POST') {
+          const body = await safeReadBody(request, 262144);
+          const result = await withDoConcurrencyGuard('write', () =>
+            adminStub.upsertSqliteRecord({ ...(body || {}), actor: actorName })
+          );
+          invalidateEdgeScaleCache('sqlite:');
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        const delSqlRec = subPath.match(/^sqlite\/record\/([a-z0-9_]{2,48})\/([^/]+)$/i);
+        if (delSqlRec && method === 'DELETE') {
+          const decId = safeDecodeUriComponent(delSqlRec[2]);
+          if (!decId.ok) return jsonResponse({ ok: false, error: 'Invalid record id' }, 400, reqHeaders);
+          const result = await withDoConcurrencyGuard('write', () =>
+            adminStub.deleteSqliteRecord(delSqlRec[1].toLowerCase(), decId.value, actorName)
+          );
+          invalidateEdgeScaleCache('sqlite:');
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        const putSqlBlob = subPath.match(/^sqlite\/blob\/([a-zA-Z0-9_:-]{2,64})$/);
+        if (putSqlBlob && (method === 'PUT' || method === 'POST')) {
+          const body = await safeReadBody(request, 1_048_576);
+          const result = await withDoConcurrencyGuard('write', () =>
+            adminStub.setSqliteBlob({
+              blobKey: putSqlBlob[1].toLowerCase(),
+              datasetKey: body?.datasetKey || 'meta',
+              payload: body?.payload,
+              actor: actorName
+            })
+          );
+          invalidateEdgeScaleCache('sqlite:');
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'sqlite/optimize' && method === 'POST') {
+          const result = await withDoConcurrencyGuard('write', () => adminStub.runSqliteSpaceOptimization(actorName));
+          invalidateEdgeScaleCache('');
+          return jsonResponse({ ...result, edgeScale: getEdgeScaleStats() }, 200, reqHeaders);
         }
 
         const learnerLvlMatch = subPath.match(/^learners\/([^/]+)\/levels$/);
