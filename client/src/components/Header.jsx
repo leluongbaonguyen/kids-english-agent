@@ -23,7 +23,8 @@ import {
   subscribeAutopilot
 } from '../services/systemAutopilotEngine.js';
 import { getLiveSystemSnapshot } from '../services/liveSystemConfig.js';
-import { NewYearThemeTogglePill } from './NewYear2027FestiveLayer.jsx';
+import { NewYearThemeTogglePill, NewYear2027MascotArt } from './NewYear2027FestiveLayer.jsx';
+import { isNewYearThemeEnabled, subscribeNewYearTheme } from '../services/newYearThemeEngine.js';
 import { QuickNoteShortcutButton } from './QuickNoteAppShortcut.jsx';
 import { NotificationBellButton } from './GlobalNotificationCenter.jsx';
 import {
@@ -241,6 +242,7 @@ export const Header = memo(function Header({
   );
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   const [autoReadSnap, setAutoReadSnap] = useState(() => getAutoReadSnapshot());
+  const [festiveNewYearOn, setFestiveNewYearOn] = useState(() => isNewYearThemeEnabled());
   const liveMotif = useActiveLayoutMotif();
   const activeTierMeta = getTierMeta(subState?.tier || 'basic');
 
@@ -255,9 +257,11 @@ export const Header = memo(function Header({
     const unsubVisual = subscribeVisualStudio((v) => setVisualCfg(v));
     const unsubSub = subscribeSubscriptionState((s) => setSubState(s));
     const unsubAutoRead = subscribeGlobalAutoRead(setAutoReadSnap);
+    const unsubFestive = subscribeNewYearTheme(setFestiveNewYearOn);
     return () => {
       unsubFold();
       unsubTimer();
+      unsubFestive();
       unsubAuto();
       unsubFont();
       unsubCloudGlass();
@@ -452,8 +456,18 @@ export const Header = memo(function Header({
                 </span>
               )}
 
-              <div className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border-2 border-pink-300/80 group-hover:scale-105 transition-all duration-300 shadow-[0_3px_12px_rgba(244,114,182,0.4)]`}>
-                <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
+              <div
+                className={`${!isOnHome ? 'hidden md:flex' : 'flex'} relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl overflow-hidden border-2 group-hover:scale-105 transition-all duration-300 ${
+                  festiveNewYearOn
+                    ? 'border-amber-300 bg-gradient-to-br from-[#7f1d1d] to-[#450a0a] shadow-[0_3px_14px_rgba(251,191,36,0.5)]'
+                    : 'border-pink-300/80 shadow-[0_3px_12px_rgba(244,114,182,0.4)]'
+                }`}
+              >
+                {festiveNewYearOn ? (
+                  <NewYear2027MascotArt size={34} animated={false} showAura={false} />
+                ) : (
+                  <img src="/icons/icon-96.png" alt="Kids Academy" className="w-full h-full object-cover" />
+                )}
               </div>
 
               <div className="min-w-0 overflow-hidden">

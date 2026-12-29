@@ -38,6 +38,8 @@ import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
 import { ThemeMascotArt, useActiveLayoutMotif } from './ThemeMascotArt.jsx';
 import { ThemeModeToggle } from './ThemeModeToggle.jsx';
 import IntroMarketingVideoModal, { INTRO_VIDEO_POSTER } from './IntroMarketingVideoModal.jsx';
+import { NewYear2027GreetingCard, NewYear2027MascotArt } from './NewYear2027FestiveLayer.jsx';
+import { isNewYearThemeEnabled } from '../services/newYearThemeEngine.js';
 import {
   STAGE_DIFFERENTIATION_PROFILES,
   BUYER_NEEDS_GUIDE
@@ -548,6 +550,11 @@ export default function LandingIntroHero({
         </div>
       )}
 
+      {/* Tân Xuân Đinh Mùi 2027 Official Hero Banner with Bé Kim Dương Mascot */}
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 mt-3">
+        <NewYear2027GreetingCard />
+      </div>
+
       {/* ===================================================================== */}
       {/* 2. V10.0 3D ULTRA STUDIO HERO STAGE (INTERACTIVE 3D DIORAMA + CARDS)  */}
       {/* ===================================================================== */}
@@ -581,7 +588,11 @@ export default function LandingIntroHero({
                   <div className="holo-3d-ring absolute inset-0 rounded-full border-2 border-pink-300/60 shadow-[0_0_20px_rgba(244,114,182,0.45)]" />
                   <div className="holo-3d-ring-alt absolute inset-1 rounded-full border-2 border-cyan-300/50 shadow-[0_0_18px_rgba(56,189,248,0.4)]" />
                   <div className="icon-3d-float relative flex items-center justify-center">
-                    <ThemeMascotArt motifId={activeMotif.id} size={78} showGlow />
+                    {isNewYearThemeEnabled() ? (
+                      <NewYear2027MascotArt size={84} animated={true} showAura={true} />
+                    ) : (
+                      <ThemeMascotArt motifId={activeMotif.id} size={78} showGlow />
+                    )}
                   </div>
                   <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-500 border border-white/80 text-[9px] font-black text-white tracking-wider uppercase shadow-md whitespace-nowrap">
                     {activeMotif.mascotEmoji} {activeMotif.mascotName}

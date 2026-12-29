@@ -1,9 +1,10 @@
-import { memo } from 'react';
+import { memo, useState, useEffect } from 'react';
 import {
   DEFAULT_KAWAII_BACKDROP_ID,
   resolveKawaiiBackdrop
 } from '../constants/kawaiiBackdropsCatalog.js';
 import { useUiTheme } from '../services/themeEngine.js';
+import { isNewYearThemeEnabled, subscribeNewYearTheme } from '../services/newYearThemeEngine.js';
 
 /**
  * KawaiiStaticBackdrop.jsx — 100% Static Flagship 20-Theme Soft Daylight Pearl Backdrop Engine
@@ -1047,6 +1048,34 @@ export const KawaiiStaticBackdrop = memo(function KawaiiStaticBackdrop({
   const isDark = effectiveTheme === 'cosmic';
   const preset = resolveKawaiiBackdrop(backdropId, effectiveTheme);
   const isAdmin = variant === 'admin' && !backdropId;
+  const [festiveOn, setFestiveOn] = useState(() => isNewYearThemeEnabled());
+
+  useEffect(() => subscribeNewYearTheme(setFestiveOn), []);
+
+  // Full-System Royal Tân Xuân Đinh Mùi 2027 Imperial Festival Backdrop (Hoa Mai, Hoa Đào, Đèn Lồng, Trống Đồng, Mái Đình)
+  if (festiveOn) {
+    return (
+      <div
+        data-kawaii-backdrop="tan_xuan_2027_royal"
+        data-kawaii-theme-mode={effectiveTheme}
+        data-tanxuan-royal-backdrop="true"
+        className={`no-print kawaii-static-backdrop ny-royal-backdrop-root ${
+          isAdmin ? 'kawaii-static-backdrop--admin' : 'kawaii-static-backdrop--studio'
+        }`}
+        aria-hidden="true"
+      >
+        <div
+          className="ny-royal-bg-art"
+          style={{
+            backgroundImage: isDark
+              ? `radial-gradient(ellipse 68% 58% at 50% 48%, rgba(42, 6, 18, 0.36) 0%, rgba(28, 4, 14, 0.56) 72%, rgba(20, 3, 11, 0.72) 100%), url('/images/tan_xuan_2027_royal_bg.webp?v=138')`
+              : `linear-gradient(160deg, rgba(255, 250, 238, 0.86) 0%, rgba(255, 240, 228, 0.80) 52%, rgba(254, 244, 224, 0.86) 100%), url('/images/tan_xuan_2027_royal_bg.webp?v=138')`
+          }}
+        />
+        <div className="ny-royal-lantern-vignette" />
+      </div>
+    );
+  }
 
   return (
     <div

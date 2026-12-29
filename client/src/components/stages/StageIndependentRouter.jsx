@@ -9,6 +9,7 @@ import {
   setVipShowAllModulesPref
 } from '../../services/subscriptionTierEngine.js';
 import { STAGE_DIFFERENTIATION_PROFILES } from '../../constants/fourStagesCommercialCatalog.js';
+import { NewYear2027GreetingCard } from '../NewYear2027FestiveLayer.jsx';
 import Stage1KidsWorld from './Stage1KidsWorld.jsx';
 import Stage2MiddleCampus from './Stage2MiddleCampus.jsx';
 import Stage3AcademicHall from './Stage3AcademicHall.jsx';
@@ -188,6 +189,9 @@ export default function StageIndependentRouter({
           </div>
         </div>
       )}
+
+      {/* Opulent Tân Xuân Đinh Mùi 2027 Greeting Card + Bé Kim Dương Mascot + Daily Lì Xì + 3-Lang Câu Đối */}
+      <NewYear2027GreetingCard addToast={addToast} />
 
       {/* Render STRICTLY the 1 independent workspace matching activeStage */}
       {activeStage === 'stage_1_kids' && <Stage1KidsWorld {...sharedProps} />}

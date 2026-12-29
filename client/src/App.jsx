@@ -1462,7 +1462,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
           isAdminView
         />
         <Global3DMotionEngine enabled={adminAuthMotionMode !== 'eco'} />
-        <NewYear2027FestiveOverlay />
+        <NewYear2027FestiveOverlay addToast={addToast} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <Suspense fallback={<AppShellSkeleton />}>
@@ -1499,7 +1499,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] bg-transparent overflow-x-clip">
         <KawaiiStaticBackdrop variant="studio" backdropId={activeKawaiiBackdropId} />
         <Global3DMotionEngine enabled={authMotionMode !== 'eco'} />
-        <NewYear2027FestiveOverlay />
+        <NewYear2027FestiveOverlay addToast={addToast} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         {renderChildLockOverlays()}
         <Suspense fallback={<AppShellSkeleton message="Đang mở cổng đăng nhập..." />}>
@@ -1614,7 +1614,7 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         />
         {renderSessionGuardModal()}
         <Global3DMotionEngine enabled={liveSysCfg.motion3dMode !== 'eco'} />
-        <NewYear2027FestiveOverlay />
+        <NewYear2027FestiveOverlay addToast={addToast} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <GlobalLiveNotificationBanner
           onNavigateTab={handleSafeSetActiveTab}
@@ -1672,7 +1672,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isTeacher && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
-        <NewYear2027FestiveOverlay />
+        <KawaiiStaticBackdrop variant="studio" backdropId={liveSysCfg.kawaiiBackdropId} />
+        <NewYear2027FestiveOverlay addToast={addToast} />
         {renderSessionGuardModal()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
         <GlobalLiveNotificationBanner
@@ -1704,7 +1705,8 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
   if (isParent && !studentPreviewMode && !isChildLocked) {
     return (
       <div className="app-root-shell relative w-full min-h-screen min-h-[100dvh] font-sans overflow-x-clip">
-        <NewYear2027FestiveOverlay />
+        <KawaiiStaticBackdrop variant="studio" backdropId={liveSysCfg.kawaiiBackdropId} />
+        <NewYear2027FestiveOverlay addToast={addToast} />
         {renderSessionGuardModal()}
         {renderChildLockOverlays()}
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -2305,7 +2307,7 @@ export default function App() {
             addToast={addToast}
             onNavigateTab={handleCoStudyNavigate}
           >
-            <NewYear2027FestiveOverlay />
+            <NewYear2027FestiveOverlay addToast={addToast} />
             <Suspense fallback={<AppShellSkeleton />}>
               <MainAppContent
                 toasts={toasts}
