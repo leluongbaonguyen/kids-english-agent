@@ -158,7 +158,19 @@ export async function withDoConcurrencyGuard(bucket = 'read', fn, { maxWaitMs = 
 
 export function buildWeakEtag(seed, length = 0) {
   const s = String(seed || '0').replace(/[^a-zA-Z0-9._:-]/g, '').slice(0, 64);
-  return `"sql-${s}-${length}"`;
+  return `W/"sql-${s}-${length}"`;
+}
+
+function normalizeEtagValue(raw) {
+  return String(raw || '').trim().replace(/^W\//i, '');
+}
+
+function matchesIfNoneMatch(ifNoneMatchHeader, targetEtag) {
+  if (!ifNoneMatchHeader || !targetEtag) return false;
+  const header = String(ifNoneMatchHeader).trim();
+  if (header === '*') return true;
+  const normTarget = normalizeEtagValue(targetEtag);
+  return header.split(',').some((part) => normalizeEtagValue(part) === normTarget);
 }
 
 export async function serveEdgeCachedJson(
@@ -188,7 +200,7 @@ export async function serveEdgeCachedJson(
     const ramHit = ramCacheGet(cacheKey);
     if (ramHit) {
       metrics.ramHits += 1;
-      if (ifNoneMatch && ramHit.etag && ifNoneMatch === ramHit.etag) {
+      if (matchesIfNoneMatch(ifNoneMatch, ramHit.etag)) {
         metrics.notModified304 += 1;
         return new Response(null, {
           status: 304,
@@ -226,7 +238,7 @@ export async function serveEdgeCachedJson(
         const cachedEtag = cachedRes.headers.get('ETag') || '';
         const jsonText = await cachedRes.text();
         ramCacheSet(cacheKey, { jsonText, etag: cachedEtag, ttlMs: ramTtlMs });
-        if (ifNoneMatch && cachedEtag && ifNoneMatch === cachedEtag) {
+        if (matchesIfNoneMatch(ifNoneMatch, cachedEtag)) {
           metrics.notModified304 += 1;
           return new Response(null, {
             status: 304,
@@ -283,7 +295,7 @@ export async function serveEdgeCachedJson(
       }
     }
 
-    if (!bypass && ifNoneMatch && result.etag && ifNoneMatch === result.etag) {
+    if (!bypass && matchesIfNoneMatch(ifNoneMatch, result.etag)) {
       metrics.notModified304 += 1;
       return new Response(null, {
         status: 304,
