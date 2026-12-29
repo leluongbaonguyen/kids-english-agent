@@ -70,6 +70,7 @@ import {
   openSubscriptionUpgradeModal
 } from '../services/subscriptionTierEngine.js';
 import TierLockedGateOverlay from './TierLockedGateOverlay.jsx';
+import { useLearnerStageAccess, submitTheoryUnlockRequest } from '../services/learnerStageEngine.js';
 
 const ConnectedSpeechMasterStudio = lazyWithRetry(() => import('./ConnectedSpeechMasterStudio.jsx'));
 const BilingualAlphabetMasterPanel = lazyWithRetry(() => import('./BilingualAlphabetMasterPanel.jsx'));
@@ -132,6 +133,7 @@ function findMatchingDictEntriesForSyllable(markedSyllable, plainSyllable, limit
 }
 
 export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
+  const stageAccess = useLearnerStageAccess();
   const [activeChart, setActiveChart] = useState(() => {
     try {
       const target = sessionStorage.getItem('kids_phonetics_target_tab');
@@ -140,12 +142,13 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
         if (['alphabet', 'en', 'zh', 'lab', 'connected'].includes(target)) return target;
       }
     } catch {}
-    return 'en';
+    return stageAccess.stage === 'stage_1_kids' ? 'alphabet' : 'en';
   });
 
   const [slowMode, setSlowMode] = useState(false);
   const [showAudioControls, setShowAudioControls] = useState(false);
-  const [cuteVoiceOn, setCuteVoiceOn] = useState(false);
+  const [cuteVoiceOn, setCuteVoiceOn] = useState(() => stageAccess.stage === 'stage_1_kids');
+  const [connectedReqSent, setConnectedReqSent] = useState(false);
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   const currentUserObj = useMemo(() => {
     try { return JSON.parse(localStorage.getItem('v5_user_info') || 'null'); } catch { return null; }
@@ -153,10 +156,17 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
   const effectiveTier = getEffectiveUserTier(currentUserObj);
   const isAdminUser = isAdminUnrestricted(currentUserObj);
   useEffect(() => subscribeSubscriptionState(setSubState), []);
-  const connectedSpeechAccess = useMemo(
-    () => evaluateCapabilityAccess('connected_speech', { userTier: effectiveTier, isAdmin: isAdminUser, lockPaidTiers: subState?.billingConfig?.lockPaidTiers !== false }),
-    [effectiveTier, isAdminUser, subState?.billingConfig?.lockPaidTiers]
-  );
+  const connectedSpeechAccess = useMemo(() => {
+    if (stageAccess.isKidsRestrictedStage && !stageAccess.allowConnectedSpeech) {
+      return {
+        allowed: false,
+        kidsStageLocked: true,
+        requiredTier: 'basic',
+        summaryText: '🧸 Mục 97 Mẫu Nối Từ – Bỏ Từ thuộc kiến thức nâng cao dành cho Cấp 2–4. Bé Cấp 1 cần Phụ Huynh hoặc Admin mở quyền để học thêm.'
+      };
+    }
+    return { allowed: true, kidsStageLocked: false, requiredTier: 'basic', summaryText: 'Đã mở khóa' };
+  }, [stageAccess]);
 
   // ── Auto-Read Phonetics Chart Engine (44 English IPA + Chinese Pinyin Initials/Finals/4-Tones) ──
   const [autoReadState, setAutoReadState] = useState({ running: false, kind: '', idx: 0, total: 0, label: '' });
@@ -741,6 +751,43 @@ export default function PhoneticMasterChartsPage({ addToast, onNavigateTab }) {
           >
             <ConnectedSpeechMasterStudio addToast={addToast} onNavigateTab={onNavigateTab} />
           </Suspense>
+        ) : connectedSpeechAccess.kidsStageLocked ? (
+          <div className="rounded-3xl border-2 border-pink-400/50 bg-gradient-to-br from-pink-950/60 via-[#1d1138] to-slate-950 p-6 text-center space-y-3 shadow-2xl">
+            <div className="text-3xl">🧸🔒</div>
+            <h3 className="text-base sm:text-lg font-black text-white">97 Mẫu Nối Từ – Nuốt Âm &amp; Bỏ Từ Giao Tiếp (Nâng Cao)</h3>
+            <p className="text-xs text-pink-100/90 max-w-xl mx-auto leading-relaxed">
+              {connectedSpeechAccess.summaryText}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setActiveChart('alphabet')}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow"
+              >
+                🔤 Về Bảng Chữ Cái &amp; 7 Bài Hát Em Bé
+              </button>
+              <button
+                type="button"
+                disabled={connectedReqSent}
+                onClick={async () => {
+                  try {
+                    await submitTheoryUnlockRequest({
+                      requestKind: 'connected_speech',
+                      targetKey: 'connected_speech',
+                      targetLabel: '97 Mẫu Nối Từ – Nuốt Âm & Bỏ Từ Giao Tiếp'
+                    });
+                    setConnectedReqSent(true);
+                    addToast?.('💌 Đã gửi yêu cầu xin Ba Mẹ / Admin mở mục Nối Từ – Bỏ Từ!', 'success');
+                  } catch (err) {
+                    addToast?.(err?.message || 'Không gửi được yêu cầu.', 'error');
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 border border-pink-300/55 text-pink-100 text-xs font-black cursor-pointer disabled:opacity-60"
+              >
+                {connectedReqSent ? '✓ Đã Gửi Xin Ba Mẹ / Admin' : '💌 Xin Ba Mẹ / Admin Mở Khóa'}
+              </button>
+            </div>
+          </div>
         ) : (
           <TierLockedGateOverlay
             requiredTier="advanced"

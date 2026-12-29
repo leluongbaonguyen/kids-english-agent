@@ -1,0 +1,26 @@
+/* v132LearnerStages.css — Dedicated Visual Identity Tokens for 4 Learner Stages (ZERO backdrop-filter, 60FPS safe) */
+
+/* Stage 1: 1 Tuổi -> Lớp 5 (Friendly, Larger Touch Targets, Warm Playful Pink-Gold Accents) */
+html[data-learner-stage="stage_1_kids"] .kawaii-kpi-card,
+html[data-learner-stage="stage_1_kids"] [data-stage-dedicated-workspace="stage_1_kids"] {
+  --stage-accent: #f472b6;
+  --stage-radius: 26px;
+}
+
+/* Stage 2: Lớp 6 -> Lớp 9 (Clean Focus Middle-School Cyan-Blue Campus) */
+html[data-learner-stage="stage_2_middle"] [data-stage-dedicated-workspace="stage_2_middle"] {
+  --stage-accent: #38bdf8;
+  --stage-radius: 22px;
+}
+
+/* Stage 3: Lớp 10 -> Đại Học (Crisp Academic Indigo-Violet Exam Workspace) */
+html[data-learner-stage="stage_3_hs_uni"] [data-stage-dedicated-workspace="stage_3_hs_uni"] {
+  --stage-accent: #818cf8;
+  --stage-radius: 20px;
+}
+
+/* Stage 4: Đi Làm · Thi Bằng · Du Học · Giao Tiếp (Executive Amber-Gold Minimalist Studio) */
+html[data-learner-stage="stage_4_pro_abroad"] [data-stage-dedicated-workspace="stage_4_pro_abroad"] {
+  --stage-accent: #fbbf24;
+  --stage-radius: 18px;
+}

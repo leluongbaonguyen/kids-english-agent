@@ -3353,6 +3353,70 @@ export default {
           return jsonResponse({ ...result, edgeScale: getEdgeScaleStats() }, 200, reqHeaders);
         }
 
+        // V132: 4-Stage Learner Governance, Theory RBAC & Auto-Ops Automation APIs
+        if (subPath === 'stages/config' && method === 'GET') {
+          const result = await adminStub.getAutoOpsStatus();
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'stages/config' && method === 'PUT') {
+          const body = await safeReadBody(request, 65536);
+          const result = await adminStub.saveLearnerStagePolicies(body?.policies || body || {}, actorName);
+          invalidateWorkerEdgeCaches({ bootstrap: true, settings: true });
+          invalidateWorkerAuthCache({ all: true });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'stages/bulk-assign' && method === 'POST') {
+          const body = await safeReadBody(request, 32768);
+          const result = await adminStub.adminBulkAssignLearnerStage(body?.userIds || [], body?.learnerStage || 'stage_1_kids', actorName);
+          invalidateWorkerAuthCache({ all: true });
+          invalidatePortalEdgeCache();
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        const userStagePermMatch = subPath.match(/^users\/([^/]+)\/stage-permissions$/);
+        if (userStagePermMatch && (method === 'PUT' || method === 'POST')) {
+          const dec = safeDecodeUriComponent(userStagePermMatch[1]);
+          if (!dec.ok) return jsonResponse({ ok: false, error: 'Invalid user id' }, 400, reqHeaders);
+          const body = await safeReadBody(request, 32768);
+          const result = await adminStub.adminUpdateUserStagePermissions(dec.value, body || {}, actorName);
+          invalidateWorkerAuthCache({ userId: dec.value });
+          invalidatePortalEdgeCache();
+          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+        }
+        if (subPath === 'theory-requests' && method === 'GET') {
+          const st = url.searchParams.get('status') || 'all';
+          const result = await adminStub.listTheoryUnlockRequests({ status: st, limit: 80 });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        const reviewReqMatch = subPath.match(/^theory-requests\/([^/]+)\/review$/);
+        if (reviewReqMatch && method === 'POST') {
+          const dec = safeDecodeUriComponent(reviewReqMatch[1]);
+          if (!dec.ok) return jsonResponse({ ok: false, error: 'Invalid request id' }, 400, reqHeaders);
+          const body = await safeReadBody(request, 8192);
+          const result = await adminStub.reviewTheoryUnlockRequest(adminUser, dec.value, body || {});
+          invalidateWorkerAuthCache({ all: true });
+          invalidatePortalEdgeCache();
+          return jsonResponse(result, result.ok ? 200 : (result.status || 400), reqHeaders);
+        }
+        if (subPath === 'auto-ops/status' && method === 'GET') {
+          const result = await adminStub.getAutoOpsStatus();
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'auto-ops/config' && method === 'PUT') {
+          const body = await safeReadBody(request, 16384);
+          const result = await adminStub.saveAutoOpsConfig(body || {}, actorName);
+          invalidateWorkerEdgeCaches({ bootstrap: true, settings: true });
+          return jsonResponse(result, 200, reqHeaders);
+        }
+        if (subPath === 'auto-ops/run' && method === 'POST') {
+          const result = await withDoConcurrencyGuard('write', () =>
+            adminStub.runAdminAutoOpsEngine({ triggeredBy: 'manual_admin', actor: actorName })
+          );
+          invalidateWorkerAuthCache({ all: true });
+          invalidatePortalEdgeCache();
+          invalidateEdgeScaleCache('');
+          return jsonResponse(result, 200, reqHeaders);
+        }
+
         const learnerLvlMatch = subPath.match(/^learners\/([^/]+)\/levels$/);
         if (learnerLvlMatch && method === 'POST') {
           const dec = safeDecodeUriComponent(learnerLvlMatch[1]);
@@ -5364,9 +5428,48 @@ export default {
       if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
         return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
       }
-      const body = await safeReadBody(request, 4096);
+      const body = await safeReadBody(request, 16384);
       const res = await getAdminStub().saveParentChildControls(user, body || {});
       invalidatePortalEdgeCache(`parent:${user.id}`);
+      if (body?.studentUserId) invalidateWorkerAuthCache({ userId: body.studentUserId });
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname.startsWith('/api/v1/parent/theory-requests/') && url.pathname.endsWith('/review') && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !['parent', 'admin'].includes(String(user.role || '').toLowerCase())) {
+        return jsonResponse({ ok: false, error: 'Forbidden' }, 403, reqHeaders);
+      }
+      const rawId = url.pathname.slice('/api/v1/parent/theory-requests/'.length, -'/review'.length);
+      const decId = safeDecodeUriComponent(rawId);
+      if (!decId.ok || !decId.value) return jsonResponse({ ok: false, error: 'Invalid request id' }, 400, reqHeaders);
+      const body = await safeReadBody(request, 8192);
+      const res = await getAdminStub().reviewTheoryUnlockRequest(user, decId.value, body || {});
+      invalidatePortalEdgeCache();
+      invalidateWorkerAuthCache({ all: true });
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/learner/stage-access' && method === 'GET') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const res = await getAdminStub().getLearnerStageAccessForUser(user);
+      return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
+    }
+
+    if (url.pathname === '/api/v1/learner/theory-unlock-request' && method === 'POST') {
+      const token = extractBearerToken(request);
+      const user = await verifyTokenCached(getAdminStub, token);
+      if (!user || !user.id) return jsonResponse({ ok: false, error: 'Unauthorized' }, 401, reqHeaders);
+      const rlReq = checkRateLimit(request, 'theory_unlock_req', 20, 60 * 1000);
+      if (!rlReq.allowed) {
+        return jsonResponse({ ok: false, error: 'Gửi yêu cầu quá nhanh, vui lòng đợi một lát.' }, 429, reqHeaders);
+      }
+      const body = await safeReadBody(request, 4096);
+      const res = await getAdminStub().submitLearnerTheoryUnlockRequest(user, body || {});
+      invalidatePortalEdgeCache();
       return jsonResponse(res?.ok ? { ok: true, data: res } : res, res?.ok ? 200 : (res?.status || 400), reqHeaders);
     }
 

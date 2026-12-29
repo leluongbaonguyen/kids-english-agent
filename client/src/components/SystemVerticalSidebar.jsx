@@ -65,6 +65,7 @@ import {
   openGlobalMistakeNotebook
 } from '../services/mistakeNotebookService.js';
 import { useLearnerIdentity } from '../services/learnerIdentityEngine.js';
+import { useLearnerStageAccess } from '../services/learnerStageEngine.js';
 import { useCoStudyRoom } from '../contexts/CoStudyRoomContext.jsx';
 import { useChildLock } from '../contexts/ChildLockContext.jsx';
 
@@ -183,6 +184,7 @@ function SystemVerticalSidebarInner({
   const [showToolsSection, setShowToolsSection] = useState(false);
   const [showSystemSection, setShowSystemSection] = useState(false);
   const learner = useLearnerIdentity(currentUser, currentActor);
+  const stageAccess = useLearnerStageAccess(currentUser);
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
   const [subState, setSubState] = useState(() => getLocalSubscriptionState());
   const effectiveUserTier = getEffectiveUserTier(currentUser);
@@ -518,6 +520,9 @@ function SystemVerticalSidebarInner({
       const scoped = group.items.filter((item) => {
         if (item.minhAnhOnly && !canUseDailyPlanner) return false;
         if (Array.isArray(item.allowedRoles) && !item.allowedRoles.includes(userRole)) return false;
+        if (userRole === 'student' || stageAccess.isPreviewingStage) {
+          if (!stageAccess.canViewTab(item.id)) return false;
+        }
         return true;
       });
       const matched = normalizedQuery
@@ -530,7 +535,7 @@ function SystemVerticalSidebarInner({
         : scoped;
       return { ...group, items: matched };
     }).filter((g) => g.items.length > 0);
-  }, [canUseDailyPlanner, normalizedQuery]);
+  }, [canUseDailyPlanner, normalizedQuery, currentUser?.role, stageAccess]);
 
   const filteredToolItems = useMemo(() => {
     if (!normalizedQuery) return toolItems;

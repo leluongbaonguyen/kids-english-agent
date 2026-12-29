@@ -46,6 +46,7 @@ import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
 import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
 import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
+import StageDedicatedHomeWorkspace from './StageDedicatedHomeWorkspace.jsx';
 import { openQuickNoteAppShortcut } from './QuickNoteAppShortcut.jsx';
 import SystemGrowthChartsPanel from './SystemGrowthChartsPanel.jsx';
 import { triggerAutoRead } from '../services/globalAutoReadEngine.js';
@@ -888,6 +889,13 @@ export default function HomeHubPage({
       <NewYear2027GreetingCard compact addToast={addToast} />
       <RoleActorSyncBanner activeActorRole="student" compact />
       {canAccessSystemOps && <Mascot50ShowcaseStrip addToast={addToast} />}
+
+      {/* V132: 4-STAGE DEDICATED LEARNING & WORKING SPACE (Zero-Noise Tailored Foundation + Specialized Pack) */}
+      <StageDedicatedHomeWorkspace
+        currentUser={currentUser}
+        onNavigateTab={onNavigateTab}
+        addToast={addToast}
+      />
 
       {/* 1B. QUICK 1-TAP STRIP: BILINGUAL ALPHABET, EXCLUSIVE 3-TIER COURSES & QUICK NOTE APP SHORTCUT */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">

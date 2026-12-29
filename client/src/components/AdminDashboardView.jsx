@@ -68,6 +68,12 @@ import FoldableSection from './FoldableSection.jsx';
 import AdminBackdropStudioPanel from './AdminBackdropStudioPanel.jsx';
 import AdminSuperFirewallPanel from './AdminSuperFirewallPanel.jsx';
 import AdminSqliteDataLakePanel from './AdminSqliteDataLakePanel.jsx';
+import AdminStageAutomationPanel from './AdminStageAutomationPanel.jsx';
+import {
+  LEARNER_STAGES_CATALOG,
+  getStageMeta,
+  sanitizeLearnerStage
+} from '../services/learnerStageEngine.js';
 import { ThemeMascotArt } from './ThemeMascotArt.jsx';
 import {
   BANNER_FONT_PRESETS,
@@ -126,9 +132,10 @@ function extractYouTubeId(input) {
 const NAV_GROUPS = [
   {
     groupIcon: '👑',
-    groupTitle: '1. SIÊU ADMIN & LIVE (6)',
+    groupTitle: '1. SIÊU ADMIN & LIVE (7)',
     items: [
       { key: 'super_command', label: '👑 Siêu Admin · Gói · 24h', icon: ShieldCheck },
+      { key: 'stage_automation', label: '🎓 4 Cấp Độ & Auto Hệ Thống', icon: ShieldCheck },
       { key: 'sqlite_datalake', label: '🗄️ MySQLite & Chống Quá Tải', icon: Database },
       { key: 'overview', label: 'Tổng Quan & Health', icon: Activity },
       { key: 'switchboard', label: 'Phân Hệ & Thông Báo', icon: Radio },
@@ -217,6 +224,7 @@ export default function AdminDashboardView({
   const [credentialSlip, setCredentialSlip] = useState({ title: '', items: [] });
   const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
   const [userStatusFilter, setUserStatusFilter] = useState('all');
+  const [userStageFilter, setUserStageFilter] = useState('all');
   const [confirmState, setConfirmState] = useState({ isOpen: false, title: '', description: '', tone: 'danger', onConfirm: null });
   const [liveMeta, setLiveMeta] = useState({
     revision: 0,
@@ -550,6 +558,10 @@ export default function AdminDashboardView({
     const q = userSearch.trim().toLowerCase();
     return usersList.filter((u) => {
       if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
+      if (userStageFilter !== 'all') {
+        const st = sanitizeLearnerStage(u.learnerStage, u.age, u.ageGroup);
+        if (st !== userStageFilter) return false;
+      }
       if (userStatusFilter === 'active' && (u.status !== 'active' || u.isLocked)) return false;
       if (userStatusFilter === 'suspended' && u.status !== 'suspended') return false;
       if (userStatusFilter === 'locked' && !u.isLocked) return false;
@@ -562,7 +574,7 @@ export default function AdminDashboardView({
         String(u.className || '').toLowerCase().includes(q)
       );
     });
-  }, [usersList, userSearch, userRoleFilter, userStatusFilter]);
+  }, [usersList, userSearch, userRoleFilter, userStatusFilter, userStageFilter]);
 
   const filteredHomework = useMemo(() => {
     if (homeworkFilter === 'all') return homeworkList;
@@ -1168,6 +1180,14 @@ export default function AdminDashboardView({
             )}
 
             {/* ══════════════════ TAB 1B: MYSQLITE DATA LAKE & 2,000+ USER SCALE SHIELD ══════════════════ */}
+            {activeTab === 'stage_automation' && (
+              <AdminStageAutomationPanel
+                usersList={usersList}
+                onRefreshUsers={() => loadFullSync(true)}
+                addToast={addToast}
+              />
+            )}
+
             {activeTab === 'sqlite_datalake' && (
               <AdminSqliteDataLakePanel addToast={addToast} />
             )}
@@ -2134,6 +2154,16 @@ export default function AdminDashboardView({
                       <option value="admin">Super Admin</option>
                     </select>
                     <select
+                      value={userStageFilter}
+                      onChange={(e) => setUserStageFilter(e.target.value)}
+                      className="px-3 py-2.5 rounded-xl bg-slate-950 border border-pink-400/45 text-xs text-pink-100 font-bold"
+                    >
+                      <option value="all">🎓 Tất cả 4 Cấp Độ</option>
+                      {LEARNER_STAGES_CATALOG.map((st) => (
+                        <option key={st.id} value={st.id}>{st.icon} {st.shortLabel}</option>
+                      ))}
+                    </select>
+                    <select
                       value={userStatusFilter}
                       onChange={(e) => setUserStatusFilter(e.target.value)}
                       className="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-bold"
@@ -2148,8 +2178,8 @@ export default function AdminDashboardView({
                       type="button"
                       onClick={() => {
                         const csv = toCsvString(
-                          ['ID', 'Username', 'DisplayName', 'Email', 'Role', 'Status', 'Class', 'Level', 'Stars', 'ActiveDevices', 'MaxDevices', 'MustChangePassword', 'LoginCount', 'LastLoginDevice', 'LastActiveAt', 'CreatedAt'],
-                          filteredUsers.map((u) => [u.id, u.username, u.displayName, u.email, u.role, u.status, u.className, u.level, u.stars, u.activeSessionsCount ?? 0, u.maxDevices ?? 5, u.mustChangePassword, u.loginCount ?? 0, u.lastLoginDevice, u.lastActiveAt, u.createdAt])
+                          ['ID', 'Username', 'DisplayName', 'Email', 'Role', 'LearnerStage', 'Status', 'Class', 'Level', 'Stars', 'ActiveDevices', 'MaxDevices', 'MustChangePassword', 'LoginCount', 'LastLoginDevice', 'LastActiveAt', 'CreatedAt'],
+                          filteredUsers.map((u) => [u.id, u.username, u.displayName, u.email, u.role, sanitizeLearnerStage(u.learnerStage, u.age, u.ageGroup), u.status, u.className, u.level, u.stars, u.activeSessionsCount ?? 0, u.maxDevices ?? 5, u.mustChangePassword, u.loginCount ?? 0, u.lastLoginDevice, u.lastActiveAt, u.createdAt])
                         );
                         downloadTextFile(`users_export_${Date.now()}.csv`, csv, 'text/csv;charset=utf-8');
                         addToast?.('📥 Đã xuất danh sách tài khoản CSV (không kèm mật khẩu)!', 'success');
@@ -2169,7 +2199,7 @@ export default function AdminDashboardView({
                       type="button"
                       onClick={() => {
                         setEditingItem(null);
-                        setFormUser({ username: '', displayName: '', email: '', password: '', role: 'student', age: 6, ageGroup: '3-6', className: '', stars: 0, level: 'L1', streak: 0, parentPhone: '', pinCode: '', status: 'active', maxDevices: sysConfig.defaultMaxDevices || 5, mustChangePassword: true, notes: '', expiresAt: '' });
+                        setFormUser({ username: '', displayName: '', email: '', password: '', role: 'student', age: 7, ageGroup: '1-11', learnerStage: 'stage_1_kids', stagePermissions: { theoryMode: 'kids_alphabet_only' }, className: '', stars: 0, level: 'L1', streak: 0, parentPhone: '', pinCode: '', status: 'active', maxDevices: sysConfig.defaultMaxDevices || 5, mustChangePassword: true, notes: '', expiresAt: '' });
                         setModalType('user');
                       }}
                       className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-xs shadow cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
@@ -2193,6 +2223,14 @@ export default function AdminDashboardView({
                           <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/35 text-[10px] font-black uppercase">
                             {usr.role}
                           </span>
+                          {usr.role === 'student' && (() => {
+                            const sm = getStageMeta(usr.learnerStage, usr.age, usr.ageGroup);
+                            return (
+                              <span className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black ${sm.badgeCls}`}>
+                                {sm.icon} {sm.shortLabel}
+                              </span>
+                            );
+                          })()}
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${usr.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/25 text-rose-200'}`}>
                             {usr.status === 'active' ? '🟢 ACTIVE' : '⛔ SUSPENDED'}
                           </span>

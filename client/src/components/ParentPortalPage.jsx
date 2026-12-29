@@ -30,6 +30,12 @@ import StudentEvaluationChartsPanel from './StudentEvaluationChartsPanel.jsx';
 import RoleActorSyncBanner from './RoleActorSyncBanner.jsx';
 import { NotificationBellButton } from './GlobalNotificationCenter.jsx';
 import { subscribeRoleRealtimeSync } from '../services/roleRealtimeSync.js';
+import {
+  THEORY_MODES_META,
+  ALL_EN_THEORY_DOMAIN_CATALOG,
+  ALL_ZH_THEORY_DOMAIN_CATALOG,
+  getStageMeta
+} from '../services/learnerStageEngine.js';
 
 const PARENT_NAV_ITEMS = [
   { id: 'overview', icon: '💖', short: 'Hồ Sơ Con', label: 'Hồ Sơ & Biểu Đồ Của Con' },
@@ -73,6 +79,16 @@ export default function ParentPortalPage({
     focusModeEnabled: true,
     weeklyReportEnabled: true
   });
+  const [theoryPermForm, setTheoryPermForm] = useState({
+    theoryMode: 'kids_alphabet_only',
+    unlockedEnDomains: [],
+    unlockedZhDomains: [],
+    allowConnectedSpeech: false,
+    allowWritingStudio: false,
+    allowExams: false,
+    allowScenarios: false
+  });
+  const [showDomainMatrix, setShowDomainMatrix] = useState(false);
 
   const { isChildLocked, activateLock, requestUnlock } = useChildLock();
 
@@ -120,7 +136,9 @@ export default function ParentPortalPage({
         'parent_report_sent',
         'teacher_note_updated',
         'teacher_student_managed',
-        'parent_link_updated'
+        'parent_link_updated',
+        'theory_unlock_requested',
+        'stage_permissions_updated'
       ]);
       if (interesting.has(evt.eventKind)) {
         loadParentData();
@@ -138,7 +156,20 @@ export default function ParentPortalPage({
     if (activeChild?.controls) {
       setCtrlForm(activeChild.controls);
     }
-  }, [activeChild?.id]);
+    if (activeChild) {
+      const p = activeChild.stagePermissions || activeChild.controls?.theoryPermissions || {};
+      const stMeta = getStageMeta(activeChild.learnerStage, activeChild.age, activeChild.ageGroup);
+      setTheoryPermForm({
+        theoryMode: p.theoryMode || (stMeta.id === 'stage_1_kids' ? 'kids_alphabet_only' : 'full_theory'),
+        unlockedEnDomains: Array.isArray(p.unlockedEnDomains) ? p.unlockedEnDomains : [],
+        unlockedZhDomains: Array.isArray(p.unlockedZhDomains) ? p.unlockedZhDomains : [],
+        allowConnectedSpeech: Boolean(p.allowConnectedSpeech ?? stMeta.id !== 'stage_1_kids'),
+        allowWritingStudio: Boolean(p.allowWritingStudio ?? stMeta.id !== 'stage_1_kids'),
+        allowExams: Boolean(p.allowExams ?? stMeta.id !== 'stage_1_kids'),
+        allowScenarios: Boolean(p.allowScenarios ?? stMeta.id !== 'stage_1_kids')
+      });
+    }
+  }, [activeChild?.id, activeChild?.learnerStage, activeChild?.updatedAt]);
 
   const handleReplyReport = async (reportId) => {
     setSaving(true);
@@ -285,16 +316,52 @@ export default function ParentPortalPage({
         method: 'PUT',
         body: JSON.stringify({
           studentUserId: activeChild.id,
-          ...ctrlForm
+          ...ctrlForm,
+          theoryPermissions: theoryPermForm
         })
       });
-      addToast?.(`🛡️ Đã lưu cấu hình giờ học, giới hạn game & an toàn cho bé ${activeChild.displayName}!`, 'success');
+      addToast?.(`🛡️ Đã lưu cấu hình giờ học, giới hạn game & phân quyền Lý Thuyết cho bé ${activeChild.displayName}!`, 'success');
       await loadParentData();
     } catch (err) {
       addToast?.(err?.message || 'Lưu cài đặt thất bại.', 'error');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleParentReviewUnlockRequest = async (reqId, decision) => {
+    setSaving(true);
+    try {
+      await apiRequest(`/api/v1/parent/theory-requests/${encodeURIComponent(reqId)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          decision,
+          note: decision === 'approve' ? 'Phụ huynh đồng ý mở khóa chuyên đề này cho con.' : 'Phụ huynh giữ khóa theo đúng độ tuổi của con.'
+        })
+      });
+      addToast?.(
+        decision === 'approve'
+          ? '✅ Đã duyệt mở khóa & đẩy quyền thẳng sang tài khoản học của con!'
+          : '🛡️ Đã giữ khóa chuyên đề theo đúng độ tuổi.',
+        'success'
+      );
+      await loadParentData();
+    } catch (err) {
+      addToast?.(err?.message || 'Không xử lý được yêu cầu lúc này.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleParentTheoryDomain = (field, id) => {
+    setTheoryPermForm((prev) => {
+      const cur = Array.isArray(prev[field]) ? prev[field] : [];
+      return {
+        ...prev,
+        theoryMode: prev.theoryMode === 'kids_alphabet_only' ? 'custom_domains' : prev.theoryMode,
+        [field]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
+      };
+    });
   };
 
   if (!hasParentAccess) {
@@ -820,13 +887,174 @@ export default function ParentPortalPage({
             ))}
           </div>
 
+          {/* V132: PARENT GRANULAR THEORY & KNOWLEDGE PERMISSION STUDIO FOR LINKED CHILD */}
+          {(() => {
+            const childStageMeta = getStageMeta(activeChild.learnerStage, activeChild.age, activeChild.ageGroup);
+            const pendingReqs = (activeChild.theoryUnlockRequests || []).filter((r) => r.status === 'pending');
+            return (
+              <div className="p-4 rounded-2xl bg-slate-950/80 border-2 border-amber-300/40 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-amber-200 flex items-center gap-1.5">
+                      <span>🎓 Phân Quyền Kiến Thức &amp; Lý Thuyết Cho Bé {activeChild.displayName}</span>
+                    </div>
+                    <p className="text-[11px] text-pink-100/80">
+                      Cấp độ hiện tại: <strong className="text-white">{childStageMeta.icon} {childStageMeta.label}</strong>
+                      {childStageMeta.id === 'stage_1_kids'
+                        ? ' — Mặc định chỉ mở Bảng Chữ Cái & kiến thức đúng tuổi; Phụ Huynh có toàn quyền mở thêm từng chuyên đề!'
+                        : ' — Cấp độ này mặc định đã mở 100% kho Lý Thuyết Anh–Trung.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDomainMatrix((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-white/10 border border-pink-300/35 text-[11px] font-black text-pink-100 cursor-pointer"
+                  >
+                    {showDomainMatrix ? '▲ Ẩn Bảng 32 Chuyên Đề' : '🎛️ Chọn Chi Tiết 32 Chuyên Đề Anh–Trung'}
+                  </button>
+                </div>
+
+                {/* Pending child unlock requests */}
+                {pendingReqs.length > 0 && (
+                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-300/50 space-y-2">
+                    <div className="text-xs font-black text-amber-200">
+                      💌 Bé {activeChild.displayName} đang xin Ba Mẹ mở khóa {pendingReqs.length} chuyên đề:
+                    </div>
+                    {pendingReqs.map((req) => (
+                      <div key={req.id} className="p-2.5 rounded-xl bg-slate-950/80 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-black text-white">{req.targetLabel}</div>
+                          <div className="text-[10.5px] text-pink-200/80">Gửi lúc {String(req.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => handleParentReviewUnlockRequest(req.id, 'approve')}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-black text-[11px] cursor-pointer"
+                          >
+                            ✅ Duyệt Mở
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => handleParentReviewUnlockRequest(req.id, 'reject')}
+                            className="px-3 py-1.5 rounded-lg bg-rose-500/25 border border-rose-400/50 text-rose-200 font-black text-[11px] cursor-pointer"
+                          >
+                            ❌ Giữ Khóa
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* 4 Theory Mode Options */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {THEORY_MODES_META.map((m) => (
+                    <label
+                      key={m.id}
+                      className={`p-2.5 rounded-xl border flex items-start gap-2 cursor-pointer ${
+                        theoryPermForm.theoryMode === m.id
+                          ? 'bg-pink-500/25 border-pink-300 text-white'
+                          : 'bg-slate-900/75 border-white/10 text-pink-100/80'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="parent_child_theory_mode"
+                        checked={theoryPermForm.theoryMode === m.id}
+                        onChange={() => setTheoryPermForm((p) => ({ ...p, theoryMode: m.id }))}
+                        className="mt-0.5 accent-pink-400"
+                      />
+                      <div>
+                        <div className="font-black">{m.icon} {m.label}</div>
+                        <div className="text-[10px] opacity-85 leading-snug">{m.desc}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+
+                {/* Quick Extra Capabilities */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  {[
+                    ['allowConnectedSpeech', '🔗 97 Mẫu Nối–Bỏ Từ'],
+                    ['allowWritingStudio', '✍️ Tập Viết 214 Bộ'],
+                    ['allowScenarios', '🎭 1.000 Tình Huống'],
+                    ['allowExams', '🏛️ Kho Đề Thi']
+                  ].map(([field, label]) => (
+                    <label key={field} className="p-2 rounded-xl bg-slate-900/85 border border-pink-300/25 flex items-center gap-1.5 font-bold text-white cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(theoryPermForm[field])}
+                        onChange={(e) => setTheoryPermForm((p) => ({ ...p, [field]: e.target.checked }))}
+                        className="accent-amber-400 w-3.5 h-3.5"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                {/* Granular 16 EN + 16 ZH Domain Checkboxes */}
+                {showDomainMatrix && theoryPermForm.theoryMode !== 'full_theory' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-black text-cyan-200">🇬🇧 Chuyên Đề Lý Thuyết Tiếng Anh:</div>
+                      <div className="space-y-1 max-h-[210px] overflow-y-auto custom-scrollbar pr-1">
+                        {ALL_EN_THEORY_DOMAIN_CATALOG.map((d) => {
+                          const checked = d.kidsSafe || theoryPermForm.unlockedEnDomains.includes(d.id);
+                          return (
+                            <label key={d.id} className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-900/85 text-[11px] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                disabled={d.kidsSafe}
+                                checked={checked}
+                                onChange={() => toggleParentTheoryDomain('unlockedEnDomains', d.id)}
+                                className="accent-cyan-400"
+                              />
+                              <span className={checked ? 'text-white font-bold' : 'text-slate-400'}>
+                                {d.kidsSafe ? '🟢 ' : ''}{d.label}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-black text-rose-200">🇨🇳 Chuyên Đề Lý Thuyết Tiếng Trung:</div>
+                      <div className="space-y-1 max-h-[210px] overflow-y-auto custom-scrollbar pr-1">
+                        {ALL_ZH_THEORY_DOMAIN_CATALOG.map((d) => {
+                          const checked = d.kidsSafe || theoryPermForm.unlockedZhDomains.includes(d.id);
+                          return (
+                            <label key={d.id} className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-900/85 text-[11px] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                disabled={d.kidsSafe}
+                                checked={checked}
+                                onChange={() => toggleParentTheoryDomain('unlockedZhDomains', d.id)}
+                                className="accent-rose-400"
+                              />
+                              <span className={checked ? 'text-white font-bold' : 'text-slate-400'}>
+                                {d.kidsSafe ? '🟢 ' : ''}{d.label}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <button
             type="submit"
             disabled={saving}
             className="px-5 py-2.5 rounded-xl parent-btn-primary text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Đang lưu...' : '💾 Lưu Cài Đặt Kiểm Soát Phụ Huynh'}</span>
+            <span>{saving ? 'Đang lưu...' : '💾 Lưu Cài Đặt & Phân Quyền Lý Thuyết Cho Con'}</span>
           </button>
         </form>
       )}

@@ -35,6 +35,7 @@ import { playMatchSound, playMismatchSound, playClickSound } from '../utils/game
 import { loadUiSlice, saveUiSlice } from '../services/userStateVault.js';
 import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 import FoldableSection from './FoldableSection.jsx';
+import { useLearnerStageAccess, submitTheoryUnlockRequest } from '../services/learnerStageEngine.js';
 
 const STORAGE_KEY_MASTERED_TOPICS = 'kids_en_theory_mastered_v1';
 
@@ -47,6 +48,40 @@ const TIER_FILTERS = [
 ];
 
 export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
+  const stageAccess = useLearnerStageAccess();
+  const [requestedKeys, setRequestedKeys] = useState(() => new Set());
+  const [showLockedDrawer, setShowLockedDrawer] = useState(false);
+
+  const allowedEnDomains = useMemo(
+    () => ENGLISH_THEORY_DOMAINS.filter((d) => stageAccess.canAccessEnTheoryDomain(d.id, d.tier)),
+    [stageAccess]
+  );
+  const lockedEnDomains = useMemo(
+    () => ENGLISH_THEORY_DOMAINS.filter((d) => !stageAccess.canAccessEnTheoryDomain(d.id, d.tier)),
+    [stageAccess]
+  );
+
+  const handleRequestUnlockDomain = useCallback(async (domain) => {
+    if (!domain?.id) return;
+    try {
+      const res = await submitTheoryUnlockRequest({
+        requestKind: 'theory_domain_en',
+        targetKey: domain.id,
+        targetLabel: `Lý Thuyết Anh: ${domain.title}`,
+        reason: 'Học viên Cấp 1 xin Ba Mẹ / Admin mở thêm chuyên đề lý thuyết Tiếng Anh.'
+      });
+      setRequestedKeys((prev) => new Set([...prev, domain.id]));
+      addToast?.(
+        res?.alreadyPending
+          ? `⏳ Yêu cầu mở "${domain.title}" đang chờ Ba Mẹ / Admin duyệt!`
+          : `💌 Đã gửi yêu cầu xin Ba Mẹ & Admin mở khóa "${domain.title}"!`,
+        'success'
+      );
+    } catch (err) {
+      addToast?.(err?.message || 'Không gửi được yêu cầu mở khóa.', 'error');
+    }
+  }, [addToast]);
+
   const initialUi = useMemo(() => loadUiSlice('en_theory_master', {}), []);
   const [subTab, setSubTab] = useState(() => initialUi.subTab || 'encyclopedia'); // 'encyclopedia' | 'irregular' | 'phrasal' | 'quiz'
   const [readMode, setReadMode] = useState(() => initialUi.readMode || 'book'); // 'book' | 'list'
@@ -175,10 +210,10 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
     });
   }, [activeLectureTopicId, revealedChecks, slowSpeech]);
 
-  // Filtered Domains & Topics
+  // Filtered Domains & Topics (strictly scoped by Stage 1 Kids age-safe policy; 100% open for Stages 2–4!)
   const visibleDomains = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return ENGLISH_THEORY_DOMAINS.filter((d) => {
+    return allowedEnDomains.filter((d) => {
       if (tierFilter !== 'all' && d.tier !== tierFilter) return false;
       if (!q) return true;
       if (d.title.toLowerCase().includes(q) || d.summary.toLowerCase().includes(q)) return true;
@@ -195,7 +230,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
           (t.trap && t.trap.toLowerCase().includes(q))
       );
     });
-  }, [tierFilter, searchQuery]);
+  }, [allowedEnDomains, tierFilter, searchQuery]);
 
   const activeDomain = useMemo(() => {
     return visibleDomains.find((d) => d.id === selectedDomainId) || visibleDomains[0] || null;
@@ -458,7 +493,84 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       </div>
       </FoldableSection>
 
-      {/* ═══════════ TAB 1: ENCYCLOPEDIA (14 DOMAINS A0 -> C2) ═══════════ */}
+      {/* V132: 4-Stage Theory Governance Banner (100% Open for Stages 2–4; Kids-Safe + Parent/Admin Unlock for Stage 1) */}
+      {stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen ? (
+        <section
+          data-kids-theory-guard="en"
+          className="rounded-3xl border-2 border-pink-400/50 bg-gradient-to-br from-pink-950/65 via-[#1d1138] to-indigo-950/65 p-4 space-y-3 shadow-xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-300/60 text-pink-100 text-[10.5px] font-black">
+                <span>🧸</span>
+                <span>CHẾ ĐỘ LÝ THUYẾT AN TOÀN · CẤP 1 (1 TUỔI → LỚP 5)</span>
+              </div>
+              <p className="text-xs text-pink-100/90 leading-relaxed">
+                Bé đang được mở <strong>{allowedEnDomains.length}/{ENGLISH_THEORY_DOMAINS.length}</strong> chuyên đề nền tảng đúng độ tuổi (Ngữ âm, Từ loại, Câu đơn giản) để tránh quá tải. <strong>{lockedEnDomains.length}</strong> chuyên đề nâng cao (12 thì, Bị động, Điều kiện, IELTS C1–C2) đang được khóa an toàn — chỉ mở khi <strong>Phụ Huynh hoặc Admin</strong> cấp quyền!
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
+                  onNavigateTab?.('phonetics');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow"
+              >
+                🔤 Về Bảng Chữ Cái &amp; 7 Bài Hát Em Bé
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLockedDrawer((v) => !v)}
+                className="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-pink-300/45 text-pink-100 text-xs font-black cursor-pointer"
+              >
+                {showLockedDrawer ? '▲ Ẩn Chuyên Đề Đang Khóa' : `🔒 Xem ${lockedEnDomains.length} Chuyên Đề Cần Quyền PH/Admin`}
+              </button>
+            </div>
+          </div>
+
+          {showLockedDrawer && lockedEnDomains.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-pink-300/20">
+              {lockedEnDomains.map((dom) => {
+                const alreadySent = requestedKeys.has(dom.id);
+                return (
+                  <div key={dom.id} className="p-2.5 rounded-2xl bg-slate-950/75 border border-pink-300/25 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-black text-white truncate">🔒 {dom.title}</div>
+                      <div className="text-[10.5px] text-pink-200/80 truncate">Cấp độ: {dom.tier?.toUpperCase()} · Cần Phụ Huynh hoặc Admin duyệt mở</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadySent}
+                      onClick={() => handleRequestUnlockDomain(dom)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-black shrink-0 cursor-pointer ${
+                        alreadySent
+                          ? 'bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 cursor-default'
+                          : 'bg-pink-500/30 hover:bg-pink-500/50 border border-pink-300/60 text-white'
+                      }`}
+                    >
+                      {alreadySent ? '✓ Đã Gửi Xin' : '💌 Xin Ba Mẹ Mở'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <div
+          data-full-theory-banner="en"
+          className="rounded-2xl border border-emerald-400/35 bg-emerald-950/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="font-black text-emerald-200">
+            ✅ {stageAccess.meta.icon} {stageAccess.meta.shortLabel}: Đã mở khóa TOÀN BỘ {ENGLISH_THEORY_DOMAINS.length}/16 chuyên đề Lý Thuyết Tiếng Anh (A0 → C2)!
+          </span>
+          <span className="text-[11px] text-emerald-100/80 font-bold">Không giới hạn ngữ pháp · Bất quy tắc · Phrasal Verbs · Trắc nghiệm</span>
+        </div>
+      )}
+
+      {/* ═══════════ TAB 1: ENCYCLOPEDIA (DOMAINS A0 -> C2) ═══════════ */}
       {subTab === 'encyclopedia' && (
         <div className="space-y-4">
           {/* Reader Mode Toggle: Flip-Book (Default) vs Scroll List */}
@@ -501,7 +613,7 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
               bookSubtitle="Học từng trang logic từ A0 Cơ Bản đến C2 Siêu Nâng Cao (IELTS 8.0+ / CPE): mỗi chủ điểm gồm 2 trang đối chiếu Công thức + Giải thích ↔ Ví dụ nghe trực tiếp + Bẫy hay sai."
               bookBadge="Ấn Bản Sách Điện Tử A0 → C2"
               accentGradient="from-amber-300 via-pink-300 to-cyan-300"
-              domains={ENGLISH_THEORY_DOMAINS}
+              domains={allowedEnDomains}
               masteredTopics={masteredTopics}
               onToggleMastered={toggleMasteredTopic}
               onSpeakExample={(ex) => speakSample(ex.en)}
@@ -850,7 +962,24 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       )}
 
       {/* ═══════════ TAB 2: IRREGULAR VERBS MASTER TABLE ═══════════ */}
-      {subTab === 'irregular' && (
+      {subTab === 'irregular' && stageAccess.isKidsRestrictedStage && stageAccess.theoryMode === 'kids_alphabet_only' && (
+        <div className="rounded-3xl border-2 border-pink-400/45 bg-slate-900/90 p-6 text-center space-y-3">
+          <div className="text-3xl">🧸🔒</div>
+          <h3 className="text-base font-black text-white">Bảng Động Từ Bất Quy Tắc (V1–V2–V3)</h3>
+          <p className="text-xs text-pink-100/85 max-w-lg mx-auto">
+            Chuyên mục này dành cho Cấp 2–4 hoặc bé Cấp 1 đã được <strong>Phụ Huynh / Admin</strong> mở quyền Lý Thuyết Tiểu Học / Full.
+          </p>
+          <button
+            type="button"
+            onClick={() => handleRequestUnlockDomain({ id: 'twelve_tenses', title: 'Động Từ Bất Quy Tắc & 12 Thì' })}
+            className="px-4 py-2 rounded-xl bg-pink-500/30 border border-pink-300/60 text-white text-xs font-black cursor-pointer"
+          >
+            💌 Xin Ba Mẹ / Admin Mở Khóa Mục Này
+          </button>
+        </div>
+      )}
+
+      {subTab === 'irregular' && !(stageAccess.isKidsRestrictedStage && stageAccess.theoryMode === 'kids_alphabet_only') && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -942,7 +1071,24 @@ export default function EnglishTheoryMasterPage({ addToast, onNavigateTab }) {
       )}
 
       {/* ═══════════ TAB 3: PHRASAL VERBS MATRIX ═══════════ */}
-      {subTab === 'phrasal' && (
+      {subTab === 'phrasal' && stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen && (
+        <div className="rounded-3xl border-2 border-pink-400/45 bg-slate-900/90 p-6 text-center space-y-3">
+          <div className="text-3xl">🧸🔒</div>
+          <h3 className="text-base font-black text-white">Cụm Động Từ Nâng Cao (Phrasal Verbs B1–C2)</h3>
+          <p className="text-xs text-pink-100/85 max-w-lg mx-auto">
+            Mục này đang khóa an toàn cho bé Cấp 1 (1 Tuổi → Lớp 5) để tránh quá tải. Ba Mẹ hoặc Admin có thể mở khóa bất kỳ lúc nào.
+          </p>
+          <button
+            type="button"
+            onClick={() => handleRequestUnlockDomain({ id: 'collocations_idioms_speaking', title: 'Cụm Động Từ Vàng (Phrasal Verbs)' })}
+            className="px-4 py-2 rounded-xl bg-pink-500/30 border border-pink-300/60 text-white text-xs font-black cursor-pointer"
+          >
+            💌 Xin Ba Mẹ / Admin Mở Khóa Mục Này
+          </button>
+        </div>
+      )}
+
+      {subTab === 'phrasal' && !(stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen) && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>

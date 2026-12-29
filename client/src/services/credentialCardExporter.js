@@ -11,6 +11,7 @@
 
 import { generateQrMatrix, buildQrSvgDataUri } from '../utils/qrCodeGenerator.js';
 import { resolveLayoutMotif } from '../constants/layoutMotifsCatalog.js';
+import { getStageMeta } from './learnerStageEngine.js';
 
 export const CREDENTIAL_CARD_THEMES = [
   {
@@ -138,6 +139,8 @@ export function normalizeCredentialRecord(item = {}, options = {}) {
     ? new Date(user.expiresAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : 'Vô thời hạn (Không giới hạn ngày)';
 
+  const stageMeta = getStageMeta(user.learnerStage, user.age, user.ageGroup);
+
   return {
     cardCode,
     issuedAt,
@@ -147,8 +150,10 @@ export function normalizeCredentialRecord(item = {}, options = {}) {
     email: String(user.email || '').trim() || '—',
     role: String(user.role || 'student').toLowerCase(),
     roleMeta: getRoleDisplayMeta(user.role),
+    learnerStage: stageMeta.id,
+    stageLabel: `${stageMeta.icon} ${stageMeta.label}`,
     level: String(user.level || 'L1'),
-    className: String(user.className || '').trim() || 'Lớp Song Ngữ 3D Chuẩn Quốc Tế',
+    className: String(user.className || '').trim() || `${stageMeta.icon} ${stageMeta.shortLabel}`,
     ageGroup: String(user.ageGroup || '7-10'),
     stars: Number(user.stars) || 0,
     streak: Number(user.streak) || 0,

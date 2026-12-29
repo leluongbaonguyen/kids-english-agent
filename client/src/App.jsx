@@ -9,6 +9,11 @@ import {
 import { KawaiiStaticBackdrop } from './components/KawaiiStaticBackdrop.jsx';
 import { NewYear2027FestiveOverlay } from './components/NewYear2027FestiveLayer.jsx';
 import { subscribeRoleRealtimeSync } from './services/roleRealtimeSync.js';
+import {
+  syncFreshStageAccessFromServer,
+  applyLearnerStageToDocument,
+  sanitizeLearnerStage
+} from './services/learnerStageEngine.js';
 import { applyNewYearThemeToDocument } from './services/newYearThemeEngine.js';
 import { CuteCursorLayer } from './components/CuteCursorLayer.jsx';
 import { AutoSleepStatusPill } from './components/AutoSleepStatusPill.jsx';
@@ -723,6 +728,9 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
 
     // Purge legacy dynamic background config key from browsers
     try { localStorage.removeItem('system_bg_config_v1'); } catch { }
+    applyLearnerStageToDocument(
+      sanitizeLearnerStage(currentUser?.learnerStage, currentUser?.age, currentUser?.ageGroup)
+    );
 
     const unsubRoleSync = subscribeRoleRealtimeSync((evt) => {
       if (isUnmounted || evt?.type !== 'role_sync_event') return;
@@ -734,10 +742,18 @@ function MainAppContent({ toasts, addToast, dismissToast, activeSystemError, set
         'teacher_student_managed',
         'parent_praise_sent',
         'parent_controls_updated',
-        'parent_report_sent'
+        'parent_report_sent',
+        'stage_permissions_updated'
       ]);
+      if (evt.eventKind === 'stage_permissions_updated') {
+        syncFreshStageAccessFromServer().then((fresh) => {
+          if (fresh?.ok && fresh.learnerStage) {
+            setCurrentUser((prev) => (prev ? { ...prev, learnerStage: fresh.learnerStage, stagePermissions: fresh.stagePermissions || {} } : prev));
+          }
+        }).catch(() => {});
+      }
       if (studentNoticeKinds.has(evt.eventKind) && evt.summaryVi) {
-        addToast(`⚡ ${evt.summaryVi}`, evt.eventKind === 'parent_praise_sent' || evt.eventKind === 'homework_graded' ? 'success' : 'info');
+        addToast(`⚡ ${evt.summaryVi}`, evt.eventKind === 'parent_praise_sent' || evt.eventKind === 'homework_graded' || evt.eventKind === 'stage_permissions_updated' ? 'success' : 'info');
         try {
           window.dispatchEvent(new CustomEvent('kids-homework-refresh', { detail: evt }));
         } catch {}

@@ -89,8 +89,8 @@ export const SUBSCRIPTION_TIERS = Object.freeze([
       canExportDocx: false,
       canUseZoom: false,
       canUseCoStudy: false,
-      canUseConnectedSpeech: false,
-      canUseTheoryEncyclopedia: false,
+      canUseConnectedSpeech: true,
+      canUseTheoryEncyclopedia: true,
       canUseChineseWriting: false,
       canUseStudyAbroad: false,
       canUseVideoTranslator: false,
@@ -201,7 +201,7 @@ export const SYSTEM_FEATURE_MATRIX = Object.freeze([
   { id: 'en_courses', icon: '🇬🇧', area: 'Khóa học Tiếng Anh 3D & 140 Units', basic: 'L1–L2 (Mở từ Cấp 1)', advanced: 'L1–L4 + 4 Kho Bổ Trợ + 4 Khóa Riêng', vip_pro: 'Full L1–L6 (A0→C2) + 8 Khóa Độc Quyền' },
   { id: 'posters_3d', icon: '🎨', area: '18 Poster Từ Vựng Minh Họa 3D', basic: '3 Poster đầu (#1–#3)', advanced: '10 Poster (#1–#10)', vip_pro: 'Full 18/18 Poster + AI Chuyển Tranh' },
   { id: 'zh_hsk', icon: '🇨🇳', area: 'Từ điển & Giáo trình HSK 3.0 (10.896 từ)', basic: 'HSK 1–2 (30 bài đầu)', advanced: 'HSK 1–5 (70 bài 3.0)', vip_pro: 'Full HSK 1–9 + Hồ Sơ Du Học CSC' },
-  { id: 'theory_writing', icon: '📚', area: 'Lý thuyết, Tập viết 214 Bộ & 97 Nối–Bỏ Từ', basic: '44 IPA & Pinyin tự động đọc', advanced: 'Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: 'Full + Chấm khẩu hình AI 6 tầng' },
+  { id: 'theory_writing', icon: '📚', area: 'Lý thuyết Song Ngữ, Tập viết 214 Bộ & 97 Nối–Bỏ Từ', basic: '✅ Mở Full Lý Thuyết (Cấp 2–4) · Cấp 1 theo quyền PH/Admin', advanced: '✅ Full Lý thuyết + 214 Bộ thủ + 97 Nối âm', vip_pro: '✅ Full + Chấm khẩu hình AI 6 tầng' },
   { id: 'exercises_modes', icon: '📝', area: '6 Dạng Siêu Bài Tập & Sổ Chữa Lỗi AI', basic: '2 dạng bài + 10 lỗi gần nhất', advanced: 'Đủ 6/6 dạng + Sổ lỗi AI không giới hạn', vip_pro: 'Đủ 6/6 + Ngân hàng +2.000 học thuật' },
   { id: 'arena_stages', icon: '🗺️', area: 'Chiến dịch 300 Ải Vượt Cấp', basic: 'Ải 1 – 60', advanced: 'Ải 1 – 180', vip_pro: 'Full 300/300 Ải Chiến Dịch' },
   { id: 'arena_games', icon: '🎮', area: 'Hệ thống 10 Siêu Game 3D & Lật Thẻ', basic: '✅ Mở Full 10/10 Siêu Game 3D & 10 Màn Lật Thẻ', advanced: '✅ Mở Full 10/10 Siêu Game 3D + 100 Thao Tác', vip_pro: '✅ Mở Full 10/10 Siêu Game + Chế Độ Địa Ngục' },
@@ -420,7 +420,13 @@ export function hasTierAccess(userTier, requiredTier, isAdmin = false) {
  * Evaluate full-tab/module route access (locks paid modules cleanly until paid or Admin-opened)
  */
 export function evaluateModuleRouteAccess(tabId, { userTier = 'basic', isAdmin = false, lockPaidTiers = true } = {}) {
-  const gate = MODULE_ROUTE_GATES[String(tabId || '')];
+  const cleanTab = String(tabId || '');
+  // V132 Policy: English & Chinese Theory Encyclopedias are ALWAYS unlocked at subscription layer
+  // (Stages 2, 3, 4 get 100% Full Theory; Stage 1 Kids 1T–Lớp 5 is governed by Parent/Admin age-safe policy inside the page!)
+  if (cleanTab === 'english_theory' || cleanTab === 'chinese_theory') {
+    return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), gate: null, summaryText: 'Mở theo phân cấp độ tuổi & quyền Phụ huynh/Admin' };
+  }
+  const gate = MODULE_ROUTE_GATES[cleanTab];
   if (!gate || !lockPaidTiers) {
     return { allowed: true, requiredTier: 'basic', tierMeta: getTierMeta('basic'), gate: null, summaryText: 'Đã mở khóa' };
   }

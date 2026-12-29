@@ -15,6 +15,18 @@ import {
   runSqliteSpaceOptimization as execRunSqliteSpaceOptimization
 } from './sqliteDataLake.js';
 import {
+  STAGE_IDS,
+  LEARNER_STAGE_DEFINITIONS,
+  DEFAULT_ADMIN_STAGE_POLICIES,
+  DEFAULT_AUTO_OPS_CONFIG,
+  ALL_EN_THEORY_DOMAIN_CATALOG,
+  ALL_ZH_THEORY_DOMAIN_CATALOG,
+  sanitizeLearnerStage,
+  getLearnerStageMeta,
+  normalizeStagePermissions,
+  evaluateStageAccessSnapshot
+} from './learnerStagePolicy.js';
+import {
   DAILY_SCENARIO_THEMES,
   SCENARIO_PAGES_PER_STORY,
   SCENARIO_CONTENT_VERSION,
@@ -285,10 +297,10 @@ const DEFAULT_HOMEWORK = [
 ];
 
 const DEFAULT_AGE_GROUPS = [
-  { id: 'ag_1', code: '3-6', label: 'Mầm Non (3–6 tuổi)', icon: '👶', focus: 'Hình ảnh 3D sinh động, âm thanh vui nhộn, từ đơn giản 1–2 âm tiết & phản xạ nghe nói.', word_target: 200 },
-  { id: 'ag_2', code: '7-10', label: 'Tiểu Học (7–10 tuổi)', icon: '🦁', focus: 'Phiên âm IPA chuẩn, Pinyin 4 thanh điệu, câu giao tiếp ngắn & bài tập tương tác.', word_target: 450 },
-  { id: 'ag_3', code: '11-15', label: 'THCS (11–15 tuổi)', icon: '🚀', focus: 'Ngữ pháp nền tảng A2–B2, HSK 2–4, đọc hiểu học thuật & nghe chép chính tả.', word_target: 600 },
-  { id: 'ag_4', code: '16+', label: 'Chuyên Sâu & Du Học (16+)', icon: '🎓', focus: 'IELTS 7.0–8.5+, HSK 5–6 / HSK 3.0 Bậc 7–9 & phỏng vấn học bổng CSC.', word_target: 1000 }
+  { id: 'ag_1', code: '1-11', label: 'Cấp 1: 1 Tuổi → Lớp 5 (Mầm Non & Tiểu Học)', icon: '🧸', focus: 'Bảng chữ cái Việt–Anh–Trung, 7 bài hát Em Bé, từ vựng tranh 3D & Game học vui. Lý thuyết nâng cao khóa an toàn theo quyền Phụ huynh/Admin.', word_target: 450 },
+  { id: 'ag_2', code: '11-15', label: 'Cấp 2: Lớp 6 → Lớp 9 (THCS)', icon: '🚀', focus: 'Mở full Lý thuyết Anh–Trung, IPA/Pinyin chuẩn, ngữ pháp ôn thi vào 10, Cambridge KET/PET, 214 bộ thủ & HSK 1–4.', word_target: 900 },
+  { id: 'ag_3', code: '16-22', label: 'Cấp 3: Lớp 10 → Đại Học (THPT & SV)', icon: '🎓', focus: 'Mở full Lý thuyết học thuật A0–C2 & HSK 1–9, luyện 2.000+ đề IELTS/TOEIC/VSTEP/THPT, nối âm bản xứ & dịch video AI.', word_target: 1800 },
+  { id: 'ag_4', code: '18+', label: 'Cấp 4: Đi Làm · Thi Bằng · Du Học · Giao Tiếp', icon: '💼', focus: 'Mở full Lý thuyết, 1.000 tình huống giao tiếp đời sống/công sở, luyện thi chứng chỉ cấp tốc & phỏng vấn du học CSC.', word_target: 2500 }
 ];
 
 const DEFAULT_FEATURE_FLAGS = [
@@ -1137,11 +1149,43 @@ export class SystemAdminDO extends DurableObject {
         expires_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_captcha_nonces_exp ON consumed_captcha_nonces(expires_at);
+
+      CREATE TABLE IF NOT EXISTS theory_unlock_requests (
+        id TEXT PRIMARY KEY,
+        student_user_id TEXT NOT NULL,
+        student_name TEXT NOT NULL,
+        learner_stage TEXT NOT NULL DEFAULT 'stage_1_kids',
+        request_kind TEXT NOT NULL DEFAULT 'theory_domain',
+        target_key TEXT NOT NULL,
+        target_label TEXT NOT NULL,
+        reason TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        reviewed_by TEXT DEFAULT '',
+        reviewed_role TEXT DEFAULT '',
+        review_note TEXT DEFAULT '',
+        reviewed_at TEXT DEFAULT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_theory_req_student_status ON theory_unlock_requests(student_user_id, status, created_at DESC);
+
+      CREATE TABLE IF NOT EXISTS admin_auto_ops_runs (
+        id TEXT PRIMARY KEY,
+        triggered_by TEXT NOT NULL DEFAULT 'auto_alarm',
+        actions_taken INTEGER NOT NULL DEFAULT 0,
+        summary_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ok',
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_auto_ops_created ON admin_auto_ops_runs(created_at DESC);
     `);
     ensureSqliteDataLakeSchema(this.ctx.storage.sql);
     const safeAlter = (stmt) => {
       try { this.ctx.storage.sql.exec(stmt); } catch {}
     };
+    safeAlter("ALTER TABLE users ADD COLUMN learner_stage TEXT DEFAULT ''");
+    safeAlter("ALTER TABLE users ADD COLUMN stage_permissions_json TEXT DEFAULT '{}'");
+    safeAlter("ALTER TABLE parent_child_controls ADD COLUMN theory_permissions_json TEXT DEFAULT '{}'");
     safeAlter("ALTER TABLE teacher_assignments ADD COLUMN exercise_ids_json TEXT DEFAULT '[]'");
     safeAlter("ALTER TABLE teacher_assignments ADD COLUMN custom_questions_json TEXT DEFAULT '[]'");
     safeAlter('ALTER TABLE teacher_assignments ADD COLUMN reminder_daily INTEGER NOT NULL DEFAULT 1');
@@ -1813,6 +1857,21 @@ export class SystemAdminDO extends DurableObject {
     const nowIso = new Date().toISOString();
     const isLocked = Boolean(row.locked_until && row.locked_until > nowIso);
     const isExpired = Boolean(row.expires_at && row.expires_at <= nowIso);
+    const globalStagePolicies = this.getLearnerStagePolicies();
+    const learnerStage = sanitizeLearnerStage(row.learner_stage, row.age, row.age_group);
+    const stagePermissions = normalizeStagePermissions(
+      learnerStage,
+      safeJsonParse(row.stage_permissions_json, {}),
+      globalStagePolicies
+    );
+    const stageAccess = evaluateStageAccessSnapshot({
+      role: row.role,
+      learnerStage,
+      age: Number(row.age) || 6,
+      ageGroup: row.age_group || '',
+      stagePermissions,
+      globalStagePolicies
+    });
     const base = {
       id: row.id,
       username: row.username,
@@ -1820,8 +1879,25 @@ export class SystemAdminDO extends DurableObject {
       name: row.display_name,
       email: row.email,
       role: row.role,
-      age: Number(row.age) || 6,
-      ageGroup: row.age_group || '3-6',
+      age: Number(row.age) || stageAccess.meta.defaultAge,
+      ageGroup: row.age_group || stageAccess.meta.defaultAgeGroup,
+      learnerStage,
+      stageLabel: stageAccess.meta.shortLabel,
+      stageIcon: stageAccess.meta.icon,
+      stagePermissions,
+      stageAccess: {
+        stage: stageAccess.stage,
+        isKidsRestrictedStage: stageAccess.isKidsRestrictedStage,
+        isFullTheoryOpen: stageAccess.isFullTheoryOpen,
+        allowedEnDomainIds: stageAccess.allowedEnDomainIds,
+        allowedZhDomainIds: stageAccess.allowedZhDomainIds,
+        visibleTabs: stageAccess.visibleTabs,
+        allowConnectedSpeech: stageAccess.allowConnectedSpeech,
+        allowWritingStudio: stageAccess.allowWritingStudio,
+        allowExams: stageAccess.allowExams,
+        allowScenarios: stageAccess.allowScenarios,
+        allowStudyAbroad: stageAccess.allowStudyAbroad
+      },
       className: row.class_name || '',
       stars: Number(row.stars) || 0,
       level: row.level || 'L1',
@@ -1894,6 +1970,8 @@ export class SystemAdminDO extends DurableObject {
       merged.performanceOptimizeMode = 'standard';
       merged.autoPerfMigratedV62 = true;
     }
+    merged.learnerStagePolicies = this.getLearnerStagePolicies();
+    merged.autoOpsConfig = this.getAutoOpsConfig();
     this._cachedGlobalSettings = merged;
     return { ...merged };
   }
@@ -3199,12 +3277,24 @@ export class SystemAdminDO extends DurableObject {
       const nextExpiresAt = payload.expiresAt !== undefined
         ? (String(payload.expiresAt || '').trim() || null)
         : existing.expires_at;
+      const prevStage = sanitizeLearnerStage(existing.learner_stage, existing.age, existing.age_group);
+      const nextStage = payload.learnerStage
+        ? sanitizeLearnerStage(payload.learnerStage, payload.age ?? existing.age, payload.ageGroup ?? existing.age_group)
+        : prevStage;
+      const nextStageMeta = getLearnerStageMeta(nextStage);
+      const globalStagePolicies = this.getLearnerStagePolicies();
+      const existingStagePerms = safeJsonParse(existing.stage_permissions_json, {});
+      const mergedStagePerms = payload.stagePermissions
+        ? normalizeStagePermissions(nextStage, { ...payload.stagePermissions, managedBy: actor, managedRole: 'admin', updatedAt: now }, globalStagePolicies)
+        : (nextStage !== prevStage
+            ? normalizeStagePermissions(nextStage, { managedBy: actor, managedRole: 'admin', updatedAt: now }, globalStagePolicies)
+            : normalizeStagePermissions(nextStage, existingStagePerms, globalStagePolicies));
 
       try {
         sql.exec(
           `UPDATE users SET
              username = ?, display_name = ?, email = ?, password_hash = ?, role = ?,
-             age = ?, age_group = ?, class_name = ?, stars = ?, level = ?, streak = ?,
+             age = ?, age_group = ?, learner_stage = ?, stage_permissions_json = ?, class_name = ?, stars = ?, level = ?, streak = ?,
              parent_phone = ?, pin_code = ?, status = ?, token_version = ?,
              must_change_password = ?, max_devices = ?, notes = ?, expires_at = ?, updated_at = ?
            WHERE id = ?`,
@@ -3213,11 +3303,13 @@ export class SystemAdminDO extends DurableObject {
           nextEmail,
           newHash,
           nextRole,
-          Number(payload.age ?? existing.age) || 6,
-          String(payload.ageGroup || existing.age_group || '3-6'),
+          Number(payload.age ?? existing.age) || nextStageMeta.defaultAge,
+          String(payload.ageGroup || (nextStage !== prevStage ? nextStageMeta.defaultAgeGroup : existing.age_group) || nextStageMeta.defaultAgeGroup),
+          nextStage,
+          JSON.stringify(mergedStagePerms),
           String(payload.className ?? existing.class_name ?? '').trim().slice(0, 60),
           Number(payload.stars ?? existing.stars) || 0,
-          String(payload.level || existing.level || 'L1'),
+          String(payload.level || existing.level || nextStageMeta.defaultLevel),
           Number(payload.streak ?? existing.streak) || 0,
           String(payload.parentPhone ?? existing.parent_phone ?? '').trim().slice(0, 32),
           nextPin || '',
@@ -3280,27 +3372,37 @@ export class SystemAdminDO extends DurableObject {
       ? (payload.mustChangePassword ? 1 : 0)
       : (cfg.requirePasswordChangeFirstLogin !== false ? 1 : 0);
     const expiresAt = String(payload.expiresAt || '').trim() || null;
+    const assignedStage = sanitizeLearnerStage(payload.learnerStage, payload.age, payload.ageGroup);
+    const assignedStageMeta = getLearnerStageMeta(assignedStage);
+    const globalStagePolicies = this.getLearnerStagePolicies();
+    const initialStagePerms = normalizeStagePermissions(
+      assignedStage,
+      { ...(payload.stagePermissions || {}), managedBy: actor, managedRole: 'admin', updatedAt: now },
+      globalStagePolicies
+    );
 
     try {
       sql.exec(
         `INSERT INTO users (
-           id, username, display_name, email, password_hash, role, age, age_group, class_name,
+           id, username, display_name, email, password_hash, role, age, age_group, learner_stage, stage_permissions_json, class_name,
            stars, level, streak, parent_phone, pin_code, status, unlocked_levels_json,
            must_change_password, max_devices, notes, created_by, expires_at,
            last_active_at, created_at, updated_at
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         username,
         String(payload.displayName || username).trim().slice(0, 100),
         email,
         hash,
         safeRole,
-        Number(payload.age) || 6,
-        String(payload.ageGroup || '3-6'),
+        Number(payload.age) || assignedStageMeta.defaultAge,
+        String(payload.ageGroup || assignedStageMeta.defaultAgeGroup),
+        assignedStage,
+        JSON.stringify(initialStagePerms),
         String(payload.className || '').trim().slice(0, 60),
         Number(payload.stars) || 0,
-        String(payload.level || 'L1'),
+        String(payload.level || assignedStageMeta.defaultLevel),
         Number(payload.streak) || 0,
         String(payload.parentPhone || '').trim().slice(0, 32),
         String(payload.pinCode || '').trim().slice(0, 16),
@@ -3319,7 +3421,7 @@ export class SystemAdminDO extends DurableObject {
       return { ok: false, status: 409, error: 'Username đã tồn tại trong hệ thống' };
     }
 
-    this._recordAudit('USER.CREATE', 'USER', id, `Cấp tài khoản mới @${username} (${safeRole}, tối đa ${maxDevices} thiết bị${mustChangePassword ? ', bắt buộc đổi MK lần đầu' : ''})`, actor);
+    this._recordAudit('USER.CREATE', 'USER', id, `Cấp tài khoản mới @${username} (${safeRole} · ${assignedStageMeta.shortLabel}, tối đa ${maxDevices} thiết bị${mustChangePassword ? ', bắt buộc đổi MK lần đầu' : ''})`, actor);
     this._bumpRevision(actor);
     return {
       ok: true,
@@ -4820,6 +4922,21 @@ export class SystemAdminDO extends DurableObject {
             triggeredBy: 'auto_alarm'
           });
         }
+      }
+
+      // 3B. V132 Automatic Admin Auto-Ops Engine (stage normalization, expiry enforcement, inactive reminders, SQLite optimize)
+      try {
+        const autoCfg = this.getAutoOpsConfig();
+        if (autoCfg.enabled !== false) {
+          const intervalMs = Math.max(15, Math.min(1440, Number(autoCfg.intervalMinutes) || 60)) * 60 * 1000;
+          const lastAutoRow = sql.exec("SELECT value_json FROM system_config WHERE key = 'last_auto_ops_run_ms'").toArray()[0];
+          const lastAutoMs = Number(lastAutoRow?.value_json) || 0;
+          if (nowMs - lastAutoMs >= intervalMs) {
+            this.runAdminAutoOpsEngine({ triggeredBy: 'auto_alarm', actor: 'Auto-Ops' });
+          }
+        }
+      } catch (autoErr) {
+        console.warn('Auto-Ops alarm error:', autoErr?.message);
       }
     } finally {
       // 4. ALWAYS reschedule next alarm tick cleanly even if an unexpected error occurs
@@ -9318,15 +9435,48 @@ export class SystemAdminDO extends DurableObject {
             label: `N-${6 - i}`,
             score: Math.max(48, Math.min(100, avgGraded - 10 + i * 2 + ((i % 2 === 0) ? 2 : -1)))
           }));
+      const userRow = sql.exec('SELECT learner_stage, age, age_group, stage_permissions_json FROM users WHERE id = ? LIMIT 1', String(child.id)).toArray()[0] || {};
+      const childStage = sanitizeLearnerStage(userRow.learner_stage, userRow.age || child.age, userRow.age_group || child.ageGroup);
+      const childStageMeta = getLearnerStageMeta(childStage);
+      const childStagePerms = normalizeStagePermissions(
+        childStage,
+        safeJsonParse(userRow.stage_permissions_json || ctrl?.theory_permissions_json, {}),
+        this.getLearnerStagePolicies()
+      );
+      const theoryUnlockRequests = sql
+        .exec('SELECT * FROM theory_unlock_requests WHERE student_user_id = ? ORDER BY created_at DESC LIMIT 20', String(child.id))
+        .toArray()
+        .map((r) => ({
+          id: r.id,
+          studentUserId: r.student_user_id,
+          studentName: r.student_name,
+          learnerStage: r.learner_stage,
+          requestKind: r.request_kind,
+          targetKey: r.target_key,
+          targetLabel: r.target_label,
+          reason: r.reason || '',
+          status: r.status,
+          reviewedBy: r.reviewed_by || '',
+          reviewedRole: r.reviewed_role || '',
+          reviewNote: r.review_note || '',
+          reviewedAt: r.reviewed_at || null,
+          createdAt: r.created_at
+        }));
       return {
         ...child,
+        learnerStage: childStage,
+        stageLabel: childStageMeta.shortLabel,
+        stageIcon: childStageMeta.icon,
+        stagePermissions: childStagePerms,
+        theoryUnlockRequests,
         controls: {
           dailyStudyGoalMin: Number(ctrl?.daily_study_goal_min) || 30,
           dailyGameLimitMin: Number(ctrl?.daily_game_limit_min) || 25,
           bedtimeHour: Number(ctrl?.bedtime_hour) || 21,
           blockHellMode: Boolean(ctrl?.block_hell_mode),
           focusModeEnabled: ctrl ? Boolean(ctrl.focus_mode_enabled) : true,
-          weeklyReportEnabled: ctrl ? Boolean(ctrl.weekly_report_enabled) : true
+          weeklyReportEnabled: ctrl ? Boolean(ctrl.weekly_report_enabled) : true,
+          theoryPermissions: childStagePerms
         },
         evaluationSummary: {
           overallScore: avgGraded,
@@ -9358,6 +9508,15 @@ export class SystemAdminDO extends DurableObject {
     }
     const studentUserId = String(payload.studentUserId || '').trim();
     if (!studentUserId) return { ok: false, status: 400, error: 'Thiếu mã học viên.' };
+    const sql = this.ctx.storage.sql;
+    const isAdminActor = String(user.role || '').toLowerCase() === 'admin';
+    if (!isAdminActor) {
+      const { students } = this._resolveScopedStudentsForRole(user, 'parent');
+      if (!students.some((s) => String(s.id) === studentUserId)) {
+        return { ok: false, status: 403, error: 'Bạn chỉ có thể phân quyền cho học viên đã liên kết với tài khoản Phụ Huynh này.' };
+      }
+    }
+    const now = new Date().toISOString();
     const controls = {
       dailyStudyGoalMin: Math.max(10, Math.min(240, Number(payload.dailyStudyGoalMin) || 30)),
       dailyGameLimitMin: Math.max(0, Math.min(180, Number(payload.dailyGameLimitMin) || 25)),
@@ -9366,10 +9525,44 @@ export class SystemAdminDO extends DurableObject {
       focusModeEnabled: payload.focusModeEnabled !== false,
       weeklyReportEnabled: payload.weeklyReportEnabled !== false
     };
-    this.ctx.storage.sql.exec(
+
+    let updatedStagePerms = null;
+    if (payload.theoryPermissions && typeof payload.theoryPermissions === 'object') {
+      const stRow = sql.exec('SELECT id, username, learner_stage, age, age_group, stage_permissions_json FROM users WHERE id = ? LIMIT 1', studentUserId).toArray()[0];
+      if (stRow) {
+        const stStage = sanitizeLearnerStage(stRow.learner_stage, stRow.age, stRow.age_group);
+        const actorName = String(user.displayName || user.username || 'Phụ Huynh');
+        updatedStagePerms = normalizeStagePermissions(
+          stStage,
+          {
+            ...safeJsonParse(stRow.stage_permissions_json, {}),
+            ...payload.theoryPermissions,
+            managedBy: actorName,
+            managedRole: isAdminActor ? 'admin' : 'parent',
+            updatedAt: now
+          },
+          this.getLearnerStagePolicies()
+        );
+        sql.exec(
+          'UPDATE users SET stage_permissions_json = ?, updated_at = ? WHERE id = ?',
+          JSON.stringify(updatedStagePerms),
+          now,
+          studentUserId
+        );
+        this._recordAudit(
+          'PARENT.THEORY_PERMISSION',
+          'USER',
+          studentUserId,
+          `${actorName} cập nhật phân quyền lý thuyết (${updatedStagePerms.theoryMode}, +${updatedStagePerms.unlockedEnDomains.length} Anh / +${updatedStagePerms.unlockedZhDomains.length} Trung) cho @${stRow.username}`,
+          actorName
+        );
+      }
+    }
+
+    sql.exec(
       `INSERT OR REPLACE INTO parent_child_controls
-        (parent_user_id, student_user_id, daily_study_goal_min, daily_game_limit_min, bedtime_hour, block_hell_mode, focus_mode_enabled, weekly_report_enabled, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (parent_user_id, student_user_id, daily_study_goal_min, daily_game_limit_min, bedtime_hour, block_hell_mode, focus_mode_enabled, weekly_report_enabled, theory_permissions_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       String(user.id),
       studentUserId,
       controls.dailyStudyGoalMin,
@@ -9378,18 +9571,31 @@ export class SystemAdminDO extends DurableObject {
       controls.blockHellMode ? 1 : 0,
       controls.focusModeEnabled ? 1 : 0,
       controls.weeklyReportEnabled ? 1 : 0,
-      new Date().toISOString()
+      JSON.stringify(updatedStagePerms || {}),
+      now
     );
+    this._bumpRevision(String(user.displayName || user.username || 'Phụ Huynh'));
     this._broadcastRoleSyncEvent({
       eventKind: 'parent_controls_updated',
-      actorRole: 'parent',
+      actorRole: isAdminActor ? 'admin' : 'parent',
       actorId: String(user.id),
       actorName: String(user.displayName || user.username || 'Phụ huynh'),
       studentIds: [studentUserId],
       summaryVi: `🛡️ Phụ huynh vừa đồng bộ lịch học (${controls.dailyStudyGoalMin}p/ngày · Giới hạn game ${controls.dailyGameLimitMin}p)!`,
       payload: { controls }
     });
-    return { ok: true, studentUserId, controls };
+    if (updatedStagePerms) {
+      this._broadcastRoleSyncEvent({
+        eventKind: 'stage_permissions_updated',
+        actorRole: isAdminActor ? 'admin' : 'parent',
+        actorId: String(user.id),
+        actorName: String(user.displayName || user.username || 'Phụ huynh'),
+        studentIds: [studentUserId],
+        summaryVi: `🎓 Phụ huynh vừa cập nhật phân quyền Lý Thuyết & Kiến Thức cho con!`,
+        payload: { stagePermissions: updatedStagePerms }
+      });
+    }
+    return { ok: true, studentUserId, controls: { ...controls, ...(updatedStagePerms ? { theoryPermissions: updatedStagePerms } : {}) } };
   }
 
   // =========================================================================
@@ -10423,6 +10629,585 @@ export class SystemAdminDO extends DurableObject {
     const res = execRunSqliteSpaceOptimization(this.ctx.storage.sql);
     this._recordAudit('SQLITE.OPTIMIZE', 'DATABASE', 'mysqlite', `Tối ưu không gian MySQLite (${Math.round((res.dbSizeBytes || 0) / 1024)} KB)`, actor);
     return res;
+  }
+
+  // ==================== 4-STAGE LEARNER GOVERNANCE, THEORY RBAC & AUTO-OPS ENGINE (v132) ====================
+  getLearnerStagePolicies() {
+    const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'learner_stage_policies_v132'").toArray()[0];
+    const stored = safeJsonParse(row?.value_json, {});
+    const merged = {};
+    for (const sid of STAGE_IDS) {
+      merged[sid] = {
+        ...DEFAULT_ADMIN_STAGE_POLICIES[sid],
+        ...(stored?.[sid] && typeof stored[sid] === 'object' ? stored[sid] : {})
+      };
+    }
+    return merged;
+  }
+
+  saveLearnerStagePolicies(policies = {}, actor = 'Admin') {
+    const current = this.getLearnerStagePolicies();
+    const next = {};
+    for (const sid of STAGE_IDS) {
+      const incoming = policies?.[sid] && typeof policies[sid] === 'object' ? policies[sid] : {};
+      next[sid] = {
+        ...current[sid],
+        ...incoming,
+        allowedTabs: Array.isArray(incoming.allowedTabs)
+          ? Array.from(new Set(['home', 'phonetics', ...incoming.allowedTabs.map((x) => String(x || '').trim()).filter(Boolean)]))
+          : current[sid].allowedTabs
+      };
+    }
+    const now = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      'INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+      'learner_stage_policies_v132',
+      JSON.stringify(next),
+      now,
+      String(actor || 'Admin')
+    );
+    this._cachedGlobalSettings = null;
+    this._recordAudit('STAGE.POLICY_UPDATE', 'STAGE_POLICY', 'learner_stage_policies_v132', 'Cập nhật ma trận cấp khóa 4 cấp độ học viên', actor);
+    this._bumpRevision(actor);
+    return { ok: true, policies: next };
+  }
+
+  getLearnerStageAccessForUser(user) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Unauthorized' };
+    const row = this.ctx.storage.sql.exec('SELECT * FROM users WHERE id = ? LIMIT 1', String(user.id)).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const policies = this.getLearnerStagePolicies();
+    const learnerStage = sanitizeLearnerStage(row.learner_stage, row.age, row.age_group);
+    const stagePermissions = normalizeStagePermissions(learnerStage, safeJsonParse(row.stage_permissions_json, {}), policies);
+    const stageAccess = evaluateStageAccessSnapshot({
+      role: row.role,
+      learnerStage,
+      age: Number(row.age) || 6,
+      ageGroup: row.age_group || '',
+      stagePermissions,
+      globalStagePolicies: policies
+    });
+    const pendingRequests = this.ctx.storage.sql
+      .exec("SELECT id, request_kind, target_key, target_label, status, created_at FROM theory_unlock_requests WHERE student_user_id = ? ORDER BY created_at DESC LIMIT 15", String(user.id))
+      .toArray();
+    return {
+      ok: true,
+      userId: row.id,
+      learnerStage,
+      stagePermissions,
+      stageAccess,
+      pendingRequests
+    };
+  }
+
+  adminUpdateUserStagePermissions(userId, payload = {}, actor = 'Admin') {
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM users WHERE id = ? LIMIT 1', String(userId || '')).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản học viên' };
+    const now = new Date().toISOString();
+    const policies = this.getLearnerStagePolicies();
+    const prevStage = sanitizeLearnerStage(row.learner_stage, row.age, row.age_group);
+    const nextStage = payload.learnerStage ? sanitizeLearnerStage(payload.learnerStage, row.age, row.age_group) : prevStage;
+    const nextMeta = getLearnerStageMeta(nextStage);
+    const basePerms = payload.resetToStageDefault
+      ? {}
+      : { ...safeJsonParse(row.stage_permissions_json, {}), ...(payload.stagePermissions || {}) };
+    const normalized = normalizeStagePermissions(
+      nextStage,
+      { ...basePerms, managedBy: String(actor || 'Admin'), managedRole: 'admin', updatedAt: now },
+      policies
+    );
+    const nextAgeGroup = nextStage !== prevStage ? nextMeta.defaultAgeGroup : (row.age_group || nextMeta.defaultAgeGroup);
+    sql.exec(
+      'UPDATE users SET learner_stage = ?, age_group = ?, stage_permissions_json = ?, updated_at = ? WHERE id = ?',
+      nextStage,
+      nextAgeGroup,
+      JSON.stringify(normalized),
+      now,
+      row.id
+    );
+    this._recordAudit(
+      'USER.STAGE_PERMISSIONS',
+      'USER',
+      row.id,
+      `Cập nhật phân cấp ${nextMeta.shortLabel} & khóa lý thuyết (${normalized.theoryMode}) cho @${row.username}`,
+      actor
+    );
+    this._bumpRevision(actor);
+    this._broadcastRoleSyncEvent({
+      eventKind: 'stage_permissions_updated',
+      actorRole: 'admin',
+      actorId: 'admin',
+      actorName: String(actor || 'Admin'),
+      studentIds: [row.id],
+      summaryVi: `🎓 Admin vừa cập nhật không gian ${nextMeta.shortLabel} & phân quyền kiến thức cho bạn!`,
+      payload: { learnerStage: nextStage, stagePermissions: normalized }
+    });
+    const updated = sql.exec('SELECT * FROM users WHERE id = ? LIMIT 1', row.id).one();
+    return { ok: true, user: this._formatUserPublic(updated, true) };
+  }
+
+  adminBulkAssignLearnerStage(userIds = [], learnerStage = 'stage_1_kids', actor = 'Admin') {
+    const cleanStage = sanitizeLearnerStage(learnerStage);
+    const meta = getLearnerStageMeta(cleanStage);
+    const policies = this.getLearnerStagePolicies();
+    const ids = Array.isArray(userIds) ? userIds.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 200) : [];
+    const now = new Date().toISOString();
+    let updatedCount = 0;
+    const defaultPermsJson = JSON.stringify(
+      normalizeStagePermissions(cleanStage, { managedBy: String(actor || 'Admin'), managedRole: 'admin', updatedAt: now }, policies)
+    );
+    this.ctx.storage.transactionSync(() => {
+      for (const uid of ids) {
+        const exists = this.ctx.storage.sql.exec("SELECT id FROM users WHERE id = ? AND role = 'student'", uid).toArray()[0];
+        if (!exists) continue;
+        this.ctx.storage.sql.exec(
+          'UPDATE users SET learner_stage = ?, age_group = ?, stage_permissions_json = ?, updated_at = ? WHERE id = ?',
+          cleanStage,
+          meta.defaultAgeGroup,
+          defaultPermsJson,
+          now,
+          uid
+        );
+        updatedCount += 1;
+      }
+    });
+    if (updatedCount > 0) {
+      this._recordAudit('STAGE.BULK_ASSIGN', 'STAGE_POLICY', cleanStage, `Chuyển hàng loạt ${updatedCount} học viên sang ${meta.shortLabel}`, actor);
+      this._bumpRevision(actor);
+    }
+    return { ok: true, learnerStage: cleanStage, updatedCount };
+  }
+
+  submitLearnerTheoryUnlockRequest(user, payload = {}) {
+    if (!user || !user.id) return { ok: false, status: 401, error: 'Unauthorized' };
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec('SELECT * FROM users WHERE id = ? LIMIT 1', String(user.id)).toArray()[0];
+    if (!row) return { ok: false, status: 404, error: 'Không tìm thấy tài khoản' };
+    const requestKind = ['theory_domain_en', 'theory_domain_zh', 'tab', 'connected_speech', 'writing_studio', 'full_theory'].includes(String(payload.requestKind || ''))
+      ? String(payload.requestKind)
+      : 'theory_domain_en';
+    const targetKey = String(payload.targetKey || '').trim().slice(0, 80);
+    const targetLabel = String(payload.targetLabel || targetKey || 'Kiến thức mở rộng').trim().slice(0, 140);
+    const reason = String(payload.reason || '').trim().slice(0, 280);
+    if (!targetKey) return { ok: false, status: 400, error: 'Thiếu mã chuyên đề cần xin mở khóa.' };
+
+    const dup = sql
+      .exec(
+        "SELECT id FROM theory_unlock_requests WHERE student_user_id = ? AND request_kind = ? AND target_key = ? AND status = 'pending' LIMIT 1",
+        row.id,
+        requestKind,
+        targetKey
+      )
+      .toArray()[0];
+    if (dup) {
+      return { ok: true, alreadyPending: true, id: dup.id, message: 'Yêu cầu của con đang chờ Ba Mẹ / Admin duyệt!' };
+    }
+
+    const id = randomId('tureq');
+    const now = new Date().toISOString();
+    const stage = sanitizeLearnerStage(row.learner_stage, row.age, row.age_group);
+    sql.exec(
+      `INSERT INTO theory_unlock_requests
+        (id, student_user_id, student_name, learner_stage, request_kind, target_key, target_label, reason, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      id,
+      row.id,
+      row.display_name || row.username,
+      stage,
+      requestKind,
+      targetKey,
+      targetLabel,
+      reason,
+      now
+    );
+    this._broadcastRoleSyncEvent({
+      eventKind: 'theory_unlock_requested',
+      actorRole: 'student',
+      actorId: row.id,
+      actorName: row.display_name || row.username,
+      studentIds: [row.id],
+      summaryVi: `💌 Bé ${row.display_name || row.username} xin Ba Mẹ / Admin mở khóa: ${targetLabel}`,
+      payload: { requestId: id, requestKind, targetKey, targetLabel }
+    });
+    return { ok: true, id, status: 'pending', targetLabel };
+  }
+
+  listTheoryUnlockRequests({ status = 'all', limit = 60 } = {}) {
+    const sql = this.ctx.storage.sql;
+    const lim = Math.max(1, Math.min(200, Number(limit) || 60));
+    const rows = status && status !== 'all'
+      ? sql.exec('SELECT * FROM theory_unlock_requests WHERE status = ? ORDER BY created_at DESC LIMIT ?', String(status), lim).toArray()
+      : sql.exec('SELECT * FROM theory_unlock_requests ORDER BY CASE WHEN status = \'pending\' THEN 0 ELSE 1 END, created_at DESC LIMIT ?', lim).toArray();
+    return {
+      ok: true,
+      items: rows.map((r) => ({
+        id: r.id,
+        studentUserId: r.student_user_id,
+        studentName: r.student_name,
+        learnerStage: r.learner_stage,
+        requestKind: r.request_kind,
+        targetKey: r.target_key,
+        targetLabel: r.target_label,
+        reason: r.reason || '',
+        status: r.status,
+        reviewedBy: r.reviewed_by || '',
+        reviewedRole: r.reviewed_role || '',
+        reviewNote: r.review_note || '',
+        reviewedAt: r.reviewed_at || null,
+        createdAt: r.created_at
+      }))
+    };
+  }
+
+  reviewTheoryUnlockRequest(reviewerUser, requestId, payload = {}) {
+    const reviewerRole = String(reviewerUser?.role || '').toLowerCase();
+    if (!['admin', 'parent'].includes(reviewerRole)) {
+      return { ok: false, status: 403, error: 'Chỉ Admin hoặc Phụ Huynh đã liên kết mới có quyền duyệt yêu cầu mở khóa.' };
+    }
+    const sql = this.ctx.storage.sql;
+    const reqRow = sql.exec('SELECT * FROM theory_unlock_requests WHERE id = ? LIMIT 1', String(requestId || '')).toArray()[0];
+    if (!reqRow) return { ok: false, status: 404, error: 'Không tìm thấy yêu cầu mở khóa.' };
+
+    if (reviewerRole === 'parent') {
+      const { students } = this._resolveScopedStudentsForRole(reviewerUser, 'parent');
+      if (!students.some((s) => String(s.id) === String(reqRow.student_user_id))) {
+        return { ok: false, status: 403, error: 'Bạn chỉ có thể duyệt yêu cầu của con đã liên kết.' };
+      }
+    }
+
+    const decision = String(payload.decision || 'approve').toLowerCase() === 'reject' ? 'rejected' : 'approved';
+    const note = String(payload.note || '').trim().slice(0, 240);
+    const actorName = String(reviewerUser?.displayName || reviewerUser?.username || (reviewerRole === 'admin' ? 'Admin' : 'Phụ Huynh'));
+    const now = new Date().toISOString();
+
+    sql.exec(
+      'UPDATE theory_unlock_requests SET status = ?, reviewed_by = ?, reviewed_role = ?, review_note = ?, reviewed_at = ? WHERE id = ?',
+      decision,
+      actorName,
+      reviewerRole,
+      note,
+      now,
+      reqRow.id
+    );
+
+    let updatedPerms = null;
+    if (decision === 'approved') {
+      const stRow = sql.exec('SELECT * FROM users WHERE id = ? LIMIT 1', reqRow.student_user_id).toArray()[0];
+      if (stRow) {
+        const stStage = sanitizeLearnerStage(stRow.learner_stage, stRow.age, stRow.age_group);
+        const curPerms = normalizeStagePermissions(stStage, safeJsonParse(stRow.stage_permissions_json, {}), this.getLearnerStagePolicies());
+        const nextPerms = {
+          ...curPerms,
+          unlockedEnDomains: [...curPerms.unlockedEnDomains],
+          unlockedZhDomains: [...curPerms.unlockedZhDomains],
+          unlockedTabs: [...curPerms.unlockedTabs],
+          managedBy: actorName,
+          managedRole: reviewerRole,
+          updatedAt: now
+        };
+        if (reqRow.request_kind === 'theory_domain_en') {
+          if (!nextPerms.unlockedEnDomains.includes(reqRow.target_key)) nextPerms.unlockedEnDomains.push(reqRow.target_key);
+          if (nextPerms.theoryMode === 'kids_alphabet_only') nextPerms.theoryMode = 'custom_domains';
+        } else if (reqRow.request_kind === 'theory_domain_zh') {
+          if (!nextPerms.unlockedZhDomains.includes(reqRow.target_key)) nextPerms.unlockedZhDomains.push(reqRow.target_key);
+          if (nextPerms.theoryMode === 'kids_alphabet_only') nextPerms.theoryMode = 'custom_domains';
+        } else if (reqRow.request_kind === 'connected_speech') {
+          nextPerms.allowConnectedSpeech = true;
+        } else if (reqRow.request_kind === 'writing_studio') {
+          nextPerms.allowWritingStudio = true;
+          if (!nextPerms.unlockedTabs.includes('chinese_writing')) nextPerms.unlockedTabs.push('chinese_writing');
+        } else if (reqRow.request_kind === 'full_theory') {
+          nextPerms.theoryMode = 'full_theory';
+        } else if (reqRow.request_kind === 'tab') {
+          if (!nextPerms.unlockedTabs.includes(reqRow.target_key)) nextPerms.unlockedTabs.push(reqRow.target_key);
+        }
+        updatedPerms = normalizeStagePermissions(stStage, nextPerms, this.getLearnerStagePolicies());
+        sql.exec(
+          'UPDATE users SET stage_permissions_json = ?, updated_at = ? WHERE id = ?',
+          JSON.stringify(updatedPerms),
+          now,
+          stRow.id
+        );
+      }
+    }
+
+    this._recordAudit(
+      decision === 'approved' ? 'THEORY_REQ.APPROVE' : 'THEORY_REQ.REJECT',
+      'USER',
+      reqRow.student_user_id,
+      `${actorName} (${reviewerRole}) ${decision === 'approved' ? 'đã duyệt mở khóa' : 'từ chối'} "${reqRow.target_label}" cho ${reqRow.student_name}`,
+      actorName
+    );
+    this._bumpRevision(actorName);
+    this._broadcastRoleSyncEvent({
+      eventKind: 'stage_permissions_updated',
+      actorRole: reviewerRole,
+      actorId: String(reviewerUser?.id || reviewerRole),
+      actorName,
+      studentIds: [reqRow.student_user_id],
+      summaryVi: decision === 'approved'
+        ? `✅ ${actorName} đã mở khóa "${reqRow.target_label}" cho con rồi nhé!`
+        : `🛡️ ${actorName} tạm giữ khóa "${reqRow.target_label}" để con tập trung bài đúng độ tuổi.`,
+      payload: { requestId: reqRow.id, decision, stagePermissions: updatedPerms }
+    });
+    return { ok: true, id: reqRow.id, status: decision, stagePermissions: updatedPerms };
+  }
+
+  getAutoOpsConfig() {
+    const row = this.ctx.storage.sql.exec("SELECT value_json FROM system_config WHERE key = 'admin_auto_ops_config_v132'").toArray()[0];
+    const stored = safeJsonParse(row?.value_json, {});
+    return {
+      ...DEFAULT_AUTO_OPS_CONFIG,
+      ...(stored && typeof stored === 'object' ? stored : {})
+    };
+  }
+
+  saveAutoOpsConfig(payload = {}, actor = 'Admin') {
+    const current = this.getAutoOpsConfig();
+    const next = {
+      ...current,
+      enabled: payload.enabled !== undefined ? Boolean(payload.enabled) : current.enabled,
+      intervalMinutes: payload.intervalMinutes !== undefined
+        ? Math.max(15, Math.min(1440, Math.round(Number(payload.intervalMinutes) || 60)))
+        : current.intervalMinutes,
+      autoNormalizeStages: payload.autoNormalizeStages !== undefined ? Boolean(payload.autoNormalizeStages) : current.autoNormalizeStages,
+      autoPromoteByAge: payload.autoPromoteByAge !== undefined ? Boolean(payload.autoPromoteByAge) : current.autoPromoteByAge,
+      autoPromoteCompletedLevels: payload.autoPromoteCompletedLevels !== undefined ? Boolean(payload.autoPromoteCompletedLevels) : current.autoPromoteCompletedLevels,
+      autoDowngradeExpiredTiers: payload.autoDowngradeExpiredTiers !== undefined ? Boolean(payload.autoDowngradeExpiredTiers) : current.autoDowngradeExpiredTiers,
+      autoSuspendExpiredAccounts: payload.autoSuspendExpiredAccounts !== undefined ? Boolean(payload.autoSuspendExpiredAccounts) : current.autoSuspendExpiredAccounts,
+      autoNotifyInactiveDays: payload.autoNotifyInactiveDays !== undefined
+        ? Math.max(0, Math.min(30, Math.round(Number(payload.autoNotifyInactiveDays) || 3)))
+        : current.autoNotifyInactiveDays,
+      autoPurge24hEphemeral: payload.autoPurge24hEphemeral !== undefined ? Boolean(payload.autoPurge24hEphemeral) : current.autoPurge24hEphemeral,
+      autoOptimizeSqlite: payload.autoOptimizeSqlite !== undefined ? Boolean(payload.autoOptimizeSqlite) : current.autoOptimizeSqlite
+    };
+    const now = new Date().toISOString();
+    this.ctx.storage.sql.exec(
+      'INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+      'admin_auto_ops_config_v132',
+      JSON.stringify(next),
+      now,
+      String(actor || 'Admin')
+    );
+    this._cachedGlobalSettings = null;
+    this._recordAudit('AUTO_OPS.CONFIG', 'SYSTEM', 'auto_ops', `Cập nhật cấu hình Tự Động Hóa Hệ Thống (chu kỳ ${next.intervalMinutes}p, bật=${next.enabled})`, actor);
+    this._bumpRevision(actor);
+    return { ok: true, config: next };
+  }
+
+  getAutoOpsStatus() {
+    const sql = this.ctx.storage.sql;
+    const config = this.getAutoOpsConfig();
+    const policies = this.getLearnerStagePolicies();
+    const runs = sql
+      .exec('SELECT * FROM admin_auto_ops_runs ORDER BY created_at DESC LIMIT 20')
+      .toArray()
+      .map((r) => ({
+        id: r.id,
+        triggeredBy: r.triggered_by,
+        actionsTaken: Number(r.actions_taken) || 0,
+        summary: safeJsonParse(r.summary_json, {}),
+        status: r.status,
+        durationMs: Number(r.duration_ms) || 0,
+        createdAt: r.created_at
+      }));
+    const users = sql.exec('SELECT id, role, age, age_group, learner_stage, status, expires_at, subscription_tier FROM users').toArray();
+    const stageCounts = {
+      stage_1_kids: 0,
+      stage_2_middle: 0,
+      stage_3_hs_uni: 0,
+      stage_4_pro_abroad: 0
+    };
+    for (const u of users) {
+      if (String(u.role || '').toLowerCase() !== 'student') continue;
+      const st = sanitizeLearnerStage(u.learner_stage, u.age, u.age_group);
+      stageCounts[st] = (stageCounts[st] || 0) + 1;
+    }
+    const pendingUnlockCount = sql.exec("SELECT COUNT(*) AS cnt FROM theory_unlock_requests WHERE status = 'pending'").one().cnt;
+    return {
+      ok: true,
+      config,
+      policies,
+      stageCounts,
+      pendingUnlockCount: Number(pendingUnlockCount) || 0,
+      stageDefinitions: LEARNER_STAGE_DEFINITIONS,
+      enTheoryCatalog: ALL_EN_THEORY_DOMAIN_CATALOG,
+      zhTheoryCatalog: ALL_ZH_THEORY_DOMAIN_CATALOG,
+      recentRuns: runs
+    };
+  }
+
+  runAdminAutoOpsEngine({ triggeredBy = 'manual_admin', actor = 'Admin' } = {}) {
+    const t0 = Date.now();
+    const sql = this.ctx.storage.sql;
+    const cfg = this.getAutoOpsConfig();
+    const policies = this.getLearnerStagePolicies();
+    const nowIso = new Date().toISOString();
+    const summary = {
+      stagesNormalized: 0,
+      stageAgePromoted: 0,
+      levelsAutoUnlocked: 0,
+      expiredTiersDowngraded: 0,
+      expiredAccountsSuspended: 0,
+      inactiveLearnersFlagged: 0,
+      ephemeralPurged: 0,
+      sqliteOptimized: false
+    };
+
+    const allStudents = sql.exec("SELECT * FROM users WHERE role = 'student'").toArray();
+
+    for (const u of allStudents) {
+      const currentStage = sanitizeLearnerStage(u.learner_stage, u.age, u.age_group);
+      let nextStage = currentStage;
+      let changed = false;
+
+      // 1. Auto-normalize empty/legacy learner_stage values into canonical 4-stage IDs
+      if (cfg.autoNormalizeStages && (!u.learner_stage || u.learner_stage !== currentStage)) {
+        changed = true;
+        summary.stagesNormalized += 1;
+      }
+
+      // 2. Optional age-based promotion when enabled by Admin
+      if (cfg.autoPromoteByAge) {
+        const p = policies[currentStage];
+        const ageNum = Number(u.age) || 0;
+        if (p?.autoPromoteAtAge > 0 && p?.autoPromoteTo && ageNum >= Number(p.autoPromoteAtAge)) {
+          nextStage = sanitizeLearnerStage(p.autoPromoteTo);
+          if (nextStage !== currentStage) {
+            changed = true;
+            summary.stageAgePromoted += 1;
+          }
+        }
+      }
+
+      // 3. Auto-unlock next L1..L6 level if masteredWords threshold reached (without bypassing Cấp 1 theory lock!)
+      let nextLevelsJson = u.unlocked_levels_json;
+      if (cfg.autoPromoteCompletedLevels) {
+        const prog = safeJsonParse(u.progress_json, {});
+        const masteredCount = Array.isArray(prog?.masteredWords) ? prog.masteredWords.length : 0;
+        const lvls = safeJsonParse(u.unlocked_levels_json, { L1: true, L2: false, L3: false, L4: false, L5: false, L6: false });
+        const expectedTier = Math.min(6, 1 + Math.floor(masteredCount / 120));
+        let lvlChanged = false;
+        for (let i = 1; i <= expectedTier; i += 1) {
+          const k = `L${i}`;
+          if (!lvls[k]) {
+            lvls[k] = true;
+            lvlChanged = true;
+          }
+        }
+        if (lvlChanged) {
+          nextLevelsJson = JSON.stringify(lvls);
+          summary.levelsAutoUnlocked += 1;
+          changed = true;
+        }
+      }
+
+      // 4. Auto-suspend expired student accounts
+      let nextStatus = u.status || 'active';
+      if (cfg.autoSuspendExpiredAccounts && u.expires_at && u.expires_at <= nowIso && nextStatus === 'active') {
+        nextStatus = 'suspended';
+        summary.expiredAccountsSuspended += 1;
+        changed = true;
+      }
+
+      if (changed) {
+        const nextMeta = getLearnerStageMeta(nextStage);
+        const nextPerms = u.stage_permissions_json && u.stage_permissions_json !== '{}'
+          ? u.stage_permissions_json
+          : JSON.stringify(normalizeStagePermissions(nextStage, {}, policies));
+        sql.exec(
+          'UPDATE users SET learner_stage = ?, age_group = ?, stage_permissions_json = ?, unlocked_levels_json = ?, status = ?, updated_at = ? WHERE id = ?',
+          nextStage,
+          u.age_group || nextMeta.defaultAgeGroup,
+          nextPerms,
+          nextLevelsJson,
+          nextStatus,
+          nowIso,
+          u.id
+        );
+      }
+
+      // 5. Flag inactive learners (>= N days without activity) for study reminder dispatch
+      const inactiveDays = Number(cfg.autoNotifyInactiveDays) || 0;
+      if (inactiveDays > 0 && nextStatus === 'active' && u.last_active_at) {
+        const diffDays = (Date.now() - Date.parse(u.last_active_at)) / (86400 * 1000);
+        if (Number.isFinite(diffDays) && diffDays >= inactiveDays) {
+          summary.inactiveLearnersFlagged += 1;
+        }
+      }
+    }
+
+    // 6. Auto-downgrade expired paid subscriptions back to 'basic'
+    if (cfg.autoDowngradeExpiredTiers) {
+      try {
+        const expiredSubs = sql
+          .exec("SELECT user_id FROM user_subscriptions WHERE tier != 'basic' AND expires_at IS NOT NULL AND expires_at <= ?", nowIso)
+          .toArray();
+        for (const s of expiredSubs) {
+          sql.exec("UPDATE user_subscriptions SET tier = 'basic', updated_at = ? WHERE user_id = ?", nowIso, s.user_id);
+          sql.exec("UPDATE users SET subscription_tier = 'basic', updated_at = ? WHERE id = ? AND role != 'admin'", nowIso, s.user_id);
+          summary.expiredTiersDowngraded += 1;
+        }
+      } catch {}
+    }
+
+    // 7. Auto-purge >24h ephemeral logs/chat/sessions
+    if (cfg.autoPurge24hEphemeral) {
+      try {
+        const purgeRes = this.runEphemeral24hPurge({ maxAgeHours: 24, triggeredBy });
+        summary.ephemeralPurged = Number(purgeRes?.totalDeleted || 0);
+      } catch {}
+    }
+
+    // 8. Auto-optimize MySQLite indexes & planner stats
+    if (cfg.autoOptimizeSqlite) {
+      try {
+        execRunSqliteSpaceOptimization(sql);
+        summary.sqliteOptimized = true;
+      } catch {}
+    }
+
+    const actionsTaken =
+      summary.stagesNormalized +
+      summary.stageAgePromoted +
+      summary.levelsAutoUnlocked +
+      summary.expiredTiersDowngraded +
+      summary.expiredAccountsSuspended +
+      summary.ephemeralPurged +
+      (summary.sqliteOptimized ? 1 : 0);
+
+    const runId = randomId('aops');
+    const durationMs = Math.max(1, Date.now() - t0);
+    sql.exec(
+      'INSERT INTO admin_auto_ops_runs (id, triggered_by, actions_taken, summary_json, status, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      runId,
+      String(triggeredBy || 'manual_admin'),
+      actionsTaken,
+      JSON.stringify(summary),
+      'ok',
+      durationMs,
+      nowIso
+    );
+    sql.exec(
+      'INSERT OR REPLACE INTO system_config (key, value_json, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+      'last_auto_ops_run_ms',
+      String(Date.now()),
+      nowIso,
+      String(actor || 'Auto-Ops')
+    );
+    // Keep only latest 40 auto-ops run logs so SQLite never bloats
+    sql.exec('DELETE FROM admin_auto_ops_runs WHERE id NOT IN (SELECT id FROM admin_auto_ops_runs ORDER BY created_at DESC LIMIT 40)');
+
+    this._recordAudit(
+      'AUTO_OPS.RUN',
+      'SYSTEM',
+      runId,
+      `Auto-Ops (${triggeredBy}): chuẩn hóa ${summary.stagesNormalized} cấp, mở ${summary.levelsAutoUnlocked} level, hạ ${summary.expiredTiersDowngraded} gói hết hạn, dọn ${summary.ephemeralPurged} rác (${durationMs}ms)`,
+      actor
+    );
+    if (actionsTaken > 0) this._bumpRevision(actor);
+    return { ok: true, id: runId, triggeredBy, actionsTaken, durationMs, summary, createdAt: nowIso };
   }
 
   async webSocketClose(ws) {

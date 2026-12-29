@@ -26,6 +26,7 @@ import { DailyHomeworkReminderBanner } from './DailyHomeworkStudioModal.jsx';
 import { Mascot50ShowcaseStrip } from './Mascot50GalleryModal.jsx';
 import { NewYear2027GreetingCard } from './NewYear2027FestiveLayer.jsx';
 import { QuickNoteShortcutButton, openQuickNoteAppShortcut } from './QuickNoteAppShortcut.jsx';
+import StageDedicatedHomeWorkspace from './StageDedicatedHomeWorkspace.jsx';
 import {
   RESTRUCTURED_COURSE_TRACKS,
   LOGICAL_VOCAB_TOPICS,
@@ -413,6 +414,13 @@ export default function MobileNativeHomeApp({
 
       {/* 1.5 CONTINUOUS DAILY HOMEWORK REMINDER BANNER (SQLite 2,000 Exercises -> Teacher Grading) */}
       <DailyHomeworkReminderBanner compact />
+
+      {/* 1.6 V132 DEDICATED 4-STAGE MOBILE LEARNING / WORKING SPACE */}
+      <StageDedicatedHomeWorkspace
+        compact
+        onNavigateTab={onNavigateTab}
+        addToast={addToast}
+      />
 
       {/* 2. TODAY'S 4-STEP GUIDED MICRO-LOOP (HORIZONTAL SWIPEABLE KAWAII RAIL) */}
       <section data-mobile-native-loop="true" className="space-y-1.5">

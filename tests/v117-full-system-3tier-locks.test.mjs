@@ -27,8 +27,14 @@ test('v117 Full-System 3-Tier Engine strictly locks Nâng Cao & VIP Pro across A
   assert.equal(SUBSCRIPTION_TIERS[1].lockedByDefault, true);
   assert.equal(SUBSCRIPTION_TIERS[2].lockedByDefault, true);
 
-  // Module route locks: Basic blocked from Nâng Cao & VIP modules; Nâng Cao blocked from VIP modules; Admin always allowed
-  for (const advMod of ['english_theory', 'chinese_theory', 'chinese_writing', 'co_study']) {
+  // Module route locks:
+  // V132 policy: EN/ZH Theory Encyclopedias are open at subscription layer (100% open for Stages 2–4; Parent/Admin gated for Stage 1 Kids)
+  for (const theoryMod of ['english_theory', 'chinese_theory']) {
+    assert.ok(MODULE_ROUTE_GATES[theoryMod], `Missing MODULE_ROUTE_GATES.${theoryMod}`);
+    assert.equal(evaluateModuleRouteAccess(theoryMod, { userTier: 'basic', isAdmin: false }).allowed, true);
+  }
+  // Paid Nâng Cao modules remain strictly locked until paid or Admin-opened
+  for (const advMod of ['chinese_writing', 'co_study']) {
     assert.ok(MODULE_ROUTE_GATES[advMod], `Missing MODULE_ROUTE_GATES.${advMod}`);
     assert.equal(evaluateModuleRouteAccess(advMod, { userTier: 'basic', isAdmin: false }).allowed, false);
     assert.equal(evaluateModuleRouteAccess(advMod, { userTier: 'advanced', isAdmin: false }).allowed, true);

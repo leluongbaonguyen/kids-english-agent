@@ -40,6 +40,7 @@ import TheoryFlipBookReader from './TheoryFlipBookReader.jsx';
 import { convertPinyinSentenceToVi } from '../utils/pinyinToVi.js';
 import { openStudyClockStudio } from '../services/studyTimerService.js';
 import FoldableSection from './FoldableSection.jsx';
+import { useLearnerStageAccess, submitTheoryUnlockRequest } from '../services/learnerStageEngine.js';
 
 // True Lazy Loading with automatic chunk-mismatch retry/recovery
 const ChineseWritingStudio = lazyWithRetry(() => import('./ChineseWritingStudio.jsx'));
@@ -55,6 +56,40 @@ const TIER_FILTERS = [
 ];
 
 export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
+  const stageAccess = useLearnerStageAccess();
+  const [requestedZhKeys, setRequestedZhKeys] = useState(() => new Set());
+  const [showLockedZhDrawer, setShowLockedZhDrawer] = useState(false);
+
+  const allowedZhDomains = useMemo(
+    () => CHINESE_THEORY_DOMAINS.filter((d) => stageAccess.canAccessZhTheoryDomain(d.id, d.tier)),
+    [stageAccess]
+  );
+  const lockedZhDomains = useMemo(
+    () => CHINESE_THEORY_DOMAINS.filter((d) => !stageAccess.canAccessZhTheoryDomain(d.id, d.tier)),
+    [stageAccess]
+  );
+
+  const handleRequestUnlockZhDomain = useCallback(async (domain) => {
+    if (!domain?.id) return;
+    try {
+      const res = await submitTheoryUnlockRequest({
+        requestKind: 'theory_domain_zh',
+        targetKey: domain.id,
+        targetLabel: `Lý Thuyết Trung: ${domain.title}`,
+        reason: 'Học viên Cấp 1 xin Ba Mẹ / Admin mở thêm chuyên đề lý thuyết Tiếng Trung.'
+      });
+      setRequestedZhKeys((prev) => new Set([...prev, domain.id]));
+      addToast?.(
+        res?.alreadyPending
+          ? `⏳ Yêu cầu mở "${domain.title}" đang chờ Ba Mẹ / Admin duyệt!`
+          : `💌 Đã gửi yêu cầu xin Ba Mẹ & Admin mở khóa "${domain.title}"!`,
+        'success'
+      );
+    } catch (err) {
+      addToast?.(err?.message || 'Không gửi được yêu cầu mở khóa.', 'error');
+    }
+  }, [addToast]);
+
   const initialUi = useMemo(() => loadUiSlice('zh_theory_master', {}), []);
   const [subTab, setSubTab] = useState(() => initialUi.subTab || 'encyclopedia'); // 'encyclopedia' | 'measure' | 'radicals' | 'writing' | 'chengyu' | 'quiz'
   const [readMode, setReadMode] = useState(() => initialUi.readMode || 'book'); // 'book' | 'list'
@@ -199,10 +234,10 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
     });
   }, [activeLectureTopicId, revealedChecks, slowSpeech]);
 
-  // Filtered Domains & Topics
+  // Filtered Domains & Topics (strictly scoped by Stage 1 Kids age-safe policy; 100% open for Stages 2–4!)
   const visibleDomains = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return CHINESE_THEORY_DOMAINS.filter((d) => {
+    return allowedZhDomains.filter((d) => {
       if (tierFilter !== 'all' && d.tier !== tierFilter) return false;
       if (!q) return true;
       if (d.title.toLowerCase().includes(q) || d.summary.toLowerCase().includes(q)) return true;
@@ -219,7 +254,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
           (t.trap && t.trap.toLowerCase().includes(q))
       );
     });
-  }, [tierFilter, searchQuery]);
+  }, [allowedZhDomains, tierFilter, searchQuery]);
 
   const activeDomain = useMemo(() => {
     return visibleDomains.find((d) => d.id === selectedDomainId) || visibleDomains[0] || null;
@@ -483,6 +518,83 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       </div>
       </FoldableSection>
 
+      {/* V132: 4-Stage Chinese Theory Governance Banner */}
+      {stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen ? (
+        <section
+          data-kids-theory-guard="zh"
+          className="rounded-3xl border-2 border-rose-400/50 bg-gradient-to-br from-rose-950/65 via-[#21102d] to-amber-950/45 p-4 space-y-3 shadow-xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/25 border border-rose-300/60 text-rose-100 text-[10.5px] font-black">
+                <span>🧸</span>
+                <span>CHẾ ĐỘ LÝ THUYẾT HOA NGỮ AN TOÀN · CẤP 1 (1 TUỔI → LỚP 5)</span>
+              </div>
+              <p className="text-xs text-rose-100/90 leading-relaxed">
+                Bé đang được mở <strong>{allowedZhDomains.length}/{CHINESE_THEORY_DOMAINS.length}</strong> chuyên đề phù hợp độ tuổi (Pinyin 4 thanh điệu &amp; Nét chữ nhập môn). <strong>{lockedZhDomains.length}</strong> chuyên đề ngữ pháp nâng cao (把/被, 7 Bổ ngữ, HSK 3–9, Thành ngữ) đang khóa an toàn — chỉ mở khi <strong>Phụ Huynh hoặc Admin</strong> cấp quyền!
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try { sessionStorage.setItem('kids_phonetics_target_tab', 'alphabet'); } catch {}
+                  onNavigateTab?.('phonetics');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-400 to-amber-300 text-slate-950 text-xs font-black cursor-pointer shadow"
+              >
+                🔤 Về Bảng Chữ Cái &amp; Bài Hát Pinyin
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLockedZhDrawer((v) => !v)}
+                className="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-rose-300/45 text-rose-100 text-xs font-black cursor-pointer"
+              >
+                {showLockedZhDrawer ? '▲ Ẩn Chuyên Đề Đang Khóa' : `🔒 Xem ${lockedZhDomains.length} Chuyên Đề Cần Quyền PH/Admin`}
+              </button>
+            </div>
+          </div>
+
+          {showLockedZhDrawer && lockedZhDomains.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-rose-300/20">
+              {lockedZhDomains.map((dom) => {
+                const alreadySent = requestedZhKeys.has(dom.id);
+                return (
+                  <div key={dom.id} className="p-2.5 rounded-2xl bg-slate-950/75 border border-rose-300/25 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-black text-white truncate">🔒 {dom.title}</div>
+                      <div className="text-[10.5px] text-rose-200/80 truncate">Cấp độ: {dom.tier?.toUpperCase()} · Cần Phụ Huynh hoặc Admin duyệt mở</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadySent}
+                      onClick={() => handleRequestUnlockZhDomain(dom)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[10.5px] font-black shrink-0 cursor-pointer ${
+                        alreadySent
+                          ? 'bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 cursor-default'
+                          : 'bg-rose-500/30 hover:bg-rose-500/50 border border-rose-300/60 text-white'
+                      }`}
+                    >
+                      {alreadySent ? '✓ Đã Gửi Xin' : '💌 Xin Ba Mẹ Mở'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <div
+          data-full-theory-banner="zh"
+          className="rounded-2xl border border-emerald-400/35 bg-emerald-950/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span className="font-black text-emerald-200">
+            ✅ {stageAccess.meta.icon} {stageAccess.meta.shortLabel}: Đã mở khóa TOÀN BỘ {CHINESE_THEORY_DOMAINS.length}/16 chuyên đề Lý Thuyết Tiếng Trung (HSK 1 → 9)!
+          </span>
+          <span className="text-[11px] text-emerald-100/80 font-bold">Mở đủ 214 Bộ thủ · Bút thuận · Lượng từ · Thành ngữ · Trắc nghiệm</span>
+        </div>
+      )}
+
       {/* ═══════════ TAB 1: ENCYCLOPEDIA ═══════════ */}
       {subTab === 'encyclopedia' && (
         <div className="space-y-4">
@@ -526,7 +638,7 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
               bookSubtitle="Học từng trang logic từ HSK 1 Sơ Cấp đến HSK 6 & Bậc 7–9 Siêu Nâng Cao: mỗi trang mở đôi đối chiếu Cấu trúc + Công thức ↔ Ví dụ Hán tự/Pinyin/Âm thanh + Bẫy HSK."
               bookBadge="Ấn Bản Sách Điện Tử HSK 1 → 9"
               accentGradient="from-rose-300 via-amber-300 to-pink-300"
-              domains={CHINESE_THEORY_DOMAINS}
+              domains={allowedZhDomains}
               masteredTopics={masteredTopics}
               onToggleMastered={toggleMasteredTopic}
               onSpeakExample={(ex) => speakZh(ex.zh, ex.pinyin)}
@@ -882,7 +994,24 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       )}
 
       {/* ═══════════ TAB 2: MEASURE WORDS ═══════════ */}
-      {subTab === 'measure' && (
+      {subTab === 'measure' && stageAccess.isKidsRestrictedStage && stageAccess.theoryMode === 'kids_alphabet_only' && (
+        <div className="rounded-3xl border-2 border-rose-400/45 bg-slate-900/90 p-6 text-center space-y-3">
+          <div className="text-3xl">🧸🔒</div>
+          <h3 className="text-base font-black text-white">Bảng Lượng Từ Tiếng Trung (HSK 2–6)</h3>
+          <p className="text-xs text-rose-100/85 max-w-lg mx-auto">
+            Chuyên mục Lượng Từ đang được khóa an toàn cho bé Cấp 1 (1 Tuổi → Lớp 5). Phụ Huynh hoặc Admin có thể cấp quyền mở ngay.
+          </p>
+          <button
+            type="button"
+            onClick={() => handleRequestUnlockZhDomain({ id: 'zh_sentence_order', title: 'Bảng Lượng Từ Tiếng Trung' })}
+            className="px-4 py-2 rounded-xl bg-rose-500/30 border border-rose-300/60 text-white text-xs font-black cursor-pointer"
+          >
+            💌 Xin Ba Mẹ / Admin Mở Khóa Mục Này
+          </button>
+        </div>
+      )}
+
+      {subTab === 'measure' && !(stageAccess.isKidsRestrictedStage && stageAccess.theoryMode === 'kids_alphabet_only') && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">
@@ -1103,7 +1232,24 @@ export default function ChineseTheoryMasterPage({ addToast, onNavigateTab }) {
       )}
 
       {/* ═══════════ TAB 4: CHENGYU ═══════════ */}
-      {subTab === 'chengyu' && (
+      {subTab === 'chengyu' && stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen && (
+        <div className="rounded-3xl border-2 border-rose-400/45 bg-slate-900/90 p-6 text-center space-y-3">
+          <div className="text-3xl">🧸🔒</div>
+          <h3 className="text-base font-black text-white">Thành Ngữ Tứ Tự Nâng Cao (成语 HSK 4–9)</h3>
+          <p className="text-xs text-rose-100/85 max-w-lg mx-auto">
+            Thành ngữ nâng cao HSK 4–9 đang được khóa an toàn cho độ tuổi 1 Tuổi → Lớp 5. Cần Phụ Huynh hoặc Admin mở khóa.
+          </p>
+          <button
+            type="button"
+            onClick={() => handleRequestUnlockZhDomain({ id: 'zh_hsk6_79_mastery', title: 'Kho Thành Ngữ Tứ Tự (HSK 4–9)' })}
+            className="px-4 py-2 rounded-xl bg-rose-500/30 border border-rose-300/60 text-white text-xs font-black cursor-pointer"
+          >
+            💌 Xin Ba Mẹ / Admin Mở Khóa Mục Này
+          </button>
+        </div>
+      )}
+
+      {subTab === 'chengyu' && !(stageAccess.isKidsRestrictedStage && !stageAccess.isFullTheoryOpen) && (
         <div className="rounded-3xl border border-white/10 bg-slate-900/90 p-4 sm:p-6 space-y-4">
           <div className="text-center space-y-1">
             <h2 className="text-lg font-black text-white">

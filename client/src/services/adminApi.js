@@ -287,6 +287,32 @@ export const adminApi = {
   optimizeSqliteStorage: () =>
     adminRequest('/sqlite/optimize', { method: 'POST' }),
 
+  // V132: 4-Stage Learner Governance, Theory RBAC & Auto-Ops Automation APIs
+  getAutoOpsStatus: () => adminRequest('/auto-ops/status', { method: 'GET' }),
+  saveAutoOpsConfig: (payload) =>
+    adminRequest('/auto-ops/config', { method: 'PUT', body: JSON.stringify(payload) }),
+  runAutoOpsNow: () =>
+    adminRequest('/auto-ops/run', { method: 'POST' }),
+  saveStagePolicies: (policies) =>
+    adminRequest('/stages/config', { method: 'PUT', body: JSON.stringify({ policies }) }),
+  updateUserStagePermissions: (userId, payload) =>
+    adminRequest(`/users/${encodeURIComponent(userId)}/stage-permissions`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+  bulkAssignLearnerStage: (userIds, learnerStage) =>
+    adminRequest('/stages/bulk-assign', {
+      method: 'POST',
+      body: JSON.stringify({ userIds, learnerStage })
+    }),
+  listTheoryUnlockRequests: (status = 'all') =>
+    adminRequest(`/theory-requests?status=${encodeURIComponent(status)}`, { method: 'GET' }),
+  reviewTheoryUnlockRequest: (requestId, payload) =>
+    adminRequest(`/theory-requests/${encodeURIComponent(requestId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
   // Re-authenticate as Admin directly inside the dashboard
   async loginAdmin(email, password) {
     const profile = getDeviceProfile();

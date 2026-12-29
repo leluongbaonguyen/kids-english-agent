@@ -26,6 +26,7 @@ import {
   subscribeLiveSystemConfig,
   isModuleEnabled
 } from '../services/liveSystemConfig.js';
+import { useLearnerStageAccess } from '../services/learnerStageEngine.js';
 
 const FEATURE_GROUPS = [
   {
@@ -122,21 +123,29 @@ export function AppLauncherDrawer({
   const [filterText, setFilterText] = useState('');
   const [activeGroup, setActiveGroup] = useState('all');
   const [liveSnap, setLiveSnap] = useState(() => getLiveSystemSnapshot());
+  const stageAccess = useLearnerStageAccess();
 
   useEffect(() => subscribeLiveSystemConfig(setLiveSnap), []);
 
   const filteredGroups = useMemo(() => {
     const q = normText(filterText);
+    const shouldScopeByStage = stageAccess.role === 'student' || stageAccess.isPreviewingStage;
     const scopedGroups = FEATURE_GROUPS.map((g) => ({
       ...g,
       items: g.items
         .filter((item) => canAccessSystemOps || item.id !== '__mascot50__')
+        .filter((item) => {
+          if (!shouldScopeByStage) return true;
+          if (item.id.startsWith('__guide_')) return stageAccess.allowExams;
+          if (item.id.startsWith('__')) return true;
+          return stageAccess.canViewTab(item.id);
+        })
         .map((item) =>
           !canUseDailyPlanner && item.id === 'daily_planner'
             ? { id: '__study_clock__', icon: '⏱️', label: 'Đồng Hồ Học 3D', desc: 'Pomodoro 3D & chuông tập trung' }
             : item
         )
-    }));
+    })).filter((g) => g.items.length > 0);
     const base = activeGroup === 'all' ? scopedGroups : scopedGroups.filter((g) => g.id === activeGroup);
     if (!q) return base;
     return base.map((g) => ({
@@ -145,7 +154,7 @@ export function AppLauncherDrawer({
         (item) => normText(item.label).includes(q) || normText(item.desc).includes(q)
       )
     })).filter((g) => g.items.length > 0);
-  }, [filterText, activeGroup, canUseDailyPlanner, canAccessSystemOps]);
+  }, [filterText, activeGroup, canUseDailyPlanner, canAccessSystemOps, stageAccess]);
 
   if (!isOpen) return null;
 

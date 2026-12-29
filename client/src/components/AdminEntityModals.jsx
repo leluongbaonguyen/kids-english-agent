@@ -1,5 +1,6 @@
 import { X, Save } from 'lucide-react';
 import { COURSE_LEVELS_LIGHT as COURSE_LEVELS } from '../constants/courseMetadataLight.js';
+import { LEARNER_STAGES_CATALOG, THEORY_MODES_META, sanitizeLearnerStage } from '../services/learnerStageEngine.js';
 import { ViewportModalPortal } from './ViewportModalPortal.jsx';
 
 function ModalFrame({ title, subtitle, accent = 'border-purple-500/50', onClose, onSubmit, submitLabel = 'Lưu Lên Hệ Thống Thật', isSaving = false, children }) {
@@ -252,16 +253,101 @@ export function AdminEntityModals({
 
   if (modalType === 'user') {
     const expiryDateVal = formUser.expiresAt ? String(formUser.expiresAt).slice(0, 10) : '';
+    const activeStageId = sanitizeLearnerStage(formUser.learnerStage, formUser.age, formUser.ageGroup);
+    const activeTheoryMode =
+      formUser.stagePermissions?.theoryMode ||
+      (activeStageId === 'stage_1_kids' ? 'kids_alphabet_only' : 'full_theory');
     return (
       <ModalFrame
         title={editingItem ? '✏️ Chỉnh Sửa Tài Khoản Người Dùng (Live)' : '➕ Tạo & Cấp Tài Khoản Học Viên Mới'}
-        subtitle="Mật khẩu được mã hóa PBKDF2-SHA256 (100,000 vòng) trên Cloudflare SQLite và ẩn hoàn toàn sau khi cấp."
+        subtitle="Phân rõ 4 Cấp Độ Học Tập ngay khi cấp tài khoản · Mật khẩu mã hóa PBKDF2-SHA256 trên Cloudflare SQLite."
         accent="border-cyan-500/60"
         onClose={onClose}
         onSubmit={onSubmitUser}
         isSaving={isSaving}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* V132: EXPLICIT 4-STAGE LEARNER CLASSIFICATION AT ACCOUNT PROVISIONING */}
+          <div className="sm:col-span-2 p-3 rounded-2xl bg-slate-950/85 border border-pink-400/40 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <label className="text-[11px] font-black text-pink-200 uppercase tracking-wide">
+                🎓 Phân Cấp 4 Độ Tuổi / Mục Tiêu Học Tập (Giao Diện &amp; Kiến Thức Riêng) *
+              </label>
+              <span className="text-[10px] font-bold text-amber-300">
+                Cấp 2–4 mở Full Lý Thuyết · Cấp 1 khóa an toàn theo PH/Admin
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {LEARNER_STAGES_CATALOG.map((st) => {
+                const picked = activeStageId === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() =>
+                      setFormUser({
+                        ...formUser,
+                        learnerStage: st.id,
+                        age: st.defaultAge,
+                        ageGroup: st.defaultAgeGroup,
+                        level: formUser.level && editingItem ? formUser.level : st.defaultLevel,
+                        stagePermissions: {
+                          ...(formUser.stagePermissions || {}),
+                          theoryMode: st.defaultTheoryMode,
+                          allowConnectedSpeech: st.id !== 'stage_1_kids',
+                          allowWritingStudio: st.id !== 'stage_1_kids',
+                          allowExams: st.id !== 'stage_1_kids',
+                          allowScenarios: st.id !== 'stage_1_kids',
+                          allowStudyAbroad: st.id === 'stage_3_hs_uni' || st.id === 'stage_4_pro_abroad',
+                          allowVideoComposer: st.id === 'stage_3_hs_uni' || st.id === 'stage_4_pro_abroad'
+                        }
+                      })
+                    }
+                    className={`p-2.5 rounded-xl border-2 text-left cursor-pointer transition ${
+                      picked
+                        ? 'border-pink-400 bg-pink-500/20 text-white shadow'
+                        : 'border-white/10 bg-slate-900/75 text-slate-300 hover:border-white/30'
+                    }`}
+                  >
+                    <div className="text-xs font-black flex items-center justify-between gap-1">
+                      <span>{st.icon} {st.label}</span>
+                      {picked && <span className="text-[10px] text-amber-300">✓ Đang chọn</span>}
+                    </div>
+                    <div className="text-[10px] opacity-85 mt-0.5 leading-snug">
+                      {st.fullTheoryByDefault
+                        ? '✅ Mở Full Lý Thuyết A0–C2 & HSK 1–9 · Không gian chuẩn độ tuổi'
+                        : '🛡️ Chỉ mở Bảng Chữ Cái & Kiến thức đúng tuổi · PH/Admin kiểm soát'}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeStageId === 'stage_1_kids' && (
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <label className="block text-[10.5px] font-black text-amber-200">
+                  🛡️ Quyền Lý Thuyết Cho Tài Khoản Cấp 1 (1 Tuổi → Lớp 5):
+                </label>
+                <select
+                  value={activeTheoryMode}
+                  onChange={(e) =>
+                    setFormUser({
+                      ...formUser,
+                      stagePermissions: {
+                        ...(formUser.stagePermissions || {}),
+                        theoryMode: e.target.value
+                      }
+                    })
+                  }
+                  className={inputCls}
+                >
+                  {THEORY_MODES_META.map((m) => (
+                    <option key={m.id} value={m.id}>{m.icon} {m.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
           <div>
             <label className={labelCls}>Username *</label>
             <input type="text" required value={formUser.username || ''} onChange={(e) => setFormUser({ ...formUser, username: e.target.value })} placeholder="VD: nguyen_an" className={inputCls} />
